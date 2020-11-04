@@ -1,0 +1,14 @@
+<launch> 
+
+    <!-- load parameters 
+    <rosparam command="load" file="$(find object_geo_locator)/cfg/cfg_geo_detector.yaml" />
+    <rosparam command="load" file="$(find object_geo_locator)/cfg/cfg_yolo.yaml" />
+    -->
+
+    <!-- launch nodes -->
+    <include file="$(find appcore)/launch/rs_d455.launch">
+        <!-- default parameters can be changed here -->
+    </include>
+    <node name="TestSink" pkg="appcore" type="Node_TestSink.py" output="screen" />
+
+</launch>
