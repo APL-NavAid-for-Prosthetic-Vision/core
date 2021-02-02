@@ -1,2 +1,7 @@
+# Python
 *.pyc
-.vscode
+
+# Visual Studio Code
+.vscode/*
+*.code-workspace
+.history/
