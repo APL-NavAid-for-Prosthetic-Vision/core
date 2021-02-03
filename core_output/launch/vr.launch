@@ -1,10 +1,11 @@
 <launch>
 
     <arg name="oculus_ip_address" default="192.168.0.30"/>
+    <arg name="vr_topic" default="vr_image"/>
 
-    <node pkg="core_output" name="vr_interface" type="vr.py" 
-          output="screen">
+    <node pkg="core_output" name="vr_interface" type="vr.py" output="screen">
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
+        <param name="vr_topic" value="$(arg vr_topic)"/>
     </node>
 
 </launch>
