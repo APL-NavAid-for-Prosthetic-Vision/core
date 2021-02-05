@@ -1,0 +1,8 @@
+<launch>
+
+    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch"/>
+
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/realsense.rviz"/>
+
+</launch>
