@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.0.2)
-project(appcore)
+project(core)
 
 ## Compile as C++11, supported in ROS Kinetic and newer
 # add_compile_options(-std=c++11)
@@ -163,10 +163,10 @@ include_directories(
 
 # Mark executable scripts (Python etc.) for installation
 # in contrast to setup.py, you can choose the destination
-catkin_install_python(PROGRAMS
-  nodes/Node_TestSink.py
-  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
-)
+# catkin_install_python(PROGRAMS
+#   nodes/Node_TestSink.py
+#   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+# )
 
 ## Mark executables for installation
 ## See http://docs.ros.org/melodic/api/catkin/html/howto/format1/building_executables.html
@@ -190,10 +190,10 @@ catkin_install_python(PROGRAMS
 # )
 
 # Mark other files for installation (e.g. launch and bag files, etc.)
-install(FILES
-  launch/rs_d455.launch
-  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
-)
+# install(FILES
+#   launch/rs_d455.launch
+#   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+# )
 
 #############
 ## Testing ##

@@ -44,5 +44,4 @@
         |-- extern
             |-- realsense-ros (https://github.com/IntelRealSense/realsense-ros)
             |-- ddynamic_reconfigure (https://github.com/pal-robotics/ddynamic_reconfigure)
-            |-- aruco_ros (https://github.com/pal-robotics/aruco_ros)
 ~~~
