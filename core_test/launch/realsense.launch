@@ -1,7 +1,9 @@
 <launch>
 
+    <!-- Launch camera -->
     <include file="$(find navmap_sensors)/launch/rs_d435_base.launch"/>
 
+    <!-- Rviz -->
     <node type="rviz" name="rviz" pkg="rviz" 
           args="-d $(find core_test)/rviz/realsense.rviz"/>
 

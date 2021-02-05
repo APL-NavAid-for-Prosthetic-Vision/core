@@ -13,6 +13,7 @@ find_package(catkin REQUIRED COMPONENTS
   sensor_msgs
   cv_bridge
   message_generation
+  aruco_ros
 )
 
 ## System dependencies are found with CMake's conventions

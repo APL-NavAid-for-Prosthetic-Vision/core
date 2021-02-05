@@ -1,12 +1,15 @@
 <launch>
 
+    <!-- Arguments -->
     <arg name="oculus_ip_address" default="192.168.0.30"/>
     <arg name="vr_topic" default="vr_image"/>
 
+    <!-- Publish VR message -->
     <node pkg="core_test" name="pub_grid" type="pub_grid.py" output="screen">
         <param name="vr_topic" value="$(arg vr_topic)"/>
     </node>
 
+    <!-- VR Headset -->
     <include file="$(find core_output)/launch/vr.launch">
         <arg name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
         <arg name="vr_topic" value="$(arg vr_topic)"/>
