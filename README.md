@@ -23,6 +23,13 @@
 * sudo catkin config --init -DCMAKE_BUILD_TYPE=Release -DPYTHON_EXECUTABLE=/usr/bin/python3 --extend /opt/ros/melodic
 * sudo catkin build
 
+### Install Realsense from source
+* Need to install from source because of Jetson architecture
+    * https://confluence.xrcs.jhuapl.edu/confluence/display/SLAMR01/Installation+on+Nvidia+family+platforms%3A+Jetson
+    * Note, I also had to add the realsense library to LD_LIBRARY_PATH
+    * Add this to .bashrc
+        export LD_LIBRARY_PATH=/usr/local/realsense2_2.41.0/lib:$LD_LIBRARY_PATH
+
 ## Project Directory Structure
 
 ~~~
@@ -31,6 +38,10 @@
     |-- devel
     |-- logs
     |-- src
-        |-- core
-        |-- vr
+        |-- core (https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/core/browse)
+        |-- vr (https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/vr/browse)
+        |-- navmap (https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/navmap/browse)
+        |-- extern
+            |-- realsense-ros (https://github.com/IntelRealSense/realsense-ros)
+            |-- ddynamic_reconfigure (https://github.com/pal-robotics/ddynamic_reconfigure)
 ~~~
