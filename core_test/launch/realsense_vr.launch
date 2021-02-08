@@ -1,0 +1,31 @@
+<launch>
+
+    <!-- Arguments -->
+    <arg name="oculus_ip_address"   default="192.168.0.30"/>
+    <arg name="vr_topic"            default="vr_image"/>
+    <arg name="img_topic"           default="/d400/color/image_rect"/>
+    <arg name="crop_width"          default="300"/>
+    <arg name="crop_height"         default="180"/>
+
+    <!-- Launch camera -->
+    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch"/>
+
+    <!-- Launch rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/realsense_vr.rviz"/>
+
+    <!-- Generate VR grid from realsense -->
+    <node pkg="core" type="crop_img.py" name="aruco_grig_gen" output="screen">
+        <param name="vr_topic"          value="$(arg vr_topic)"/>
+        <param name="img_topic"         value="$(arg img_topic)"/>
+        <param name="crop_width"        value="$(arg crop_width)"/>
+        <param name="crop_height"       value="$(arg crop_height)"/>
+    </node>
+
+    <!-- VR Headset -->
+    <include file="$(find core_output)/launch/vr.launch">
+        <arg name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
+        <arg name="vr_topic" value="$(arg vr_topic)"/>
+    </include>
+
+</launch>

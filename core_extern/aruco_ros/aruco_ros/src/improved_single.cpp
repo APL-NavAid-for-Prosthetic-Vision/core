@@ -53,6 +53,7 @@ class ArucoSimple
 {
 private:
   cv::Mat inImage;
+  cv::Mat objImage;
   aruco::CameraParameters camParam;
   tf::StampedTransform rightToLeft;
   bool useRectifiedImages;
@@ -61,12 +62,17 @@ private:
   ros::Subscriber cam_info_sub;
   bool cam_info_received;
   image_transport::Publisher image_pub;
+  image_transport::Publisher obj_image_pub;
   image_transport::Publisher debug_pub;
   ros::Publisher pose_pub;
   ros::Publisher transform_pub;
   ros::Publisher position_pub;
   ros::Publisher marker_pub; // rviz visualization marker
   ros::Publisher pixel_pub;
+  ros::Publisher pixel_pub0;
+  ros::Publisher pixel_pub1;
+  ros::Publisher pixel_pub2;
+  ros::Publisher pixel_pub3;
   std::string marker_frame;
   std::string camera_frame;
   std::string reference_frame;
@@ -129,12 +135,17 @@ public:
     cam_info_sub = nh.subscribe("/camera_info", 1, &ArucoSimple::cam_info_callback, this);
 
     image_pub = it.advertise("result", 1);
+    obj_image_pub = it.advertise("obj_img", 1);
     debug_pub = it.advertise("debug", 1);
     pose_pub = nh.advertise<geometry_msgs::PoseStamped>("pose", 100);
     transform_pub = nh.advertise<geometry_msgs::TransformStamped>("transform", 100);
     position_pub = nh.advertise<geometry_msgs::Vector3Stamped>("position", 100);
     marker_pub = nh.advertise<visualization_msgs::Marker>("marker", 10);
     pixel_pub = nh.advertise<geometry_msgs::PointStamped>("pixel", 10);
+    pixel_pub0 = nh.advertise<geometry_msgs::PointStamped>("pixel0", 10);
+    pixel_pub1 = nh.advertise<geometry_msgs::PointStamped>("pixel1", 10);
+    pixel_pub2 = nh.advertise<geometry_msgs::PointStamped>("pixel2", 10);
+    pixel_pub3 = nh.advertise<geometry_msgs::PointStamped>("pixel3", 10);
 
     nh.param<double>("marker_size", marker_size, 0.05);
     nh.param<int>("marker_id", marker_id, 300);
@@ -202,6 +213,8 @@ public:
       {
         cv_ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::RGB8);
         inImage = cv_ptr->image;
+        
+        objImage = cv::Mat::zeros(inImage.size(), inImage.type());
 
         // detection results will go into "markers"
         markers.clear();
@@ -249,6 +262,28 @@ public:
             pixelMsg.point.z = 0;
             pixel_pub.publish(pixelMsg);
 
+            pixelMsg.point.x = markers[i][0].x;
+            pixelMsg.point.y = markers[i][0].y;
+            pixelMsg.point.z = 0;
+            pixel_pub0.publish(pixelMsg);
+
+            pixelMsg.point.x = markers[i][1].x;
+            pixelMsg.point.y = markers[i][1].y;
+            pixelMsg.point.z = 0;
+            pixel_pub1.publish(pixelMsg);
+
+            pixelMsg.point.x = markers[i][2].x;
+            pixelMsg.point.y = markers[i][2].y;
+            pixelMsg.point.z = 0;
+            pixel_pub2.publish(pixelMsg);
+
+            pixelMsg.point.x = markers[i][3].x;
+            pixelMsg.point.y = markers[i][3].y;
+            pixelMsg.point.z = 0;
+            pixel_pub3.publish(pixelMsg);
+
+            
+
             // publish rviz marker representing the ArUco marker patch
             visualization_msgs::Marker visMarker;
             visMarker.header = transformMsg.header;
@@ -269,6 +304,18 @@ public:
           }
           // but drawing all the detected markers
           markers[i].draw(inImage, cv::Scalar(0, 0, 255), 2);
+
+
+          int lineType = cv::LINE_8;
+          cv::Point marker_points[1][4];
+          marker_points[0][0] = markers[i][0];
+          marker_points[0][1] = markers[i][1];
+          marker_points[0][2] = markers[i][2];
+          marker_points[0][3] = markers[i][3];
+          const cv::Point* ppt[1] = { marker_points[0] };
+          int npt[] = { 4 };
+          cv::fillPoly(objImage, ppt, npt, 1, cv::Scalar(255, 255, 255), lineType);
+
         }
 
         // draw a 3d cube in each marker if there is 3d info
@@ -289,6 +336,12 @@ public:
           out_msg.image = inImage;
           image_pub.publish(out_msg.toImageMsg());
         }
+
+        cv_bridge::CvImage out_msg;
+        out_msg.header.stamp = curr_stamp;
+        out_msg.encoding = sensor_msgs::image_encodings::RGB8;
+        out_msg.image = objImage;
+        obj_image_pub.publish(out_msg.toImageMsg());
 
         if (debug_pub.getNumSubscribers() > 0)
         {

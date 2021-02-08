@@ -1,6 +1,11 @@
 <launch>
 
     <!-- Arguments -->
+    <arg name="oculus_ip_address"   default="192.168.0.30"/>
+    <arg name="vr_topic"            default="vr_image"/>
+    <arg name="obj_img_topic"       default="/aruco_single/obj_img"/>
+    <arg name="crop_width"          default="848"/>
+    <arg name="crop_height"         default="480"/>
     <arg name="markerId"            default="0"/>
     <arg name="markerSize"          default="0.1"/>    <!-- in m -->
     <arg name="image_topic"         default="/d400/color/image_rect"/>
@@ -11,10 +16,16 @@
     <arg name="corner_refinement"   default="LINES" /> <!-- NONE, HARRIS, LINES, SUBPIX -->
 
     <!-- Launch camera -->
-    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch"/>
+    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch">
+        <arg name="color_fps"                 value="30"/>
+    </include>
+
+    <!-- Launch rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/aruco_realsense_vr.rviz"/>
 
     <!-- Launch aruco -->
-    <node pkg="aruco_ros" type="single" name="aruco_single">
+    <node pkg="aruco_ros" type="improved_single" name="aruco_single">
         <remap from="/camera_info"       to="$(arg camera_info_topic)" />
         <remap from="/image"             to="$(arg image_topic)" />
         <param name="image_is_rectified" value="True"/>
@@ -26,8 +37,18 @@
         <param name="corner_refinement"  value="$(arg corner_refinement)" />
     </node>
 
-    <!-- Launch rviz -->
-    <node type="rviz" name="rviz" pkg="rviz" 
-          args="-d $(find core_test)/rviz/aruco.rviz"/>
+    <!-- Generate VR grid from realsense -->
+    <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
+        <param name="vr_topic"          value="$(arg vr_topic)"/>
+        <param name="img_topic"     value="$(arg obj_img_topic)"/>
+        <param name="crop_width"        value="$(arg crop_width)"/>
+        <param name="crop_height"       value="$(arg crop_height)"/>
+    </node>
+
+    <!-- VR Headset -->
+    <include file="$(find core_output)/launch/vr.launch">
+        <arg name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
+        <arg name="vr_topic" value="$(arg vr_topic)"/>
+    </include>
 
 </launch>

@@ -13,6 +13,7 @@ find_package(catkin REQUIRED COMPONENTS
   sensor_msgs
   cv_bridge
   message_generation
+  geometry_msgs
 )
 
 ## System dependencies are found with CMake's conventions

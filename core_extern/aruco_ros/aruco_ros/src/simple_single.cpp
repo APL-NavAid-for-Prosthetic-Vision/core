@@ -1,16 +1,12 @@
 /*****************************
  Copyright 2011 Rafael Muñoz Salinas. All rights reserved.
-
  Redistribution and use in source and binary forms, with or without modification, are
  permitted provided that the following conditions are met:
-
  1. Redistributions of source code must retain the above copyright notice, this list of
  conditions and the following disclaimer.
-
  2. Redistributions in binary form must reproduce the above copyright notice, this list
  of conditions and the following disclaimer in the documentation and/or other materials
  provided with the distribution.
-
  THIS SOFTWARE IS PROVIDED BY Rafael Muñoz Salinas ''AS IS'' AND ANY EXPRESS OR IMPLIED
  WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
  FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL Rafael Muñoz Salinas OR
@@ -20,7 +16,6 @@
  ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
  NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
  ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
  The views and conclusions contained in the software and documentation are those of the
  authors and should not be interpreted as representing official policies, either expressed
  or implied, of Rafael Muñoz Salinas.
@@ -67,10 +62,6 @@ private:
   ros::Publisher position_pub;
   ros::Publisher marker_pub; // rviz visualization marker
   ros::Publisher pixel_pub;
-  ros::Publisher pixel_pub0;
-  ros::Publisher pixel_pub1;
-  ros::Publisher pixel_pub2;
-  ros::Publisher pixel_pub3;
   std::string marker_frame;
   std::string camera_frame;
   std::string reference_frame;
@@ -139,10 +130,6 @@ public:
     position_pub = nh.advertise<geometry_msgs::Vector3Stamped>("position", 100);
     marker_pub = nh.advertise<visualization_msgs::Marker>("marker", 10);
     pixel_pub = nh.advertise<geometry_msgs::PointStamped>("pixel", 10);
-    pixel_pub0 = nh.advertise<geometry_msgs::PointStamped>("pixel0", 10);
-    pixel_pub1 = nh.advertise<geometry_msgs::PointStamped>("pixel1", 10);
-    pixel_pub2 = nh.advertise<geometry_msgs::PointStamped>("pixel2", 10);
-    pixel_pub3 = nh.advertise<geometry_msgs::PointStamped>("pixel3", 10);
 
     nh.param<double>("marker_size", marker_size, 0.05);
     nh.param<int>("marker_id", marker_id, 300);
@@ -256,28 +243,6 @@ public:
             pixelMsg.point.y = markers[i].getCenter().y;
             pixelMsg.point.z = 0;
             pixel_pub.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][0].x;
-            pixelMsg.point.y = markers[i][0].y;
-            pixelMsg.point.z = 0;
-            pixel_pub0.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][1].x;
-            pixelMsg.point.y = markers[i][1].y;
-            pixelMsg.point.z = 0;
-            pixel_pub1.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][2].x;
-            pixelMsg.point.y = markers[i][2].y;
-            pixelMsg.point.z = 0;
-            pixel_pub2.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][3].x;
-            pixelMsg.point.y = markers[i][3].y;
-            pixelMsg.point.z = 0;
-            pixel_pub3.publish(pixelMsg);
-
-            
 
             // publish rviz marker representing the ArUco marker patch
             visualization_msgs::Marker visMarker;

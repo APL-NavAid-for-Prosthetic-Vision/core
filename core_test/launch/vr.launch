@@ -15,4 +15,8 @@
         <arg name="vr_topic" value="$(arg vr_topic)"/>
     </include>
 
+    <!-- Rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/vr.rviz"/>
+
 </launch>
