@@ -8,7 +8,7 @@
     * R32 (release), REVISION: 3.1, GCID: 18186506, BOARD: t186ref, EABI: aarch64
 * The system runs Ubuntu 18.04
 
-## Setup
+## Jetson Xavier Setup
 
 ### Install ROS from source
 * In order to ensure that ROS works with Python 3, build it from source. Instructions to do so can be found here:
@@ -30,7 +30,7 @@
     * Add this to .bashrc
         export LD_LIBRARY_PATH=/usr/local/realsense2_2.41.0/lib:$LD_LIBRARY_PATH
 
-## Project Directory Structure
+### Project Directory Structure
 
 ~~~
 |-- slamr01_ws
@@ -45,3 +45,28 @@
             |-- realsense-ros (https://github.com/IntelRealSense/realsense-ros)
             |-- ddynamic_reconfigure (https://github.com/pal-robotics/ddynamic_reconfigure)
 ~~~
+
+## Oculus Go Setup
+* App Installation
+    * Follow this guide
+        * https://scriptable.com/blog/oculus-go-unity-setup-quick-start
+        * Skip these steps since the .apk file is prebuilt
+            * Step 3
+            * Step 4
+            * Step 10
+            * Step 12-18
+            * Step 20-22
+        * After step 22, scroll down to “Installing a build from the command line” 
+            * Follow those instructions to install the .apk file into the Oculus Go.  
+            * apk file location:
+                * https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/vr/browse/builds 
+        * Restart the Oculus Go
+        * Find the app on your Oculus Go in the Library, under Unknown Sources.
+* Determine Oculus Go ip address
+    * Ensure Jetson Xavier and Oculus Go are connected to the same wifi network
+    * In oculus app on your phone, hit settings
+    * Hit Oculus Go device, note mac address under controller
+    * In Jetson Xavier terminal, "arp -a"
+    * Find ip address associated with Oculus Go mac address
+* Test app
+    * roslaunch core_test vr.launch oculus_ip_address:=insert_ip_address_here
