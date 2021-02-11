@@ -10,6 +10,21 @@
 
 ## Jetson Xavier Setup
 
+### Enable Bluetooth Audio
+* Navigate to this file:
+    * /lib/systemd/system/bluetooth.service.d/nv-bluetooth-service.conf
+* Use a text editor to change this line ...
+    * ExecStart=/usr/lib/bluetooth/bluetoothd -d --noplugin=audio,a2dp,avrcp
+* ... to this: 
+    * ExecStart=/usr/lib/bluetooth/bluetoothd -d 
+* Enter these commands to update the apt-get package list and install the pulse audio package:
+    * sudo apt-get update
+    * sudo apt-get install pulseaudio-module-bluetooth
+* Enter this command to reboot the Jetson device:
+    * sudo reboot
+* When the reboot is complete, pair and connect any Bluetooth headset.
+* Source: https://docs.nvidia.com/jetson/l4t/index.html#page/Tegra%20Linux%20Driver%20Package%20Development%20Guide/hw_setup.html#wwpID0E0KN0HA 
+
 ### Install ROS from source
 * In order to ensure that ROS works with Python 3, build it from source. Instructions to do so can be found here:
     * https://confluence.xrcs.jhuapl.edu/confluence/pages/viewpage.action?pageId=67534937
