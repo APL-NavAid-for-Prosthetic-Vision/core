@@ -46,6 +46,13 @@
             |-- ddynamic_reconfigure (https://github.com/pal-robotics/ddynamic_reconfigure)
 ~~~
 
+## Private Wifi Setup
+* A 'PAU06 Panda Wireless Adapter' was provided to me
+    * SSID: adhoctest
+    * Password: oculusgo
+* It just works
+
+
 ## Oculus Go Setup
 * App Installation
     * Follow this guide
@@ -63,7 +70,7 @@
         * Restart the Oculus Go
         * Find the app on your Oculus Go in the Library, under Unknown Sources.
 * Determine Oculus Go ip address
-    * Ensure Jetson Xavier and Oculus Go are connected to the same wifi network
+    * Ensure Jetson Xavier and Oculus Go are connected to the same wifi network (either adhoctest or home network)
     * In oculus app on your phone, hit settings
     * Hit Oculus Go device, note mac address under controller
     * In Jetson Xavier terminal, "arp -a"
