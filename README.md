@@ -25,18 +25,8 @@
 * When the reboot is complete, pair and connect any Bluetooth headset.
 * Source: https://docs.nvidia.com/jetson/l4t/index.html#page/Tegra%20Linux%20Driver%20Package%20Development%20Guide/hw_setup.html#wwpID0E0KN0HA 
 
-### Install ROS from source
-* In order to ensure that ROS works with Python 3, build it from source. Instructions to do so can be found here:
-    * https://confluence.xrcs.jhuapl.edu/confluence/pages/viewpage.action?pageId=67534937
-    * Note, I had runtime errors for cv2 in python.  
-        * Create the file /etc/ld.so.conf.d/opencv.conf
-        * Write /usr/local/opencv_v3.4.10/lib/ to file
-        * sudo ld config -v
-
-### Create project catkin workspace
-* Create catkin workspace as usual
-* sudo catkin config --init -DCMAKE_BUILD_TYPE=Release -DPYTHON_EXECUTABLE=/usr/bin/python3 --extend /opt/ros/melodic
-* sudo catkin build
+### Ensure OpenAL is installed
+* sudo apt-get install libopenal-dev
 
 ### Install Realsense from source
 * Need to install from source because of Jetson architecture
@@ -45,8 +35,15 @@
     * Add this to .bashrc
         export LD_LIBRARY_PATH=/usr/local/realsense2_2.41.0/lib:$LD_LIBRARY_PATH
 
-### Project Directory Structure
+### Install ROS from source
+* In order to ensure that ROS works with Python 3, build it from source. Instructions to do so can be found here:
+    * https://confluence.xrcs.jhuapl.edu/confluence/pages/viewpage.action?pageId=67534937
+    * Note, I had runtime errors for cv2 in python.  
+        * Create the file /etc/ld.so.conf.d/opencv.conf
+        * Write /usr/local/opencv_v3.4.10/lib/ to file
+        * sudo ld config -v
 
+### Project Directory Structure
 ~~~
 |-- slamr01_ws
     |-- build
@@ -60,6 +57,11 @@
             |-- realsense-ros (https://github.com/IntelRealSense/realsense-ros)
             |-- ddynamic_reconfigure (https://github.com/pal-robotics/ddynamic_reconfigure)
 ~~~
+
+### Create project catkin workspace
+* Create catkin workspace as usual
+* sudo catkin config --init -DCMAKE_BUILD_TYPE=Release -DPYTHON_EXECUTABLE=/usr/bin/python3 --extend /opt/ros/melodic --blacklist audio_3D_ros2
+* sudo catkin build
 
 ## Private Wifi Setup
 * A 'PAU06 Panda Wireless Adapter' was provided to me

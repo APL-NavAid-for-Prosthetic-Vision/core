@@ -11,9 +11,11 @@ find_package(catkin REQUIRED COMPONENTS
   rospy
   std_msgs
   sensor_msgs
+  geometry_msgs
   cv_bridge
   message_generation
   aruco_ros
+  audio_3D
 )
 
 ## System dependencies are found with CMake's conventions

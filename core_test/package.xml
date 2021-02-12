@@ -54,9 +54,11 @@
   <depend>rospy</depend>
   <depend>std_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
   <depend>cv_bridge</depend>
   <depend>realsense_camera2</depend>
   <depend>aruco_ros</depend>
+  <depend>audio3D</depend>
   <!--
   <build_export_depend>rospy</build_export_depend>
   <build_export_depend>std_msgs</build_export_depend>
