@@ -1,0 +1,52 @@
+<launch>
+
+    <!-- Arguments -->
+    <arg name="markerId"            default="0"/>
+    <arg name="markerSize"          default="0.1"/>    <!-- in m -->
+    <arg name="image_topic"         default="/d400/color/image_rect"/>
+    <arg name="camera_info_topic"   default="/d400/color/camera_info"/>
+    <arg name="camera_frame"        default="d400_color_optical_frame"/>
+    <arg name="marker_frame"        default="aruco_marker_frame"/>
+    <arg name="ref_frame"           default=""/>  <!-- leave empty and the pose will be published wrt param parent_name -->
+    <arg name="corner_refinement"   default="LINES" /> <!-- NONE, HARRIS, LINES, SUBPIX -->
+    <arg name="aruco_topic"         default="/aruco_single/position"/>
+    <arg name="audio_topic"         default="/audio_position"/>
+    <arg name="audio_frame"         default="d400_color_frame"/>
+    <arg name="sound_freq"          default="250"/>
+
+    <!-- Launch camera -->
+    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch">
+        <arg name="color_fps"       value="30"/>
+    </include>
+
+    <!-- Launch aruco -->
+    <node pkg="aruco_ros" type="improved_single" name="aruco_single">
+        <remap from="/camera_info"       to="$(arg camera_info_topic)" />
+        <remap from="/image"             to="$(arg image_topic)" />
+        <param name="image_is_rectified" value="True"/>
+        <param name="marker_size"        value="$(arg markerSize)"/>
+        <param name="marker_id"          value="$(arg markerId)"/>
+        <param name="reference_frame"    value="$(arg ref_frame)"/>   <!-- frame in which the marker pose will be refered -->
+        <param name="camera_frame"       value="$(arg camera_frame)"/>
+        <param name="marker_frame"       value="$(arg marker_frame)" />
+        <param name="corner_refinement"  value="$(arg corner_refinement)" />
+    </node>
+
+    <!-- Convert aruco Vector3Stamped to Point message -->
+    <node pkg="core" type="vect2point.py" name="vect2point" output="screen">
+        <param name="vect_topic"         value="$(arg aruco_topic)"/>
+        <param name="point_topic"        value="$(arg audio_topic)"/>
+        <param name="point_frame"        value="$(arg audio_frame)"/>
+    </node>    
+
+    <!-- Play Audio -->
+    <node pkg="audio_3D" name="audio_3D" type="audio_3D_subscriber" output="screen">
+        <param name="audio_topic" value="$(arg audio_topic)"/>
+        <param name="sound_freq"  value="$(arg sound_freq)"/>
+    </node>
+
+    <!-- Launch rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/aruco_realsense.rviz"/>
+
+</launch>

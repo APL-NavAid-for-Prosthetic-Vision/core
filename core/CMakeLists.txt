@@ -14,6 +14,7 @@ find_package(catkin REQUIRED COMPONENTS
   cv_bridge
   message_generation
   geometry_msgs
+  tf
 )
 
 ## System dependencies are found with CMake's conventions

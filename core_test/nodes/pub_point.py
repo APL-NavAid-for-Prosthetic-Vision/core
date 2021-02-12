@@ -8,7 +8,7 @@ import math
 
 # ROS Imports
 import rospy
-from geometry_msgs.msg import Point
+from geometry_msgs.msg import PointStamped
 
 
 def talker():
@@ -20,8 +20,8 @@ def talker():
     audio_topic = rospy.get_param('~audio_topic', "audio_topic")
 
     # Publisher
-    pub = rospy.Publisher(audio_topic, Point, queue_size=10)
-    msg = Point()
+    pub = rospy.Publisher(audio_topic, PointStamped, queue_size=10)
+    msg = PointStamped()
 
     # Params
     dist = 2.0
@@ -37,9 +37,9 @@ def talker():
         t = time.time()
 
         # Set point
-        msg.x = np.sin(t * np.pi * 2 / period) * 2
-        msg.y = np.cos(t * np.pi * 2 / period) * 2
-        msg.z = 0.0    
+        msg.point.x = np.sin(t * np.pi * 2 / period) * 2
+        msg.point.y = np.cos(t * np.pi * 2 / period) * 2
+        msg.point.z = 0.0    
 
         # Publish message
         pub.publish(msg)
