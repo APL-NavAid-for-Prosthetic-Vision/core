@@ -15,6 +15,7 @@ find_package(catkin REQUIRED COMPONENTS
   message_generation
   geometry_msgs
   tf
+  image_geometry
 )
 
 ## System dependencies are found with CMake's conventions

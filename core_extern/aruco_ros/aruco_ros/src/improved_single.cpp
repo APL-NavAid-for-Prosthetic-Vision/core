@@ -139,7 +139,7 @@ public:
     debug_pub = it.advertise("debug", 1);
     pose_pub = nh.advertise<geometry_msgs::PoseStamped>("pose", 100);
     transform_pub = nh.advertise<geometry_msgs::TransformStamped>("transform", 100);
-    position_pub = nh.advertise<geometry_msgs::Vector3Stamped>("position", 100);
+    position_pub = nh.advertise<geometry_msgs::Vector3Stamped>("position", 1);
     marker_pub = nh.advertise<visualization_msgs::Marker>("marker", 10);
     pixel_pub = nh.advertise<geometry_msgs::PointStamped>("pixel", 10);
     pixel_pub0 = nh.advertise<geometry_msgs::PointStamped>("pixel0", 10);
