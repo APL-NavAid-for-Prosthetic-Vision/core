@@ -39,7 +39,7 @@ def talker():
         # Set point
         msg.x = np.sin(t * np.pi * 2 / period) * 2
         msg.y = np.cos(t * np.pi * 2 / period) * 2
-        msg.z = 1.6     
+        msg.z = 0.0    
 
         # Publish message
         pub.publish(msg)
