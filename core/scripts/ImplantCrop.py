@@ -2,13 +2,16 @@ import numpy as np
 import cv2
 import math
 from math import log10
-import skimage.transform
+import os, sys
+# import skimage.transform
 
-import utility
+path = os.path.join(os.path.dirname(__file__), '../')
+sys.path.insert(0, path)
+import scripts.utility
 
-class Implant:
+class ImplantCrop:
     '''
-    Implant Info:
+    ImplantCrop Info:
 
     Argus System
       A2E14 Camera Input Resolution: 640x480 (NTSC)
@@ -34,23 +37,23 @@ class Implant:
         self.cfg = cfg
 
         # resolution of the physical implant
-        self.implant_w = 10
-        self.implant_h = 6
+        self.implant_w = cfg["implant_pixel_w"]
+        self.implant_h = cfg["implant_pixel_h"]
 
         # field of view of input image in degrees
-        self.image_fov_w = cfg.IMPLANT.IMAGE_FOV_W
-        self.image_fov_h = cfg.IMPLANT.IMAGE_FOV_H
+        self.image_fov_w = cfg["image_fov_w"]
+        self.image_fov_h = cfg["image_fov_h"]
 
         # field of view mapped to the physical implant in degrees
-        self.implant_fov_w = cfg.IMPLANT.IMPLANT_FOV_W
-        self.implant_fov_h = cfg.IMPLANT.IMPLANT_FOV_H
+        self.implant_fov_w = cfg["implant_fov_w"]
+        self.implant_fov_h = cfg["implant_fov_h"]
 
         # patient-specific offset parameters
         #  x/y offset:  input image pixels
         #  rotation:    degrees counter-clockwise rotation of patient ROI box
         #self.patient_offset_x = cfg.IMPLANT.PATIENT_OFFSET_X
         #self.patient_offset_y = cfg.IMPLANT.PATIENT_OFFSET_Y
-        self.patient_rotation = cfg.IMPLANT.PATIENT_ROTATION
+        self.patient_rotation = cfg["implant_rot"]
 
         # # specifying change in fov per patient offset value enables
         # # automatically rescaling for different combinations of input image
@@ -159,30 +162,30 @@ class Implant:
         implant_roi = rotated_roi[crop_tl_y:crop_br_y, crop_tl_x:crop_br_x]
         return implant_roi
 
-    # returns a rectangle defining the FOV window in pixel coordinates
-    #  frame_size       (num_rows, num_cols)
-    #  border_shrink    shrinks the fov by the specified number of pixels [units: implant pixels]
-    #                   Note: a negative value will grow the FOV border
-    def get_implant_roi_rect(self, frame_size, border_shrink=0.):
-        rows, cols = frame_size
+    # # returns a rectangle defining the FOV window in pixel coordinates
+    # #  frame_size       (num_rows, num_cols)
+    # #  border_shrink    shrinks the fov by the specified number of pixels [units: implant pixels]
+    # #                   Note: a negative value will grow the FOV border
+    # def get_implant_roi_rect(self, frame_size, border_shrink=0.):
+    #     rows, cols = frame_size
 
-        if cols != self.image_w or rows != self.image_h:
-            utility.print_error("WARNING: ImplantInterface::get_implant_roi_rect() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
-                cols, rows, self.image_w, self.image_h))
+    #     if cols != self.image_w or rows != self.image_h:
+    #         utility.print_error("WARNING: ImplantInterface::get_implant_roi_rect() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
+    #             cols, rows, self.image_w, self.image_h))
 
-        # fov rotation
-        T = skimage.transform.SimilarityTransform(rotation=self.patient_rotation*math.pi/180.)
-        rot = T.params[0:2, 0:2]
+    #     # fov rotation
+    #     T = skimage.transform.SimilarityTransform(rotation=self.patient_rotation*math.pi/180.)
+    #     rot = T.params[0:2, 0:2]
 
-        R = utility.Rectangle()
-        R.ctr[0] = cols/2. + self.patient_offset_x
-        R.ctr[1] = rows/2. + self.patient_offset_y
-        R.axis[0] = np.dot(rot, [1., 0.])
-        R.axis[1] = np.dot(rot, [0., 1.])
-        # scale the high-res fov extent by the same ratio that the 10x6 fov was scaled
-        R.extent[0] = (self.implant_roi_w / 2.) * (10. - 2. * border_shrink) / 10.
-        R.extent[1] = (self.implant_roi_h / 2.) * (6. - 2. * border_shrink) / 6.
-        return R
+    #     R = utility.Rectangle()
+    #     R.ctr[0] = cols/2. + self.patient_offset_x
+    #     R.ctr[1] = rows/2. + self.patient_offset_y
+    #     R.axis[0] = np.dot(rot, [1., 0.])
+    #     R.axis[1] = np.dot(rot, [0., 1.])
+    #     # scale the high-res fov extent by the same ratio that the 10x6 fov was scaled
+    #     R.extent[0] = (self.implant_roi_w / 2.) * (10. - 2. * border_shrink) / 10.
+    #     R.extent[1] = (self.implant_roi_h / 2.) * (6. - 2. * border_shrink) / 6.
+    #     return R
 
     def outline_implant_roi_on_image(self, image):
 

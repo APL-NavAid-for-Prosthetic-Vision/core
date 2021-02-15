@@ -1,11 +1,18 @@
 <launch>
 
-    <!-- Arguments -->
+    <!-- General Arguments -->
     <arg name="oculus_ip_address"   default="192.168.0.30"/>
     <arg name="vr_topic"            default="vr_image"/>
     <arg name="img_topic"           default="/d400/color/image_rect"/>
-    <arg name="crop_width"          default="300"/>
-    <arg name="crop_height"         default="180"/>
+
+    <!-- Image Crop Arguments -->
+    <arg name="implant_pixel_w"     default="10"/>
+    <arg name="implant_pixel_h"     default="6"/>
+    <arg name="implant_fov_w"       default="18"/>
+    <arg name="implant_fov_h"       default="11"/>
+    <arg name="implant_rot"         default="45"/>
+    <arg name="implant_xoff"        default="0"/>
+    <arg name="implant_yoff"        default="0"/>
 
     <!-- Launch camera -->
     <include file="$(find navmap_sensors)/launch/rs_d435_base.launch"/>
@@ -16,10 +23,20 @@
 
     <!-- Generate VR grid from realsense -->
     <node pkg="core" type="crop_img.py" name="aruco_grig_gen" output="screen">
+
+        <!-- Image Crop Arguments -->
+        <param name="implant_pixel_w"   value="$(arg implant_pixel_w)"/>
+        <param name="implant_pixel_h"   value="$(arg implant_pixel_h)"/>
+        <param name="implant_fov_w"     value="$(arg implant_fov_w)"/>
+        <param name="implant_fov_h"     value="$(arg implant_fov_h)"/>
+        <param name="implant_rot"       value="$(arg implant_rot)"/>
+        <param name="implant_xoff"      value="$(arg implant_xoff)"/>
+        <param name="implant_yoff"      value="$(arg implant_yoff)"/>
+
         <param name="vr_topic"          value="$(arg vr_topic)"/>
         <param name="img_topic"         value="$(arg img_topic)"/>
-        <param name="crop_width"        value="$(arg crop_width)"/>
-        <param name="crop_height"       value="$(arg crop_height)"/>
+        <param name="crop_width"        value="300"/>
+        <param name="crop_height"       value="180"/>
     </node>
 
     <!-- VR Headset -->

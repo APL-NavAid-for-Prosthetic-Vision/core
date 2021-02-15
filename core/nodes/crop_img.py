@@ -5,6 +5,13 @@ import numpy as np
 import cv2
 import time
 import math
+import matplotlib.pyplot as plt
+import sys, os
+
+# Custom imports
+path = os.path.join(os.path.dirname(__file__), '../')
+sys.path.insert(0, path)
+from scripts.ImplantCrop import ImplantCrop
 
 # ROS Imports
 import rospy
@@ -24,14 +31,37 @@ class CropImg:
         # Initialize Node
         rospy.init_node('grid_gen', anonymous=True)
 
+        # Topics
+        img_topic = rospy.get_param('~img_topic', "img_topic")
+        cam_info_topic = rospy.get_param('~cam_info_topic', "cam_info_topic") 
+        vr_topic = rospy.get_param('~vr_topic', "vr_image")
+        point_topic = rospy.get_param('~point_topic', "point_topic")
+        outside_topic = rospy.get_param('~outside_topic', "outside_topic")
+
+        # Get Camera Info
+        print("HHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIIIIIIIIIIIIIIIIIII")
+        msg = rospy.wait_for_message(cam_info_topic, CameraInfo, timeout=None)
+        print(msg)
+
+        # Implant Parameters
+        cfg = {}
+        cfg["implant_pixel_w"] = rospy.get_param('~implant_pixel_w', 10)
+        cfg["implant_pixel_h"] = rospy.get_param('~implant_pixel_h', 6)
+        cfg["implant_fov_w"] = rospy.get_param('~implant_fov_w', 18)
+        cfg["implant_fov_h"] = rospy.get_param('~implant_fov_h', 11)
+        cfg["implant_rot"] = rospy.get_param('~implant_rot', 45)
+        cfg["implant_xoff"] = rospy.get_param('~implant_xoff', 0)
+        cfg["implant_yoff"] = rospy.get_param('~implant_yoff', 0)
+        cfg["image_fov_w"] = 66.4
+        cfg["image_fov_h"] = 49.4
+        implant_crop = ImplantCrop(cfg)
+
         # Parameters
         img_topic = rospy.get_param('~img_topic', "img_topic")
         cam_info_topic = rospy.get_param('~cam_info_topic', "cam_info_topic")
         self.crop_width = rospy.get_param('~crop_width', 300)
         self.crop_height = rospy.get_param('~crop_height', 180)
-        vr_topic = rospy.get_param('~vr_topic', "vr_image")
-        point_topic = rospy.get_param('~point_topic', "point_topic")
-        outside_topic = rospy.get_param('~outside_topic', "outside_topic")
+
 
         # Publisher
         self.pub = rospy.Publisher(vr_topic, Image, queue_size=1)
@@ -88,9 +118,12 @@ class CropImg:
         # Resize Image
         image = cv2.resize(image, (10, 6), interpolation=cv2.INTER_AREA)
 
-        # Publish Image
-        msg = self.cv_bridge.cv2_to_imgmsg(image.astype(np.uint8), encoding="mono8")
-        self.pub.publish(msg)
+        plt.imshow(image, cmap='gray')
+        plt.show()
+
+        # # Publish Image
+        # msg = self.cv_bridge.cv2_to_imgmsg(image.astype(np.uint8), encoding="mono8")
+        # self.pub.publish(msg)
 
     def cam_info_callback(self, msg):
         if not self.got_cam_model:
