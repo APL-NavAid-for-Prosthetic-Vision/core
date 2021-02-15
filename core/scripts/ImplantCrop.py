@@ -7,7 +7,7 @@ import os, sys
 
 path = os.path.join(os.path.dirname(__file__), '../')
 sys.path.insert(0, path)
-import scripts.utility
+import scripts.utility as utility
 
 class ImplantCrop:
     '''
@@ -91,8 +91,10 @@ class ImplantCrop:
         self.min_offset_y = None
         self.obj_fixed_size_image_units_x = None
         self.obj_fixed_size_image_units_y = None
-        self.patient_offset_x = None
-        self.patient_offset_y = None
+        # self.patient_offset_x = None
+        # self.patient_offset_y = None
+        self.patient_offset_x = cfg["implant_xoff"] #* self.pixels_per_patient_offset_w
+        self.patient_offset_y = cfg["implant_yoff"] #* self.pixels_per_patient_offset_h
 
     def set_input_image_size(self, w, h):
 
@@ -115,11 +117,11 @@ class ImplantCrop:
         self.obj_fixed_size_image_units_x = self.implant_roi_w * self.obj_fixed_size_implant_units_x / self.implant_w
         self.obj_fixed_size_image_units_y = self.implant_roi_h * self.obj_fixed_size_implant_units_y / self.implant_h
 
-        self.pixels_per_patient_offset_w = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_w
-        self.pixels_per_patient_offset_h = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_h
+        # self.pixels_per_patient_offset_w = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_w
+        # self.pixels_per_patient_offset_h = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_h
 
-        self.patient_offset_x = self.cfg.IMPLANT.PATIENT_OFFSET_X * self.pixels_per_patient_offset_w
-        self.patient_offset_y = self.cfg.IMPLANT.PATIENT_OFFSET_Y * self.pixels_per_patient_offset_h
+        # self.patient_offset_x = self.cfg.IMPLANT.PATIENT_OFFSET_X * self.pixels_per_patient_offset_w
+        # self.patient_offset_y = self.cfg.IMPLANT.PATIENT_OFFSET_Y * self.pixels_per_patient_offset_h
 
     def get_implant_roi(self, input_frame):
 
@@ -154,38 +156,13 @@ class ImplantCrop:
         # this converts the image to floating point format [0,1]
         #rotated_roi = skimage.transform.rotate(roi_square, -self.fov_rotation)
 
-        crop_tl_x = (self.square_crop_size - self.implant_roi_w) / 2
-        crop_tl_y = (self.square_crop_size - self.implant_roi_h) / 2
-        crop_br_x = crop_tl_x + self.implant_roi_w
-        crop_br_y = crop_tl_y + self.implant_roi_h
+        crop_tl_x = int((self.square_crop_size - self.implant_roi_w) / 2)
+        crop_tl_y = int((self.square_crop_size - self.implant_roi_h) / 2)
+        crop_br_x = int(crop_tl_x + self.implant_roi_w)
+        crop_br_y = int(crop_tl_y + self.implant_roi_h)
 
         implant_roi = rotated_roi[crop_tl_y:crop_br_y, crop_tl_x:crop_br_x]
         return implant_roi
-
-    # # returns a rectangle defining the FOV window in pixel coordinates
-    # #  frame_size       (num_rows, num_cols)
-    # #  border_shrink    shrinks the fov by the specified number of pixels [units: implant pixels]
-    # #                   Note: a negative value will grow the FOV border
-    # def get_implant_roi_rect(self, frame_size, border_shrink=0.):
-    #     rows, cols = frame_size
-
-    #     if cols != self.image_w or rows != self.image_h:
-    #         utility.print_error("WARNING: ImplantInterface::get_implant_roi_rect() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
-    #             cols, rows, self.image_w, self.image_h))
-
-    #     # fov rotation
-    #     T = skimage.transform.SimilarityTransform(rotation=self.patient_rotation*math.pi/180.)
-    #     rot = T.params[0:2, 0:2]
-
-    #     R = utility.Rectangle()
-    #     R.ctr[0] = cols/2. + self.patient_offset_x
-    #     R.ctr[1] = rows/2. + self.patient_offset_y
-    #     R.axis[0] = np.dot(rot, [1., 0.])
-    #     R.axis[1] = np.dot(rot, [0., 1.])
-    #     # scale the high-res fov extent by the same ratio that the 10x6 fov was scaled
-    #     R.extent[0] = (self.implant_roi_w / 2.) * (10. - 2. * border_shrink) / 10.
-    #     R.extent[1] = (self.implant_roi_h / 2.) * (6. - 2. * border_shrink) / 6.
-    #     return R
 
     def outline_implant_roi_on_image(self, image):
 
