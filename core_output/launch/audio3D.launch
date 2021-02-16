@@ -1,0 +1,13 @@
+<launch>
+
+    <!-- Oculus IP Address -->
+    <arg name="audio3D_topic"       default="/audio_topic"/>
+    <arg name="sound_freq"          default="/soung_freq"/>
+
+    <!-- Play Audio -->
+    <node pkg="audio_3D" name="audio_3D" type="audio_3D_subscriber" output="screen">
+        <param name="audio_topic"   value="$(arg audio3D_topic)"/>
+        <param name="sound_freq"    value="$(arg sound_freq)"/>
+    </node>
+
+</launch>

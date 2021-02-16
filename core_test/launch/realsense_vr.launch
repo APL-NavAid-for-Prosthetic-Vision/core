@@ -1,31 +1,27 @@
 <launch>
 
-    <!-- General Arguments -->
-    <arg name="oculus_ip_address"   default="192.168.0.30"/>
-    <arg name="vr_topic"            default="vr_image"/>
-    <arg name="img_topic"           default="/d400/color/image_rect"/>
-    <arg name="camera_info_topic"   default="/d400/color/camera_info"/>
+    <!-- Oculus IP -->
+    <arg name="oculus_ip_address"       default="192.168.0.30"/>
+
+    <!-- ROS Topics -->
+    <arg name="vr_img_topic"            default="vr_img_topic"/>
+    <arg name="realsense_img_topic"     default="/d400/color/image_rect"/>
+    <arg name="cam_info_topic"          default="/d400/color/camera_info"/>
 
     <!-- Image Crop Arguments -->
-    <arg name="implant_pixel_w"     default="10"/>
-    <arg name="implant_pixel_h"     default="6"/>
-    <arg name="implant_fov_w"       default="18"/>
-    <arg name="implant_fov_h"       default="11"/>
-    <arg name="implant_rot"         default="0"/>
-    <arg name="implant_xoff"        default="0"/>
-    <arg name="implant_yoff"        default="0"/>
+    <arg name="implant_pixel_w"         default="10"/>
+    <arg name="implant_pixel_h"         default="6"/>
+    <arg name="implant_fov_w"           default="18"/>
+    <arg name="implant_fov_h"           default="11"/>
+    <arg name="implant_rot"             default="0"/>
+    <arg name="implant_xoff"            default="0"/>
+    <arg name="implant_yoff"            default="0"/>
 
     <!-- Launch camera -->
     <include file="$(find navmap_sensors)/launch/rs_d435_base.launch"/>
 
-    <!-- Launch rviz -->
-    <node type="rviz" name="rviz" pkg="rviz" 
-          args="-d $(find core_test)/rviz/realsense_vr.rviz"/>
-
-    <!-- Generate VR grid from realsense -->
+    <!-- Crop image -->
     <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
-
-        <!-- Image Crop Arguments -->
         <param name="implant_pixel_w"   value="$(arg implant_pixel_w)"/>
         <param name="implant_pixel_h"   value="$(arg implant_pixel_h)"/>
         <param name="implant_fov_w"     value="$(arg implant_fov_w)"/>
@@ -33,28 +29,26 @@
         <param name="implant_rot"       value="$(arg implant_rot)"/>
         <param name="implant_xoff"      value="$(arg implant_xoff)"/>
         <param name="implant_yoff"      value="$(arg implant_yoff)"/>
-
-        <param name="vr_topic"          value="$(arg vr_topic)"/>
-        <param name="cam_info_topic"    value="$(arg camera_info_topic)"/>
-        <param name="img_topic"         value="$(arg img_topic)"/>
-        <param name="crop_width"        value="300"/>
-        <param name="crop_height"       value="180"/>
-        
+        <param name="img_in_topic"      value="$(arg realsense_img_topic)"/>
+        <param name="img_out_topic"     value="$(arg vr_img_topic)"/>
+        <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>
     </node>
 
     <!-- VR Headset -->
     <include file="$(find core_output)/launch/vr.launch">
-        <arg name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
-        <arg name="vr_topic" value="$(arg vr_topic)"/>
-
-        <!-- Image Crop Arguments -->
-        <arg name="implant_pixel_w"   value="$(arg implant_pixel_w)"/>
-        <arg name="implant_pixel_h"   value="$(arg implant_pixel_h)"/>
-        <arg name="implant_fov_w"     value="$(arg implant_fov_w)"/>
-        <arg name="implant_fov_h"     value="$(arg implant_fov_h)"/>
-        <arg name="implant_rot"       value="$(arg implant_rot)"/>
-        <arg name="implant_xoff"      value="$(arg implant_xoff)"/>
-        <arg name="implant_yoff"      value="$(arg implant_yoff)"/>
+        <arg name="oculus_ip_address"   default="$(arg oculus_ip_address)"/>
+        <arg name="img_in_topic"        default="$(arg vr_img_topic)"/>
+        <arg name="implant_pixel_w"     default="$(arg implant_pixel_w)"/>
+        <arg name="implant_pixel_h"     default="$(arg implant_pixel_h)"/>
+        <arg name="implant_fov_w"       default="$(arg implant_fov_w)"/>
+        <arg name="implant_fov_h"       default="$(arg implant_fov_h)"/>
+        <arg name="implant_rot"         default="$(arg implant_rot)"/>
+        <arg name="implant_xoff"        default="$(arg implant_xoff)"/>
+        <arg name="implant_yoff"        default="$(arg implant_yoff)"/>
     </include>
+
+    <!-- Launch rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/realsense_vr.rviz"/>
 
 </launch>

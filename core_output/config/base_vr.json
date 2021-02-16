@@ -5,7 +5,7 @@
    "fov_height_comment": "The angle of vertical spread the display has from the viewpoint of the user (Must be float between 0 and 180)",
    "depth":1,
    "depth_comment": "The distance in meters that the display is from the viewpoint of the user (Must be float greater than 0)",
-   "resolution":[10,6],
+   "resolution":[6,10],
    "resolution_comment": "resolution of the display: [width,height]. These values must be integers greater than 0",
    "blur_kernel_size":"Small",
    "blur_kernel_size_comment": "Must be 'Big', 'Medium', or 'Small'",

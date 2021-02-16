@@ -3,12 +3,16 @@ import cv2
 import math
 from math import log10
 import os, sys
-# import skimage.transform
 
 path = os.path.join(os.path.dirname(__file__), '../')
 sys.path.insert(0, path)
 import scripts.utility as utility
 
+
+################################################################################
+# Stores patient parameters
+# Crops image efficiently to region of interest
+################################################################################
 class ImplantCrop:
     '''
     ImplantCrop Info:
@@ -32,8 +36,11 @@ class ImplantCrop:
       Patient Output Image Size: 10x6
     '''
 
+
+    # Initializer
     def __init__(self, cfg):
 
+        # Parameters
         self.cfg = cfg
 
         # resolution of the physical implant
@@ -55,29 +62,6 @@ class ImplantCrop:
         self.patient_offset_y = cfg["implant_yoff"]
         self.patient_rotation = cfg["implant_rot"]
 
-        # # specifying change in fov per patient offset value enables
-        # # automatically rescaling for different combinations of input image
-        # # sizes and lens FOVs
-        # self.fov_per_patient_offset_w = cfg.IMPLANT.FOV_PER_UNIT_OFFSET_W
-        # self.fov_per_patient_offset_h = cfg.IMPLANT.FOV_PER_UNIT_OFFSET_H
-
-        # If fixed object size is enabled then detected objects are
-        # represented by an ellipse of fixed radius regardless of the object size
-        self.use_fixed_size_obj = True
-        self.obj_fixed_size_implant_units_x = 2
-        self.obj_fixed_size_implant_units_y = 2
-
-        # dynamic recorrect only applies when fixed object size is disabled;
-        # its purpose is to rescale objects to better fit the implant FOV by multiplying the
-        # object size by the equation below; this equation makes objects smaller than FOV become
-        # bigger and objects larger than the FOV become smaller.
-        #
-        #     new_obj_size = -log(A*obj_size) + B
-        #
-        self.dynamic_sizing_recorrect   = True
-        self.dynamic_a                  = 0.6
-        self.dynamic_b                  = 0.7
-
         # these values are dependent on the input image size, which must be
         # initialized after creating this class
         self.image_w = None
@@ -91,18 +75,49 @@ class ImplantCrop:
         self.min_offset_y = None
         self.obj_fixed_size_image_units_x = None
         self.obj_fixed_size_image_units_y = None
+
+        ############
+        # DEPRECATED
+        ############
+        # # specifying change in fov per patient offset value enables
+        # # automatically rescaling for different combinations of input image
+        # # sizes and lens FOVs
+        # self.fov_per_patient_offset_w = cfg.IMPLANT.FOV_PER_UNIT_OFFSET_W
+        # self.fov_per_patient_offset_h = cfg.IMPLANT.FOV_PER_UNIT_OFFSET_H
+
+        # # If fixed object size is enabled then detected objects are
+        # # represented by an ellipse of fixed radius regardless of the object size
+        # self.use_fixed_size_obj = True
+        # self.obj_fixed_size_implant_units_x = 2
+        # self.obj_fixed_size_implant_units_y = 2
+
+        # # dynamic recorrect only applies when fixed object size is disabled;
+        # # its purpose is to rescale objects to better fit the implant FOV by multiplying the
+        # # object size by the equation below; this equation makes objects smaller than FOV become
+        # # bigger and objects larger than the FOV become smaller.
+        # #
+        # #     new_obj_size = -log(A*obj_size) + B
+        # #
+        # self.dynamic_sizing_recorrect   = True
+        # self.dynamic_a                  = 0.6
+        # self.dynamic_b                  = 0.7
+
         # self.patient_offset_x = None
         # self.patient_offset_y = None
 
+
+    # Set image input size, calculate necessary parameters
     def set_input_image_size(self, w, h):
 
+        # Image width / height
         self.image_w = w
         self.image_h = h
+    
+        # Crop width / height
         self.implant_roi_w = int((self.implant_fov_w / self.image_fov_w) * self.image_w)
         self.implant_roi_h = int((self.implant_fov_h / self.image_fov_h) * self.image_h)
-        #self.fov_w = int(self.input_fov_proportion_x * self.input_w)
-        #self.fov_h = int(self.fov_w / self.input_fov_aspect_ratio)
 
+        # Minimum square crop to contain crop region (despite rotation angle)
         self.square_crop_size = int(math.ceil(math.sqrt(self.implant_roi_w ** 2 + self.implant_roi_h ** 2)))
         self.square_crop_size += self.square_crop_size % 2  # round up to an even number
 
@@ -112,8 +127,21 @@ class ImplantCrop:
         self.max_offset_y = int(math.floor((self.image_h - self.square_crop_size) / 2))
         self.min_offset_y = -self.max_offset_y
 
-        self.obj_fixed_size_image_units_x = self.implant_roi_w * self.obj_fixed_size_implant_units_x / self.implant_w
-        self.obj_fixed_size_image_units_y = self.implant_roi_h * self.obj_fixed_size_implant_units_y / self.implant_h
+        # padding
+        self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
+
+        # square region of interest
+        self.roi_tl_x = int((self.image_w - self.square_crop_size)/2 + self.patient_offset_x + self.padding)
+        self.roi_tl_y = int((self.image_h - self.square_crop_size)/2 + self.patient_offset_y + self.padding)
+        self.roi_br_x = int(self.roi_tl_x + self.square_crop_size)
+        self.roi_br_y = int(self.roi_tl_y + self.square_crop_size)
+
+        ############
+        # DEPRECATED
+        ############
+
+        # self.obj_fixed_size_image_units_x = self.implant_roi_w * self.obj_fixed_size_implant_units_x / self.implant_w
+        # self.obj_fixed_size_image_units_y = self.implant_roi_h * self.obj_fixed_size_implant_units_y / self.implant_h
 
         # self.pixels_per_patient_offset_w = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_w
         # self.pixels_per_patient_offset_h = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_h
@@ -121,23 +149,21 @@ class ImplantCrop:
         # self.patient_offset_x = self.cfg.IMPLANT.PATIENT_OFFSET_X * self.pixels_per_patient_offset_w
         # self.patient_offset_y = self.cfg.IMPLANT.PATIENT_OFFSET_Y * self.pixels_per_patient_offset_h
 
-        self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
-        self.roi_tl_x = int((self.image_w - self.square_crop_size)/2 + self.patient_offset_x + self.padding)
-        self.roi_tl_y = int((self.image_h - self.square_crop_size)/2 + self.patient_offset_y + self.padding)
-        self.roi_br_x = int(self.roi_tl_x + self.square_crop_size)
-        self.roi_br_y = int(self.roi_tl_y + self.square_crop_size)
 
+    # Return square region of interest bounds
     def get_roi_bounds(self):
         return [self.roi_tl_x, self.roi_tl_y, self.roi_br_x, self.roi_br_y]
 
-    def get_implant_roi(self, input_frame):
 
+    # Crop image according to patient parameters
+    def get_implant_roi(self, input_frame):
         # Extract the rectangular implant ROI
         #  1. extract a square ROI
         #  2. rotate square ROI
         #  3. crop final rectangular ROI from rotated ROI
-        rows, cols = input_frame.shape[0:2]
 
+        # Verify image size
+        rows, cols = input_frame.shape[0:2]
         if cols != self.image_w or rows != self.image_h:
             utility.print_error("WARNING: ImplantInterface::get_implant_roi() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
                 cols, rows, self.image_w, self.image_h))
@@ -152,19 +178,22 @@ class ImplantCrop:
             utility.print_error("WARNING: ImplantInterface::get_implant_roi: invalid padding value, setting no padding")
             padding = 0
 
+        # Extract square ROI
         roi_square = input_frame[self.roi_tl_y:self.roi_br_y, self.roi_tl_x:self.roi_br_x]
-        rotated_roi = utility.cv2_rotate(roi_square, -self.patient_rotation)
-        # this converts the image to floating point format [0,1]
-        #rotated_roi = skimage.transform.rotate(roi_square, -self.fov_rotation)
 
+        # Rotate square ROI
+        rotated_roi = utility.cv2_rotate(roi_square, -self.patient_rotation)
+
+        # Crop final rectangular ROI from rotated ROI
         crop_tl_x = int((self.square_crop_size - self.implant_roi_w) / 2)
         crop_tl_y = int((self.square_crop_size - self.implant_roi_h) / 2)
         crop_br_x = int(crop_tl_x + self.implant_roi_w)
         crop_br_y = int(crop_tl_y + self.implant_roi_h)
-
         implant_roi = rotated_roi[crop_tl_y:crop_br_y, crop_tl_x:crop_br_x]
         return implant_roi
 
+
+    # Draw ROI on image, used for debugging purposes
     def outline_implant_roi_on_image(self, image):
 
         roi_rect = self.get_implant_roi_rect(image.shape[0:2])
@@ -183,22 +212,26 @@ class ImplantCrop:
         cv2.polylines(image, [vertices], True, (0, 255, 255), 2)
         return image
 
-    def scale_ellipse_for_implant_roi(self, E):
-        """assumes the ellipse axis are set to [x-axis, y-axis]"""
-        if self.use_fixed_size_obj:
-            E.extent[0] = self.obj_fixed_size_image_units_x / 2.
-            E.extent[1] = self.obj_fixed_size_image_units_y / 2.
-        elif self.dynamic_sizing_recorrect:
-            E = self.dynamic_resize_ellipse_to_implant_roi(E)
-        # else no change to ellipse
-        return E
 
-    def dynamic_resize_ellipse_to_implant_roi(self, E):
-        """assumes the ellipse axis are set to [x-axis, y-axis]"""
-        ratio_w = np.maximum(float(E.extent[0]*2.) / float(self.implant_roi_w), np.finfo(np.float32).eps)
-        ratio_h = np.maximum(float(E.extent[1]*2.) / float(self.implant_roi_h), np.finfo(np.float32).eps)
-        mult_w =  -log10(self.dynamic_a * ratio_w) + self.dynamic_b
-        mult_h =  -log10(self.dynamic_a * ratio_h) + self.dynamic_b
-        E.extent[0] *= mult_w
-        E.extent[1] *= mult_h
-        return E
+    ############
+    # DEPRECATED
+    ############    
+    # def scale_ellipse_for_implant_roi(self, E):
+    #     """assumes the ellipse axis are set to [x-axis, y-axis]"""
+    #     if self.use_fixed_size_obj:
+    #         E.extent[0] = self.obj_fixed_size_image_units_x / 2.
+    #         E.extent[1] = self.obj_fixed_size_image_units_y / 2.
+    #     elif self.dynamic_sizing_recorrect:
+    #         E = self.dynamic_resize_ellipse_to_implant_roi(E)
+    #     # else no change to ellipse
+    #     return E
+
+    # def dynamic_resize_ellipse_to_implant_roi(self, E):
+    #     """assumes the ellipse axis are set to [x-axis, y-axis]"""
+    #     ratio_w = np.maximum(float(E.extent[0]*2.) / float(self.implant_roi_w), np.finfo(np.float32).eps)
+    #     ratio_h = np.maximum(float(E.extent[1]*2.) / float(self.implant_roi_h), np.finfo(np.float32).eps)
+    #     mult_w =  -log10(self.dynamic_a * ratio_w) + self.dynamic_b
+    #     mult_h =  -log10(self.dynamic_a * ratio_h) + self.dynamic_b
+    #     E.extent[0] *= mult_w
+    #     E.extent[1] *= mult_h
+    #     return E

@@ -18,9 +18,14 @@ sys.path.insert(0, src_dir)
 from GridSender import GridSender
 
 
+################################################################################
+# Receives image from ROS
+# Downsamples an rotates image
+# Sends image to VR headset
+################################################################################
 class VR:
 
-
+    # Initializer
     def __init__(self):
 
         # Start Node
@@ -28,7 +33,7 @@ class VR:
 
         # Parameters
         oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
-        vr_topic = rospy.get_param('~vr_topic', "vr_image")
+        img_in_topic = rospy.get_param('~img_in_topic', "img_in_topic")
 
         # Implant Parameters
         self.cfg = {}
@@ -45,7 +50,7 @@ class VR:
         # GridSender
         tcp_port = 11000    #tcp port that will be used to send configurations
         udp_port = 9997     #udp port that will be used to stream images
-        json_file_path = os.path.join(os.path.dirname(__file__), '../config/vr.json') #path to json file containing the configurations for the vr app
+        json_file_path = os.path.join(os.path.dirname(__file__), '../config/base_vr.json') # path to json file containing the configurations for the vr app
         self.grid_sender = GridSender(oculus_ip_address , tcp_port, udp_port, json_file_path)
         self.grid_sender.send_config()
 
@@ -53,41 +58,51 @@ class VR:
         self.cv_bridge = CvBridge()
 
         # Publisher
-        self.pub = rospy.Publisher("/vr_debug", Image, queue_size=1)
+        self.pub = rospy.Publisher("vr_interface/img_debug", Image, queue_size=1)
 
         # Subscriber
-        rospy.Subscriber(vr_topic, Image, self.callback)
+        rospy.Subscriber(img_in_topic, Image, self.callback)
 
         # spin() simply keeps python from exiting until this node is stopped
         rospy.spin()
 
+
+    # Generate modified json file with correct vr display parameters
     def write_json(self):
         base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.bound_w, self.bound_h]
+            data['resolution'] = [self.bound_h, self.bound_w]
         config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
         with open(config, 'w') as outfile:
             json.dump(data, outfile)
 
 
+    # Receive image to display
     def callback(self, msg):
+
+        # Convert message to CV image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="mono8")
 
-        # Resize Image
+        # Resize and Rotate Image
         image = cv2.resize(image, (self.cfg["implant_pixel_w"], self.cfg["implant_pixel_h"]), interpolation=cv2.INTER_AREA)
         image = self.rotate_image(image, self.cfg["implant_rot"])
         image = image.astype(np.uint8)
 
+        # Publish image for debug visualization
         msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="mono8")
         self.pub.publish(msg)
 
+        # Convert image to byte array
         image = np.flip(image, axis=0)
         image = np.flip(image, axis=1)
         array = image.flatten()
 
+        # Send array to VR headset
         self.grid_sender.send_grid(array)
 
+
+    # Calculate parameters for rotation without cropping pixels out
     def calc_rotation(self):
         height = self.cfg["implant_pixel_h"]
         width = self.cfg["implant_pixel_w"]
@@ -101,14 +116,13 @@ class VR:
         self.rotation_mat[0, 2] += self.bound_w/2 - image_center[0]
         self.rotation_mat[1, 2] += self.bound_h/2 - image_center[1]
 
+
+    # Rotates an image (angle in degrees) and expands image to avoid cropping
     def rotate_image(self, img, angle):
-        """
-        Rotates an image (angle in degrees) and expands image to avoid cropping
-        """
-        # rotate image with the new bounds and translated rotation matrix
         img = cv2.warpAffine(img, self.rotation_mat, (self.bound_w, self.bound_h))
         return img        
 
 
+# main function
 if __name__ == '__main__':
     vr = VR()

@@ -17,10 +17,10 @@ def talker():
     rospy.init_node('pub_point', anonymous=True)
 
     # Parameters
-    audio_topic = rospy.get_param('~audio_topic', "audio_topic")
+    audio3D_topic = rospy.get_param('~audio3D_topic', "audio3D_topic")
 
     # Publisher
-    pub = rospy.Publisher(audio_topic, PointStamped, queue_size=10)
+    pub = rospy.Publisher(audio3D_topic, PointStamped, queue_size=10)
     msg = PointStamped()
 
     # Params
