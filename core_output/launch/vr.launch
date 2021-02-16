@@ -1,11 +1,38 @@
 <launch>
 
+    <!-- Oculus IP Address -->
     <arg name="oculus_ip_address" default="192.168.0.30"/>
-    <arg name="vr_topic" default="vr_image"/>
 
+    <!-- ROS Topics -->
+    <arg name="img_in_topic" default="img_in_topic"/>
+
+    <!-- Image Crop Arguments -->
+    <arg name="implant_pixel_w"     default="10"/>
+    <arg name="implant_pixel_h"     default="6"/>
+    <arg name="implant_fov_w"       default="18"/>
+    <arg name="implant_fov_h"       default="11"/>
+    <arg name="implant_rot"         default="0"/>
+    <arg name="implant_xoff"        default="0"/>
+    <arg name="implant_yoff"        default="0"/>
+
+    <!-- Run VR Interface -->
     <node pkg="core_output" name="vr_interface" type="vr.py" output="screen">
+
+        <!-- Oculus IP Address -->
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
-        <param name="vr_topic" value="$(arg vr_topic)"/>
+
+        <!-- ROS Topics -->
+        <param name="img_in_topic" value="$(arg img_in_topic)"/>
+
+        <!-- Image Crop Arguments -->
+        <param name="implant_pixel_w"   value="$(arg implant_pixel_w)"/>
+        <param name="implant_pixel_h"   value="$(arg implant_pixel_h)"/>
+        <param name="implant_fov_w"     value="$(arg implant_fov_w)"/>
+        <param name="implant_fov_h"     value="$(arg implant_fov_h)"/>
+        <param name="implant_rot"       value="$(arg implant_rot)"/>
+        <param name="implant_xoff"      value="$(arg implant_xoff)"/>
+        <param name="implant_yoff"      value="$(arg implant_yoff)"/>
+        
     </node>
 
 </launch>

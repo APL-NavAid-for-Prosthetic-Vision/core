@@ -18,10 +18,10 @@ def talker():
     rospy.init_node('pub_grid', anonymous=True)
 
     # Parameters
-    vr_topic = rospy.get_param('~vr_topic', "vr_image")
+    img_out_topic = rospy.get_param('~img_out_topic', "img_out_topic")
 
     # Publisher
-    pub = rospy.Publisher(vr_topic, Image, queue_size=10)
+    pub = rospy.Publisher(img_out_topic, Image, queue_size=10)
 
     # Message
     cv_bridge = CvBridge()

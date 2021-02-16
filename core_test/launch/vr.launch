@@ -1,18 +1,36 @@
 <launch>
 
-    <!-- Arguments -->
-    <arg name="oculus_ip_address" default="192.168.0.30"/>
-    <arg name="vr_topic" default="vr_image"/>
+    <!-- Oculus IP Address -->
+    <arg name="oculus_ip_address"       default="192.168.0.30"/>
+
+    <!-- ROS Topics -->
+    <arg name="vr_img_topic"            default="vr_img_topic"/>
+
+    <!-- Image Crop Arguments -->
+    <arg name="implant_pixel_w"         default="10"/>
+    <arg name="implant_pixel_h"         default="6"/>
+    <arg name="implant_fov_w"           default="18"/>
+    <arg name="implant_fov_h"           default="11"/>
+    <arg name="implant_rot"             default="0"/>
+    <arg name="implant_xoff"            default="0"/>
+    <arg name="implant_yoff"            default="0"/>
 
     <!-- Publish VR message -->
     <node pkg="core_test" name="pub_grid" type="pub_grid.py" output="screen">
-        <param name="vr_topic" value="$(arg vr_topic)"/>
+        <param name="img_out_topic"     value="$(arg vr_img_topic)"/>
     </node>
 
     <!-- VR Headset -->
     <include file="$(find core_output)/launch/vr.launch">
-        <arg name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
-        <arg name="vr_topic" value="$(arg vr_topic)"/>
+        <arg name="oculus_ip_address"   default="$(arg oculus_ip_address)"/>
+        <arg name="img_in_topic"        default="$(arg vr_img_topic)"/>
+        <arg name="implant_pixel_w"     default="$(arg implant_pixel_w)"/>
+        <arg name="implant_pixel_h"     default="$(arg implant_pixel_h)"/>
+        <arg name="implant_fov_w"       default="$(arg implant_fov_w)"/>
+        <arg name="implant_fov_h"       default="$(arg implant_fov_h)"/>
+        <arg name="implant_rot"         default="$(arg implant_rot)"/>
+        <arg name="implant_xoff"        default="$(arg implant_xoff)"/>
+        <arg name="implant_yoff"        default="$(arg implant_yoff)"/>
     </include>
 
     <!-- Rviz -->

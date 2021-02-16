@@ -1,54 +1,80 @@
 <launch>
 
-    <!-- Arguments -->
-    <arg name="oculus_ip_address"   default="192.168.0.30"/>
-    <arg name="vr_topic"            default="vr_image"/>
-    <arg name="obj_img_topic"       default="/aruco_single/obj_img"/>
-    <arg name="crop_width"          default="300"/>
-    <arg name="crop_height"         default="180"/>
-    <arg name="markerId"            default="0"/>
-    <arg name="markerSize"          default="0.1"/>    <!-- in m -->
-    <arg name="image_topic"         default="/d400/color/image_rect"/>
-    <arg name="camera_info_topic"   default="/d400/color/camera_info"/>
-    <arg name="camera_frame"        default="d400_color_optical_frame"/>
-    <arg name="marker_frame"        default="aruco_marker_frame"/>
-    <arg name="ref_frame"           default=""/>  <!-- leave empty and the pose will be published wrt param parent_name -->
-    <arg name="corner_refinement"   default="LINES" /> <!-- NONE, HARRIS, LINES, SUBPIX -->
+    <!-- Oculus IP -->
+    <arg name="oculus_ip_address"       default="192.168.0.30"/>
+
+    <!-- ROS Topics -->
+    <arg name="vr_img_topic"            default="vr_img_topic"/>
+    <arg name="realsense_img_topic"     default="/d400/color/image_rect"/>
+    <arg name="cam_info_topic"          default="/d400/color/camera_info"/>
+    <arg name="aruco_img_topic"         default="/aruco_single/obj_img"/>
+
+    <!-- Image Crop Arguments -->
+    <arg name="implant_pixel_w"         default="10"/>
+    <arg name="implant_pixel_h"         default="6"/>
+    <arg name="implant_fov_w"           default="18"/>
+    <arg name="implant_fov_h"           default="11"/>
+    <arg name="implant_rot"             default="0"/>
+    <arg name="implant_xoff"            default="0"/>
+    <arg name="implant_yoff"            default="0"/>
+
+    <!-- Aruco Parameters -->
+    <arg name="markerId"                    default="0"/>
+    <arg name="markerSize"                  default="0.1"/>    <!-- in m -->
+    <arg name="corner_refinement"           default="LINES" /> <!-- NONE, HARRIS, LINES, SUBPIX -->
+
+    <!-- TF Frames -->
+    <arg name="camera_frame"                default="d400_color_optical_frame"/>
+    <arg name="marker_frame"                default="aruco_marker_frame"/>
+    <arg name="ref_frame"                   default=""/>  <!-- leave empty and the pose will be published wrt param parent_name -->
 
     <!-- Launch camera -->
     <include file="$(find navmap_sensors)/launch/rs_d435_base.launch">
         <arg name="color_fps"                 value="30"/>
     </include>
 
-    <!-- Launch rviz -->
-    <node type="rviz" name="rviz" pkg="rviz" 
-          args="-d $(find core_test)/rviz/aruco_realsense_vr.rviz"/>
-
     <!-- Launch aruco -->
     <node pkg="aruco_ros" type="improved_single" name="aruco_single">
-        <remap from="/camera_info"       to="$(arg camera_info_topic)" />
-        <remap from="/image"             to="$(arg image_topic)" />
-        <param name="image_is_rectified" value="True"/>
-        <param name="marker_size"        value="$(arg markerSize)"/>
-        <param name="marker_id"          value="$(arg markerId)"/>
-        <param name="reference_frame"    value="$(arg ref_frame)"/>   <!-- frame in which the marker pose will be refered -->
-        <param name="camera_frame"       value="$(arg camera_frame)"/>
-        <param name="marker_frame"       value="$(arg marker_frame)" />
-        <param name="corner_refinement"  value="$(arg corner_refinement)" />
+        <remap from="/camera_info"          to="$(arg cam_info_topic)"/>
+        <remap from="/image"                to="$(arg realsense_img_topic)"/>
+        <param name="image_is_rectified"    value="True"/>
+        <param name="marker_size"           value="$(arg markerSize)"/>
+        <param name="marker_id"             value="$(arg markerId)"/>
+        <param name="reference_frame"       value="$(arg ref_frame)"/>
+        <param name="camera_frame"          value="$(arg camera_frame)"/>
+        <param name="marker_frame"          value="$(arg marker_frame)"/>
+        <param name="corner_refinement"     value="$(arg corner_refinement)"/>
     </node>
 
-    <!-- Generate VR grid from realsense -->
+    <!-- Crop image -->
     <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
-        <param name="vr_topic"          value="$(arg vr_topic)"/>
-        <param name="img_topic"     value="$(arg obj_img_topic)"/>
-        <param name="crop_width"        value="$(arg crop_width)"/>
-        <param name="crop_height"       value="$(arg crop_height)"/>
+        <param name="implant_pixel_w"   value="$(arg implant_pixel_w)"/>
+        <param name="implant_pixel_h"   value="$(arg implant_pixel_h)"/>
+        <param name="implant_fov_w"     value="$(arg implant_fov_w)"/>
+        <param name="implant_fov_h"     value="$(arg implant_fov_h)"/>
+        <param name="implant_rot"       value="$(arg implant_rot)"/>
+        <param name="implant_xoff"      value="$(arg implant_xoff)"/>
+        <param name="implant_yoff"      value="$(arg implant_yoff)"/>
+        <param name="img_in_topic"      value="$(arg aruco_img_topic)"/>
+        <param name="img_out_topic"     value="$(arg vr_img_topic)"/>
+        <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>
     </node>
 
     <!-- VR Headset -->
     <include file="$(find core_output)/launch/vr.launch">
-        <arg name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
-        <arg name="vr_topic" value="$(arg vr_topic)"/>
+        <arg name="oculus_ip_address"   default="$(arg oculus_ip_address)"/>
+        <arg name="img_in_topic"        default="$(arg vr_img_topic)"/>
+        <arg name="implant_pixel_w"     default="$(arg implant_pixel_w)"/>
+        <arg name="implant_pixel_h"     default="$(arg implant_pixel_h)"/>
+        <arg name="implant_fov_w"       default="$(arg implant_fov_w)"/>
+        <arg name="implant_fov_h"       default="$(arg implant_fov_h)"/>
+        <arg name="implant_rot"         default="$(arg implant_rot)"/>
+        <arg name="implant_xoff"        default="$(arg implant_xoff)"/>
+        <arg name="implant_yoff"        default="$(arg implant_yoff)"/>
     </include>
+
+    <!-- Launch rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/aruco_realsense_vr.rviz"/>
 
 </launch>

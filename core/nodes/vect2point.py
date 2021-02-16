@@ -6,10 +6,14 @@ from geometry_msgs.msg import Vector3Stamped
 from geometry_msgs.msg import PointStamped
 from tf import TransformListener
 
+
+################################################################################
 # Converts Vector3Stamped message to Point message
+################################################################################
 class Vect2Point:
 
 
+    # Initializer
     def __init__(self):
 
         # Initialize Node
@@ -35,6 +39,8 @@ class Vect2Point:
         # Spin
         rospy.spin()
 
+
+    # Receive vector to convert to point
     def vect_callback(self, msg):
 
         # Convert Message Type
@@ -43,13 +49,14 @@ class Vect2Point:
         self.point.point.y = msg.vector.y
         self.point.point.z = msg.vector.z
 
-        if (self.tf.frameExists(msg.header.frame_id) and 
-            self.tf.frameExists(self.point_frame)):
-            self.point = self.tf.transformPoint(self.point_frame, self.point)
+        # Transform point to correct frame
+        self.point = self.tf.transformPoint(self.point_frame, self.point)
 
+        # Publish point
         self.pub.publish(self.point)
 
 
+# Main function
 if __name__ == '__main__':
     try:
         v2p = Vect2Point()

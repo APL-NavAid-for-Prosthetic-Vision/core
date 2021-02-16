@@ -5,6 +5,7 @@ Panels:
     Property Tree Widget:
       Expanded:
         - /Global Options1
+        - /Image1
       Splitter Ratio: 0.5
     Tree Height: 165
   - Class: rviz/Selection
@@ -53,7 +54,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /vr_image
+      Image Topic: /vr_interface/img_debug
       Max Value: 1
       Median window: 5
       Min Value: 0

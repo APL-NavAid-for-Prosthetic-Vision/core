@@ -1,18 +1,20 @@
 <launch>
 
-    <!-- Arguments -->
-    <arg name="audio_topic" default="/audio_position"/>
-    <arg name="sound_freq" default="250"/>
+    <!-- ROS Topics -->
+    <arg name="audio3D_topic"       default="/audio_position"/>
+
+    <!-- Tone Frequency -->
+    <arg name="sound_freq"          default="250"/>
 
     <!-- Play Audio -->
-    <node pkg="audio_3D" name="audio_3D" type="audio_3D_subscriber" output="screen">
-        <param name="audio_topic" value="$(arg audio_topic)"/>
-        <param name="sound_freq"  value="$(arg sound_freq)"/>
-    </node>
+    <include file="$(find core_output)/launch/audio3D.launch">
+        <arg name="audio3D_topic"   value="$(arg audio3D_topic)"/>
+        <arg name="sound_freq"      value="$(arg sound_freq)"/>
+    </include>
 
     <!-- Send audio location -->
     <node pkg="core_test" name="pub_point" type="pub_point.py" output="screen">
-        <param name="audio_topic" value="$(arg audio_topic)"/>
+        <param name="audio3D_topic" value="$(arg audio3D_topic)"/>
     </node>
 
 </launch>
