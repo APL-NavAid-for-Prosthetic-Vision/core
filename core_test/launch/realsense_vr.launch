@@ -11,7 +11,7 @@
     <arg name="implant_pixel_h"     default="6"/>
     <arg name="implant_fov_w"       default="18"/>
     <arg name="implant_fov_h"       default="11"/>
-    <arg name="implant_rot"         default="45"/>
+    <arg name="implant_rot"         default="0"/>
     <arg name="implant_xoff"        default="0"/>
     <arg name="implant_yoff"        default="0"/>
 
@@ -23,7 +23,7 @@
           args="-d $(find core_test)/rviz/realsense_vr.rviz"/>
 
     <!-- Generate VR grid from realsense -->
-    <node pkg="core" type="crop_img.py" name="aruco_grig_gen" output="screen">
+    <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
 
         <!-- Image Crop Arguments -->
         <param name="implant_pixel_w"   value="$(arg implant_pixel_w)"/>
@@ -39,12 +39,22 @@
         <param name="img_topic"         value="$(arg img_topic)"/>
         <param name="crop_width"        value="300"/>
         <param name="crop_height"       value="180"/>
+        
     </node>
 
     <!-- VR Headset -->
     <include file="$(find core_output)/launch/vr.launch">
         <arg name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
         <arg name="vr_topic" value="$(arg vr_topic)"/>
+
+        <!-- Image Crop Arguments -->
+        <arg name="implant_pixel_w"   value="$(arg implant_pixel_w)"/>
+        <arg name="implant_pixel_h"   value="$(arg implant_pixel_h)"/>
+        <arg name="implant_fov_w"     value="$(arg implant_fov_w)"/>
+        <arg name="implant_fov_h"     value="$(arg implant_fov_h)"/>
+        <arg name="implant_rot"       value="$(arg implant_rot)"/>
+        <arg name="implant_xoff"      value="$(arg implant_xoff)"/>
+        <arg name="implant_yoff"      value="$(arg implant_yoff)"/>
     </include>
 
 </launch>

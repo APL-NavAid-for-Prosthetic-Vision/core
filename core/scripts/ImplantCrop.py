@@ -51,8 +51,8 @@ class ImplantCrop:
         # patient-specific offset parameters
         #  x/y offset:  input image pixels
         #  rotation:    degrees counter-clockwise rotation of patient ROI box
-        #self.patient_offset_x = cfg.IMPLANT.PATIENT_OFFSET_X
-        #self.patient_offset_y = cfg.IMPLANT.PATIENT_OFFSET_Y
+        self.patient_offset_x = cfg["implant_xoff"]
+        self.patient_offset_y = cfg["implant_yoff"]
         self.patient_rotation = cfg["implant_rot"]
 
         # # specifying change in fov per patient offset value enables
@@ -93,8 +93,6 @@ class ImplantCrop:
         self.obj_fixed_size_image_units_y = None
         # self.patient_offset_x = None
         # self.patient_offset_y = None
-        self.patient_offset_x = cfg["implant_xoff"] #* self.pixels_per_patient_offset_w
-        self.patient_offset_y = cfg["implant_yoff"] #* self.pixels_per_patient_offset_h
 
     def set_input_image_size(self, w, h):
 
@@ -123,6 +121,15 @@ class ImplantCrop:
         # self.patient_offset_x = self.cfg.IMPLANT.PATIENT_OFFSET_X * self.pixels_per_patient_offset_w
         # self.patient_offset_y = self.cfg.IMPLANT.PATIENT_OFFSET_Y * self.pixels_per_patient_offset_h
 
+        self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
+        self.roi_tl_x = int((self.image_w - self.square_crop_size)/2 + self.patient_offset_x + self.padding)
+        self.roi_tl_y = int((self.image_h - self.square_crop_size)/2 + self.patient_offset_y + self.padding)
+        self.roi_br_x = int(self.roi_tl_x + self.square_crop_size)
+        self.roi_br_y = int(self.roi_tl_y + self.square_crop_size)
+
+    def get_roi_bounds(self):
+        return [self.roi_tl_x, self.roi_tl_y, self.roi_br_x, self.roi_br_y]
+
     def get_implant_roi(self, input_frame):
 
         # Extract the rectangular implant ROI
@@ -139,19 +146,13 @@ class ImplantCrop:
         # to the input image equal to the amount of potential FOV overhang
         #  NOTE: if min/max offset is defined to keep the entire implant ROI within the input image,
         #        then padding should compute to zero
-        padding = self.square_crop_size / 2 - (cols / 2 - self.max_offset_x)
-        if padding > 0:
-            input_frame = cv2.copyMakeBorder(input_frame, padding, padding, padding, padding, cv2.BORDER_CONSTANT, value=0)
-        elif padding < 0:
+        if self.padding > 0:
+            input_frame = cv2.copyMakeBorder(input_frame, self.padding, self.padding, self.padding, self.padding, cv2.BORDER_CONSTANT, value=0)
+        elif self.padding < 0:
             utility.print_error("WARNING: ImplantInterface::get_implant_roi: invalid padding value, setting no padding")
             padding = 0
 
-        roi_tl_x = int((cols - self.square_crop_size)/2 + self.patient_offset_x + padding)
-        roi_tl_y = int((rows - self.square_crop_size)/2 + self.patient_offset_y + padding)
-        roi_br_x = int(roi_tl_x + self.square_crop_size)
-        roi_br_y = int(roi_tl_y + self.square_crop_size)
-        roi_square = input_frame[roi_tl_y:roi_br_y, roi_tl_x:roi_br_x]
-
+        roi_square = input_frame[self.roi_tl_y:self.roi_br_y, self.roi_tl_x:self.roi_br_x]
         rotated_roi = utility.cv2_rotate(roi_square, -self.patient_rotation)
         # this converts the image to floating point format [0,1]
         #rotated_roi = skimage.transform.rotate(roi_square, -self.fov_rotation)

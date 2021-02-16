@@ -12,7 +12,6 @@ import sys, os
 path = os.path.join(os.path.dirname(__file__), '../')
 sys.path.insert(0, path)
 from scripts.ImplantCrop import ImplantCrop
-from scripts.utility import cv2_smart_rotate
 
 # ROS Imports
 import rospy
@@ -46,7 +45,6 @@ class CropImg:
         self.cam_frame = cam_info.header.frame_id
         self.img_width = cam_info.width
         self.img_height = cam_info.height
-        self.got_cam_model = True
 
         # Implant Parameters
         cfg = {}
@@ -54,8 +52,7 @@ class CropImg:
         cfg["implant_pixel_h"] = rospy.get_param('~implant_pixel_h', 6)
         cfg["implant_fov_w"] = rospy.get_param('~implant_fov_w', 18)
         cfg["implant_fov_h"] = rospy.get_param('~implant_fov_h', 11)
-        self.implant_rot = rospy.get_param('~implant_rot', 45)
-        cfg["implant_rot"] = self.implant_rot
+        cfg["implant_rot"] = rospy.get_param('~implant_rot', 45)
         cfg["implant_xoff"] = rospy.get_param('~implant_xoff', 0)
         cfg["implant_yoff"] = rospy.get_param('~implant_yoff', 0)
         cfg["image_fov_w"] = np.rad2deg(2 * np.arctan2(cam_info.width, 2 * cam_info.P[0]))
@@ -68,7 +65,6 @@ class CropImg:
         cam_info_topic = rospy.get_param('~cam_info_topic', "cam_info_topic")
         self.crop_width = rospy.get_param('~crop_width', 300)
         self.crop_height = rospy.get_param('~crop_height', 180)
-
 
         # Publisher
         self.pub = rospy.Publisher(vr_topic, Image, queue_size=1)
@@ -84,18 +80,19 @@ class CropImg:
         # Message
         self.cv_bridge = CvBridge()
         
-        # Camera Model
-        self.cam_model = PinholeCameraModel()
-        self.cam_frame = None
-
         # Spin
         rospy.spin()
 
 
     def img_callback(self, msg):
 
+        # Read in image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+
+        # Convert to grayscale
         image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+        # Crop (get region of interest)
         image = self.implant_crop.get_implant_roi(image)
 
         # Publish Image
@@ -107,29 +104,31 @@ class CropImg:
 
         # Transform point to camera frame
         msg = self.tf.transformPoint(self.cam_frame, msg)
+        print(msg)
 
         # Project point to pixel space
         pt_cv = np.array([msg.point.x, msg.point.y, msg.point.z])
         uv = self.cam_model.project3dToPixel(pt_cv)
 
         # Determine crop region
-        crop_idx_x_min = int(self.img_width/2-self.crop_width/2)
-        crop_idx_y_min = int(self.img_height/2-self.crop_height/2)
-        crop_idx_x_max = int(self.img_width/2+self.crop_width/2)
-        crop_idx_y_max = int(self.img_height/2+self.crop_height/2)
+        bounds = self.implant_crop.get_roi_bounds()
+        crop_idx_x_min = bounds[0]
+        crop_idx_y_min = bounds[1]
+        crop_idx_x_max = bounds[2]
+        crop_idx_y_max = bounds[3]
 
         # If outside crop region
         if (uv[0] < crop_idx_x_min or uv[0] > crop_idx_x_max or
             uv[1] < crop_idx_y_min or uv[1] > crop_idx_y_max):
             outside_msg = Bool()
             outside_msg.data = True
-            print(uv, "True")
+            # print(uv, "True")
             self.outside_pub.publish(outside_msg)
         # If inside crop region
         else:
             outside_msg = Bool()
             outside_msg.data = False
-            print(uv, "False")
+            # print(uv, "False")
             self.outside_pub.publish(outside_msg)
 
 if __name__ == '__main__':

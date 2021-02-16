@@ -43,9 +43,9 @@ class Vect2Point:
         self.point.point.y = msg.vector.y
         self.point.point.z = msg.vector.z
 
-        if (self.tf.frameExists(msg.header.frame_id) and 
-            self.tf.frameExists(self.point_frame)):
-            self.point = self.tf.transformPoint(self.point_frame, self.point)
+        # if (self.tf.frameExists(msg.header.frame_id) and 
+        #     self.tf.frameExists(self.point_frame)):
+        self.point = self.tf.transformPoint(self.point_frame, self.point)
 
         self.pub.publish(self.point)
 

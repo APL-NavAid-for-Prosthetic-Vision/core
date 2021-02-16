@@ -6,6 +6,7 @@ import sys
 from cv_bridge import CvBridge
 import numpy as np
 import cv2
+import json
 
 # ROS Imports
 import rospy
@@ -29,6 +30,18 @@ class VR:
         oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
         vr_topic = rospy.get_param('~vr_topic', "vr_image")
 
+        # Implant Parameters
+        self.cfg = {}
+        self.cfg["implant_pixel_w"] = rospy.get_param('~implant_pixel_w', 10)
+        self.cfg["implant_pixel_h"] = rospy.get_param('~implant_pixel_h', 6)
+        self.cfg["implant_rot"] = rospy.get_param('~implant_rot', 90)
+
+        # Calculate rotation parameters
+        self.calc_rotation()
+
+        # Create json file
+        self.write_json()
+
         # GridSender
         tcp_port = 11000    #tcp port that will be used to send configurations
         udp_port = 9997     #udp port that will be used to stream images
@@ -48,53 +61,53 @@ class VR:
         # spin() simply keeps python from exiting until this node is stopped
         rospy.spin()
 
+    def write_json(self):
+        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
+        with open(base_config) as json_file:
+            data = json.load(json_file)
+            data['resolution'] = [self.bound_w, self.bound_h]
+        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        with open(config, 'w') as outfile:
+            json.dump(data, outfile)
+
 
     def callback(self, msg):
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="mono8")
 
         # Resize Image
-        image = cv2.resize(image, (10, 6), interpolation=cv2.INTER_AREA)
-        image = self.cv2_smart_rotate(image, 45)
+        image = cv2.resize(image, (self.cfg["implant_pixel_w"], self.cfg["implant_pixel_h"]), interpolation=cv2.INTER_AREA)
+        image = self.rotate_image(image, self.cfg["implant_rot"])
         image = image.astype(np.uint8)
 
         msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="mono8")
         self.pub.publish(msg)
 
-        print(image)
         image = np.flip(image, axis=0)
         image = np.flip(image, axis=1)
-        print(image)
         array = image.flatten()
-        print(array)
-        array[array == 0] = 255
 
         self.grid_sender.send_grid(array)
 
-    def cv2_smart_rotate(self, mat, angle):
+    def calc_rotation(self):
+        height = self.cfg["implant_pixel_h"]
+        width = self.cfg["implant_pixel_w"]
+        angle = self.cfg["implant_rot"]
+        image_center = (self.cfg["implant_pixel_w"]/2, self.cfg["implant_pixel_h"]/2)
+        self.rotation_mat = cv2.getRotationMatrix2D(image_center, self.cfg["implant_rot"], 1.)
+        abs_cos = abs(self.rotation_mat[0,0]) 
+        abs_sin = abs(self.rotation_mat[0,1])
+        self.bound_w = int(self.cfg["implant_pixel_h"] * abs_sin + self.cfg["implant_pixel_w"] * abs_cos)
+        self.bound_h = int(self.cfg["implant_pixel_h"] * abs_cos + self.cfg["implant_pixel_w"] * abs_sin)
+        self.rotation_mat[0, 2] += self.bound_w/2 - image_center[0]
+        self.rotation_mat[1, 2] += self.bound_h/2 - image_center[1]
+
+    def rotate_image(self, img, angle):
         """
         Rotates an image (angle in degrees) and expands image to avoid cropping
         """
-
-        height, width = mat.shape[:2] # image shape has 3 dimensions
-        image_center = (width/2, height/2) # getRotationMatrix2D needs coordinates in reverse order (width, height) compared to shape
-
-        rotation_mat = cv2.getRotationMatrix2D(image_center, angle, 1.)
-
-        # rotation calculates the cos and sin, taking absolutes of those.
-        abs_cos = abs(rotation_mat[0,0]) 
-        abs_sin = abs(rotation_mat[0,1])
-
-        # find the new width and height bounds
-        bound_w = int(height * abs_sin + width * abs_cos)
-        bound_h = int(height * abs_cos + width * abs_sin)
-
-        # subtract old image center (bringing image back to origo) and adding the new image center coordinates
-        rotation_mat[0, 2] += bound_w/2 - image_center[0]
-        rotation_mat[1, 2] += bound_h/2 - image_center[1]
-
         # rotate image with the new bounds and translated rotation matrix
-        rotated_mat = cv2.warpAffine(mat, rotation_mat, (bound_w, bound_h))
-        return rotated_mat        
+        img = cv2.warpAffine(img, self.rotation_mat, (self.bound_w, self.bound_h))
+        return img        
 
 
 if __name__ == '__main__':
