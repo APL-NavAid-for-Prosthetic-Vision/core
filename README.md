@@ -31,6 +31,7 @@
 ### Install Realsense from source
 * Need to install from source because of Jetson architecture
     * https://confluence.xrcs.jhuapl.edu/confluence/display/SLAMR01/Installation+on+Nvidia+family+platforms%3A+Jetson
+    * Note, I cloned the librealsense repo to ~/Software/librealsense
     * Note, I also had to add the realsense library to LD_LIBRARY_PATH
     * Add this to .bashrc
         export LD_LIBRARY_PATH=/usr/local/realsense2_2.41.0/lib:$LD_LIBRARY_PATH
@@ -42,6 +43,82 @@
         * Create the file /etc/ld.so.conf.d/opencv.conf
         * Write /usr/local/opencv_v3.4.10/lib/ to file
         * sudo ld config -v
+
+### Install Mycroft
+* Set up pulseaudio
+    * sudo apt install pulseaudio
+    * sudo apt install pavucontrol
+* Set default microphone and speaker
+    * pactl list sinks short
+    * pactl set-default-sink DESIRED-NUM
+    * pactl list source short
+    * pactl set-default-source DESIRED-NUM   
+* Install mycroft-core
+    * cd ~/Software
+    * git clone https://github.com/MycroftAI/mycroft-core.git
+    * cd mycroft-core
+    * bash dev_setup.sh
+        * run on master: Y
+        * auto update: Y
+        * build local mimic: N
+        * add path in .profile: Y
+        * auto check code-style: Y
+* Set up python
+    * NOTE: dev_setup.sh sets up a virtual environment to use mycroft with.  
+        * This virtual environment did not work for me.
+        * Set up system python to work with mycroft instead
+    * pip3 install -r requirements/requirements.txt
+    * pip3 install -r requirements/extra-audiobackend.txt
+    * pip3 install -r requirements/extra-stt.txt
+    * pip3 install -r requirements/extra-mark1.txt
+    * pip3 install -r requirements/tests.txt
+    * Add the following to your .bashrc
+        * export PYTHONPATH="${PYTHONPATH}:MYCROFTCOREPATH"
+        * where MYCROFTCOREPATH is the path of the in mycroft-core folder
+        * For me, this was /home/slamr01jx/Software/mycroft-core
+    * source .bashrc
+    * Test mycroft python import
+        * cd
+        * python
+        * >>> import mycroft
+        * >>> quit()
+        * cd Software/mycroft-core
+* Set up mycroft device
+    * Ensure you are connected to the internet
+    * Edit start-mycroft.sh
+        * Replace line 83: 
+            * source ${VIRTUALENV_ROOT}/bin/activate
+        * With 
+            * echo "Using system python" # source ${VIRTUALENV_ROOT}/bin/activate
+    * ./start-mycroft.sh debug
+        * If command line states "Changing ownership of /opt/mycroft to user:" and asks for sudo password
+            * Hit Ctrl+C: don't give it your sudo password
+            * This causes some permission issue, not sure why
+        * Mycroft voice output will not work yet
+        * In the HISTORY log, mycroft lists instructions for setting up the device
+            * Open browser, navigate to home.mycroft.ai
+                * Create account
+                * In top right, select menu button, navigate to devices
+                * ADD DEVICE
+                    * Enter pairing code in HISTORY log
+                    * Enter device name (I used slamr01)
+                    * Enter device location (I used Laurel, Maryland, US)
+                    * Select Google Voice (Other options will not work)
+                    * Select Wake Word (I used Hey Mycroft)
+        * quit (Ctrl+C)
+    * ./start-mycroft.sh restart all
+    * ./stop-mycroft.sh
+* Make sure mycroft works
+    * ./start-mycroft.sh debug
+        * If command line states "Changing ownership of /opt/mycroft to user:" and asks for sudo password
+            * Hit Ctrl+C: don't give it your sudo password
+            * This causes some permission issue, not sure why
+    * Speak: "Hey Mycroft"
+    * Wait for confirmation sound
+    * Speak: "What's the weather like?"
+    * Listen for response
+    * quit (Ctrl+C)
+    * ./stop-mycroft.sh
 
 ### Project Directory Structure
 ~~~
