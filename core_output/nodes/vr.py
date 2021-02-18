@@ -50,7 +50,7 @@ class VR:
         # GridSender
         tcp_port = 11000    #tcp port that will be used to send configurations
         udp_port = 9997     #udp port that will be used to stream images
-        json_file_path = os.path.join(os.path.dirname(__file__), '../config/base_vr.json') # path to json file containing the configurations for the vr app
+        json_file_path = os.path.join(os.path.dirname(__file__), '../config/vr.json') # path to json file containing the configurations for the vr app
         self.grid_sender = GridSender(oculus_ip_address , tcp_port, udp_port, json_file_path)
         self.grid_sender.send_config()
 

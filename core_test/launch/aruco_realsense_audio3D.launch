@@ -21,7 +21,7 @@
     <arg name="audio_frame"                 default="d400_color_frame"/>
 
     <!-- Launch camera -->
-    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch">
+    <include file="$(find navmap_sensors)/launch/rs_d455_base.launch">
         <arg name="color_fps"               value="30"/>
     </include>
 

@@ -13,12 +13,12 @@
     <arg name="implant_pixel_h"         default="6"/>
     <arg name="implant_fov_w"           default="18"/>
     <arg name="implant_fov_h"           default="11"/>
-    <arg name="implant_rot"             default="0"/>
+    <arg name="implant_rot"             default="45"/>
     <arg name="implant_xoff"            default="0"/>
     <arg name="implant_yoff"            default="0"/>
 
     <!-- Launch camera -->
-    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch"/>
+    <include file="$(find navmap_sensors)/launch/rs_d455_base.launch"/>
 
     <!-- Crop image -->
     <node pkg="core" type="crop_img.py" name="crop_img" output="screen">

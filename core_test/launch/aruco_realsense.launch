@@ -15,7 +15,7 @@
     <arg name="ref_frame"                   default=""/>  <!-- leave empty and the pose will be published wrt param parent_name -->
 
     <!-- Launch camera -->
-    <include file="$(find navmap_sensors)/launch/rs_d435_base.launch">
+    <include file="$(find navmap_sensors)/launch/rs_d455_base.launch">
         <arg name="color_fps"               value="30"/>
     </include>
 
