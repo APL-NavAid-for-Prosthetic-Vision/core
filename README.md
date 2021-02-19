@@ -63,6 +63,8 @@
         * build local mimic: N
         * add path in .profile: Y
         * auto check code-style: Y
+    * Add the following to your .bashrc:
+        * source ~/.profile_mycroft
 * Set up python
     * NOTE: dev_setup.sh sets up a virtual environment to use mycroft with.  
         * This virtual environment did not work for me.
@@ -131,6 +133,7 @@
         |-- vr (https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/vr/browse)
         |-- navmap (https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/navmap/browse)
         |-- spatialsound (https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/spatialsound/browse)
+        |-- voiceinterface (https://bitbucket.xrcs.jhuapl.edu/projects/SLAMR01/repos/voiceinterface/browse)
         |-- extern
             |-- realsense-ros (https://github.com/IntelRealSense/realsense-ros)
             |-- ddynamic_reconfigure (https://github.com/pal-robotics/ddynamic_reconfigure)
@@ -146,7 +149,6 @@
     * SSID: adhoctest
     * Password: oculusgo
 * It just works
-
 
 ## Oculus Go Setup
 * App Installation
@@ -172,3 +174,7 @@
     * Find ip address associated with Oculus Go mac address
 * Test app
     * roslaunch core_test vr.launch oculus_ip_address:=insert_ip_address_here
+
+## Mycroft Skill Setup
+* in terminal, navigate to voiceinterface/voice_ui/skills
+* ./install_skills.sh
