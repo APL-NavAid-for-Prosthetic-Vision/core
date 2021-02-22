@@ -12,10 +12,13 @@ find_package(catkin REQUIRED COMPONENTS
   std_msgs
   sensor_msgs
   cv_bridge
-  message_generation
   geometry_msgs
   tf
   image_geometry
+  core_output
+  navmap_sensors
+  rviz
+  aruco_ros
 )
 
 ## System dependencies are found with CMake's conventions
@@ -113,7 +116,7 @@ catkin_package(
 #  LIBRARIES object_geo_locator
 #  CATKIN_DEPENDS rospy std_msgs
 #  DEPENDS system_lib
-  CATKIN_DEPENDS message_runtime
+#  CATKIN_DEPENDS message_runtime
 )
 
 ###########

@@ -12,7 +12,6 @@ find_package(catkin REQUIRED COMPONENTS
   std_msgs
   sensor_msgs
   cv_bridge
-  message_generation
 )
 
 ## System dependencies are found with CMake's conventions
@@ -110,7 +109,7 @@ catkin_package(
 #  LIBRARIES object_geo_locator
 #  CATKIN_DEPENDS rospy std_msgs
 #  DEPENDS system_lib
-  CATKIN_DEPENDS message_runtime
+#  CATKIN_DEPENDS message_runtime
 )
 
 ###########
