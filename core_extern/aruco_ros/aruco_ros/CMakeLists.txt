@@ -49,6 +49,11 @@ add_executable(improved_single src/improved_single.cpp
 add_dependencies(improved_single ${PROJECT_NAME}_gencfg)
 target_link_libraries(improved_single ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 
+add_executable(aruco_detect src/aruco_detect.cpp
+                      src/aruco_ros_utils.cpp)
+add_dependencies(aruco_detect ${PROJECT_NAME}_gencfg)
+target_link_libraries(aruco_detect ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
+
 add_executable(double src/simple_double.cpp
                       src/aruco_ros_utils.cpp)
 add_dependencies(double ${PROJECT_NAME}_gencfg)
@@ -63,7 +68,7 @@ target_link_libraries(marker_publisher ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
 ## Install ##
 #############
 
-install(TARGETS single improved_single double marker_publisher aruco_ros_utils
+install(TARGETS single improved_single aruco_detect double marker_publisher aruco_ros_utils
   ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}

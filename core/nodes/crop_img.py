@@ -111,24 +111,13 @@ class CropImg:
         pt_cv = np.array([msg.point.x, msg.point.y, msg.point.z])
         uv = self.cam_model.project3dToPixel(pt_cv)
 
-        # Determine crop region
-        bounds = self.implant_crop.get_roi_bounds()
-        crop_idx_x_min = bounds[0]
-        crop_idx_y_min = bounds[1]
-        crop_idx_x_max = bounds[2]
-        crop_idx_y_max = bounds[3]
+        in_crop = self.implant_crop.in_crop(uv[0], uv[1])
+        query_out_msg = Bool()
+        query_out_msg.data = not in_crop
+        self.query_out_pub.publish(query_out_msg)
 
-        # If outside crop region
-        if (uv[0] < crop_idx_x_min or uv[0] > crop_idx_x_max or
-            uv[1] < crop_idx_y_min or uv[1] > crop_idx_y_max):
-            query_out_msg = Bool()
-            query_out_msg.data = True
-            self.query_out_pub.publish(query_out_msg)
-        # If inside crop region
-        else:
-            query_out_msg = Bool()
-            query_out_msg.data = False
-            self.query_out_pub.publish(query_out_msg)
+        if not in_crop:
+            print(self.implant_crop.closest_on_crop(uv))
 
 
 # Main function

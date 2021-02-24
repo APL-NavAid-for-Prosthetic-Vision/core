@@ -130,11 +130,30 @@ class ImplantCrop:
         # padding
         self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
 
-        # square region of interest
-        self.roi_tl_x = int((self.image_w - self.square_crop_size)/2 + self.patient_offset_x + self.padding)
-        self.roi_tl_y = int((self.image_h - self.square_crop_size)/2 + self.patient_offset_y + self.padding)
+        # center
+        self.u_center = int(self.image_w/2 + self.patient_offset_x + self.padding)
+        self.v_center = int(self.image_h/2 + self.patient_offset_y + self.padding)
+
+        # rotation matrix
+        self.rotMat = cv2.getRotationMatrix2D((self.u_center, self.v_center), -self.patient_rotation, 1)
+
+        # square region of interest in image
+        self.roi_tl_x = int(self.u_center - self.square_crop_size/2)
+        self.roi_tl_y = int(self.v_center - self.square_crop_size/2)
         self.roi_br_x = int(self.roi_tl_x + self.square_crop_size)
         self.roi_br_y = int(self.roi_tl_y + self.square_crop_size)
+
+        # crop in rotated image
+        self.crop_rot_img_tl_x = int((self.image_w - self.implant_roi_w) / 2)
+        self.crop_rot_img_tl_y = int((self.image_h - self.implant_roi_h) / 2)
+        self.crop_rot_img_br_x = int(self.crop_rot_img_tl_x + self.implant_roi_w)
+        self.crop_rot_img_br_y = int(self.crop_rot_img_tl_y + self.implant_roi_h)
+
+        # crop in rotated square region of interest
+        self.crop_rot_roi_tl_x = int((self.square_crop_size - self.implant_roi_w) / 2)
+        self.crop_rot_roi_tl_y = int((self.square_crop_size - self.implant_roi_h) / 2)
+        self.crop_rot_roi_br_x = int(self.crop_rot_roi_tl_x + self.implant_roi_w)
+        self.crop_rot_roi_br_y = int(self.crop_rot_roi_tl_y + self.implant_roi_h)
 
         ############
         # DEPRECATED
@@ -154,6 +173,65 @@ class ImplantCrop:
     def get_roi_bounds(self):
         return [self.roi_tl_x, self.roi_tl_y, self.roi_br_x, self.roi_br_y]
 
+    def in_crop(self, u, v):
+
+        pixel = np.array([u, v, 1])
+        pixel = np.dot(self.rotMat, pixel)
+
+        # If outside crop region
+        if (pixel[0] < self.crop_rot_img_tl_x or pixel[0] > self.crop_rot_img_br_x or
+            pixel[1] < self.crop_rot_img_tl_y or pixel[1] > self.crop_rot_img_br_y):
+            return False
+        # If inside crop region
+        else:
+            return True
+
+        print("-"*50)
+
+
+    # Find closest point on line segement [A,B] to point P
+    def closest_on_line_seg(self, P, A, B):
+        v = B[0] - A[0], B[1] - A[1]
+        u = A[0] - P[0], A[1] - P[1]
+        vu = v[0] * u[0] + v[1] * u[1]
+        vv = v[0] ** 2 + v[1] ** 2
+        t = -vu / vv
+        if (t >= 0 and t <= 1):
+            return ((1-t)*A + t*B)
+        else:
+            g0 = np.linalg.norm(A - P)
+            g1 = np.linalg.norm(B - P)
+            if g0 < g1:
+                return A
+            else:
+                return B
+
+    def closest_on_rect(self, P, TL, TR, BR, BL):
+
+        # find closest point on each side of the rectangle
+        points = np.zeros((2, 4))
+        points[:, 0] = self.closest_on_line_seg(P, TL, TR)
+        points[:, 1] = self.closest_on_line_seg(P, TR, BR)
+        points[:, 2] = self.closest_on_line_seg(P, BR, BL)
+        points[:, 3] = self.closest_on_line_seg(P, BL, TL)
+
+
+        # calculate distance of each closest point
+        dists = np.linalg.norm(points - np.expand_dims(P, axis=-1), axis=0)
+
+        # return closest point 
+        return points[:, np.argmin(dists)]
+
+
+    def closest_on_crop(self, P):
+        TL = np.array([self.crop_rot_img_tl_x, self.crop_rot_img_tl_y])
+        TR = np.array([self.crop_rot_img_br_x, self.crop_rot_img_tl_y])
+        BR = np.array([self.crop_rot_img_br_x, self.crop_rot_img_br_y])
+        BL = np.array([self.crop_rot_img_tl_x, self.crop_rot_img_br_y])
+        point = self.closest_on_rect(P, TL, TR, BR, BL)
+        point[0] = point[0] - self.crop_rot_img_tl_x
+        point[1] = point[1] - self.crop_rot_img_tl_y
+        return point
 
     # Crop image according to patient parameters
     def get_implant_roi(self, input_frame):
@@ -179,17 +257,15 @@ class ImplantCrop:
             padding = 0
 
         # Extract square ROI
-        roi_square = input_frame[self.roi_tl_y:self.roi_br_y, self.roi_tl_x:self.roi_br_x]
+        roi_square = input_frame[self.roi_tl_y:self.roi_br_y, 
+                                 self.roi_tl_x:self.roi_br_x]
 
         # Rotate square ROI
         rotated_roi = utility.cv2_rotate(roi_square, -self.patient_rotation)
 
         # Crop final rectangular ROI from rotated ROI
-        crop_tl_x = int((self.square_crop_size - self.implant_roi_w) / 2)
-        crop_tl_y = int((self.square_crop_size - self.implant_roi_h) / 2)
-        crop_br_x = int(crop_tl_x + self.implant_roi_w)
-        crop_br_y = int(crop_tl_y + self.implant_roi_h)
-        implant_roi = rotated_roi[crop_tl_y:crop_br_y, crop_tl_x:crop_br_x]
+        implant_roi = rotated_roi[self.crop_rot_roi_tl_y:self.crop_rot_roi_br_y, 
+                                  self.crop_rot_roi_tl_x:self.crop_rot_roi_br_x]
         return implant_roi
 
 

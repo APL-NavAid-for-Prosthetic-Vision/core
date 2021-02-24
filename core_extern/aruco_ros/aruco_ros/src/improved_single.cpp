@@ -69,10 +69,6 @@ private:
   ros::Publisher position_pub;
   ros::Publisher marker_pub; // rviz visualization marker
   ros::Publisher pixel_pub;
-  ros::Publisher pixel_pub0;
-  ros::Publisher pixel_pub1;
-  ros::Publisher pixel_pub2;
-  ros::Publisher pixel_pub3;
   std::string marker_frame;
   std::string camera_frame;
   std::string reference_frame;
@@ -142,10 +138,6 @@ public:
     position_pub = nh.advertise<geometry_msgs::Vector3Stamped>("position", 1);
     marker_pub = nh.advertise<visualization_msgs::Marker>("marker", 10);
     pixel_pub = nh.advertise<geometry_msgs::PointStamped>("pixel", 10);
-    pixel_pub0 = nh.advertise<geometry_msgs::PointStamped>("pixel0", 10);
-    pixel_pub1 = nh.advertise<geometry_msgs::PointStamped>("pixel1", 10);
-    pixel_pub2 = nh.advertise<geometry_msgs::PointStamped>("pixel2", 10);
-    pixel_pub3 = nh.advertise<geometry_msgs::PointStamped>("pixel3", 10);
 
     nh.param<double>("marker_size", marker_size, 0.05);
     nh.param<int>("marker_id", marker_id, 300);
@@ -260,29 +252,7 @@ public:
             pixelMsg.point.x = markers[i].getCenter().x;
             pixelMsg.point.y = markers[i].getCenter().y;
             pixelMsg.point.z = 0;
-            pixel_pub.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][0].x;
-            pixelMsg.point.y = markers[i][0].y;
-            pixelMsg.point.z = 0;
-            pixel_pub0.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][1].x;
-            pixelMsg.point.y = markers[i][1].y;
-            pixelMsg.point.z = 0;
-            pixel_pub1.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][2].x;
-            pixelMsg.point.y = markers[i][2].y;
-            pixelMsg.point.z = 0;
-            pixel_pub2.publish(pixelMsg);
-
-            pixelMsg.point.x = markers[i][3].x;
-            pixelMsg.point.y = markers[i][3].y;
-            pixelMsg.point.z = 0;
-            pixel_pub3.publish(pixelMsg);
-
-            
+            pixel_pub.publish(pixelMsg);   
 
             // publish rviz marker representing the ArUco marker patch
             visualization_msgs::Marker visMarker;
