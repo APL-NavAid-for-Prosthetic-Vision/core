@@ -7,6 +7,7 @@ import time
 import math
 import matplotlib.pyplot as plt
 import sys, os
+import yaml
 
 # Custom imports
 path = os.path.join(os.path.dirname(__file__), '../')
@@ -51,14 +52,9 @@ class CropImg:
         self.cam_frame = cam_info.header.frame_id
 
         # Implant Parameters
-        cfg = {}
-        cfg["implant_pixel_w"] = rospy.get_param('~implant_pixel_w', 10)
-        cfg["implant_pixel_h"] = rospy.get_param('~implant_pixel_h', 6)
-        cfg["implant_fov_w"] = rospy.get_param('~implant_fov_w', 18)
-        cfg["implant_fov_h"] = rospy.get_param('~implant_fov_h', 11)
-        cfg["implant_rot"] = rospy.get_param('~implant_rot', 45)
-        cfg["implant_xoff"] = rospy.get_param('~implant_xoff', 0)
-        cfg["implant_yoff"] = rospy.get_param('~implant_yoff', 0)
+        implant_yaml = rospy.get_param('~implant_yaml', "file.yaml")
+        with open(implant_yaml) as yaml_file:
+            cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
         cfg["image_fov_w"] = np.rad2deg(2 * np.arctan2(cam_info.width, 2 * cam_info.P[0]))
         cfg["image_fov_h"] = np.rad2deg(2 * np.arctan2(cam_info.height, 2 * cam_info.P[5]))
 

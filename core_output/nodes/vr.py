@@ -7,6 +7,7 @@ from cv_bridge import CvBridge
 import numpy as np
 import cv2
 import json
+import yaml
 
 # ROS Imports
 import rospy
@@ -36,10 +37,9 @@ class VR:
         img_in_topic = rospy.get_param('~img_in_topic', "img_in_topic")
 
         # Implant Parameters
-        self.cfg = {}
-        self.cfg["implant_pixel_w"] = rospy.get_param('~implant_pixel_w', 10)
-        self.cfg["implant_pixel_h"] = rospy.get_param('~implant_pixel_h', 6)
-        self.cfg["implant_rot"] = rospy.get_param('~implant_rot', 90)
+        implant_yaml = rospy.get_param('~implant_yaml', "file.yaml")
+        with open(implant_yaml) as yaml_file:
+            self.cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
 
         # Calculate rotation parameters
         self.calc_rotation()
