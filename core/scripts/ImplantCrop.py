@@ -146,8 +146,8 @@ class ImplantCrop:
         # crop in rotated image
         self.crop_rot_img_tl_x = int((self.image_w - self.implant_roi_w) / 2)
         self.crop_rot_img_tl_y = int((self.image_h - self.implant_roi_h) / 2)
-        self.crop_rot_img_br_x = int(self.crop_rot_img_tl_x + self.implant_roi_w)
-        self.crop_rot_img_br_y = int(self.crop_rot_img_tl_y + self.implant_roi_h)
+        self.crop_rot_img_br_x = int(self.crop_rot_img_tl_x + self.implant_roi_w - 1)
+        self.crop_rot_img_br_y = int(self.crop_rot_img_tl_y + self.implant_roi_h - 1)
 
         # crop in rotated square region of interest
         self.crop_rot_roi_tl_x = int((self.square_crop_size - self.implant_roi_w) / 2)
@@ -173,6 +173,25 @@ class ImplantCrop:
     def get_roi_bounds(self):
         return [self.roi_tl_x, self.roi_tl_y, self.roi_br_x, self.roi_br_y]
 
+
+    # Return ration of image w/h to implant w/h
+    def get_image_implant_ratio(self):
+        return int(self.implant_roi_w/self.implant_w), int(self.implant_roi_h/self.implant_h)
+
+
+    # Check if pixel is inside image
+    def in_img(self, u, v):
+
+        # If outside crop region
+        if (u < 0 or u > self.image_w or
+            v < 0 or v > self.image_h):
+            return False
+        # If inside crop region
+        else:
+            return True
+
+
+    # Check if pixel is inside crop
     def in_crop(self, u, v):
 
         pixel = np.array([u, v, 1])
@@ -185,8 +204,6 @@ class ImplantCrop:
         # If inside crop region
         else:
             return True
-
-        print("-"*50)
 
 
     # Find closest point on line segement [A,B] to point P
@@ -220,7 +237,7 @@ class ImplantCrop:
         dists = np.linalg.norm(points - np.expand_dims(P, axis=-1), axis=0)
 
         # return closest point 
-        return points[:, np.argmin(dists)]
+        return points[:, np.argmin(dists)].astype(int)
 
 
     def closest_on_crop(self, P):
@@ -228,6 +245,9 @@ class ImplantCrop:
         TR = np.array([self.crop_rot_img_br_x, self.crop_rot_img_tl_y])
         BR = np.array([self.crop_rot_img_br_x, self.crop_rot_img_br_y])
         BL = np.array([self.crop_rot_img_tl_x, self.crop_rot_img_br_y])
+        P = np.array([P[0], P[1], 1])
+        P = np.dot(self.rotMat, P)
+        P = P[:2]
         point = self.closest_on_rect(P, TL, TR, BR, BL)
         point[0] = point[0] - self.crop_rot_img_tl_x
         point[1] = point[1] - self.crop_rot_img_tl_y

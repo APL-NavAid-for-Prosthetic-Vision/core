@@ -116,8 +116,8 @@ class CropImg:
         query_out_msg.data = not in_crop
         self.query_out_pub.publish(query_out_msg)
 
-        if not in_crop:
-            print(self.implant_crop.closest_on_crop(uv))
+        # if not in_crop:
+        #     print(self.implant_crop.closest_on_crop(uv))
 
 
 # Main function
