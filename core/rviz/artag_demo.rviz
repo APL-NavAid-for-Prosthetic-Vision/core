@@ -103,17 +103,9 @@ Visualization Manager:
       Radius: 0.009999999776482582
       Reference Frame: <Fixed Frame>
       Value: true
-    - Class: rviz/Marker
-      Enabled: true
-      Marker Topic: /aruco_single/marker
-      Name: Marker
-      Namespaces:
-        "": true
-      Queue Size: 100
-      Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /crop_img_topic
+      Image Topic: /crop_img
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -122,6 +114,14 @@ Visualization Manager:
       Queue Size: 2
       Transport Hint: raw
       Unreliable: false
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /aruco_detect/marker
+      Name: MarkerArray
+      Namespaces:
+        "": true
+      Queue Size: 100
       Value: true
   Enabled: true
   Global Options:
@@ -166,7 +166,7 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.38539862632751465
+      Pitch: 0.39039862155914307
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz)
       Yaw: 2.7903945446014404

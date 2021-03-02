@@ -4,7 +4,7 @@
     <arg name="view_type"                   default="mask"/>
 
     <!-- Aruco Parameters -->
-    <arg name="markerId"                    default="0"/>
+    <arg name="markerId"                    default="0 1"/>
     <arg name="markerSize"                  default="0.1"/>    <!-- in m -->
     <arg name="aruco_camera_frame"          default="d400_color_optical_frame"/>
 
@@ -23,8 +23,7 @@
     <arg name="cam_info_topic"              default="/d400/color/camera_info"/>
     <arg name="arpoint_topic"               default="/audio_position"/>
     <arg name="crop_img_topic"              default="/crop_img_topic"/>
-    <arg name="aruco_img_topic"             default="/aruco_single/obj_img"/>
-    <arg name="aruco_topic"                 default="/aruco_single/position"/>
+    <arg name="aruco_img_topic"             default="/aruco_detect/out_img"/>
     <arg name="output_img_topic"            default="/output_img"/>
     
 
@@ -34,15 +33,16 @@
     </include>
 
     <!-- AR Tag Detection -->
-    <include file="$(find aruco_ros)/launch/improved_single.launch">
-        <arg name="input_img_topic"             value="$(arg input_img_topic)"/>
-        <arg name="cam_info_topic"              value="$(arg cam_info_topic)"/>
-        <arg name="camera_frame"                value="$(arg aruco_camera_frame)"/>
-        <arg name="output_point_topic"          value="$(arg arpoint_topic)"/>
-        <arg name="output_point_frame"          value="$(arg audio_frame)"/>
-        <arg name="markerSize"                  value="$(arg markerSize)"/>
-        <arg name="markerId"                    value="$(arg markerId)"/>
-    </include> 
+    <node pkg="aruco_ros" type="aruco_detect" name="aruco_detect" output="screen">
+        <remap from="/camera_info"          to="$(arg cam_info_topic)"/>
+        <remap from="/image"                to="$(arg input_img_topic)"/>
+        <param name="image_is_rectified"    value="True"/>
+        <param name="marker_size"           value="$(arg markerSize)"/>
+        <param name="marker_id"             value="$(arg markerId)"/>
+        <param name="reference_frame"       value=""/>
+        <param name="camera_frame"          value="$(arg aruco_camera_frame)"/>
+        <param name="marker_frame"          value="aruco_marker_frame"/>
+    </node>
 
     <!-- Crop image -->
     <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
