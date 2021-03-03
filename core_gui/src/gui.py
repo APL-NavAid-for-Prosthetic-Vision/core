@@ -4,52 +4,35 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 import sys 
+import os
 
+sys.path.insert(0, os.path.dirname(__file__))
+from widgets.button_grid import ButtonGrid
 
-class Window(QMainWindow): 
-	def __init__(self): 
-		super().__init__() 
+class Window(QWidget): 
+    def __init__(self): 
+        super().__init__() 
 
-		# set the title 
-		self.setWindowTitle("Python") 
+        # create a grid
+        self.grid = ButtonGrid(500, 300, 10, 6)
 
-		# setting geometry 
-		self.setGeometry(100, 100, 600, 400) 
+        # create a button
+        self.button = QPushButton("print")
+        self.button.clicked.connect(self.print_button) 
 
-		# creating a push button 
-		self.button = QPushButton("", self) 
+        # set layout
+        main_layout = QGridLayout()
+        main_layout.addWidget(self.grid, 0, 0)
+        main_layout.addWidget(self.button, 1, 0)
+        self.setLayout(main_layout)
 
-		# setting size of button 
-		self.button.resize(50, 50)
+        # show all the widgets 
+        self.update() 
+        self.show() 
 
-		# setting checkable to true 
-		self.button.setCheckable(True) 
-
-		# setting calling method by button 
-		self.button.clicked.connect(self.changeColor) 
-
-		# setting default color of button to light-grey 
-		self.button.setStyleSheet("background-color : lightgrey") 
-
-		# show all the widgets 
-		self.update() 
-		self.show() 
-
-	# method called by button 
-	def changeColor(self): 
-
-		# if button is checked 
-		if self.button.isChecked(): 
-
-			# setting background color to light-blue 
-			self.button.setStyleSheet("background-color : black") 
-
-		# if it is unchecked 
-		else: 
-
-			# set background color back to light-grey 
-			self.button.setStyleSheet("background-color : lightgrey") 
-
+    # method called by button 
+    def print_button(self): 
+        print(self.grid.state())
 
 
 # create pyqt5 app 
