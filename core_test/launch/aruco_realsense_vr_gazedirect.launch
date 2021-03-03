@@ -73,7 +73,7 @@
     </node>
     <include file="$(find core_output)/launch/audio3D.launch"
              if="$(eval gaze_direct == 'audio')">
-        <arg name="audio3D_topic"   value="$(arg arpoint_topic)"/>
+        <arg name="audio3D_topic"   value="$(arg out_poses_topic)"/>
         <arg name="sound_freq"      value="$(arg sound_freq)"/>
         <arg name="frame"           value="$(arg audio_frame)"/>
     </include>
