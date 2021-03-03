@@ -17,10 +17,10 @@ class Window(QMainWindow):
 		self.setGeometry(100, 100, 600, 400) 
 
 		# creating a push button 
-		self.button = QPushButton("Toggle", self) 
+		self.button = QPushButton("", self) 
 
-		# setting geometry of button 
-		self.button.setGeometry(200, 150, 100, 40) 
+		# setting size of button 
+		self.button.resize(50, 50)
 
 		# setting checkable to true 
 		self.button.setCheckable(True) 
@@ -42,7 +42,7 @@ class Window(QMainWindow):
 		if self.button.isChecked(): 
 
 			# setting background color to light-blue 
-			self.button.setStyleSheet("background-color : lightblue") 
+			self.button.setStyleSheet("background-color : black") 
 
 		# if it is unchecked 
 		else: 
