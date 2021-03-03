@@ -45,54 +45,66 @@
 #include <tf/transform_broadcaster.h>
 #include <tf/transform_listener.h>
 #include <visualization_msgs/Marker.h>
+#include <visualization_msgs/MarkerArray.h>
+#include <geometry_msgs/PoseArray.h>
 
 #include <dynamic_reconfigure/server.h>
 #include <aruco_ros/ArucoThresholdConfig.h>
 
-class ArucoSimple
+class ArucoDetect
 {
 private:
-  cv::Mat inImage;
-  cv::Mat objImage;
-  aruco::CameraParameters camParam;
-  tf::StampedTransform rightToLeft;
-  bool useRectifiedImages;
-  aruco::MarkerDetector mDetector;
-  std::vector<aruco::Marker> markers;
-  ros::Subscriber cam_info_sub;
-  bool cam_info_received;
-  image_transport::Publisher image_pub;
-  image_transport::Publisher obj_image_pub;
-  image_transport::Publisher debug_pub;
-  ros::Publisher pose_pub;
-  ros::Publisher transform_pub;
-  ros::Publisher position_pub;
-  ros::Publisher marker_pub; // rviz visualization marker
-  ros::Publisher pixel_pub;
-  std::string marker_frame;
-  std::string camera_frame;
-  std::string reference_frame;
 
-  double marker_size;
-  std::vector<int> marker_ids;
+  cv::Mat inImage;  // Input image
+  cv::Mat outImage; // Output image
 
-  ros::NodeHandle nh;
-  image_transport::ImageTransport it;
-  image_transport::Subscriber image_sub;
+  aruco::CameraParameters camParam; // Camera parameters
+  aruco::MarkerDetector mDetector;  // Marker detector
 
-  tf::TransformListener _tfListener;
+  tf::TransformListener _tfListener;  // TF listener
+  tf::StampedTransform rightToLeft;   // TF transform
+
+  bool useRectifiedImages;  // Use rectified images
+  bool cam_info_received;   // Camera info received
+
+  std::vector<aruco::Marker> markers; // Detected markers
+
+  ros::Subscriber cam_info_sub; // Camera Info
+
+  image_transport::Publisher image_pub;     // Publishes image with markers 
+  image_transport::Publisher out_image_pub; // Publishes image with mask
+  image_transport::Publisher debug_pub;     // Publishes debug image
+  // image_transport::ImageTransport it;       // Image transporter
+  image_transport::Subscriber image_sub;    // Image subscriber
+
+  ros::Publisher pose_pub;  // Positions of markers
+  ros::Publisher marker_pub;    // rviz visualization markers
+  ros::Publisher pixel_pub;     // Pixel location of markers
+
+  std::string marker_frame;     // Marker frame
+  std::string camera_frame;     // Camera frame
+  std::string reference_frame;  // Reference frame
+
+  double marker_size;           // Marker size
+  std::vector<int> marker_ids;  // Marks IDs
+
+  ros::NodeHandle nh; // Node handle
 
   dynamic_reconfigure::Server<aruco_ros::ArucoThresholdConfig> dyn_rec_server;
 
 public:
-  ArucoSimple() :
-      cam_info_received(false), nh("~"), it(nh)
+  ArucoDetect() :
+      cam_info_received(false), nh("~")//, it(nh)
   {
 
+    image_transport::ImageTransport it(nh);
+
+    // Deprecated parameter
     if (nh.hasParam("corner_refinement"))
       ROS_WARN(
           "Corner refinement options have been removed in ArUco 3.0.0, corner_refinement ROS parameter is deprecated");
 
+    // Marker detector
     aruco::MarkerDetector::Params params = mDetector.getParameters();
     std::string thresh_method;
     switch (params._thresMethod)
@@ -111,9 +123,20 @@ public:
     // Print parameters of ArUco marker detector:
     ROS_INFO_STREAM("Threshold method: " << thresh_method);
 
+    // Marker size
     float min_marker_size; // percentage of image area
     nh.param<float>("min_marker_size", min_marker_size, 0.02);
+    nh.param<double>("marker_size", marker_size, 0.05);
 
+    // Marker IDs
+    std::string marker_ids_string;
+    nh.param<std::string>("marker_id", marker_ids_string, "300");
+    std::stringstream iss( marker_ids_string );
+    int number;
+    while ( iss >> number )
+        marker_ids.push_back( number );
+
+    // Detector mode
     std::string detection_mode;
     nh.param<std::string>("detection_mode", detection_mode, "DM_FAST");
     if (detection_mode == "DM_FAST")
@@ -127,27 +150,19 @@ public:
     ROS_INFO_STREAM("Marker size min: " << min_marker_size << "% of image area");
     ROS_INFO_STREAM("Detection mode: " << detection_mode);
 
-    image_sub = it.subscribe("/image", 1, &ArucoSimple::image_callback, this);
-    cam_info_sub = nh.subscribe("/camera_info", 1, &ArucoSimple::cam_info_callback, this);
+    // Subscribers
+    image_sub = it.subscribe("/image", 1, &ArucoDetect::image_callback, this);
+    cam_info_sub = nh.subscribe("/camera_info", 1, &ArucoDetect::cam_info_callback, this);
 
+    // Publishers
     image_pub = it.advertise("result", 1);
-    obj_image_pub = it.advertise("obj_img", 1);
+    out_image_pub = it.advertise("out_img", 1);
     debug_pub = it.advertise("debug", 1);
-    pose_pub = nh.advertise<geometry_msgs::PoseStamped>("pose", 100);
-    transform_pub = nh.advertise<geometry_msgs::TransformStamped>("transform", 100);
-    position_pub = nh.advertise<geometry_msgs::Vector3Stamped>("position", 1);
-    marker_pub = nh.advertise<visualization_msgs::Marker>("marker", 10);
+    pose_pub = nh.advertise<geometry_msgs::PoseArray>("pose", 100);
+    marker_pub = nh.advertise<visualization_msgs::MarkerArray>("marker", 10);
     pixel_pub = nh.advertise<geometry_msgs::PointStamped>("pixel", 10);
 
-    nh.param<double>("marker_size", marker_size, 0.05);
-
-    std::string marker_ids_string;
-    nh.param<std::string>("marker_ids_string", marker_ids_string, "300");
-    std::stringstream iss( marker_ids_string );
-    int number;
-    while ( iss >> number )
-        marker_ids.push_back( number );
-
+    // Parameters
     nh.param<std::string>("reference_frame", reference_frame, "");
     nh.param<std::string>("camera_frame", camera_frame, "");
     nh.param<std::string>("marker_frame", marker_frame, "");
@@ -162,7 +177,7 @@ public:
     ROS_INFO("ArUco node will publish pose to TF with %s as parent and %s as child.", reference_frame.c_str(),
              marker_frame.c_str());
 
-    dyn_rec_server.setCallback(boost::bind(&ArucoSimple::reconf_callback, this, _1, _2));
+    dyn_rec_server.setCallback(boost::bind(&ArucoDetect::reconf_callback, this, _1, _2));
   }
 
   bool getTransform(const std::string& refFrame, const std::string& childFrame, tf::StampedTransform& transform)
@@ -194,147 +209,157 @@ public:
 
   void image_callback(const sensor_msgs::ImageConstPtr& msg)
   {
-    if ((image_pub.getNumSubscribers() == 0) && (debug_pub.getNumSubscribers() == 0)
-        && (pose_pub.getNumSubscribers() == 0) && (transform_pub.getNumSubscribers() == 0)
-        && (position_pub.getNumSubscribers() == 0) && (marker_pub.getNumSubscribers() == 0)
-        && (pixel_pub.getNumSubscribers() == 0))
-    {
-      ROS_DEBUG("No subscribers, not looking for ArUco markers");
+    // if ((image_pub.getNumSubscribers() == 0) && 
+    //     (out_image_pub.getNumSubscribers() == 0) && 
+    //     (debug_pub.getNumSubscribers() == 0) &&
+    //     (pose_pub.getNumSubscribers() == 0) && 
+    //     (marker_pub.getNumSubscribers() == 0) &&
+    //     (pixel_pub.getNumSubscribers() == 0))
+    // {
+    //   ROS_DEBUG("No subscribers, not looking for ArUco markers");
+    //   return;
+    // }
+
+    // Return if no camera info available
+    if (!cam_info_received)
       return;
-    }
 
-    static tf::TransformBroadcaster br;
-    if (cam_info_received)
+    // Marker detection
+    ros::Time curr_stamp = msg->header.stamp;
+    cv_bridge::CvImagePtr cv_ptr;
+    try
     {
-      ros::Time curr_stamp = msg->header.stamp;
-      cv_bridge::CvImagePtr cv_ptr;
-      try
-      {
-        cv_ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::RGB8);
-        inImage = cv_ptr->image;
-        
-        objImage = cv::Mat::zeros(inImage.size(), inImage.type());
 
-        // detection results will go into "markers"
-        markers.clear();
-        // ok, let's detect
-        mDetector.detect(inImage, markers, camParam, marker_size, false);
-        // for each marker, draw info and its boundaries in the image
+      // Get image
+      cv_ptr = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::RGB8);
+      inImage = cv_ptr->image;
+
+      // Create output image
+      outImage = cv::Mat::zeros(inImage.size(), inImage.type());
+
+      // detection results will go into "markers"
+      markers.clear();
+      // ok, let's detect
+      mDetector.detect(inImage, markers, camParam, marker_size, false);
+
+      // Messages
+      geometry_msgs::PoseArray poseArrayMsg;
+      geometry_msgs::PoseArray pixelArrayMsg;
+      visualization_msgs::MarkerArray visMarkerArray;
+      
+      // Set headers
+      poseArrayMsg.header.frame_id = reference_frame;
+      poseArrayMsg.header.stamp = curr_stamp;
+      pixelArrayMsg.header = poseArrayMsg.header;
+      
+      // for each marker, draw info and its boundaries in the image
+      for (std::size_t i = 0; i < markers.size(); ++i)
+      {
+
+        // only publishing the selected marker
+        if (std::find(marker_ids.begin(), marker_ids.end(), markers[i].id) == marker_ids.end())
+          return;
+
+        // get transform
+        tf::Transform transform = aruco_ros::arucoMarker2Tf(markers[i]);
+        tf::StampedTransform cameraToReference;
+        cameraToReference.setIdentity();
+        if (reference_frame != camera_frame)
+          getTransform(reference_frame, camera_frame, cameraToReference);
+        transform = static_cast<tf::Transform>(cameraToReference) * 
+                    static_cast<tf::Transform>(rightToLeft) * transform;
+
+        // Append pose to pose array
+        tf::StampedTransform stampedTransform(transform, curr_stamp, reference_frame, marker_frame);
+        geometry_msgs::Pose pose;
+        tf::poseTFToMsg(transform, pose);
+        poseArrayMsg.poses.push_back(pose);
+
+        // Append pixel to pixel message
+        geometry_msgs::Pose pixel;
+        pixel.position.x = markers[i].getCenter().x;
+        pixel.position.y = markers[i].getCenter().y;
+        pixelArrayMsg.poses.push_back(pixel);  
+
+        // publish rviz marker representing the ArUco marker patch
+        visualization_msgs::Marker visMarker;
+        visMarker.header = pixelArrayMsg.header;
+        visMarker.id = markers[i].id;
+        visMarker.type = visualization_msgs::Marker::CUBE;
+        visMarker.action = visualization_msgs::Marker::ADD;
+        visMarker.pose = pose;
+        visMarker.scale.x = marker_size;
+        visMarker.scale.y = marker_size;
+        visMarker.scale.z = 0.001;
+        visMarker.color.r = 1.0;
+        visMarker.color.g = 0;
+        visMarker.color.b = 0;
+        visMarker.color.a = 1.0;
+        visMarker.lifetime = ros::Duration(3.0);
+        visMarkerArray.markers.push_back(visMarker);
+
+        // draw detected markers
+        markers[i].draw(inImage, cv::Scalar(0, 0, 255), 2);
+        int lineType = cv::LINE_8;
+        cv::Point marker_points[1][4];
+        marker_points[0][0] = markers[i][0];
+        marker_points[0][1] = markers[i][1];
+        marker_points[0][2] = markers[i][2];
+        marker_points[0][3] = markers[i][3];
+        const cv::Point* ppt[1] = { marker_points[0] };
+        int npt[] = { 4 };
+        cv::fillPoly(outImage, ppt, npt, 1, cv::Scalar(255, 255, 255), lineType);
+
+      }
+
+      // Publish messages
+      pose_pub.publish(poseArrayMsg);
+      pixel_pub.publish(pixelArrayMsg); 
+      marker_pub.publish(visMarkerArray);
+
+      // draw a 3d cube in each marker if there is 3d info
+      if (camParam.isValid() && marker_size != -1)
+      {
         for (std::size_t i = 0; i < markers.size(); ++i)
         {
-          // only publishing the selected marker
-          if (std::find(marker_ids.begin(), marker_ids.end(), markers[i].id) != marker_ids.end())
-          {
-            tf::Transform transform = aruco_ros::arucoMarker2Tf(markers[i]);
-            tf::StampedTransform cameraToReference;
-            cameraToReference.setIdentity();
-
-            if (reference_frame != camera_frame)
-            {
-              getTransform(reference_frame, camera_frame, cameraToReference);
-            }
-
-            transform = static_cast<tf::Transform>(cameraToReference) * static_cast<tf::Transform>(rightToLeft)
-                * transform;
-
-            tf::StampedTransform stampedTransform(transform, curr_stamp, reference_frame, marker_frame);
-            br.sendTransform(stampedTransform);
-            geometry_msgs::PoseStamped poseMsg;
-            tf::poseTFToMsg(transform, poseMsg.pose);
-            poseMsg.header.frame_id = reference_frame;
-            poseMsg.header.stamp = curr_stamp;
-            pose_pub.publish(poseMsg);
-
-            geometry_msgs::TransformStamped transformMsg;
-            tf::transformStampedTFToMsg(stampedTransform, transformMsg);
-            transform_pub.publish(transformMsg);
-
-            geometry_msgs::Vector3Stamped positionMsg;
-            positionMsg.header = transformMsg.header;
-            positionMsg.vector = transformMsg.transform.translation;
-            position_pub.publish(positionMsg);
-
-            geometry_msgs::PointStamped pixelMsg;
-            pixelMsg.header = transformMsg.header;
-            pixelMsg.point.x = markers[i].getCenter().x;
-            pixelMsg.point.y = markers[i].getCenter().y;
-            pixelMsg.point.z = 0;
-            pixel_pub.publish(pixelMsg);   
-
-            // publish rviz marker representing the ArUco marker patch
-            visualization_msgs::Marker visMarker;
-            visMarker.header = transformMsg.header;
-            visMarker.id = 1;
-            visMarker.type = visualization_msgs::Marker::CUBE;
-            visMarker.action = visualization_msgs::Marker::ADD;
-            visMarker.pose = poseMsg.pose;
-            visMarker.scale.x = marker_size;
-            visMarker.scale.y = marker_size;
-            visMarker.scale.z = 0.001;
-            visMarker.color.r = 1.0;
-            visMarker.color.g = 0;
-            visMarker.color.b = 0;
-            visMarker.color.a = 1.0;
-            visMarker.lifetime = ros::Duration(3.0);
-            marker_pub.publish(visMarker);
-
-          }
-          // but drawing all the detected markers
-          markers[i].draw(inImage, cv::Scalar(0, 0, 255), 2);
-
-
-          int lineType = cv::LINE_8;
-          cv::Point marker_points[1][4];
-          marker_points[0][0] = markers[i][0];
-          marker_points[0][1] = markers[i][1];
-          marker_points[0][2] = markers[i][2];
-          marker_points[0][3] = markers[i][3];
-          const cv::Point* ppt[1] = { marker_points[0] };
-          int npt[] = { 4 };
-          cv::fillPoly(objImage, ppt, npt, 1, cv::Scalar(255, 255, 255), lineType);
-
+          aruco::CvDrawingUtils::draw3dAxis(inImage, markers[i], camParam);
         }
+      }
 
-        // draw a 3d cube in each marker if there is 3d info
-        if (camParam.isValid() && marker_size != -1)
-        {
-          for (std::size_t i = 0; i < markers.size(); ++i)
-          {
-            aruco::CvDrawingUtils::draw3dAxis(inImage, markers[i], camParam);
-          }
-        }
-
-        if (image_pub.getNumSubscribers() > 0)
-        {
-          // show input with augmented information
-          cv_bridge::CvImage out_msg;
-          out_msg.header.stamp = curr_stamp;
-          out_msg.encoding = sensor_msgs::image_encodings::RGB8;
-          out_msg.image = inImage;
-          image_pub.publish(out_msg.toImageMsg());
-        }
-
+      if (image_pub.getNumSubscribers() > 0)
+      {
+        // show input with augmented information
         cv_bridge::CvImage out_msg;
         out_msg.header.stamp = curr_stamp;
         out_msg.encoding = sensor_msgs::image_encodings::RGB8;
-        out_msg.image = objImage;
-        obj_image_pub.publish(out_msg.toImageMsg());
+        out_msg.image = inImage;
+        image_pub.publish(out_msg.toImageMsg());
+      }
 
-        if (debug_pub.getNumSubscribers() > 0)
-        {
-          // show also the internal image resulting from the threshold operation
-          cv_bridge::CvImage debug_msg;
-          debug_msg.header.stamp = curr_stamp;
-          debug_msg.encoding = sensor_msgs::image_encodings::MONO8;
-          debug_msg.image = mDetector.getThresholdedImage();
-          debug_pub.publish(debug_msg.toImageMsg());
-        }
-      }
-      catch (cv_bridge::Exception& e)
+      if (out_image_pub.getNumSubscribers() > 0)
       {
-        ROS_ERROR("cv_bridge exception: %s", e.what());
-        return;
+        // show mask image
+        cv_bridge::CvImage out_msg;
+        out_msg.header.stamp = curr_stamp;
+        out_msg.encoding = sensor_msgs::image_encodings::RGB8;
+        out_msg.image = outImage;
+        out_image_pub.publish(out_msg.toImageMsg());
       }
+
+      if (debug_pub.getNumSubscribers() > 0)
+      {
+        // show also the internal image resulting from the threshold operation
+        cv_bridge::CvImage debug_msg;
+        debug_msg.header.stamp = curr_stamp;
+        debug_msg.encoding = sensor_msgs::image_encodings::MONO8;
+        debug_msg.image = mDetector.getThresholdedImage();
+        debug_pub.publish(debug_msg.toImageMsg());
+      }
+    }
+    catch (cv_bridge::Exception& e)
+    {
+      ROS_ERROR("cv_bridge exception: %s", e.what());
+      return;
     }
   }
 
@@ -364,9 +389,9 @@ public:
 
 int main(int argc, char **argv)
 {
-  ros::init(argc, argv, "aruco_simple");
+  ros::init(argc, argv, "aruco_detect");
 
-  ArucoSimple node;
+  ArucoDetect node;
 
   ros::spin();
 }

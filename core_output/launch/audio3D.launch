@@ -3,11 +3,13 @@
     <!-- Oculus IP Address -->
     <arg name="audio3D_topic"       default="/audio_topic"/>
     <arg name="sound_freq"          default="/soung_freq"/>
+    <arg name="frame"               default="audio_frame"/>
 
     <!-- Play Audio -->
     <node pkg="audio_3D" name="audio_3D" type="audio_3D_subscriber" output="screen">
         <param name="audio_topic"   value="$(arg audio3D_topic)"/>
         <param name="sound_freq"    value="$(arg sound_freq)"/>
+        <param name="frame"         value="$(arg frame)"/>
     </node>
 
 </launch>
