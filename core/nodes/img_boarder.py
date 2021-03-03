@@ -113,18 +113,11 @@ class ImgBorder:
             pt_cv = np.array([pose.pose.position.x, pose.pose.position.y, pose.pose.position.z])
             uv = self.cam_model.project3dToPixel(pt_cv)
 
-            # Check if pixel is in image but outside crop
-            in_crop = self.implant_crop.in_crop(uv[0], uv[1])
-            in_img = self.implant_crop.in_img(uv[0], uv[1])
-
             # Get closest pixel on crop rectangle
-            if in_img and not in_crop:
-                self.closest = self.implant_crop.closest_on_crop(uv)
-            else:
-                self.closest = None
+            self.closest = self.implant_crop.closest_on_crop(uv)
 
             # Light up border
-            if self.closest is not None and blink:
+            if blink:
                 w_scale, h_scale = self.implant_crop.get_image_implant_ratio()
                 
                 # Top left corner

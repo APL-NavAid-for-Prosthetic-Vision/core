@@ -2,7 +2,7 @@
 
     <!-- Demo Parameters -->
     <arg name="view_type"                   default="raw"/>
-    <arg name="gaze_direct"                 default="border"/>
+    <arg name="gaze_direct"                 default="audio"/>
 
     <!-- Aruco Parameters -->
     <arg name="markerId"                    default="0 1"/>
@@ -23,6 +23,7 @@
     <arg name="input_img_topic"             default="/d400/color/image_rect"/>
     <arg name="cam_info_topic"              default="/d400/color/camera_info"/>
     <arg name="arpoint_topic"               default="/aruco_detect/pose"/>
+    <arg name="out_poses_topic"             default="/out_poses"/>
     <arg name="crop_img_topic"              default="/crop_img"/>
     <arg name="aruco_img_topic"             default="/aruco_detect/out_img"/>
     <arg name="output_img_topic"            default="/output_img"/>
@@ -56,18 +57,25 @@
     </node>
 
     <!-- Gaze direction -->
+    <node pkg="core" type="inimg_outcrop.py" name="inimg_outcrop" output="screen">
+        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
+        <param name="in_topic"          value="$(arg arpoint_topic)"/>
+        <param name="out_topic"         value="$(arg out_poses_topic)"/>
+        <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>
+    </node>
     <node pkg="core" type="img_boarder.py" name="img_boarder" output="screen" 
           if="$(eval gaze_direct == 'border')">
         <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         <param name="img_in_topic"      value="$(arg crop_img_topic)"/>
         <param name="img_out_topic"     value="$(arg output_img_topic)"/>
         <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>
-        <param name="point_topic"       value="$(arg arpoint_topic)"/>
+        <param name="point_topic"       value="$(arg out_poses_topic)"/>
     </node>
     <include file="$(find core_output)/launch/audio3D.launch"
              if="$(eval gaze_direct == 'audio')">
         <arg name="audio3D_topic"   value="$(arg arpoint_topic)"/>
         <arg name="sound_freq"      value="$(arg sound_freq)"/>
+        <arg name="frame"           value="$(arg audio_frame)"/>
     </include>
 
     <!-- VR Headset -->
