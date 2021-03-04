@@ -1,16 +1,22 @@
-# importing the required libraries 
-
+# pyqt modules
 from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
+
+# python modules
 import sys 
 import os
 
+# custom modules
 sys.path.insert(0, os.path.dirname(__file__))
 from widgets.button_grid import ButtonGrid
 from widgets.rotate_widget import RotateWidget
 
-class Window(QWidget): 
+
+################################################################################
+# Main Core GUI
+################################################################################
+class GUI(QWidget): 
     def __init__(self): 
         super().__init__() 
 
@@ -32,9 +38,10 @@ class Window(QWidget):
         self.update() 
         self.show() 
 
-    # method called by button 
+    # method called by print button 
     def print_button(self): 
         print(self.grid.state())
+        print(self.grid.history())
         print(self.rotated_grid.state())
 
 
@@ -42,7 +49,7 @@ class Window(QWidget):
 App = QApplication(sys.argv) 
 
 # create the instance of our Window 
-window = Window() 
+gui = GUI() 
 
 # start the app 
 sys.exit(App.exec()) 
