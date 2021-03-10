@@ -27,6 +27,10 @@ class ButtonGrid(QWidget):
         self.rows = rows
         # History of button clicks
         self.click_history = []
+        # Intensity
+        self.intensity = 31
+        # Current Grid State
+        self.grid_state = np.zeros((self.rows, self.cols))
 
         # Set width/height of grid
         self.setFixedSize(width, height)
@@ -39,7 +43,9 @@ class ButtonGrid(QWidget):
         for i in range(rows):
             for j in range(cols):
                 # keep a reference to the buttons
-                self.buttons[(i, j)] = ToggleButton()
+                self.buttons[(i, j)] = QPushButton()
+                self.buttons[(i, j)].setCheckable(True) 
+                self.buttons[(i, j)].setStyleSheet("background-color : black") 
                 self.buttons[(i, j)].setMinimumSize(QSize(int(width/cols), int(height/rows)))
                 self.buttons[(i, j)].setMaximumSize(QSize(int(width/cols), int(height/rows)))
                 self.buttons[(i, j)].clicked.connect(partial(self.buttonClicked, i, j))
@@ -50,16 +56,29 @@ class ButtonGrid(QWidget):
 
     # On button click, add click location to history 
     def buttonClicked(self, i, j):
-        self.click_history.append((i, j))
+        self.click_history.append((i, j, self.intensity))
+
+        # if button is checked 
+        if self.buttons[(i, j)].isChecked(): 
+            # setting background color to light-blue 
+            grayscale = self.intensity * 8
+            h = hex(grayscale)[2:]
+            if len(h) < 2:
+                h = '0' + h
+            self.buttons[(i, j)].setStyleSheet("background-color : #" + h + h + h) 
+            self.grid_state[i, j] = self.intensity
+        # if it is unchecked 
+        else: 
+            # set background color back to light-grey 
+            self.buttons[(i, j)].setStyleSheet("background-color : black") 
 
     # Return current state of grid
     def state(self):
-        self.grid_state = np.zeros((self.rows, self.cols))
-        for i in range(self.rows):
-            for j in range(self.cols):
-                self.grid_state[i, j] = self.buttons[(i, j)].isChecked()
         return self.grid_state
     
     # Return history of button clicks
     def history(self):
         return self.click_history
+
+    def setIntensity(self, intensity):
+        self.intensity = intensity

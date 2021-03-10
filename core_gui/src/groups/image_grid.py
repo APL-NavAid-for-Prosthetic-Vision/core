@@ -1,0 +1,93 @@
+# pyqt modules
+from PyQt5.QtCore import *
+from PyQt5.QtGui import *
+from PyQt5.QtWidgets import *
+
+# python modules
+import sys 
+import os
+import numpy as np
+import sip
+
+# custom modules
+sys.path.insert(0, "../" + os.path.dirname(__file__))
+from widgets.button_grid import ButtonGrid
+from widgets.rotate_widget import RotateWidget
+
+
+################################################################################
+# Group for creating image frames
+################################################################################
+class ImageGrid(QGroupBox):
+    def __init__(self):
+        super().__init__("Image Grid")
+
+        # Rotating Image Grid
+        self.grid = ButtonGrid(500, 300, 10, 6)
+        self.rotated_grid = RotateWidget(self.grid)
+
+        # Resolution (Width)
+        resWLabel = QLabel("Resolution (Width):")
+        self.resWLineEdit = QLineEdit("10")
+
+        # Resolution (Height)
+        resHLabel = QLabel("Resolution (Height):")
+        self.resHLineEdit = QLineEdit("6") 
+
+        # Resolution (Intensity)
+        intLabel = QLabel("Intensity:")
+        intLineEdit = QLineEdit("31")
+        intLineEdit.textChanged[str].connect(self.intensityChanged)
+
+        # Clear Button
+        clear_button = QPushButton("Clear")
+        clear_button.clicked.connect(self.clear)
+
+        # Inputs layout
+        input_layout = QGridLayout()
+        input_widget = QWidget()
+        input_layout.addWidget(resWLabel, 0, 0, 1, 1)
+        input_layout.addWidget(self.resWLineEdit, 0, 1, 1, 1)
+        input_layout.addWidget(resHLabel, 1, 0, 1, 1)
+        input_layout.addWidget(self.resHLineEdit, 1, 1, 1, 1)
+        input_layout.addWidget(clear_button, 2, 0, 1, 2)
+        input_layout.addWidget(intLabel, 3, 0, 1, 1)
+        input_layout.addWidget(intLineEdit, 3, 1, 1, 1)
+        input_widget.setLayout(input_layout)
+
+        # Image Grid layout
+        self.layout = QGridLayout()
+        self.layout.addWidget(self.rotated_grid, 0, 0, 1, 1)
+        self.layout.addWidget(input_widget, 1, 0, 1, 1)
+        self.setLayout(self.layout)
+
+
+    # method called by clear button 
+    def clear(self): 
+
+        # Disable Updates
+        self.setUpdatesEnabled(False)
+
+        # Create new grid, add to layout
+        new_grid = ButtonGrid(500, 300, int(self.resWLineEdit.text()), 
+                                        int(self.resHLineEdit.text()))
+        new_rotated_grid = RotateWidget(new_grid)
+        new_rotated_grid.spin_box.setValue(-self.rotated_grid.state())
+        self.layout.addWidget(new_rotated_grid, 0, 0, 1, 1)
+        self.setLayout(self.layout)
+
+        # Delete old rotated grid
+        self.layout.removeWidget(self.rotated_grid)
+        sip.delete(self.rotated_grid)
+        self.rotated_grid = None
+
+        # Set grid to new grid
+        self.grid = new_grid
+        self.rotated_grid = new_rotated_grid
+
+        # Enable Updates
+        self.setUpdatesEnabled(True)
+
+    def intensityChanged(self, text):
+
+        self.grid.setIntensity(int(text))

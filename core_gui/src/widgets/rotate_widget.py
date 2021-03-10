@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import *
 # python modules
 import sys
 import os
+import math
 
 # custom modules
 sys.path.insert(0, os.path.dirname(__file__))
@@ -13,7 +14,7 @@ from widgets.button_grid import ButtonGrid
 
 
 ################################################################################
-# Rotate any widget provided with slider
+# Rotate any widget provided with spin_box
 ################################################################################
 class RotateWidget(QWidget):
     def __init__(self, widget):
@@ -22,36 +23,39 @@ class RotateWidget(QWidget):
         # Save base widget
         self.base_widget = widget
 
-        # Graphics View
+        # Graphics Scene
         graphicsview = QGraphicsView()
+        grid_w = self.base_widget.width()
+        grid_h = self.base_widget.height()
+        scene_size = math.sqrt(grid_w**2 + grid_h**2)
         scene = QGraphicsScene(graphicsview)
+        scene.setBackgroundBrush(Qt.darkGray)
+        scene.setSceneRect(-(scene_size-grid_w)/2, -(scene_size-grid_h)/2, scene_size, scene_size)
+
+        # Graphics View
+        graphicsview.setFixedSize(scene_size, scene_size)
+        graphicsview.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        graphicsview.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         graphicsview.setScene(scene)
 
         # Proxy
-        proxy = QGraphicsProxyWidget()
-        proxy.setWidget(widget)
-        proxy.setTransformOriginPoint(proxy.boundingRect().center())
-        scene.addItem(proxy)
+        self.proxy = QGraphicsProxyWidget()
+        self.proxy.setWidget(widget)
+        self.proxy.setTransformOriginPoint(self.proxy.boundingRect().center())
+        scene.addItem(self.proxy)
 
-        # Slider
-        self.slider = QSlider(minimum=-90, maximum=90, orientation=Qt.Horizontal)
-        self.slider.valueChanged.connect(proxy.setRotation)
-        label_text = QLabel(
-            "{}°".format(self.slider.value()), alignment=Qt.AlignCenter
-        )
-        self.slider.valueChanged.connect(
-            lambda value: label_text.setText("{}°".format(-self.slider.value()))
-        )
-        self.slider.setValue(0)
-        self.slider.setInvertedAppearance(True)
-        self.slider.setStyleSheet(open('stylesheets/slider0.css').read())
+        self.spin_box = QSpinBox(minimum=-90, maximum=90)
+        self.spin_box.valueChanged.connect(self.rotate)
 
         # Add widgets to layout
         lay = QVBoxLayout(self)
         lay.addWidget(graphicsview)
-        lay.addWidget(self.slider)
-        lay.addWidget(label_text)
+        lay.addWidget(self.spin_box)
+        # lay.addWidget(label_text)
     
     # Return rotation amount
     def state(self):
-        return -self.slider.value()
+        return -self.spin_box.value()
+
+    def rotate(self):
+        self.proxy.setRotation(-self.spin_box.value())
