@@ -33,10 +33,10 @@ class GUI(QWidget):
         self.stim_cont = StimCont()
 
         # Frame Sequence Control
-        self.seq_cont = FrameSeqCont()
+        self.seq_cont = FrameSeqCont(self)
 
         # Frame Sequence Window
-        self.seq_win = FrameSeqWin()
+        self.seq_win = FrameSeqWin(self)
 
         # # create a button
         # self.button = QPushButton("print")

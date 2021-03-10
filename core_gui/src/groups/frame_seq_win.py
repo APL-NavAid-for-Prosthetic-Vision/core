@@ -16,8 +16,11 @@ sys.path.insert(0, "../" + os.path.dirname(__file__))
 # Group for frame sequence window
 ################################################################################
 class FrameSeqWin(QGroupBox):
-    def __init__(self):
+    def __init__(self, gui):
         super().__init__("Frame Sequence Window")
+
+        # Access to entire gui
+        self.gui = gui
 
         # Info Group
         info_group = QGroupBox("Frame Info")
@@ -28,9 +31,10 @@ class FrameSeqWin(QGroupBox):
 
         # Frame Group
         sequence_group = QGroupBox("Frame Sequence")
-        frame_seq = QListWidget()
+        self.frame_seq = QListWidget()
+        self.frame_seq.currentItemChanged.connect(self.listwidgetclicked)
         sequence_layout = QVBoxLayout()
-        sequence_layout.addWidget(frame_seq)
+        sequence_layout.addWidget(self.frame_seq)
         sequence_group.setLayout(sequence_layout)
 
         # Layout
@@ -42,11 +46,15 @@ class FrameSeqWin(QGroupBox):
         # Frame Sequence
         self.frame_sequence = []
 
-        # Example
-        for i in range(10):
-            self.frame_sequence.append({
-                "frame_number": i,
-                "frame_name": "Frame " + str(i),
-                "frame_grid": np.zeros((6, 10)),
-                "list_item": QListWidgetItem("Frame Name: Frame" + str(i) + "\nFrame Number: "+str(i)+"\n")})
-            frame_seq.addItem(self.frame_sequence[i]["list_item"])
+        # Starter Frame
+        self.frame_sequence.append({
+            "frame_number": 0,
+            "frame_name": "Frame 0",
+            "frame_grid": np.zeros((6, 10))})
+        item = QListWidgetItem("0: Frame 0\n")
+        self.frame_seq.addItem(item)
+
+    def listwidgetclicked(self, curr_item, prev_item):
+        num = self.frame_seq.row(curr_item)
+        print(self.frame_sequence[num]["frame_grid"])
+        self.gui.img_grid.grid.setState(np.copy(self.frame_sequence[num]["frame_grid"]))

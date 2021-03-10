@@ -71,10 +71,31 @@ class ButtonGrid(QWidget):
         else: 
             # set background color back to light-grey 
             self.buttons[(i, j)].setStyleSheet("background-color : black") 
+            self.grid_state[i, j] = 0
 
     # Return current state of grid
     def state(self):
-        return self.grid_state
+        return np.copy(self.grid_state)
+
+    # Set current state of grid
+    def setState(self, state):
+        self.grid_state = np.copy(state)
+
+        for i in range(self.rows):
+            for j in range(self.cols):
+                if state[i, j] != 0:
+                    intensity = state[i, j]
+                    grayscale = int(intensity * 8)
+                    h = hex(grayscale)[2:]
+                    if len(h) < 2:
+                        h = '0' + h
+                    self.buttons[(i, j)].setStyleSheet("background-color : #" + h + h + h) 
+                    self.buttons[(i, j)].setChecked(True)
+                else:
+                    self.buttons[(i, j)].setStyleSheet("background-color : black") 
+                    self.buttons[(i, j)].setChecked(False)
+
+
     
     # Return history of button clicks
     def history(self):
