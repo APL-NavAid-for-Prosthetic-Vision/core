@@ -18,8 +18,10 @@ from widgets.rotate_widget import RotateWidget
 # Group for stimulation control
 ################################################################################
 class StimCont(QGroupBox):
-    def __init__(self):
+    def __init__(self, gui):
         super().__init__("Stimulation Control")
+
+        self.gui = gui
 
         # Mode Button
         self.mode_button = QPushButton("Manual")
@@ -32,8 +34,9 @@ class StimCont(QGroupBox):
         self.enable_button.clicked.connect(self.enableClicked)
 
         # Update Button
-        Update_button = QPushButton("Update")
-        
+        update_button = QPushButton("Update")
+        update_button.clicked.connect(self.updateClicked)
+
         # Frequency Field
         freqLabel = QLabel("Frequncy:")
         self.freqLineEdit = QLineEdit("20")
@@ -42,7 +45,7 @@ class StimCont(QGroupBox):
         layout = QGridLayout()
         layout.addWidget(self.mode_button, 0, 0, 1, 2)
         layout.addWidget(self.enable_button, 1, 0, 1, 2)
-        layout.addWidget(Update_button, 2, 0, 1, 2)
+        layout.addWidget(update_button, 2, 0, 1, 2)
         layout.addWidget(freqLabel, 3, 0, 1, 1)
         layout.addWidget(self.freqLineEdit, 3, 1, 1, 1)
         self.setLayout(layout)
@@ -65,15 +68,6 @@ class StimCont(QGroupBox):
         if self.mode_button.isChecked(): return "Continuous"
         else: return "Manual"
 
-    # Simulation Enabled
-    def enabled(self): 
-        if self.enable_button.isChecked(): return False
-        else: return True
-
-    # Frequency
-    def frequency(self):
-        return float(self.freqLineEdit.text())
-
 
     # On enable button click 
     def enableClicked(self):
@@ -86,3 +80,17 @@ class StimCont(QGroupBox):
         else: 
             self.enable_button.setStyleSheet("background-color : white")
             self.enable_button.setText("Enabled") 
+
+    # Simulation Enabled
+    def enabled(self): 
+        if self.enable_button.isChecked(): return False
+        else: return True
+
+
+    def updateClicked(self):
+        self.gui.manual_output_grid = self.gui.img_grid.grid.state()
+
+    # Frequency
+    def frequency(self):
+        return float(self.freqLineEdit.text())
+

@@ -32,17 +32,13 @@ class CoreGUI(QWidget):
         self.stim_vis = StimVis()
 
         # Stimulation Control
-        self.stim_cont = StimCont()
+        self.stim_cont = StimCont(self)
 
         # Frame Sequence Control
         self.seq_cont = FrameSeqCont(self)
 
         # Frame Sequence Window
         self.seq_win = FrameSeqWin(self)
-
-        # # create a button
-        # self.button = QPushButton("print")
-        # self.button.clicked.connect(self.print_button) 
 
         # set layout
         main_layout = QGridLayout()
@@ -51,13 +47,35 @@ class CoreGUI(QWidget):
         main_layout.addWidget(self.stim_cont, 1, 1, 1, 1)
         main_layout.addWidget(self.seq_cont, 2, 1, 1, 1)
         main_layout.addWidget(self.seq_win, 0, 2, 3, 1)
-        # main_layout.addWidget(self.button, 2, 0)
         self.setLayout(main_layout)
 
         # show all the widgets 
         self.update() 
         self.show() 
 
+        # Grid
+        self.manual_output_grid = self.img_grid.grid.state()
+
+    # Output grid
+    def output_grid(self):
+
+        # Play sequence button was hit
+        if isinstance(self.manual_output_grid, list):
+            grid = self.manual_output_grid
+        elif self.stim_cont.mode() == "Continuous":    
+            grid = self.img_grid.grid.state()             
+            if not self.stim_cont.enabled():
+                grid[:, :] = 0
+        elif self.stim_cont.mode() == "Manual":
+            grid = self.manual_output_grid
+            if not self.stim_cont.enabled():
+                grid[:, :] = 0
+
+        return grid
+
+    # Once app is done playing sequence, call this function
+    def done_playing(self):
+        self.manual_output_grid = np.zeros((6, 10))
 
 # create pyqt5 app 
 if __name__ == '__main__':

@@ -34,6 +34,7 @@ class FrameSeqCont(QGroupBox):
 
         # Play Button
         play_button = QPushButton("Play")
+        play_button.clicked.connect(self.playClicked)
         
         # Sequence Group
         seq_group = QGroupBox("Sequence")
@@ -80,12 +81,16 @@ class FrameSeqCont(QGroupBox):
         layout.addWidget(frame_group)
         self.setLayout(layout)
 
+        # Number of added frames for counting
+        self.num_frames = 0
+
 
     def addClicked(self):
 
-        # Temp: Frame Name
-        num = len(self.gui.seq_win.frame_sequence)
-        frame_name = "Frame " + str(num)
+        self.num_frames += 1
+
+        # Initial Frame Name
+        frame_name = "Frame" + str(self.num_frames)
 
         # Get grid
         grid = self.gui.img_grid.grid.state()
@@ -97,15 +102,11 @@ class FrameSeqCont(QGroupBox):
 
     def replaceClicked(self):
 
-        # Temp: Frame Name
-        row = len(self.gui.seq_win.frame_sequence)
-        frame_name = "Frame " + str(row)
-
         # Frame idx
         frame_idx = int(self.replace_line_edit.text())-1
 
         # Replace frame
-        self.gui.seq_win.replaceFrame(frame_idx, frame_name)
+        self.gui.seq_win.replaceFrame(frame_idx)
 
 
     def deleteClicked(self):
@@ -115,6 +116,11 @@ class FrameSeqCont(QGroupBox):
 
 
     def dynamicClicked(self):
+
+        self.num_frames += 1
+
+        # Initial Frame Name
+        frame_name_init = "Frame" + str(self.num_frames)
 
         # if button is checked 
         if self.dynamic_button.isChecked(): 
@@ -128,13 +134,18 @@ class FrameSeqCont(QGroupBox):
             grids = self.gui.img_grid.grid.stopRecord()
 
             for i in range(len(grids)):
-                frame_name = "dynamic_" + str(i)
+                frame_name = frame_name_init + "_dyn" + str(i)
                 self.gui.seq_win.addFrame(frame_name, grids[i])
 
     def clearClicked(self):
 
         # Clear Sequence
         self.gui.seq_win.clearSequence()
+        self.num_frames = 0
             
+    def playClicked(self):
 
+        # Clear Sequence
+        self.gui.manual_output_grid = self.gui.seq_win.frame_sequence
+            
 

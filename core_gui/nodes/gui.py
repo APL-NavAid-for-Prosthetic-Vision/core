@@ -72,17 +72,22 @@ class GUI:
             # print(self.gui.stim_cont.enabled())
             # print(self.gui.stim_cont.frequency())
 
-            grid = self.gui.img_grid.grid.state() * 8
+            r = rospy.Rate(self.gui.stim_cont.frequency())
 
-            if self.gui.stim_cont.mode() == "Continuous":                    
-                if not self.gui.stim_cont.enabled():
-                    grid[:, :] = 0
+            grid = self.gui.output_grid()
+            if isinstance(grid, list):
+                for element in grid:
+                    output = element["frame_grid"] * 8
+                    msg = self.bridge.cv2_to_imgmsg(output.astype(np.uint8), encoding='mono8')
+                    self.pub.publish(msg)  
+                    r.sleep()
+                self.gui.done_playing()
+            else:
+                grid = np.copy(grid * 8)              
                 msg = self.bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
-                self.pub.publish(msg)
-            # elif self.gui.stim_cont.mode() == "Manual":
+                self.pub.publish(msg)      
 
             # Sleep
-            r = rospy.Rate(self.gui.stim_cont.frequency())
             r.sleep()
         
 
