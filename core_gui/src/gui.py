@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import *
 # python modules
 import sys 
 import os
+import numpy as np
 
 # custom modules
 sys.path.insert(0, os.path.dirname(__file__))
@@ -15,11 +16,12 @@ from groups.image_grid import ImageGrid
 from groups.stim_cont import StimCont
 from groups.frame_seq_cont import FrameSeqCont
 from groups.frame_seq_win import FrameSeqWin
+from groups.stim_vis import StimVis
 
 ################################################################################
 # Main Core GUI
 ################################################################################
-class GUI(QWidget): 
+class CoreGUI(QWidget): 
     def __init__(self): 
         super().__init__() 
 
@@ -27,7 +29,7 @@ class GUI(QWidget):
         self.img_grid = ImageGrid()
 
         # Stimulation Visualization
-        self.sim_vis = QGroupBox("Stimulation Visualization")
+        self.stim_vis = StimVis()
 
         # Stimulation Control
         self.stim_cont = StimCont()
@@ -45,7 +47,7 @@ class GUI(QWidget):
         # set layout
         main_layout = QGridLayout()
         main_layout.addWidget(self.img_grid, 0, 0, 3, 1)
-        main_layout.addWidget(self.sim_vis, 0, 1, 1, 1)
+        main_layout.addWidget(self.stim_vis, 0, 1, 1, 1)
         main_layout.addWidget(self.stim_cont, 1, 1, 1, 1)
         main_layout.addWidget(self.seq_cont, 2, 1, 1, 1)
         main_layout.addWidget(self.seq_win, 0, 2, 3, 1)
@@ -56,18 +58,15 @@ class GUI(QWidget):
         self.update() 
         self.show() 
 
-    # # method called by print button 
-    # def print_button(self): 
-    #     print(self.grid.state())
-    #     print(self.grid.history())
-    #     print(self.rotated_grid.state())
-
 
 # create pyqt5 app 
-App = QApplication(sys.argv) 
+if __name__ == '__main__':
 
-# create the instance of our Window 
-gui = GUI() 
+    # Q Application
+    App = QApplication(sys.argv) 
 
-# start the app 
-sys.exit(App.exec()) 
+    # create the instance of our Window 
+    gui = CoreGUI() 
+
+    # start the app 
+    sys.exit(App.exec()) 

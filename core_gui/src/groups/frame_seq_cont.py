@@ -30,6 +30,7 @@ class FrameSeqCont(QGroupBox):
 
         # Clear Button
         clear_button = QPushButton("Clear")
+        clear_button.clicked.connect(self.clearClicked)
 
         # Play Button
         play_button = QPushButton("Play")
@@ -54,17 +55,23 @@ class FrameSeqCont(QGroupBox):
         # Replace Button
         replace_button = QPushButton("Replace")
         replace_button.clicked.connect(self.replaceClicked)
+        self.replace_line_edit = QLineEdit("-1")
+        self.replace_line_edit.setMinimumSize(QSize(35, 25))
+        self.replace_line_edit.setMaximumSize(QSize(35, 25))
 
         # Dynamic Button
-        dynamic_button = QPushButton("Start Dynamic")
-        
+        self.dynamic_button = QPushButton("Start Dynamic")
+        self.dynamic_button.setCheckable(True) 
+        self.dynamic_button.clicked.connect(self.dynamicClicked)
+
         # Frame Group
         frame_group = QGroupBox("Frame")
-        frame_layout = QVBoxLayout()
-        frame_layout.addWidget(add_button)
-        frame_layout.addWidget(delete_button)
-        frame_layout.addWidget(replace_button)
-        frame_layout.addWidget(dynamic_button)
+        frame_layout = QGridLayout()
+        frame_layout.addWidget(add_button, 0, 0, 1, 2)
+        frame_layout.addWidget(delete_button, 1, 0, 1, 2)
+        frame_layout.addWidget(replace_button, 2, 0, 1, 1)
+        frame_layout.addWidget(self.replace_line_edit, 2, 1, 1, 1)
+        frame_layout.addWidget(self.dynamic_button, 3, 0, 1, 2)
         frame_group.setLayout(frame_layout)
 
         # Layout
@@ -76,34 +83,58 @@ class FrameSeqCont(QGroupBox):
 
     def addClicked(self):
 
-        # Get new frame number
+        # Temp: Frame Name
         num = len(self.gui.seq_win.frame_sequence)
+        frame_name = "Frame " + str(num)
 
-        # Add new item to widget list
-        item = QListWidgetItem(str(num) + ": Frame " + str(num) + "\n")
-        self.gui.seq_win.frame_seq.addItem(item)
+        # Get grid
+        grid = self.gui.img_grid.grid.state()
 
-        # Add new frame to frame sequence
-        self.gui.seq_win.frame_sequence.append({
-            "frame_number": num,
-            "frame_name": "Frame " + str(num),
-            "frame_grid": self.gui.img_grid.grid.state()})
+        # Add Frame
+        self.gui.seq_win.addFrame(frame_name, grid)
 
-        print(self.gui.seq_win.frame_sequence)
         
 
     def replaceClicked(self):
 
-        num = self.gui.seq_win.frame_seq.currentRow()
+        # Temp: Frame Name
+        row = len(self.gui.seq_win.frame_sequence)
+        frame_name = "Frame " + str(row)
 
-        self.gui.seq_win.frame_sequence[num]["frame_grid"] = self.gui.img_grid.grid.state()
+        # Frame idx
+        frame_idx = int(self.replace_line_edit.text())-1
+
+        # Replace frame
+        self.gui.seq_win.replaceFrame(frame_idx, frame_name)
 
 
     def deleteClicked(self):
 
-        num = self.gui.seq_win.frame_seq.currentRow()
+        # Delete Frame
+        self.gui.seq_win.deleteFrame()
 
-        del self.gui.seq_win.frame_sequence[num]
 
-        # Remove item to widget list
-        self.gui.seq_win.frame_seq.takeItem(num)
+    def dynamicClicked(self):
+
+        # if button is checked 
+        if self.dynamic_button.isChecked(): 
+            self.dynamic_button.setStyleSheet("background-color : lightgrey") 
+            self.dynamic_button.setText("Stop Dynamic")
+            self.gui.img_grid.grid.startRecord()
+        # if it is unchecked 
+        else: 
+            self.dynamic_button.setStyleSheet("background-color : white")
+            self.dynamic_button.setText("Start Dynamic") 
+            grids = self.gui.img_grid.grid.stopRecord()
+
+            for i in range(len(grids)):
+                frame_name = "dynamic_" + str(i)
+                self.gui.seq_win.addFrame(frame_name, grids[i])
+
+    def clearClicked(self):
+
+        # Clear Sequence
+        self.gui.seq_win.clearSequence()
+            
+
+

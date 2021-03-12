@@ -36,7 +36,7 @@ class StimCont(QGroupBox):
         
         # Frequency Field
         freqLabel = QLabel("Frequncy:")
-        freqLineEdit = QLineEdit()
+        self.freqLineEdit = QLineEdit("20")
 
         # Layout
         layout = QGridLayout()
@@ -44,7 +44,7 @@ class StimCont(QGroupBox):
         layout.addWidget(self.enable_button, 1, 0, 1, 2)
         layout.addWidget(Update_button, 2, 0, 1, 2)
         layout.addWidget(freqLabel, 3, 0, 1, 1)
-        layout.addWidget(freqLineEdit, 3, 1, 1, 1)
+        layout.addWidget(self.freqLineEdit, 3, 1, 1, 1)
         self.setLayout(layout)
 
 
@@ -59,6 +59,20 @@ class StimCont(QGroupBox):
         else: 
             self.mode_button.setStyleSheet("background-color : white")
             self.mode_button.setText("Manual") 
+
+    # Control Mode
+    def mode(self): 
+        if self.mode_button.isChecked(): return "Continuous"
+        else: return "Manual"
+
+    # Simulation Enabled
+    def enabled(self): 
+        if self.enable_button.isChecked(): return False
+        else: return True
+
+    # Frequency
+    def frequency(self):
+        return float(self.freqLineEdit.text())
 
 
     # On enable button click 

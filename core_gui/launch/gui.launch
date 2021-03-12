@@ -1,0 +1,11 @@
+<launch>
+
+    <arg name="img_out_topic"       default="img_out_topic"/>
+    <arg name="img_in_topic"        default="img_in_topic"/>
+
+    <node pkg="core_gui" type="gui.py" name="gui" output="screen">
+        <param name="img_out_topic" value="$(arg img_out_topic)"/>
+        <param name="img_in_topic"  value="$(arg img_in_topic)"/>
+    </node>
+
+</launch>
