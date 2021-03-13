@@ -22,8 +22,11 @@ class ImageGrid(QGroupBox):
     def __init__(self):
         super().__init__("Image Grid")
 
+        # Grid Diagonal Size
+        self.grid_size = 583
+
         # Rotating Image Grid
-        self.grid = ButtonGrid(500, 300, 10, 6)
+        self.grid = ButtonGrid(self.grid_size, 10, 6)
         self.rotated_grid = RotateWidget(self.grid)
 
         # Resolution (Width)
@@ -69,8 +72,8 @@ class ImageGrid(QGroupBox):
         self.setUpdatesEnabled(False)
 
         # Create new grid, add to layout
-        new_grid = ButtonGrid(500, 300, int(self.resWLineEdit.text()), 
-                                        int(self.resHLineEdit.text()))
+        new_grid = ButtonGrid(self.grid_size, int(self.resWLineEdit.text()), 
+                                   int(self.resHLineEdit.text()))
         new_rotated_grid = RotateWidget(new_grid)
         new_rotated_grid.spin_box.setValue(-self.rotated_grid.state())
         self.layout.addWidget(new_rotated_grid, 0, 0, 1, 1)

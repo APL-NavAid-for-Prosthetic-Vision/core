@@ -150,4 +150,18 @@ class FrameSeqWin(QGroupBox):
 
         # Update display info
         self.info.setText("Selected Frame: \n Frame -1 of 0")
-        
+
+    def setSequence(self, frame_sequence, frame_sequence_name):
+
+        self.clearSequence()
+
+        self.frame_sequence = frame_sequence
+
+        for i in range(len(frame_sequence)):
+            item = QListWidgetItem(str(i+1) + ":\t" + frame_sequence[i]["frame_name"])
+            self.widget_list.addItem(item)
+
+        self.sequence_name_line_edit.setText(frame_sequence_name)
+
+    def getSequence(self):
+        return self.frame_sequence, self.sequence_name_line_edit.text()

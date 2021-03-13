@@ -57,5 +57,8 @@ class RotateWidget(QWidget):
     def state(self):
         return -self.spin_box.value()
 
+    def setState(self, value):
+        self.spin_box.setValue(-value)
+
     def rotate(self):
         self.proxy.setRotation(-self.spin_box.value())

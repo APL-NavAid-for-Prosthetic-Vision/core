@@ -16,6 +16,8 @@ class StimVis(QGroupBox):
     def __init__(self):
         super().__init__("Stimulation Visualization")
 
+        self.setStyleSheet("QGroupBox {background-color: darkgrey;}")
+
         sim_vis_layout = QGridLayout()
         self.disp_img = QLabel(self)
         sim_vis_layout.addWidget(self.disp_img)

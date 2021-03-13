@@ -94,3 +94,6 @@ class StimCont(QGroupBox):
     def frequency(self):
         return float(self.freqLineEdit.text())
 
+    # Set Frequency
+    def setFrequency(self, freq):
+        return self.freqLineEdit.setText(str(freq))

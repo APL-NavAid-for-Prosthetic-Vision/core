@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import *
 import sys 
 import os
 import numpy as np
+import pickle
 
 # custom modules
 sys.path.insert(0, "../" + os.path.dirname(__file__))
@@ -24,9 +25,11 @@ class FrameSeqCont(QGroupBox):
 
         # Save Button
         save_button = QPushButton("Save")
+        save_button.clicked.connect(self.saveClicked)
 
         # Load Button
         load_button = QPushButton("Load")
+        load_button.clicked.connect(self.loadClicked)
 
         # Clear Button
         clear_button = QPushButton("Clear")
@@ -82,15 +85,58 @@ class FrameSeqCont(QGroupBox):
         self.setLayout(layout)
 
         # Number of added frames for counting
-        self.num_frames = 0
+        self.num_frames_added = 0
+
+
+    def saveClicked(self):
+
+        # Get filename to save to
+        filename = QFileDialog.getSaveFileName(self, "Save File", "", "*.frseq")[0]
+        if len(filename) < 7:
+            filename = filename + ".frseq"
+        elif filename[-6:] != ".frseq":
+            filename = filename + ".frseq"
+
+        # Add all needed data to python dictionary
+        frseq = {}
+        frseq["width"] = int(self.gui.img_grid.resWLineEdit.text())
+        frseq["height"] = int(self.gui.img_grid.resHLineEdit.text())
+        frseq["rot"] = self.gui.img_grid.rotated_grid.state()
+        frseq["freq"] = self.gui.stim_cont.frequency()
+        frseq["num_frames_added"] = self.num_frames_added
+        frseq["frame_seq"], frseq["frame_seq_name"] = self.gui.seq_win.getSequence()
+
+        # Save using pickle
+        with open(filename, 'wb') as f:
+            pickle.dump(frseq, f, protocol=pickle.HIGHEST_PROTOCOL)
+
+
+    def loadClicked(self):
+
+        # Get filename
+        filename = QFileDialog.getOpenFileName(self, "Open File", "", "*.frseq")[0]
+
+        # Load data using pickle
+        with open(filename, 'rb') as f:
+            frseq = pickle.load(f)
+
+        self.gui.img_grid.resWLineEdit.setText(str(frseq["width"]))
+        self.gui.img_grid.resHLineEdit.setText(str(frseq["height"]))
+        self.gui.img_grid.rotated_grid.setState(frseq["rot"])
+        self.gui.stim_cont.setFrequency(frseq["freq"])
+        self.gui.seq_win.setSequence(frseq["frame_seq"], frseq["frame_seq_name"])
+        self.num_frames_added = frseq["num_frames_added"]
+
+        # Clear grid
+        self.gui.img_grid.clear()
 
 
     def addClicked(self):
 
-        self.num_frames += 1
+        self.num_frames_added += 1
 
         # Initial Frame Name
-        frame_name = "Frame" + str(self.num_frames)
+        frame_name = "Frame" + str(self.num_frames_added)
 
         # Get grid
         grid = self.gui.img_grid.grid.state()
@@ -98,7 +144,6 @@ class FrameSeqCont(QGroupBox):
         # Add Frame
         self.gui.seq_win.addFrame(frame_name, grid)
 
-        
 
     def replaceClicked(self):
 
@@ -117,10 +162,10 @@ class FrameSeqCont(QGroupBox):
 
     def dynamicClicked(self):
 
-        self.num_frames += 1
+        self.num_frames_added += 1
 
         # Initial Frame Name
-        frame_name_init = "Frame" + str(self.num_frames)
+        frame_name_init = "Frame" + str(self.num_frames_added)
 
         # if button is checked 
         if self.dynamic_button.isChecked(): 
@@ -141,7 +186,7 @@ class FrameSeqCont(QGroupBox):
 
         # Clear Sequence
         self.gui.seq_win.clearSequence()
-        self.num_frames = 0
+        self.num_frames_added = 0
             
     def playClicked(self):
 

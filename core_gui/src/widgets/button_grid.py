@@ -11,6 +11,7 @@ from functools import partial
 import string
 from threading import Lock
 import time
+import math
 
 # custom modules
 sys.path.insert(0, os.path.dirname(__file__))
@@ -21,7 +22,7 @@ from toggle_button import ToggleButton
 # Grid of toggle buttons
 ################################################################################
 class ButtonGrid(QWidget):
-    def __init__(self, width, height, cols, rows):
+    def __init__(self, diag_size, cols, rows):
         super().__init__()
 
         self.test_mutex = Lock()
@@ -30,6 +31,8 @@ class ButtonGrid(QWidget):
         self.cols = cols
         # Number of rows
         self.rows = rows
+        # Button Size
+        button_size = diag_size / math.sqrt(cols**2 + rows**2)
         # Intensity
         self.intensity = 31
         # Current Grid State
@@ -40,7 +43,7 @@ class ButtonGrid(QWidget):
         self.recording = []
 
         # Set width/height of grid
-        self.setFixedSize(width, height)
+        self.setFixedSize(button_size*cols, button_size*rows)
         # Layout with no spacing/margins
         layout = QGridLayout()
         layout.setSpacing(0)  
@@ -49,17 +52,18 @@ class ButtonGrid(QWidget):
         # Row labels
         row_labels = []
         for i in range(rows):
-            row_labels.append(QPushButton(string.ascii_uppercase[i]))
-            row_labels[i].setMinimumSize(QSize(int(width/cols), int(height/rows)))
-            row_labels[i].setMaximumSize(QSize(int(width/cols), int(height/rows)))
+
+            row_labels.append(QPushButton(self.rownum_string(i+1)))
+            row_labels[i].setMinimumSize(QSize(button_size, button_size))
+            row_labels[i].setMaximumSize(QSize(button_size, button_size))
             layout.addWidget(row_labels[i], i+1, 0)
 
         # Column labels
         col_labels = []
         for j in range(cols):
             col_labels.append(QPushButton(str(j)))
-            col_labels[j].setMinimumSize(QSize(int(width/cols), int(height/rows)))
-            col_labels[j].setMaximumSize(QSize(int(width/cols), int(height/rows)))
+            col_labels[j].setMinimumSize(QSize(button_size, button_size))
+            col_labels[j].setMinimumSize(QSize(button_size, button_size))
             layout.addWidget(col_labels[j], 0, j+1)
 
         # Toggle buttons with callbacks
@@ -70,8 +74,8 @@ class ButtonGrid(QWidget):
                 self.buttons[(i, j)] = QPushButton()
                 self.buttons[(i, j)].setCheckable(True) 
                 self.buttons[(i, j)].setStyleSheet("background-color : black") 
-                self.buttons[(i, j)].setMinimumSize(QSize(int(width/cols), int(height/rows)))
-                self.buttons[(i, j)].setMaximumSize(QSize(int(width/cols), int(height/rows)))
+                self.buttons[(i, j)].setMinimumSize(QSize(button_size, button_size))
+                self.buttons[(i, j)].setMinimumSize(QSize(button_size, button_size))
                 self.buttons[(i, j)].clicked.connect(partial(self.buttonClicked, i, j))
                 self.buttons[(i, j)].setContextMenuPolicy(Qt.CustomContextMenu)
                 self.buttons[(i, j)].customContextMenuRequested.connect(partial(self.buttonRightClicked, i, j))
@@ -142,3 +146,11 @@ class ButtonGrid(QWidget):
     def stopRecord(self):
         self.currently_recording = False
         return self.recording
+
+    # Helper function for generating row label strings
+    def rownum_string(self, n):
+        string = ""
+        while n > 0:
+            n, remainder = divmod(n - 1, 26)
+            string = chr(65 + remainder) + string
+        return string
