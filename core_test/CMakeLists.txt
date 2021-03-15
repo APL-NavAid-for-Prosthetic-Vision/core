@@ -16,6 +16,7 @@ find_package(catkin REQUIRED COMPONENTS
   tf
   image_geometry
   core_output
+  core_gui
   navmap_sensors
   rviz
   aruco_ros

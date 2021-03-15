@@ -12,6 +12,7 @@ import yaml
 # ROS Imports
 import rospy
 from sensor_msgs.msg import Image
+from std_msgs.msg import Int32
 
 # Custom Imports
 src_dir = os.path.join(os.path.dirname(__file__), '../../../vr/Assets/python_scripts')
@@ -35,6 +36,9 @@ class VR:
         # Parameters
         oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
         img_in_topic = rospy.get_param('~img_in_topic', "img_in_topic")
+        width_topic = rospy.get_param('~width_topic', "width_topic")
+        height_topic = rospy.get_param('~height_topic', "height_topic")
+        rotation_topic = rospy.get_param('~rotation_topic', "rotation_topic")
 
         # Implant Parameters
         implant_yaml = rospy.get_param('~implant_yaml', "file.yaml")
@@ -62,6 +66,9 @@ class VR:
 
         # Subscriber
         rospy.Subscriber(img_in_topic, Image, self.callback)
+        rospy.Subscriber(width_topic, Int32, self.width_callback)
+        rospy.Subscriber(height_topic, Int32, self.height_callback)
+        rospy.Subscriber(rotation_topic, Int32, self.rotation_callback)
 
         # spin() simply keeps python from exiting until this node is stopped
         rospy.spin()
@@ -78,20 +85,71 @@ class VR:
             json.dump(data, outfile)
 
 
+    def width_callback(self, msg):
+        # Set new width
+        self.cfg["implant_pixel_w"] = msg.data
+        # Calculate new rotation
+        self.calc_rotation()
+        # Generate modified json file
+        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
+        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        with open(base_config) as json_file:
+            data = json.load(json_file)
+            data['resolution'] = [self.bound_h, self.bound_w]
+        with open(config, 'w') as outfile:
+            json.dump(data, outfile)
+
+        # Send modified json file 
+        self.grid_sender.send_config()
+
+    def height_callback(self, msg):
+        # Set new width
+        self.cfg["implant_pixel_h"] = msg.data
+        # Calculate new rotation
+        self.calc_rotation()
+        # Generate modified json file
+        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
+        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        with open(base_config) as json_file:
+            data = json.load(json_file)
+            data['resolution'] = [self.bound_h, self.bound_w]
+        with open(config, 'w') as outfile:
+            json.dump(data, outfile)
+        # Send modified json file 
+        self.grid_sender.send_config()
+
+    def rotation_callback(self, msg):
+        # Set new rotation
+        self.cfg["implant_rot"] = msg.data
+        # Calculate new rotation
+        self.calc_rotation()
+        # Generate modified json file
+        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
+        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        with open(base_config) as json_file:
+            data = json.load(json_file)
+            data['resolution'] = [self.bound_h, self.bound_w]
+        with open(config, 'w') as outfile:
+            json.dump(data, outfile)
+        # Send modified json file 
+        self.grid_sender.send_config()
+
     # Receive image to display
     def callback(self, msg):
 
         # Convert message to CV image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="mono8")
 
-        # Resize and Rotate Image
+        # Resize Image
         image = cv2.resize(image, (self.cfg["implant_pixel_w"], self.cfg["implant_pixel_h"]), interpolation=cv2.INTER_AREA)
-        image = self.rotate_image(image, self.cfg["implant_rot"])
         image = image.astype(np.uint8)
 
         # Publish image for debug visualization
         msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="mono8")
         self.pub.publish(msg)
+
+        # Rotate Image
+        image = self.rotate_image(image, self.cfg["implant_rot"])
 
         # Convert image to byte array
         image = np.flip(image, axis=0)
