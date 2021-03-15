@@ -16,11 +16,15 @@ class StimVis(QGroupBox):
     def __init__(self):
         super().__init__("Stimulation Visualization")
 
-        self.setStyleSheet("QGroupBox {background-color: darkgrey;}")
+        inner_box = QGroupBox()
+        inner_box.setStyleSheet("QGroupBox {background-color: darkgrey; margin-top:-1em;}")
 
         sim_vis_layout = QGridLayout()
+        inner_layout = QGridLayout()
         self.disp_img = QLabel(self)
-        sim_vis_layout.addWidget(self.disp_img)
+        inner_layout.addWidget(self.disp_img)
+        inner_box.setLayout(inner_layout)
+        sim_vis_layout.addWidget(inner_box)
         self.setLayout(sim_vis_layout)
 
         self.COLORTABLE=[]

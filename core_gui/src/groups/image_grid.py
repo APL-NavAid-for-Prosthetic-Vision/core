@@ -19,8 +19,11 @@ from widgets.rotate_widget import RotateWidget
 # Group for creating image frames
 ################################################################################
 class ImageGrid(QGroupBox):
-    def __init__(self):
+    def __init__(self, gui):
         super().__init__("Image Grid")
+
+        # Access to GUI
+        self.gui = gui
 
         # Grid Diagonal Size
         self.grid_size = 583
@@ -43,7 +46,7 @@ class ImageGrid(QGroupBox):
         intLineEdit.textChanged[str].connect(self.intensityChanged)
 
         # Clear Button
-        clear_button = QPushButton("Clear")
+        clear_button = QPushButton("Clear and Update Resolution")
         clear_button.clicked.connect(self.clear)
 
         # Inputs layout
@@ -68,6 +71,27 @@ class ImageGrid(QGroupBox):
     # method called by clear button 
     def clear(self): 
 
+        ### Verify Resolution of Existing Frames
+
+        # Return if frame sequence is empty
+        if len(self.gui.seq_win.frame_sequence) != 0:
+
+            # Get first grid in frame sequence
+            grid = self.gui.seq_win.frame_sequence[0]['frame_grid']
+
+            # Check if resolution has changed
+            if (int(self.resHLineEdit.text()) != np.shape(grid)[0] or
+                int(self.resWLineEdit.text()) != np.shape(grid)[1]):
+                reply = QMessageBox.StandardButton()
+                prompt = "Frame sequence resolution has changed.  Clear existing frame sequence?"
+                reply = QMessageBox.question(self, "Confirm", prompt, QMessageBox.Ok|QMessageBox.Cancel)
+                if (reply == QMessageBox.Ok):
+                    self.gui.seq_win.clearSequence()
+                else:
+                    return
+
+        ### Update Grid
+
         # Disable Updates
         self.setUpdatesEnabled(False)
 
@@ -90,6 +114,8 @@ class ImageGrid(QGroupBox):
 
         # Enable Updates
         self.setUpdatesEnabled(True)
+            
+
 
     def intensityChanged(self, text):
 

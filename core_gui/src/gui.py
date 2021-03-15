@@ -26,7 +26,7 @@ class CoreGUI(QWidget):
         super().__init__() 
 
         # Image Grid
-        self.img_grid = ImageGrid()
+        self.img_grid = ImageGrid(self)
 
         # Stimulation Visualization
         self.stim_vis = StimVis()

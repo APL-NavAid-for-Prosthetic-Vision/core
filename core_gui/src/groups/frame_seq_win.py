@@ -22,10 +22,13 @@ class FrameSeqWin(QGroupBox):
         # Access to entire gui
         self.gui = gui
 
+        self.COLORTABLE=[]
+        for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
+
         # Info Group
         info_group = QGroupBox("Frame Info")
-        self.info = QLabel("Frame 1 of 1")
-        self.frame_name_line_edit = QLineEdit("Frame0")
+        self.info = QLabel("Frame 0 of 0")
+        self.frame_name_line_edit = QLineEdit("")
         change_frame_button = QPushButton("Change Name")
         change_frame_button.clicked.connect(self.changeFrameNameClicked)
 
@@ -38,8 +41,10 @@ class FrameSeqWin(QGroupBox):
         # Frame Group
         sequence_group = QGroupBox("Frame Sequence")
         self.widget_list = QListWidget()
+        self.widget_list.setIconSize(QSize(100, 100))
         self.widget_list.currentItemChanged.connect(self.listwidgetselected)
-        # self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
+        self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
+        self.widget_list.model().rowsMoved.connect(self.rowsMoved)
         self.sequence_name_line_edit = QLineEdit("Sequence0")
         sequence_layout = QVBoxLayout()
         sequence_layout.addWidget(self.sequence_name_line_edit)
@@ -55,12 +60,24 @@ class FrameSeqWin(QGroupBox):
         # Frame Sequence
         self.frame_sequence = []
 
-        # Starter Frame
-        self.frame_sequence.append({
-            "frame_name": "Frame0",
-            "frame_grid": np.zeros((6, 10))})
-        item = QListWidgetItem("1:\tFrame0")
-        self.widget_list.addItem(item)
+
+    def rowsMoved(self, sourceParent, sourceStart, sourceEnd, destinationParent, destinationRow):
+        # Modify widget indexing
+        start = min(sourceStart, destinationRow)
+        end = max(sourceStart, destinationRow)
+        for i in range(start, end):
+            item = self.widget_list.item(i)
+            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
+
+        # Modify frame sequence
+        frame = self.frame_sequence[sourceStart]
+        del self.frame_sequence[sourceStart]
+        if destinationRow > sourceStart:
+            self.frame_sequence.insert(destinationRow-1, frame)
+        else:
+            item = self.widget_list.item(end+1)
+            item.setText(str(end+2) + ": " + item.text().split(": ",1)[1])            
+            self.frame_sequence.insert(destinationRow, frame)
 
 
     def changeFrameNameClicked(self):
@@ -69,7 +86,7 @@ class FrameSeqWin(QGroupBox):
         if item is None: return
 
         self.frame_sequence[row]["frame_name"] = self.frame_name_line_edit.text()
-        item.setText(item.text().split(":\t",1)[0] + ":\t" + self.frame_name_line_edit.text())
+        item.setText(item.text().split(": ",1)[0] + ": " + self.frame_name_line_edit.text())
 
 
     def listwidgetselected(self, curr_item, prev_item):
@@ -95,8 +112,18 @@ class FrameSeqWin(QGroupBox):
         # Get current row
         row = self.widget_list.currentRow()
 
+        height, width = grid.shape[:2]
+        img = grid * 8
+        img = np.require(img.data, np.uint8, 'C')
+        qimg = QImage(img, width, height, width, QImage.Format_Indexed8)
+        qimg.setColorTable(self.COLORTABLE)
+        qpix = QPixmap.fromImage(qimg)
+        qpix = qpix.scaled(100, 100, Qt.KeepAspectRatio)
+        qicon = QIcon(qpix)
+
         # Add new item to widget list
-        item = QListWidgetItem(str(row+2) + ":\t" + frame_name)
+        item = QListWidgetItem(qicon, str(row+2) + ": " + frame_name)
+
         self.widget_list.insertItem(row+1, item)
 
         # Add new frame to frame sequence
@@ -108,18 +135,19 @@ class FrameSeqWin(QGroupBox):
         self.widget_list.setCurrentRow(row+1)
 
         # Change info text
-        self.info.setText(self.frame_sequence[row]["frame_name"] + ": Frame " + str(row+1) + " of  " + str(self.widget_list.count()))
+        self.info.setText("Frame " + str(row+2) + " of  " + str(self.widget_list.count()))
 
         # Renumber
         for i in range(row+2, self.widget_list.count()):
             item = self.widget_list.item(i)
-            item.setText(str(i+1) + ":\t" + item.text().split(":\t",1)[1])
+            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
 
 
     def deleteFrame(self):
 
         # Get current row
         row = self.widget_list.currentRow()
+        if row == -1: return
 
         # Remove item from widget list
         self.widget_list.takeItem(row)
@@ -128,12 +156,16 @@ class FrameSeqWin(QGroupBox):
         del self.frame_sequence[row]
 
         # Change info text
-        self.info.setText(self.frame_sequence[row]["frame_name"] + ": Frame " + str(row+1) + " of  " + str(self.widget_list.count()))
+        row = self.widget_list.currentRow()
+        if row == -1: 
+            self.info.setText("Frame 0 of 0")
+            return
+        self.info.setText(self.frame_sequence[row]["frame_name"] + ": Frame " + str(row) + " of  " + str(self.widget_list.count()))
 
         # Renumber
         for i in range(row, self.widget_list.count()):
             item = self.widget_list.item(i)
-            item.setText(str(i+1) + ":\t" + item.text().split(":\t",1)[1])
+            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
 
 
     def replaceFrame(self, frame_idx):
@@ -149,7 +181,7 @@ class FrameSeqWin(QGroupBox):
         self.widget_list.clear()
 
         # Update display info
-        self.info.setText("Selected Frame: \n Frame -1 of 0")
+        self.info.setText("Selected Frame: \n Frame 0 of 0")
 
     def setSequence(self, frame_sequence, frame_sequence_name):
 
@@ -158,7 +190,16 @@ class FrameSeqWin(QGroupBox):
         self.frame_sequence = frame_sequence
 
         for i in range(len(frame_sequence)):
-            item = QListWidgetItem(str(i+1) + ":\t" + frame_sequence[i]["frame_name"])
+            grid = frame_sequence[i]["frame_grid"]
+            height, width = grid.shape[:2]
+            img = grid * 8
+            img = np.require(img.data, np.uint8, 'C')
+            qimg = QImage(img, width, height, width, QImage.Format_Indexed8)
+            qimg.setColorTable(self.COLORTABLE)
+            qpix = QPixmap.fromImage(qimg)
+            qpix = qpix.scaled(100, 100, Qt.KeepAspectRatio)
+            qicon = QIcon(qpix)
+            item = QListWidgetItem(qicon, str(i+1) + ": " + frame_sequence[i]["frame_name"])
             self.widget_list.addItem(item)
 
         self.sequence_name_line_edit.setText(frame_sequence_name)
