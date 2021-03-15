@@ -21,6 +21,7 @@ class StimCont(QGroupBox):
     def __init__(self, gui):
         super().__init__("Stimulation Control")
 
+        # Access to entire GUI
         self.gui = gui
 
         # Mode Button
@@ -51,7 +52,8 @@ class StimCont(QGroupBox):
         self.setLayout(layout)
 
 
-    # On mode button click 
+    ### Button callbacks
+    # Mode button 
     def modeClicked(self):
 
         # if button is checked 
@@ -63,13 +65,8 @@ class StimCont(QGroupBox):
             self.mode_button.setStyleSheet("background-color : white")
             self.mode_button.setText("Manual") 
 
-    # Control Mode
-    def mode(self): 
-        if self.mode_button.isChecked(): return "Continuous"
-        else: return "Manual"
 
-
-    # On enable button click 
+    # enable button 
     def enableClicked(self):
 
         # if button is checked 
@@ -81,19 +78,29 @@ class StimCont(QGroupBox):
             self.enable_button.setStyleSheet("background-color : white")
             self.enable_button.setText("Enabled") 
 
+
+    # update button
+    def updateClicked(self):
+        self.gui.manual_output_grid = self.gui.img_grid.getGrid()
+
+
+    ### Getter functions
+    # Control Mode
+    def getMode(self): 
+        if self.mode_button.isChecked(): return "Continuous"
+        else: return "Manual"
+
     # Simulation Enabled
-    def enabled(self): 
+    def getEnabled(self): 
         if self.enable_button.isChecked(): return False
         else: return True
 
-
-    def updateClicked(self):
-        self.gui.manual_output_grid = self.gui.img_grid.grid.state()
-
     # Frequency
-    def frequency(self):
+    def getFrequency(self):
         return float(self.freqLineEdit.text())
 
+
+    ### Setter functions
     # Set Frequency
     def setFrequency(self, freq):
         return self.freqLineEdit.setText(str(freq))

@@ -22,13 +22,13 @@ class ImageGrid(QGroupBox):
     def __init__(self, gui):
         super().__init__("Image Grid")
 
-        # Access to GUI
+        # Access to entire GUI
         self.gui = gui
 
         # Grid Diagonal Size
         self.grid_size = 583
 
-        # Rotating Image Grid
+        # Rotating Button Grid
         self.grid = ButtonGrid(self.grid_size, 10, 6)
         self.rotated_grid = RotateWidget(self.grid)
 
@@ -68,30 +68,30 @@ class ImageGrid(QGroupBox):
         self.setLayout(self.layout)
 
 
-    # method called by clear button 
+    ### Button callbacks
+    # clear button
     def clear(self): 
 
         ### Verify Resolution of Existing Frames
-
         # Return if frame sequence is empty
         if len(self.gui.seq_win.frame_sequence) != 0:
 
-            # Get first grid in frame sequence
+            # Get first grid in frame sequenceimg_grid
             grid = self.gui.seq_win.frame_sequence[0]['frame_grid']
 
             # Check if resolution has changed
             if (int(self.resHLineEdit.text()) != np.shape(grid)[0] or
                 int(self.resWLineEdit.text()) != np.shape(grid)[1]):
                 reply = QMessageBox.StandardButton()
-                prompt = "Frame sequence resolution has changed.  Clear existing frame sequence?"
-                reply = QMessageBox.question(self, "Confirm", prompt, QMessageBox.Ok|QMessageBox.Cancel)
+                prompt = "Frame sequence resolution has changed. Clear existing frame sequence?"
+                reply = QMessageBox.question(self, "Confirm", prompt, 
+                                             QMessageBox.Ok|QMessageBox.Cancel)
                 if (reply == QMessageBox.Ok):
                     self.gui.seq_win.clearSequence()
                 else:
                     return
 
         ### Update Grid
-
         # Disable Updates
         self.setUpdatesEnabled(False)
 
@@ -99,7 +99,7 @@ class ImageGrid(QGroupBox):
         new_grid = ButtonGrid(self.grid_size, int(self.resWLineEdit.text()), 
                                    int(self.resHLineEdit.text()))
         new_rotated_grid = RotateWidget(new_grid)
-        new_rotated_grid.spin_box.setValue(-self.rotated_grid.state())
+        new_rotated_grid.spin_box.setValue(self.rotated_grid.getState())
         self.layout.addWidget(new_rotated_grid, 0, 0, 1, 1)
         self.setLayout(self.layout)
 
@@ -114,9 +114,28 @@ class ImageGrid(QGroupBox):
 
         # Enable Updates
         self.setUpdatesEnabled(True)
+
+        # Hit update button in stimulation control
+        self.gui.stim_cont.updateClicked()
             
 
-
+    ### Text field callback
     def intensityChanged(self, text):
-
+        # Set intensity in grid
         self.grid.setIntensity(int(text))
+
+
+    ### Getter functions
+    def getWidth(self): return int(self.resWLineEdit.text())
+
+    def getHeight(self): return int(self.resHLineEdit.text())
+
+    def getRotation(self): return self.rotated_grid.getState()
+
+    def getGrid(self): return self.grid.getState()
+
+
+    ## Setter functions
+    def setWidth(self, width): self.resWLineEdit.setText(str(width))
+
+    def setHeight(self, height): self.resHLineEdit.setText(str(height))

@@ -40,25 +40,33 @@ class RotateWidget(QWidget):
 
         # Proxy
         self.proxy = QGraphicsProxyWidget()
-        self.proxy.setWidget(widget)
+        self.proxy.setWidget(self.base_widget)
         self.proxy.setTransformOriginPoint(self.proxy.boundingRect().center())
         scene.addItem(self.proxy)
 
+        # Spin box
         self.spin_box = QSpinBox(minimum=-90, maximum=90)
         self.spin_box.valueChanged.connect(self.rotate)
+        self.rotation = 0
 
         # Add widgets to layout
         lay = QVBoxLayout(self)
         lay.addWidget(graphicsview)
         lay.addWidget(self.spin_box)
-        # lay.addWidget(label_text)
-    
-    # Return rotation amount
-    def state(self):
-        return -self.spin_box.value()
+        
 
-    def setState(self, value):
-        self.spin_box.setValue(-value)
-
+    ### Spinner box callback
+    # Rotate widget
     def rotate(self):
         self.proxy.setRotation(-self.spin_box.value())
+        self.rotation = self.spin_box.value()
+    
+    
+    ### Getter functions
+    # get rotation amount
+    def getState(self): return self.spin_box.value()
+
+
+    ### Setter functions
+    # set rotation amount
+    def setState(self, value): self.spin_box.setValue(value)

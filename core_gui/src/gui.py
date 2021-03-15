@@ -18,6 +18,7 @@ from groups.frame_seq_cont import FrameSeqCont
 from groups.frame_seq_win import FrameSeqWin
 from groups.stim_vis import StimVis
 
+
 ################################################################################
 # Main Core GUI
 ################################################################################
@@ -29,7 +30,7 @@ class CoreGUI(QWidget):
         self.img_grid = ImageGrid(self)
 
         # Stimulation Visualization
-        self.stim_vis = StimVis()
+        self.stim_vis = StimVis(self)
 
         # Stimulation Control
         self.stim_cont = StimCont(self)
@@ -54,28 +55,45 @@ class CoreGUI(QWidget):
         self.show() 
 
         # Grid
-        self.manual_output_grid = self.img_grid.grid.state()
+        self.manual_output_grid = self.img_grid.getGrid()
 
-    # Output grid
-    def output_grid(self):
 
-        # Play sequence button was hit
+    ### Getter functions
+    # get grid width
+    def getWidth(self): return np.shape(self.img_grid.getGrid())[1]
+
+    # get grid height
+    def getHeight(self): return np.shape(self.img_grid.getGrid())[0]
+
+    # get grid rotation
+    def getRotation(self): return self.img_grid.rotated_grid.rotation
+
+    # get output grid
+    def getGrid(self):
+
+        # Play sequence button was hit, output is a list
         if isinstance(self.manual_output_grid, list):
             grid = self.manual_output_grid
-        elif self.stim_cont.mode() == "Continuous":    
-            grid = self.img_grid.grid.state()             
-            if not self.stim_cont.enabled():
+
+        # output mode is continuous
+        elif self.stim_cont.getMode() == "Continuous":    
+            grid = self.img_grid.getGrid()             
+            if not self.stim_cont.getEnabled():
                 grid[:, :] = 0
-        elif self.stim_cont.mode() == "Manual":
+
+        # output mode is continuous
+        elif self.stim_cont.getMode() == "Manual":
             grid = self.manual_output_grid
-            if not self.stim_cont.enabled():
+            if not self.stim_cont.getEnabled():
                 grid[:, :] = 0
 
         return grid
 
-    # Once app is done playing sequence, call this function
+
+    # Once app is done playing sequence, call this function in app
     def done_playing(self):
         self.manual_output_grid = np.zeros((6, 10))
+
 
 # create pyqt5 app 
 if __name__ == '__main__':

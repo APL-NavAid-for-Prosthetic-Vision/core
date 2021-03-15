@@ -9,13 +9,8 @@ import os
 import numpy as np
 from functools import partial
 import string
-from threading import Lock
 import time
 import math
-
-# custom modules
-sys.path.insert(0, os.path.dirname(__file__))
-from toggle_button import ToggleButton
 
 
 ################################################################################
@@ -25,16 +20,18 @@ class ButtonGrid(QWidget):
     def __init__(self, diag_size, cols, rows):
         super().__init__()
 
-        self.test_mutex = Lock()
-
         # Number of columns
         self.cols = cols
+
         # Number of rows
         self.rows = rows
+
         # Button Size
         button_size = diag_size / math.sqrt(cols**2 + rows**2)
+
         # Intensity
         self.intensity = 31
+
         # Current Grid State
         self.grid_state = np.zeros((self.rows, self.cols))
 
@@ -44,6 +41,7 @@ class ButtonGrid(QWidget):
 
         # Set width/height of grid
         self.setFixedSize(button_size*cols, button_size*rows)
+
         # Layout with no spacing/margins
         layout = QGridLayout()
         layout.setSpacing(0)  
@@ -52,7 +50,6 @@ class ButtonGrid(QWidget):
         # Row labels
         row_labels = []
         for i in range(rows):
-
             row_labels.append(QPushButton(self.rownum_string(i+1)))
             row_labels[i].setMinimumSize(QSize(button_size, button_size))
             row_labels[i].setMaximumSize(QSize(button_size, button_size))
@@ -86,68 +83,95 @@ class ButtonGrid(QWidget):
         self.setLayout(layout)
 
 
+    ### Button callbacks
     # Left click button, set intensity level
     def buttonClicked(self, i, j):
 
+        # convert to grayscale
         grayscale = self.intensity * 8
+
+        # set button color
         h = hex(grayscale)[2:]
         if len(h) < 2:
             h = '0' + h
         self.buttons[(i, j)].setStyleSheet("background-color : #" + h + h + h) 
+
+        # set grid state
         self.grid_state[i, j] = self.intensity   
 
+        # if recording, save state
         if (self.currently_recording):
-            self.recording.append(self.state())
+            self.recording.append(self.getState())
 
 
     # Right click button, clear intensity level
     def buttonRightClicked(self, i, j):
 
+        # set button color
         self.buttons[(i, j)].setStyleSheet("background-color : black") 
+
+        # set grid state
         self.grid_state[i, j] = 0
 
+        # if recording, save state
         if (self.currently_recording):
-            self.recording.append(self.state())
+            self.recording.append(self.getState())
 
 
+    ### Getter functions
     # Return current state of grid
-    def state(self):
+    def getState(self):
         return np.copy(self.grid_state)
 
 
+    ### Setter functions
     # Set current state of grid
     def setState(self, state):
+
+        # copy state
         self.grid_state = np.copy(state)
 
+        # For each row and column
         for i in range(self.rows):
             for j in range(self.cols):
+
                 if state[i, j] != 0:
+                    
+                    # convert to grayscale
                     intensity = state[i, j]
                     grayscale = int(intensity * 8)
+
+                    # set button color
                     h = hex(grayscale)[2:]
                     if len(h) < 2:
                         h = '0' + h
                     self.buttons[(i, j)].setStyleSheet("background-color : #" + h + h + h) 
                     self.buttons[(i, j)].setChecked(True)
+
                 else:
+                    # set button color
                     self.buttons[(i, j)].setStyleSheet("background-color : black") 
                     self.buttons[(i, j)].setChecked(False)
 
-
+    # Set intensity
     def setIntensity(self, intensity):
         self.intensity = intensity
 
 
+    ### Helper functions
+    # Start recording
     def startRecord(self):
         self.currently_recording = True
         self.recording = []
 
 
+    # Stop recording
     def stopRecord(self):
         self.currently_recording = False
         return self.recording
 
-    # Helper function for generating row label strings
+
+    # Generate row label string
     def rownum_string(self, n):
         string = ""
         while n > 0:

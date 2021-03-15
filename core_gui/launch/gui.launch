@@ -1,9 +1,13 @@
 <launch>
 
+    <!-- Output topic (to VR or Argus node) -->
     <arg name="img_out_topic"       default="img_out_topic"/>
+
+    <!-- Input topic (from VR or Argus node for debugging) -->
     <arg name="img_in_topic"        default="img_in_topic"/>
 
-    <node pkg="core_gui" type="gui.py" name="gui" output="screen">
+    <!-- Launch GUI node -->
+    <node pkg="core_gui" type="gui.py" name="gui" output="screen" required="true">
         <param name="img_out_topic" value="$(arg img_out_topic)"/>
         <param name="img_in_topic"  value="$(arg img_in_topic)"/>
     </node>
