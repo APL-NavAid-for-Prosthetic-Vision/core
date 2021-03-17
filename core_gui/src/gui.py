@@ -71,9 +71,10 @@ class CoreGUI(QWidget):
     # get output grid
     def getGrid(self):
 
-        # Play sequence button was hit, output is a list
-        if isinstance(self.manual_output_grid, list):
-            grid = self.manual_output_grid
+        # play sequence
+        if self.seq_cont.playbackPlaying():
+            count = self.seq_cont.getPlaybackCount()
+            grid = self.seq_win.frame_sequence[count]["frame_grid"]
 
         # output mode is continuous
         elif self.stim_cont.getMode() == "Continuous":    
@@ -89,10 +90,16 @@ class CoreGUI(QWidget):
 
         return grid
 
-
     # Once app is done playing sequence, call this function in app
-    def done_playing(self):
-        self.manual_output_grid = np.zeros((6, 10))
+    def confirmGotGrid(self):
+        if self.seq_cont.playbackPlaying():
+            count = self.seq_cont.getPlaybackCount()
+            count += 1
+            if count == len(self.seq_win.frame_sequence):
+                count = 1
+                self.seq_cont.play_button.click()
+            self.seq_cont.setPlaybackCount(count)
+
 
 
 # create pyqt5 app 

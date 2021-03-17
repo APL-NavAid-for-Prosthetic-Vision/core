@@ -67,7 +67,7 @@ class StimVis(QGroupBox):
         qpix = qpix.scaled(640, 640, Qt.KeepAspectRatio)
         angle = self.gui.getRotation()
         qpix = qpix.transformed(QTransform().rotate(-angle),Qt.SmoothTransformation)
-        qpix = qpix.scaled(250, 250, Qt.KeepAspectRatio)
+        qpix = qpix.scaled(275, 275, Qt.KeepAspectRatio)
         
         # Set image
         self.disp_img.setPixmap(qpix)

@@ -107,21 +107,16 @@ class GUI:
             r = rospy.Rate(self.gui.stim_cont.getFrequency())
 
             ### Output grid
-            grid = self.gui.getGrid()
-            # If the grid is a list
-            if isinstance(grid, list):
-                # Publish each element
-                for element in grid:
-                    output = element["frame_grid"] * 8
-                    msg = self.bridge.cv2_to_imgmsg(output.astype(np.uint8), encoding='mono8')
-                    self.pub.publish(msg)  
-                    r.sleep()
-                self.gui.done_playing()
-            # Otherwise, publish grid
-            else:
-                grid = np.copy(grid * 8)              
-                msg = self.bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
-                self.pub.publish(msg)      
+            # Get grid from gui
+            grid = self.gui.getGrid() 
+            grid = np.copy(grid * 8) 
+
+            # Publish grid
+            msg = self.bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
+            self.pub.publish(msg)
+
+            # Confirm grid was received
+            self.gui.confirmGotGrid()
 
             # Sleep
             r.sleep()

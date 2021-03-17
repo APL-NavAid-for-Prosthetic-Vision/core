@@ -36,16 +36,21 @@ class FrameSeqCont(QGroupBox):
         clear_button.clicked.connect(self.clearClicked)
 
         # Play Button
-        play_button = QPushButton("Play")
-        play_button.clicked.connect(self.playClicked)
+        self.play_button = QPushButton("Play")
+        self.play_button.setCheckable(True) 
+        self.play_button.clicked.connect(self.playClicked)
+        self.play_line_edit = QLineEdit("1")
+        self.play_line_edit.setMinimumSize(QSize(35, 25))
+        self.play_line_edit.setMaximumSize(QSize(35, 25))
         
         # Sequence Group
         seq_group = QGroupBox("Sequence")
-        seq_layout = QVBoxLayout()
-        seq_layout.addWidget(save_button)
-        seq_layout.addWidget(load_button)
-        seq_layout.addWidget(clear_button)
-        seq_layout.addWidget(play_button)
+        seq_layout = QGridLayout()
+        seq_layout.addWidget(save_button, 0, 0, 1, 2)
+        seq_layout.addWidget(load_button, 1, 0, 1, 2)
+        seq_layout.addWidget(clear_button, 2, 0, 1, 2)
+        seq_layout.addWidget(self.play_button, 3, 0, 1, 1)
+        seq_layout.addWidget(self.play_line_edit, 3, 1, 1, 1)
         seq_group.setLayout(seq_layout)
 
         # Add Button
@@ -214,7 +219,29 @@ class FrameSeqCont(QGroupBox):
     # Play Button
     def playClicked(self):
 
-        # Clear Sequence
-        self.gui.manual_output_grid = self.gui.seq_win.frame_sequence
+        # if button is checked:
+        if self.play_button.isChecked(): 
+            self.play_button.setStyleSheet("background-color : lightgrey") 
+            self.play_button.setText("Pause")
+            # self.gui.manual_output_grid = \
+            #     self.gui.seq_win.frame_sequence[int(self.play_line_edit.text())-1:]
+        # if it is unchecked
+        else:
+            self.play_button.setStyleSheet("background-color : white")
+            self.play_button.setText("Play") 
+            # Output Sequence
+
+
+    ### Getters
+    def getPlaybackCount(self):
+        return int(self.play_line_edit.text())
+
+    ### Setters
+    def setPlaybackCount(self, count):
+        self.play_line_edit.setText(str(count))
+
+    def playbackPlaying(self):
+        return self.play_button.isChecked()
+
             
 

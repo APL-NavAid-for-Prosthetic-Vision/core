@@ -55,22 +55,17 @@ class GUI:
         while True:
 
             # Update frequency
-            r = 1.0 / 20.0
+            r = 1.0 / self.gui.stim_cont.getFrequency()
+    
+            # Get grid from gui
+            grid = self.gui.getGrid() 
+            grid = np.copy(grid * 8)   
 
-            ### Output grid
-            grid = self.gui.getGrid()
-            # If the grid is a list
-            if isinstance(grid, list):
-                # Publish set each element
-                for element in grid:
-                    output = element["frame_grid"] * 8
-                    self.gui.stim_vis.setImg(output)  
-                    time.sleep(r)
-                self.gui.done_playing()
-            # Otherwise, set grid 
-            else:
-                grid = np.copy(grid * 8)              
-                self.gui.stim_vis.setImg(grid)        
+            # Set grid in gui visualizer
+            self.gui.stim_vis.setImg(grid)
+
+            # Confirm grid was received
+            self.gui.confirmGotGrid()
 
             # Sleep
             time.sleep(r)
