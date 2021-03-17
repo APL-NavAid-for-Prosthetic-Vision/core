@@ -45,9 +45,6 @@ class VR:
         with open(implant_yaml) as yaml_file:
             self.cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
 
-        # Calculate rotation parameters
-        self.calc_rotation()
-
         # Create json file
         self.write_json()
 
@@ -79,7 +76,8 @@ class VR:
         base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.bound_h, self.bound_w]
+            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
+            data['grid_rotation'] = self.cfg["implant_rot"]
         config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
         with open(config, 'w') as outfile:
             json.dump(data, outfile)
@@ -88,14 +86,12 @@ class VR:
     def width_callback(self, msg):
         # Set new width
         self.cfg["implant_pixel_w"] = msg.data
-        # Calculate new rotation
-        self.calc_rotation()
         # Generate modified json file
         base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
         config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.bound_h, self.bound_w]
+            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
         with open(config, 'w') as outfile:
             json.dump(data, outfile)
 
@@ -105,14 +101,12 @@ class VR:
     def height_callback(self, msg):
         # Set new width
         self.cfg["implant_pixel_h"] = msg.data
-        # Calculate new rotation
-        self.calc_rotation()
         # Generate modified json file
         base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
         config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.bound_h, self.bound_w]
+            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
         with open(config, 'w') as outfile:
             json.dump(data, outfile)
         # Send modified json file 
@@ -121,14 +115,13 @@ class VR:
     def rotation_callback(self, msg):
         # Set new rotation
         self.cfg["implant_rot"] = msg.data
-        # Calculate new rotation
-        self.calc_rotation()
         # Generate modified json file
         base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
         config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.bound_h, self.bound_w]
+            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
+            data['grid_rotation'] = self.cfg["implant_rot"]
         with open(config, 'w') as outfile:
             json.dump(data, outfile)
         # Send modified json file 
@@ -149,7 +142,7 @@ class VR:
         self.pub.publish(msg)
 
         # Rotate Image
-        image = self.rotate_image(image, self.cfg["implant_rot"])
+        # image = self.rotate_image(image, self.cfg["implant_rot"])
 
         # Convert image to byte array
         image = np.flip(image, axis=0)
@@ -158,21 +151,6 @@ class VR:
 
         # Send array to VR headset
         self.grid_sender.send_grid(array)
-
-
-    # Calculate parameters for rotation without cropping pixels out
-    def calc_rotation(self):
-        height = self.cfg["implant_pixel_h"]
-        width = self.cfg["implant_pixel_w"]
-        angle = self.cfg["implant_rot"]
-        image_center = (self.cfg["implant_pixel_w"]/2, self.cfg["implant_pixel_h"]/2)
-        self.rotation_mat = cv2.getRotationMatrix2D(image_center, self.cfg["implant_rot"], 1.)
-        abs_cos = abs(self.rotation_mat[0,0]) 
-        abs_sin = abs(self.rotation_mat[0,1])
-        self.bound_w = int(self.cfg["implant_pixel_h"] * abs_sin + self.cfg["implant_pixel_w"] * abs_cos)
-        self.bound_h = int(self.cfg["implant_pixel_h"] * abs_cos + self.cfg["implant_pixel_w"] * abs_sin)
-        self.rotation_mat[0, 2] += self.bound_w/2 - image_center[0]
-        self.rotation_mat[1, 2] += self.bound_h/2 - image_center[1]
 
 
     # Rotates an image (angle in degrees) and expands image to avoid cropping

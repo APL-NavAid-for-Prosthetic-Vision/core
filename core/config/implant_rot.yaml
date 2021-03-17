@@ -1,7 +1,7 @@
 implant_pixel_w: 10
 implant_pixel_h: 6
-implant_fov_w: 18
-implant_fov_h: 11 
-implant_rot: 45 
+implant_fov_w: 0
+implant_fov_h: 0 
+implant_rot: 45
 implant_xoff: 0 
 implant_yoff: 0 
