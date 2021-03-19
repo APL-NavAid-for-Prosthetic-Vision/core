@@ -74,7 +74,7 @@ class CoreGUI(QWidget):
         # play sequence
         if self.seq_cont.playbackPlaying():
             count = self.seq_cont.getPlaybackCount()
-            grid = self.seq_win.frame_sequence[count]["frame_grid"]
+            grid = self.seq_win.frame_sequence[count-1]["frame_grid"]
 
         # output mode is continuous
         elif self.stim_cont.getMode() == "Continuous":    
@@ -95,7 +95,7 @@ class CoreGUI(QWidget):
         if self.seq_cont.playbackPlaying():
             count = self.seq_cont.getPlaybackCount()
             count += 1
-            if count == len(self.seq_win.frame_sequence):
+            if count > len(self.seq_win.frame_sequence):
                 count = 1
                 self.seq_cont.play_button.click()
             self.seq_cont.setPlaybackCount(count)

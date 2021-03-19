@@ -181,7 +181,7 @@ class FrameSeqCont(QGroupBox):
     # Dynamic Button
     def dynamicClicked(self):
 
-        self.num_frames_added += 1
+        if self.dynamic_button.isChecked(): self.num_frames_added += 1
 
         # Frame Name
         frame_name_init = "Frame" + str(self.num_frames_added)

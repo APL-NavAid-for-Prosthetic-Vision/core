@@ -42,8 +42,8 @@ class ImageGrid(QGroupBox):
 
         # Resolution (Intensity)
         intLabel = QLabel("Intensity:")
-        intLineEdit = QLineEdit("31")
-        intLineEdit.textChanged[str].connect(self.intensityChanged)
+        self.intLineEdit = QLineEdit("31")
+        self.intLineEdit.textChanged[str].connect(self.intensityChanged)
 
         # Clear Button
         clear_button = QPushButton("Clear and Update Resolution")
@@ -58,7 +58,7 @@ class ImageGrid(QGroupBox):
         input_layout.addWidget(self.resHLineEdit, 1, 1, 1, 1)
         input_layout.addWidget(clear_button, 2, 0, 1, 2)
         input_layout.addWidget(intLabel, 3, 0, 1, 1)
-        input_layout.addWidget(intLineEdit, 3, 1, 1, 1)
+        input_layout.addWidget(self.intLineEdit, 3, 1, 1, 1)
         input_widget.setLayout(input_layout)
 
         # Image Grid layout
@@ -114,6 +114,9 @@ class ImageGrid(QGroupBox):
 
         # Enable Updates
         self.setUpdatesEnabled(True)
+
+        # Change intensity
+        self.grid.setIntensity(int(self.intLineEdit.text()))
 
         # Hit update button in stimulation control
         self.gui.stim_cont.updateClicked()
