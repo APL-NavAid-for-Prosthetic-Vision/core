@@ -9,7 +9,7 @@
     <arg name="cam_info_topic"          default="/d400/color/camera_info"/>
 
     <!-- Image Crop Arguments -->
-    <arg name="implant_yaml"                default="$(find core)/config/implant_rot.yaml"/>
+    <arg name="implant_yaml"                default="$(find core)/config/implant_highres.yaml"/>
 
     <!-- Launch camera -->
     <include file="$(find navmap_sensors)/launch/rs_d455_base.launch"/>

@@ -58,8 +58,8 @@ class ImplantCrop:
         # patient-specific offset parameters
         #  x/y offset:  input image pixels
         #  rotation:    degrees counter-clockwise rotation of patient ROI box
-        self.patient_offset_x = cfg["implant_xoff"]
-        self.patient_offset_y = cfg["implant_yoff"]
+        self.patient_fov_offset_x = cfg["implant_xoff"]
+        self.patient_fov_offset_y = cfg["implant_yoff"]
         self.patient_rotation = cfg["implant_rot"]
 
         # these values are dependent on the input image size, which must be
@@ -131,6 +131,8 @@ class ImplantCrop:
         self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
 
         # center
+        self.patient_offset_x = self.patient_fov_offset_x * (self.image_w / self.image_fov_w)
+        self.patient_offset_y = self.patient_fov_offset_y * (self.image_h / self.image_fov_h)
         self.u_center = int(self.image_w/2 + self.patient_offset_x + self.padding)
         self.v_center = int(self.image_h/2 + self.patient_offset_y + self.padding)
 
