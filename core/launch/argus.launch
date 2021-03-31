@@ -1,0 +1,15 @@
+<launch>
+
+    <!-- ROS Topics -->
+    <arg name="argus_img_topic"         default="argus_img_topic"/>
+
+    <!-- Image Crop Arguments -->
+    <arg name="implant_yaml"            default="$(find core)/config/implant_argus.yaml"/>
+
+    <!-- Argus -->
+    <include file="$(find core_output)/launch/argus.launch">
+        <arg name="img_in_topic"        value="$(arg argus_img_topic)"/>
+        <arg name="implant_yaml"        value="$(arg implant_yaml)"/>
+    </include>
+
+</launch>
