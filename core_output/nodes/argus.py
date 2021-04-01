@@ -48,12 +48,14 @@ class Argus:
         ntsc_pixel_h = monitor.height
         ntsc_fov_w = 49.0
         ntsc_fov_h = 38.6
-        self.window_pixel_w = int(ntsc_pixel_w * (self.cfg["implant_fov_w"] / ntsc_fov_w))
-        self.window_pixel_h = int(ntsc_pixel_h * (self.cfg["implant_fov_h"] / ntsc_fov_h))
+        self.window_pixel_w = int(ntsc_pixel_w * 0.37)#(self.cfg["implant_fov_w"] / ntsc_fov_w))
+        self.window_pixel_h = int(ntsc_pixel_h * 0.28)#(self.cfg["implant_fov_h"] / ntsc_fov_h))
 
         # calculate window position
-        self.window_pixel_w_offset = int(self.cfg["implant_xoff"] * (ntsc_pixel_w / ntsc_fov_w) + (ntsc_pixel_w-self.window_pixel_w) / 2.0) 
-        self.window_pixel_h_offset = int(self.cfg["implant_yoff"] * (ntsc_pixel_h / ntsc_fov_h) + (ntsc_pixel_h-self.window_pixel_h) / 2.0)
+        implant_xoff = self.cfg["implant_xoff"]
+        implant_yoff = self.cfg["implant_yoff"]-0.5
+        self.window_pixel_w_offset = int(implant_xoff * (ntsc_pixel_w / ntsc_fov_w) + (ntsc_pixel_w-self.window_pixel_w) / 2.0) 
+        self.window_pixel_h_offset = int(implant_yoff * (ntsc_pixel_h / ntsc_fov_h) + (ntsc_pixel_h-self.window_pixel_h) / 2.0)
 
         # CV Bridge
         self.cv_bridge = CvBridge()
@@ -63,9 +65,30 @@ class Argus:
 
         # Subscriber
         rospy.Subscriber(img_in_topic, Image, self.callback)
+        rospy.Subscriber("/window_xoff", Int32, self.xoff_callback)
+        rospy.Subscriber("/window_yoff", Int32, self.yoff_callback)
+        rospy.Subscriber("/window_width", Int32, self.width_callback)
+        rospy.Subscriber("/window_height", Int32, self.height_callback)
 
         # spin() simply keeps python from exiting until this node is stopped
         rospy.spin()
+
+
+    # Receive image to display
+    def xoff_callback(self, msg):
+        self.window_pixel_w_offset = msg.data
+
+    # Receive image to display
+    def yoff_callback(self, msg):
+        self.window_pixel_h_offset = msg.data
+
+    # Receive image to display
+    def width_callback(self, msg):
+        self.window_pixel_w = msg.data
+
+    # Receive image to display
+    def height_callback(self, msg):
+        self.window_pixel_h = msg.data
 
 
     # Receive image to display
@@ -82,7 +105,7 @@ class Argus:
         msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="mono8")
         self.pub.publish(msg)
 
-        # plt.imshow(image)
+        # show image
         cv2.imshow('image', image)
         cv2.moveWindow('image', self.window_pixel_w_offset, self.window_pixel_h_offset)
         cv2.waitKey(1) 
