@@ -27,6 +27,7 @@ from GridSender import GridSender
 # Displays image on screen for Argus II
 # Note: will display image on left monitor with parameters from second monitor
 #       thus, ensure that the second monitor is left
+# Note: if assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
 ################################################################################
 class Argus:
 
@@ -44,21 +45,30 @@ class Argus:
         with open(implant_yaml) as yaml_file:
             self.cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
 
-        # calculate window size
+        # Parameters
         monitors = get_monitors()[-1]
         monitor = monitors
         ntsc_pixel_w = monitor.width
         ntsc_pixel_h = monitor.height
+        assert(ntsc_pixel_w == 720 and ntsc_pixel_h == 480)
         ntsc_fov_w = 49.0
         ntsc_fov_h = 38.6
-        self.window_pixel_w = int(ntsc_pixel_w * 0.37)#(self.cfg["implant_fov_w"] / ntsc_fov_w))
-        self.window_pixel_h = int(ntsc_pixel_h * 0.28)#(self.cfg["implant_fov_h"] / ntsc_fov_h))
+        implant_xoff = self.cfg["implant_xoff"]
+        implant_yoff = self.cfg["implant_yoff"]
+
+        # Parameter correction (experimentally determined)
+        ntsc_fov_w += -3.93706
+        ntsc_fov_h += -10.57838
+        implant_xoff += -0.31294
+        implant_yoff += -1.37189
+
+        # calculate window size
+        self.window_pixel_w = int(np.round(ntsc_pixel_w * (self.cfg["implant_fov_w"] / ntsc_fov_w)))
+        self.window_pixel_h = int(np.round(ntsc_pixel_h * (self.cfg["implant_fov_h"] / ntsc_fov_h)))
 
         # calculate window position
-        implant_xoff = self.cfg["implant_xoff"]
-        implant_yoff = self.cfg["implant_yoff"]-0.5
-        self.window_pixel_w_offset = int(implant_xoff * (ntsc_pixel_w / ntsc_fov_w) + (ntsc_pixel_w-self.window_pixel_w) / 2.0) 
-        self.window_pixel_h_offset = int(implant_yoff * (ntsc_pixel_h / ntsc_fov_h) + (ntsc_pixel_h-self.window_pixel_h) / 2.0)
+        self.window_pixel_w_offset = int(np.round(implant_xoff * (ntsc_pixel_w / ntsc_fov_w) + (ntsc_pixel_w-self.window_pixel_w) / 2.0))
+        self.window_pixel_h_offset = int(np.round(implant_yoff * (ntsc_pixel_h / ntsc_fov_h) + (ntsc_pixel_h-self.window_pixel_h) / 2.0))
 
         # CV Bridge
         self.cv_bridge = CvBridge()
