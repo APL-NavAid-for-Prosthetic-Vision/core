@@ -25,6 +25,8 @@ from GridSender import GridSender
 # Receives image from ROS
 # Downsamples and rotates image
 # Displays image on screen for Argus II
+# Note: will display image on left monitor with parameters from second monitor
+#       thus, ensure that the second monitor is left
 ################################################################################
 class Argus:
 
@@ -43,7 +45,8 @@ class Argus:
             self.cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
 
         # calculate window size
-        monitor = get_monitors()[0]
+        monitors = get_monitors()[-1]
+        monitor = monitors
         ntsc_pixel_w = monitor.width
         ntsc_pixel_h = monitor.height
         ntsc_fov_w = 49.0
