@@ -46,7 +46,6 @@
 
     <!-- Crop image -->
     <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
-        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         <param name="img_in_topic"      value="$(arg aruco_img_topic)" if="$(eval view_type == 'mask')"/>
         <param name="img_in_topic"      value="$(arg input_img_topic)" if="$(eval view_type == 'raw')"/>
         <param name="img_out_topic"     value="$(arg crop_img_topic)"/>

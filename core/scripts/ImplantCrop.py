@@ -39,6 +39,9 @@ class ImplantCrop:
 
     # Initializer
     def __init__(self, cfg):
+        self.set_cfg(cfg)
+
+    def set_cfg(self, cfg):
 
         # Parameters
         self.cfg = cfg

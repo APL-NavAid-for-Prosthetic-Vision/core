@@ -16,9 +16,9 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../../../vr/Assets/python_scripts')
+src_dir = os.path.join(os.path.dirname(__file__), '../../')
 sys.path.insert(0, src_dir)
-from GridSender import GridSender
+from core.scripts.load_implant_cfg import load_implant_cfg
 
 
 ################################################################################
@@ -41,34 +41,24 @@ class Argus:
         img_in_topic = rospy.get_param('~img_in_topic', "img_in_topic")
 
         # Implant Parameters
-        implant_yaml = rospy.get_param('~implant_yaml', "file.yaml")
-        with open(implant_yaml) as yaml_file:
-            self.cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
+        self.cfg = load_implant_cfg()
 
         # Parameters
         monitors = get_monitors()[-1]
         monitor = monitors
-        ntsc_pixel_w = monitor.width
-        ntsc_pixel_h = monitor.height
-        assert(ntsc_pixel_w == 720 and ntsc_pixel_h == 480)
-        ntsc_fov_w = 49.0
-        ntsc_fov_h = 38.6
-        implant_xoff = self.cfg["implant_xoff"]
-        implant_yoff = self.cfg["implant_yoff"]
+        self.ntsc_pixel_w = monitor.width
+        self.ntsc_pixel_h = monitor.height
+        # assert(self.ntsc_pixel_w == 720 and self.ntsc_pixel_h == 480)
+        self.ntsc_fov_w = 49.0
+        self.ntsc_fov_h = 38.6
+        self.implant_xoff = self.cfg["implant_xoff"]
+        self.implant_yoff = self.cfg["implant_yoff"]
 
         # Parameter correction (experimentally determined)
-        ntsc_fov_w += -3.93706
-        ntsc_fov_h += -10.57838
-        implant_xoff += -0.31294
-        implant_yoff += -1.37189
-
-        # calculate window size
-        self.window_pixel_w = int(np.round(ntsc_pixel_w * (self.cfg["implant_fov_w"] / ntsc_fov_w)))
-        self.window_pixel_h = int(np.round(ntsc_pixel_h * (self.cfg["implant_fov_h"] / ntsc_fov_h)))
-
-        # calculate window position
-        self.window_pixel_w_offset = int(np.round(implant_xoff * (ntsc_pixel_w / ntsc_fov_w) + (ntsc_pixel_w-self.window_pixel_w) / 2.0))
-        self.window_pixel_h_offset = int(np.round(implant_yoff * (ntsc_pixel_h / ntsc_fov_h) + (ntsc_pixel_h-self.window_pixel_h) / 2.0))
+        self.ntsc_fov_w += -3.93706
+        self.ntsc_fov_h += -10.57838
+        self.implant_xoff += -0.31294
+        self.implant_yoff += -1.37189
 
         # CV Bridge
         self.cv_bridge = CvBridge()
@@ -104,8 +94,25 @@ class Argus:
         self.window_pixel_h = msg.data
 
 
+    def window_parameters(self):
+
+        # calculate window size
+        self.window_pixel_w = int(np.round(self.ntsc_pixel_w * (self.cfg["implant_fov_w"] / self.ntsc_fov_w)))
+        self.window_pixel_h = int(np.round(self.ntsc_pixel_h * (self.cfg["implant_fov_h"] / self.ntsc_fov_h)))
+
+        # calculate window position
+        self.window_pixel_w_offset = int(np.round(self.implant_xoff * (self.ntsc_pixel_w / self.ntsc_fov_w) + (self.ntsc_pixel_w-self.window_pixel_w) / 2.0))
+        self.window_pixel_h_offset = int(np.round(self.implant_yoff * (self.ntsc_pixel_h / self.ntsc_fov_h) + (self.ntsc_pixel_h-self.window_pixel_h) / 2.0))
+
+
     # Receive image to display
     def callback(self, msg):
+
+        # Grab implant cfg
+        new_cfg = load_implant_cfg()
+        if (new_cfg != self.cfg):
+            self.cfg = new_cfg
+            self.window_parameters()
 
         # Convert message to CV image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="mono8")

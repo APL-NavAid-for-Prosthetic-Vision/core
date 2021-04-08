@@ -24,6 +24,10 @@ from cv_bridge import CvBridge
 from image_geometry import PinholeCameraModel
 from tf import TransformListener
 
+# Custom Imports
+src_dir = os.path.join(os.path.dirname(__file__), '../../')
+sys.path.insert(0, src_dir)
+from core.scripts.load_implant_cfg import load_implant_cfg
 
 ################################################################################
 # 1) Crops image for implant based on patient parameters
@@ -46,21 +50,19 @@ class CropImg:
         query_out_topic = rospy.get_param('~query_out_topic', "query_out_topic") # Query result topic
 
         # Get camera info, construct camera model, save camera frame
-        cam_info = rospy.wait_for_message(cam_info_topic, CameraInfo, timeout=None)
+        self.cam_info = rospy.wait_for_message(cam_info_topic, CameraInfo, timeout=None)
         self.cam_model = PinholeCameraModel()
-        self.cam_model.fromCameraInfo(cam_info)
-        self.cam_frame = cam_info.header.frame_id
+        self.cam_model.fromCameraInfo(self.cam_info)
+        self.cam_frame = self.cam_info.header.frame_id
 
         # Implant Parameters
-        implant_yaml = rospy.get_param('~implant_yaml', "file.yaml")
-        with open(implant_yaml) as yaml_file:
-            cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
-        cfg["image_fov_w"] = np.rad2deg(2 * np.arctan2(cam_info.width, 2 * cam_info.P[0]))
-        cfg["image_fov_h"] = np.rad2deg(2 * np.arctan2(cam_info.height, 2 * cam_info.P[5]))
+        self.cfg = load_implant_cfg()
+        self.cfg["image_fov_w"] = np.rad2deg(2 * np.arctan2(self.cam_info.width, 2 * self.cam_info.P[0]))
+        self.cfg["image_fov_h"] = np.rad2deg(2 * np.arctan2(self.cam_info.height, 2 * self.cam_info.P[5]))
 
         # Construct implant crop class
-        self.implant_crop = ImplantCrop(cfg)
-        self.implant_crop.set_input_image_size(cam_info.width, cam_info.height)
+        self.implant_crop = ImplantCrop(self.cfg)
+        self.implant_crop.set_input_image_size(self.cam_info.width, self.cam_info.height)
 
         # Publishers
         self.img_out_pub = rospy.Publisher(img_out_topic, Image, queue_size=1)
@@ -82,6 +84,15 @@ class CropImg:
 
     # Receive image from camera
     def img_callback(self, msg):
+
+        # Grab implant cfg
+        new_cfg = load_implant_cfg()
+        if (new_cfg != self.cfg):
+            self.cfg = new_cfg
+            self.cfg["image_fov_w"] = np.rad2deg(2 * np.arctan2(self.cam_info.width, 2 * self.cam_info.P[0]))
+            self.cfg["image_fov_h"] = np.rad2deg(2 * np.arctan2(self.cam_info.height, 2 * self.cam_info.P[5]))
+            self.implant_crop.set_cfg(self.cfg)
+            self.implant_crop.set_input_image_size(self.cam_info.width, self.cam_info.height)
 
         # Read in image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")

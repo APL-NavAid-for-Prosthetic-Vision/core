@@ -48,7 +48,6 @@
 
     <!-- Crop image -->
     <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
-        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         <param name="img_in_topic"      value="$(arg aruco_img_topic)" if="$(eval view_type == 'mask')"/>
         <param name="img_in_topic"      value="$(arg input_img_topic)" if="$(eval view_type == 'raw')"/>
         <param name="img_out_topic"     value="$(arg crop_img_topic)"/>
@@ -58,14 +57,12 @@
 
     <!-- Gaze direction -->
     <node pkg="core" type="inimg_outcrop.py" name="inimg_outcrop" output="screen">
-        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         <param name="in_topic"          value="$(arg arpoint_topic)"/>
         <param name="out_topic"         value="$(arg out_poses_topic)"/>
         <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>
     </node>
     <node pkg="core" type="img_boarder.py" name="img_boarder" output="screen" 
           if="$(eval gaze_direct == 'border')">
-        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         <param name="img_in_topic"      value="$(arg crop_img_topic)"/>
         <param name="img_out_topic"     value="$(arg output_img_topic)"/>
         <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>

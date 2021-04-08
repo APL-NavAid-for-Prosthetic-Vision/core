@@ -9,14 +9,13 @@
     <arg name="cam_info_topic"          default="/d400/color/camera_info"/>
 
     <!-- Image Crop Arguments -->
-    <arg name="implant_yaml"                default="$(find core)/config/implant_highres.yaml"/>
+    <arg name="implant_yaml"            default="$(find core)/config/implant_highres.yaml"/>
 
     <!-- Launch camera -->
     <include file="$(find navmap_sensors)/launch/rs_d455_base.launch"/>
 
     <!-- Crop image -->
     <node pkg="core" type="crop_img.py" name="crop_img" output="screen">
-        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         <param name="img_in_topic"      value="$(arg realsense_img_topic)"/>
         <param name="img_out_topic"     value="$(arg vr_img_topic)"/>
         <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>

@@ -15,9 +15,13 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../../../vr/Assets/python_scripts')
+vr_dir = os.path.join(os.path.dirname(__file__), '../../../vr/Assets/python_scripts')
+sys.path.insert(0, vr_dir)
+src_dir = os.path.join(os.path.dirname(__file__), '../../')
 sys.path.insert(0, src_dir)
 from GridSender import GridSender
+from core.scripts.load_implant_cfg import load_implant_cfg
+
 
 
 ################################################################################
@@ -41,9 +45,8 @@ class VR:
         rotation_topic = rospy.get_param('~rotation_topic', "rotation_topic")
 
         # Implant Parameters
-        implant_yaml = rospy.get_param('~implant_yaml', "file.yaml")
-        with open(implant_yaml) as yaml_file:
-            self.cfg = yaml.load(yaml_file, Loader=yaml.FullLoader)
+        oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
+        self.cfg = load_implant_cfg()
 
         # Create json file
         self.write_json()
@@ -127,8 +130,27 @@ class VR:
         # Send modified json file 
         self.grid_sender.send_config()
 
+    def update_json(self):
+        # Generate modified json file
+        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
+        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        with open(base_config) as json_file:
+            data = json.load(json_file)
+            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
+            data['grid_rotation'] = self.cfg["implant_rot"]
+        with open(config, 'w') as outfile:
+            json.dump(data, outfile)
+        # Send modified json file 
+        self.grid_sender.send_config()
+
     # Receive image to display
     def callback(self, msg):
+
+        # Grab implant cfg
+        new_cfg = load_implant_cfg()
+        if (new_cfg != self.cfg):
+            self.cfg = new_cfg
+            self.update_json()
 
         # Convert message to CV image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="mono8")

@@ -12,6 +12,9 @@
     <!-- Image Crop Arguments -->
     <arg name="implant_yaml"            default="$(find core)/config/implant.yaml"/>
 
+    <!-- Image Crop Arguments -->
+    <rosparam file="$(arg implant_yaml)" />
+
     <!-- Run VR Interface -->
     <node pkg="core_output" name="vr_interface" type="vr.py" output="screen">
 
@@ -23,9 +26,6 @@
         <param name="width_topic"       value="$(arg width_topic)"/>
         <param name="height_topic"      value="$(arg height_topic)"/>
         <param name="rotation_topic"    value="$(arg rotation_topic)"/>
-
-        <!-- Image Crop Arguments -->
-        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         
     </node>
 

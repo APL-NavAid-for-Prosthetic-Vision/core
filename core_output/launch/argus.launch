@@ -5,15 +5,13 @@
 
     <!-- Image Crop Arguments -->
     <arg name="implant_yaml"            default="$(find core)/config/implant.yaml"/>
+    <rosparam file="$(arg implant_yaml)" />
 
     <!-- Run VR Interface -->
     <node pkg="core_output" name="argus_interface" type="argus.py" output="screen">
 
         <!-- ROS Topics -->
         <param name="img_in_topic"      value="$(arg img_in_topic)"/>
-
-        <!-- Image Crop Arguments -->
-        <param name="implant_yaml"      value="$(arg implant_yaml)"/>
         
     </node>
 
