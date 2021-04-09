@@ -28,6 +28,7 @@ from core.scripts.load_implant_cfg import load_implant_cfg
 # Note: will display image on left monitor with parameters from second monitor
 #       thus, ensure that the second monitor is left
 # Note: if assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
+# The parameter corrections can be calculated using core_output/scripts/calc_param_corrections.py
 ################################################################################
 class Argus:
 
@@ -55,10 +56,14 @@ class Argus:
         self.implant_yoff = self.cfg["implant_yoff"]
 
         # Parameter correction (experimentally determined)
-        self.ntsc_fov_w += -3.93706
-        self.ntsc_fov_h += -10.57838
-        self.implant_xoff += -0.31294
-        self.implant_yoff += -1.37189
+        ntsc_fov_w_correction = rospy.get_param('~ntsc_fov_w_correction', -3.93706)
+        ntsc_fov_h_correction = rospy.get_param('~ntsc_fov_h_correction', -10.57838)
+        implant_xoff_correction = rospy.get_param('~implant_xoff_correction', -0.31294)
+        implant_yoff_correction = rospy.get_param('~implant_yoff_correction', -1.37189)
+        self.ntsc_fov_w += ntsc_fov_w_correction
+        self.ntsc_fov_h += ntsc_fov_h_correction
+        self.implant_xoff += implant_xoff_correction
+        self.implant_yoff += implant_yoff_correction
 
         # CV Bridge
         self.cv_bridge = CvBridge()
@@ -92,6 +97,10 @@ class Argus:
     # Receive image to display
     def height_callback(self, msg):
         self.window_pixel_h = msg.data
+
+
+    def monitor_parameters(self):
+        
 
 
     def window_parameters(self):
