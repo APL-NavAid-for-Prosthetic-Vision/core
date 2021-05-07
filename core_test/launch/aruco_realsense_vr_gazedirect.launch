@@ -1,11 +1,11 @@
 <launch>
 
     <!-- Demo Parameters -->
-    <arg name="view_type"                   default="raw"/>
-    <arg name="gaze_direct"                 default="audio"/>
+    <arg name="view_type"                   default="mask"/>
+    <arg name="gaze_direct"                 default="border"/>
 
     <!-- Aruco Parameters -->
-    <arg name="markerId"                    default="0 1"/>
+    <arg name="markerId"                    default="4 0"/>
     <arg name="markerSize"                  default="0.1"/>    <!-- in m -->
     <arg name="aruco_camera_frame"          default="d400_color_optical_frame"/>
 
@@ -17,7 +17,7 @@
     <arg name="oculus_ip_address"           default="192.168.0.30"/>
 
     <!-- Image Crop Arguments -->
-    <arg name="implant_yaml"                default="$(find core)/config/implant_rot.yaml"/>
+    <arg name="implant_yaml"                default="$(find core)/config/implant.yaml"/>
 
     <!-- ROS Topics -->
     <arg name="input_img_topic"             default="/d400/color/image_rect"/>
