@@ -20,7 +20,7 @@ from cv_bridge import CvBridge
 
 # Custom Imports
 sys.path.insert(0, os.path.dirname(__file__) + "/..")
-from src.system_gui import SystemGUI
+from src.gui_hst.system_gui import SystemGUI
 
 ################################################################################
 # ROS app behind GUI
