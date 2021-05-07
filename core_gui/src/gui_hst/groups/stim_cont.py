@@ -39,7 +39,7 @@ class StimCont(QGroupBox):
         update_button.clicked.connect(self.updateClicked)
 
         # Frequency Field
-        freqLabel = QLabel("Frequncy:")
+        freqLabel = QLabel("Frequency:")
         self.freqLineEdit = QLineEdit("20")
 
         # Layout
