@@ -25,7 +25,7 @@
     * Frame Sequence Window: Displays frame sequence
 
 ## Usage
-* Stimulation Control Optiona
+* Stimulation Control Options
     * Click the Manual/Continuous button in the stimulation control group to modify stimulation visualization mode
         * Manual mode: stimulation visualization only updates when Update button is hit
         * Continuous mode: stimulation visualization is updated at specified frequency
@@ -39,7 +39,7 @@
     * Set intensity that selected pixels will be set to (0-31 range)
     * Left click on pixel to set intensity to specified value
     * Right click on pixel to set pixel intensity to zero
-* Add frame too sequence
+* Add frame to sequence
     * Click the add button in the frame sequence control group
 * Modify frame name
     * Click on frame in Frame Sequence Group
