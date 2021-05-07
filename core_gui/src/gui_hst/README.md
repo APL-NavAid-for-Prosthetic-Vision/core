@@ -4,7 +4,7 @@
 * Contains GUI code for human subject testing
 
 ## Set Up
-* Note: this code has been tested on Ubuntu 18.04.  It is not guaranteed to work on any other OS
+* Note: this code has been tested on Ubuntu 18.04.  It is not guaranteed to work on any other OS (e.g. Mac / Windows)
 * To set up python environment correctly, I recommend using Anaconda 3
     * https://www.anaconda.com/products/individual 
 * Create conda environment
@@ -75,3 +75,10 @@
     * Set initial frame in text box next to play button
     * Click play
     * Click pause to stop playback
+
+## Loading frame sequences externally
+* Frame sequences are saved and loaded using pickle, which serializes and de-serializes python objects.
+    * https://docs.python.org/3/library/pickle.html#:~:text=%E2%80%9CPickling%E2%80%9D%20is%20the%20process%20whereby,back%20into%20an%20object%20hierarchy. 
+* I've provided an example python script for loading in frame sequences into python: "load_frseq.py"
+    * You can use this as a reference / starting point for loading frame sequence files into python 
+    * Once loaded, you can use this data however you'd like (e.g. exporting to other file types)
