@@ -19,8 +19,8 @@ from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 
 # Custom Imports
-sys.path.insert(0, os.path.dirname(__file__) + "/..")
-from src.gui_hst.system_gui import SystemGUI
+sys.path.insert(0, os.path.dirname(__file__) + "/../../..")
+from gui_hst.system_gui import SystemGUI
 
 ################################################################################
 # ROS app behind GUI
