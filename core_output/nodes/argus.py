@@ -44,11 +44,16 @@ class Argus:
         # Implant Parameters
         self.cfg = load_implant_cfg()
 
-        # Parameters
+        # # Parameters
+        # print(get_monitors())
         monitors = get_monitors()[-1]
         monitor = monitors
         self.ntsc_pixel_w = monitor.width
         self.ntsc_pixel_h = monitor.height
+
+        # self.ntsc_pixel_w = 720
+        # self.ntsc_pixel_h = 480
+
         # assert(self.ntsc_pixel_w == 720 and self.ntsc_pixel_h == 480)
         self.ntsc_fov_w = 49.0
         self.ntsc_fov_h = 38.6
@@ -64,6 +69,7 @@ class Argus:
         self.ntsc_fov_h += ntsc_fov_h_correction
         self.implant_xoff += implant_xoff_correction
         self.implant_yoff += implant_yoff_correction
+        self.window_parameters()
 
         # CV Bridge
         self.cv_bridge = CvBridge()
@@ -79,7 +85,8 @@ class Argus:
         rospy.Subscriber("/window_height", Int32, self.height_callback)
 
         # spin() simply keeps python from exiting until this node is stopped
-        rospy.spin()
+        # rospy.spin()
+        self.image = None
 
 
     # Receive image to display
@@ -96,11 +103,7 @@ class Argus:
 
     # Receive image to display
     def height_callback(self, msg):
-        self.window_pixel_h = msg.data
-
-
-    def monitor_parameters(self):
-        
+        self.window_pixel_h = msg.data        
 
 
     def window_parameters(self):
@@ -128,18 +131,22 @@ class Argus:
 
         # Resize Image
         image = cv2.resize(image, (self.window_pixel_w, self.window_pixel_h), interpolation=cv2.INTER_NEAREST)
-        image = image.astype(np.uint8)
+        self.image = image.astype(np.uint8)
 
         # Publish image for debug visualization
         msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="mono8")
         self.pub.publish(msg)
 
-        # show image
-        cv2.imshow('image', image)
-        cv2.moveWindow('image', self.window_pixel_w_offset, self.window_pixel_h_offset)
-        cv2.waitKey(1) 
-
 
 # main function
 if __name__ == '__main__':
+    
     argus = Argus()
+
+    while not rospy.is_shutdown():
+        if argus.image is not None:
+            # show image
+            cv2.imshow('image', argus.image)
+            cv2.moveWindow('image', argus.window_pixel_w_offset, argus.window_pixel_h_offset)
+            cv2.waitKey(1) 
+

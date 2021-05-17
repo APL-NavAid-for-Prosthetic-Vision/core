@@ -31,7 +31,7 @@
 
     <!-- Camera -->
     <include file="$(find navmap_sensors)/launch/rs_d455_base.launch">
-        <arg name="color_fps"               value="30"/>
+        <arg name="color_fps"               value="15"/>
     </include>
 
     <!-- AR Tag Detection -->

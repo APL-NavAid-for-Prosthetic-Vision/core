@@ -110,6 +110,7 @@ class GUI:
             # Get grid from gui
             grid = self.gui.getGrid() 
             grid = np.copy(grid * 8) 
+            # print(grid)
 
             # Publish grid
             msg = self.bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
@@ -119,7 +120,7 @@ class GUI:
             self.gui.confirmGotGrid()
 
             # Sleep
-            r.sleep()
+            r.sleep() 
 
             # End loop if stop function is called
             if stop(): 
