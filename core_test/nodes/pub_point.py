@@ -8,7 +8,8 @@ import math
 
 # ROS Imports
 import rospy
-from geometry_msgs.msg import PointStamped
+from geometry_msgs.msg import PoseArray
+from geometry_msgs.msg import Pose
 
 
 def talker():
@@ -20,8 +21,8 @@ def talker():
     audio3D_topic = rospy.get_param('~audio3D_topic', "audio3D_topic")
 
     # Publisher
-    pub = rospy.Publisher(audio3D_topic, PointStamped, queue_size=10)
-    msg = PointStamped()
+    pub = rospy.Publisher(audio3D_topic, PoseArray, queue_size=10)
+    msg = PoseArray()
 
     # Params
     dist = 2.0
@@ -37,9 +38,17 @@ def talker():
         t = time.time()
 
         # Set point
-        msg.point.x = np.sin(t * np.pi * 2 / period) * 2
-        msg.point.y = np.cos(t * np.pi * 2 / period) * 2
-        msg.point.z = 0.0    
+        pose = Pose()
+        pose.position.x = 0 #np.sin(t * np.pi * 2 / period) * 2
+        pose.position.y = np.cos(t/4 * np.pi * 2 / period) * 4 
+        pose.position.z = 0.0  
+        pose.orientation.x = 0 
+        pose.orientation.y = 0 
+        pose.orientation.z = 0 
+        pose.orientation.w = 1 
+        msg.poses.clear()
+        msg.poses.append(pose) 
+        msg.header.frame_id = "audio_frame"
 
         # Publish message
         pub.publish(msg)
