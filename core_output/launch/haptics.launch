@@ -1,0 +1,7 @@
+<launch>
+
+    <!-- Run VR Interface -->
+    <node pkg="core_output" name="haptics_interface" type="haptics.py" output="screen">
+    </node>
+
+</launch>
