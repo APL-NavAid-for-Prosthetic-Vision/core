@@ -35,7 +35,7 @@
     </include>
 
     <!-- AR Tag Detection -->
-    <node pkg="aruco_ros" type="aruco_detect" name="aruco_detect" output="screen">
+    <node pkg="navmap_landmark" type="aruco_detect" name="aruco_detect" output="screen">
         <remap from="/camera_info"          to="$(arg cam_info_topic)"/>
         <remap from="/image"                to="$(arg input_img_topic)"/>
         <param name="image_is_rectified"    value="True"/>

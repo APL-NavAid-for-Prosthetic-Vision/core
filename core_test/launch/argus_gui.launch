@@ -13,9 +13,9 @@
     </include>
 
     <!-- GUI -->
-    <include file="$(find core_gui)/launch/gui.launch">
+    <!-- <include file="$(find core_gui)/launch/gui.launch">
         <arg name="img_out_topic"       value="$(arg argus_img_topic)"/>
         <arg name="img_in_topic"        value="/argus_interface/img_debug"/>
-    </include>
+    </include> -->
 
 </launch>

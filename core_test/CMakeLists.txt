@@ -18,6 +18,7 @@ find_package(catkin REQUIRED COMPONENTS
   core_output
   core_gui
   navmap_sensors
+  navmap_landmark
   rviz
   aruco_ros
 )

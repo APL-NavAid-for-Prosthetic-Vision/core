@@ -2,12 +2,14 @@
 
     <!-- Demo Parameters -->
     <arg name="view_type"                   default="mask"/>
-    <arg name="gaze_direct"                 default="border"/>
+    <arg name="gaze_direct"                 default="none"/>
 
     <!-- Aruco Parameters -->
-    <arg name="markerId"                    default="4 0"/>
-    <arg name="markerSize"                  default="0.1"/>    <!-- in m -->
+    <arg name="markerId"                    default="0 4"/>
+    <arg name="markerSize"                  default="0.1"/> 
+    <!-- default="0.9144"/>     -->
     <arg name="aruco_camera_frame"          default="d400_color_optical_frame"/>
+    <arg name="display_scale"               default="0.1"/>
 
     <!-- Audio3D Parameters -->
     <arg name="sound_freq"                  default="250"/>
@@ -35,7 +37,7 @@
     </include>
 
     <!-- AR Tag Detection -->
-    <node pkg="aruco_ros" type="aruco_detect" name="aruco_detect" output="screen">
+    <node pkg="navmap_landmark" type="aruco_detect" name="aruco_detect" output="screen">
         <remap from="/camera_info"          to="$(arg cam_info_topic)"/>
         <remap from="/image"                to="$(arg input_img_topic)"/>
         <param name="image_is_rectified"    value="True"/>
@@ -44,6 +46,7 @@
         <param name="reference_frame"       value=""/>
         <param name="camera_frame"          value="$(arg aruco_camera_frame)"/>
         <param name="marker_frame"          value="aruco_marker_frame"/>
+        <param name="display_scale"         value="$(arg display_scale)"/>
     </node>
 
     <!-- Crop image -->
@@ -79,6 +82,7 @@
     <include file="$(find core_output)/launch/argus.launch">
         <arg name="img_in_topic"        value="$(arg output_img_topic)" if="$(eval gaze_direct == 'border')"/>
         <arg name="img_in_topic"        value="$(arg crop_img_topic)" if="$(eval gaze_direct == 'audio')"/>
+        <arg name="img_in_topic"        value="$(arg crop_img_topic)" if="$(eval gaze_direct == 'none')"/>
         <arg name="implant_yaml"        value="$(arg implant_yaml)"/>
     </include>
 
