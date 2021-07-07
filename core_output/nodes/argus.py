@@ -61,10 +61,10 @@ class Argus:
         self.implant_yoff = self.cfg["implant_yoff"]
 
         # Parameter correction (experimentally determined)
-        ntsc_fov_w_correction = rospy.get_param('~ntsc_fov_w_correction', -3.93706)
-        ntsc_fov_h_correction = rospy.get_param('~ntsc_fov_h_correction', -10.57838)
-        implant_xoff_correction = rospy.get_param('~implant_xoff_correction', -0.31294)
-        implant_yoff_correction = rospy.get_param('~implant_yoff_correction', -1.37189)
+        ntsc_fov_w_correction = rospy.get_param('~ntsc_fov_w_correction', 0.953)#-3.93706)
+        ntsc_fov_h_correction = rospy.get_param('~ntsc_fov_h_correction', 0.673)#-10.57838)
+        implant_xoff_correction = rospy.get_param('~implant_xoff_correction', -0.416)#-0.31294)
+        implant_yoff_correction = rospy.get_param('~implant_yoff_correction', -2.29)#-1.37189)
         self.ntsc_fov_w += ntsc_fov_w_correction
         self.ntsc_fov_h += ntsc_fov_h_correction
         self.implant_xoff += implant_xoff_correction
@@ -115,6 +115,12 @@ class Argus:
         # calculate window position
         self.window_pixel_w_offset = int(np.round(self.implant_xoff * (self.ntsc_pixel_w / self.ntsc_fov_w) + (self.ntsc_pixel_w-self.window_pixel_w) / 2.0))
         self.window_pixel_h_offset = int(np.round(self.implant_yoff * (self.ntsc_pixel_h / self.ntsc_fov_h) + (self.ntsc_pixel_h-self.window_pixel_h) / 2.0))
+
+        # hardcode instead
+        self.window_pixel_w = 258
+        self.window_pixel_h = 132
+        self.window_pixel_w_offset = 225
+        self.window_pixel_h_offset = 146
 
 
     # Receive image to display

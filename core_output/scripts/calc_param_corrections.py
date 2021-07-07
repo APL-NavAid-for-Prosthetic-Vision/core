@@ -4,10 +4,10 @@
 # Assumes 0 patient offset and 0 patient rotation
 
 # Inputs
-window_width = 286
-window_height = 185
-window_x = 212
-window_y = 124
+window_width = 258#286
+window_height = 132#185
+window_x = 225#212
+window_y = 146#124
 
 # Parameters
 ntsc_pixel_w = 720
