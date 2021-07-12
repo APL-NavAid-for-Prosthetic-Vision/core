@@ -7,7 +7,7 @@
     <arg name="sound_freq"          default="250"/>
 
     <!-- Play Audio -->
-    <include file="$(find core_output)/launch/audio3D.launch">
+    <include file="$(find core_user_feedback)/launch/test/audio3D.launch">
         <arg name="audio3D_topic"   value="$(arg audio3D_topic)"/>
         <arg name="sound_freq"      value="$(arg sound_freq)"/>
     </include>

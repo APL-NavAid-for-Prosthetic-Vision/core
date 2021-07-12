@@ -2,7 +2,7 @@
 
     <!-- Oculus IP Address -->
     <arg name="audio3D_topic"       default="/audio_topic"/>
-    <arg name="sound_freq"          default="/soung_freq"/>
+    <arg name="sound_freq"          default="/sound_freq"/>
     <arg name="frame"               default="audio_frame"/>
 
     <!-- Play Audio -->

@@ -71,7 +71,7 @@
         <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>
         <param name="point_topic"       value="$(arg out_poses_topic)"/>
     </node>
-    <include file="$(find core_output)/launch/audio3D.launch"
+    <include file="$(find core_user_feedback)/launch/test/audio3D.launch"
              if="$(eval gaze_direct == 'audio')">
         <arg name="audio3D_topic"   value="$(arg out_poses_topic)"/>
         <arg name="sound_freq"      value="$(arg sound_freq)"/>
@@ -79,7 +79,7 @@
     </include>
 
     <!-- Argus -->
-    <include file="$(find core_output)/launch/argus.launch">
+    <include file="$(find core_user_feedback)/launch/test/argus.launch">
         <arg name="img_in_topic"        value="$(arg output_img_topic)" if="$(eval gaze_direct == 'border')"/>
         <arg name="img_in_topic"        value="$(arg crop_img_topic)" if="$(eval gaze_direct == 'audio')"/>
         <arg name="img_in_topic"        value="$(arg crop_img_topic)" if="$(eval gaze_direct == 'none')"/>

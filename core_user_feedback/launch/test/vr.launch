@@ -1,0 +1,39 @@
+<launch>
+
+    <!-- Oculus IP Address -->
+    <arg name="oculus_ip_address"       default="192.168.0.30"/>
+
+    <!-- ROS Topics -->
+    <arg name="img_in_topic"            default="img_in_topic"/>
+    <arg name="img_out_topic"           default="img_out_topic"/>
+    <arg name="width_topic"             default="width_topic"/>
+    <arg name="height_topic"            default="height_topic"/>
+    <arg name="rotation_topic"          default="rotation_topic"/>
+
+    <!-- Image Crop Arguments -->
+    <arg name="implant_yaml"                default="$(find core_user_feedback)/config/implant.yaml"/>
+
+    <!-- Publish VR message -->
+    <node pkg="core_test" name="pub_grid" type="pub_grid.py" output="screen">
+        <param name="img_out_topic"     value="$(arg img_out_topic)"/>
+    </node>
+
+    <!-- Run VR Interface -->
+    <node pkg="core_user_feedback" name="vr_interface" type="vr_node.py" output="screen">
+
+        <!-- Oculus IP Address -->
+        <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
+
+        <!-- ROS Topics -->
+        <param name="img_in_topic"      value="$(arg img_in_topic)"/>
+        <param name="width_topic"       value="$(arg width_topic)"/>
+        <param name="height_topic"      value="$(arg height_topic)"/>
+        <param name="rotation_topic"    value="$(arg rotation_topic)"/>
+        
+    </node>
+
+    <!-- Rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/vr.rviz"/>
+
+</launch>

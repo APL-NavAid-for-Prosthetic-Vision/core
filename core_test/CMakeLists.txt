@@ -15,7 +15,7 @@ find_package(catkin REQUIRED COMPONENTS
   geometry_msgs
   tf
   image_geometry
-  core_output
+  core_user_feedback
   core_gui
   navmap_sensors
   navmap_landmark

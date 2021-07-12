@@ -13,7 +13,7 @@
     <arg name="implant_yaml"            default="$(find core)/config/implant.yaml"/>
 
     <!-- VR Headset -->
-    <include file="$(find core_output)/launch/vr.launch">
+    <include file="$(find core_user_feedback)/launch/test/vr.launch">
         <arg name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
         <arg name="img_in_topic"        value="$(arg vr_img_topic)"/>
         <arg name="implant_yaml"        value="$(arg implant_yaml)"/>

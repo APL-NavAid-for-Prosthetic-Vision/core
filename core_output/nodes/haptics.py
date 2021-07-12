@@ -19,7 +19,7 @@ from haptic.HapticDevice import HapticDevice
 ################################################################################
 # ROS wrapper for haptic device
 ################################################################################
-class Haptics:
+class HapticsNode:
 
 
     # Initializer
@@ -66,4 +66,4 @@ class Haptics:
 # main function
 if __name__ == '__main__':
     
-    haptics = Haptics()
+    haptics = HapticsNode()
