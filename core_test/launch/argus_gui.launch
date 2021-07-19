@@ -7,7 +7,7 @@
     <arg name="implant_yaml"            default="$(find core)/config/implant_argus.yaml"/>
 
     <!-- Argus -->
-    <include file="$(find core_output)/launch/argus.launch">
+    <include file="$(find core_user_feedback)/launch/test/argus.launch">
         <arg name="img_in_topic"        value="$(arg argus_img_topic)"/>
         <arg name="implant_yaml"        value="$(arg implant_yaml)"/>
     </include>

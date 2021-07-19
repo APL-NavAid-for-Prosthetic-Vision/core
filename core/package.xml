@@ -57,7 +57,7 @@
   <build_depend>geometry_msgs</build_depend>
   <build_depend>tf</build_depend>
   <build_depend>image_geometry</build_depend>
-  <build_depend>core_output</build_depend>
+  <build_depend>core_user_feedback</build_depend>
   <build_depend>navmap_sensors</build_depend>
   <build_depend>rviz</build_depend>
   <build_depend>aruco_ros</build_depend>
@@ -69,7 +69,7 @@
   <build_export_depend>geometry_msgs</build_export_depend>
   <build_export_depend>tf</build_export_depend>
   <build_export_depend>image_geometry</build_export_depend>
-  <build_export_depend>core_output</build_export_depend>
+  <build_export_depend>core_user_feedback</build_export_depend>
   <build_export_depend>navmap_sensors</build_export_depend>
   <build_export_depend>rviz</build_export_depend>
   <build_export_depend>aruco_ros</build_export_depend>
@@ -81,7 +81,7 @@
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>tf</exec_depend>
   <exec_depend>image_geometry</exec_depend>
-  <exec_depend>core_output</exec_depend>
+  <exec_depend>core_user_feedback</exec_depend>
   <exec_depend>navmap_sensors</exec_depend>
   <exec_depend>rviz</exec_depend>
   <exec_depend>aruco_ros</exec_depend>

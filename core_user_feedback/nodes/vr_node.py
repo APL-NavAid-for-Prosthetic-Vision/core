@@ -15,12 +15,12 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
 
 # Custom Imports
-vr_dir = os.path.join(os.path.dirname(__file__), '../../../vr/Assets/python_scripts')
-sys.path.insert(0, vr_dir)
-src_dir = os.path.join(os.path.dirname(__file__), '../../')
-sys.path.insert(0, src_dir)
+path = os.path.join(os.path.dirname(__file__), '../../../vr/Assets/python_scripts')
+sys.path.insert(0, path)
+path = os.path.join(os.path.dirname(__file__), '../scripts')
+sys.path.insert(0, path)
 from GridSender import GridSender
-from core.scripts.load_implant_cfg import load_implant_cfg
+from load_implant_cfg import load_implant_cfg
 
 
 
@@ -35,7 +35,7 @@ class VR:
     def __init__(self):
 
         # Start Node
-        rospy.init_node('vr_interface', anonymous=True)
+        rospy.init_node('vr', anonymous=True)
 
         # Parameters
         oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
@@ -153,7 +153,7 @@ class VR:
             self.update_json()
 
         # Convert message to CV image
-        image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="mono8")
+        image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
         # Resize Image
         image = cv2.resize(image, (self.cfg["implant_pixel_w"], self.cfg["implant_pixel_h"]), interpolation=cv2.INTER_AREA)
