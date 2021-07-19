@@ -4,10 +4,7 @@ import cv2
 def remove_ground(image, semanticImg, semanticMap):
 
     # Find labels associated with ground
-    ground_labels = []
-    for i in range(len(semanticMap[0])):
-        if semanticMap[0][i] == "ground":
-            ground_labels.append(semanticMap[1][i])
+    ground_labels = [semanticMap[1][i] for i, x in enumerate(semanticMap[0]) if x == "ground"]
 
     # Create ground mask
     d = np.where(np.array(ground_labels)[:, None] == semanticImg.ravel())[1]
