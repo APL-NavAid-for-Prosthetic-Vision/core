@@ -9,17 +9,17 @@
     <arg name="implant_yaml"    default="$(find core_user_feedback)/config/implant.yaml"/>
 
     <!-- Input Options -->
-    <arg name="img_type"        default="depth"/>
-    <arg name="img_in_topic"    default="/d400/aligned_depth_to_color/image_rect"/>
+    <!-- <arg name="img_type"        default="depth"/>
+    <arg name="img_in_topic"    default="/d400/aligned_depth_to_color/image_rect"/> -->
     <!-- <arg name="img_type"        default="rgbds"/>
     <arg name="img_in_topic"    default="/rtabmap/rgbd_semantic_detection_msg"/>     -->
-    <!-- <arg name="img_type"        default="sog"/>
-    <arg name="img_in_topic"    default="/rtabmap/semantic_occupancy_grid"/> -->
+    <arg name="img_type"        default="registered"/>
+    <arg name="img_in_topic"    default="/rtabmap/registered_data"/>
 
     <!-- Output Options -->
-    <arg name="output_type"     default="depth"/>
+    <!-- <arg name="output_type"     default="depth"/> -->
     <!-- <arg name="output_type"     default="processed"/> -->
-    <!-- <arg name="output_type"     default="objects"/> -->
+    <arg name="output_type"     default="objects"/>
 
 
     <!-- Image Crop Arguments -->

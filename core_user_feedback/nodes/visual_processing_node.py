@@ -10,13 +10,14 @@ import rospy
 from sensor_msgs.msg import Image
 from sensor_msgs.msg import CameraInfo
 from rtabmap_ros.msg import RGBDSemanticDetection
-from rtabmap_ros.msg import SemanticOccupancyGrid
+from rtabmap_ros.msg import RegisteredData
 from cv_bridge import CvBridge
 
 # Custom Imports
 src_dir = os.path.join(os.path.dirname(__file__), '../scripts')
 sys.path.insert(0, src_dir)
 from detect_objects import detect_objects
+from remove_ground import remove_ground
 from load_implant_cfg import load_implant_cfg
 from ImplantCrop import ImplantCrop
 
@@ -64,8 +65,8 @@ class VisualProcessingNode:
             rospy.Subscriber(img_in_topic, Image, self.depth_callback)
         elif (img_type == "rgbds"):
             rospy.Subscriber(img_in_topic, RGBDSemanticDetection, self.rgbds_callback)
-        elif (img_type == "sog"):
-            rospy.Subscriber(img_in_topic, SemanticOccupancyGrid, self.sog_callback)
+        elif (img_type == "registered"):
+            rospy.Subscriber(img_in_topic, RegisteredData, self.registered_callback)
         else:
             sys.exit("Invalid img_type")
 
@@ -105,20 +106,28 @@ class VisualProcessingNode:
         self.publish(image)
 
 
-    def sog_callback(self, msg):
+    def registered_callback(self, msg):
 
         # Get depth image
         image = self.cv_bridge.imgmsg_to_cv2(msg.depthImage, desired_encoding="passthrough")
         camera_info = self.camera_info
 
+        # Get semantic mask
+        semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semanticMaskImage, desired_encoding="passthrough")
+        semanticMap = (msg.occupancyMapkeys, msg.occupancyMapObjectValue)
+
         # Process image
-        image = self.process(image)
+        image = self.process(image, semanticImg, semanticMap)
 
         # Output image
         self.publish(image)
 
 
-    def process(self, image):
+    def process(self, image, semanticImg = None, semanticMap = None):
+
+        # Remove ground
+        if (semanticImg is not None) and (semanticMap is not None):
+            image = remove_ground(image, semanticImg, semanticMap)
 
         # Detect objects
         objects, dists, processed_img = detect_objects(image, thresh=self.thresh, kernel=self.kernel)
