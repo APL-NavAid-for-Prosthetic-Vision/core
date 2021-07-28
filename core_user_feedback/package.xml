@@ -75,6 +75,10 @@
   <build_export_depend>objectrecognition</build_export_depend>
   <exec_depend>objectrecognition</exec_depend>
 
+  <build_depend>audio_3D</build_depend>
+  <build_export_depend>audio_3D</build_export_depend>
+  <exec_depend>audio_3D</exec_depend>
+
   <!-- The export tag contains other, unspecified, tags -->
   <export>
     <!-- Other tools can request additional information be placed here -->

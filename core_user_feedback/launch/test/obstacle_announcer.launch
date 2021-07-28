@@ -4,12 +4,14 @@
     <arg name="audio3D_topic"       default="/audio_topic"/>
     <arg name="sound_freq"          default="/soung_freq"/>
     <arg name="frame"               default="audio_frame"/>
+    <arg name="sounds_dir"          default="$(find audio_3D)/sounds"/>
 
     <!-- Play Audio -->
-    <node pkg="audio_3D" name="obstacle_announcer_node" type="obstacle_announcer_node" output="screen">
+    <node pkg="core_user_feedback" name="obstacle_announcer_node" type="obstacle_announcer_node" output="screen">
         <param name="audio_topic"   value="$(arg audio3D_topic)"/>
         <param name="sound_freq"    value="$(arg sound_freq)"/>
         <param name="frame"         value="$(arg frame)"/>
+        <param name="sounds_dir"    value="$(arg sounds_dir)"/>
     </node>
 
 </launch>

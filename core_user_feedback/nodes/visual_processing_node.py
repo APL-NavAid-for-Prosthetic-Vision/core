@@ -149,9 +149,6 @@ class VisualProcessingNode:
                                                 semanticImg=semanticImg,
                                                 semanticMap=semanticMap,
                                                 semanticLabels=self.semanticLabels)
-        print("-"*50)
-        print(objects)
-        print("-"*50)
 
         # Crop depth image
         if self.output_type == "depth":
@@ -168,7 +165,7 @@ class VisualProcessingNode:
                 if in_crop:
                     image[uv[0], uv[1]] = 255
 
-        return image, objects
+        return processed_img, objects
 
 
     def publish(self, header, image, objects):

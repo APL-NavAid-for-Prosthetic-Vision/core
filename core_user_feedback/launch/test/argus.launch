@@ -1,16 +1,16 @@
 <launch>
 
     <!-- ROS Topics -->
-    <arg name="img_in_topic"                    default="img_in_topic"/>
+    <arg name="img_in_topic"                    default="argus_img_topic"/>
 
     <!-- Image Crop Arguments -->
     <arg name="implant_yaml"                    default="$(find core)/config/implant.yaml"/>
     <rosparam file="$(arg implant_yaml)" />
 
     <!-- Publish Argus message -->
-    <node pkg="core_test" name="pub_grid" type="pub_grid.py" output="screen">
+    <!-- <node pkg="core_test" name="pub_grid" type="pub_grid.py" output="screen">
         <param name="img_out_topic"     value="$(arg img_in_topic)"/>
-    </node>
+    </node> -->
 
     <!-- Run Argus Interface -->
     <node pkg="core_user_feedback" name="argus_interface" type="argus_node.py" output="screen">

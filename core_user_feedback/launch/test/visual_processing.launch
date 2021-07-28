@@ -5,7 +5,8 @@
     <arg name="cam_info_topic"  default="/d400/aligned_depth_to_color/camera_info"/>
     <arg name="img_out_topic"   default="/visual_processing/img_out"/>
     <arg name="objects_topic"   default="/visual_processing/objects_topic"/>
-    <arg name="thresh"          default="2.0"/>
+    <arg name="thresh"          default="1.0
+    "/>
     <arg name="kernel"          default="25"/>
     <arg name="implant_yaml"    default="$(find core_user_feedback)/config/implant.yaml"/>
     <arg name="semantic_seg_yaml" default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
