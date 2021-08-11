@@ -17,7 +17,7 @@ from image_geometry import PinholeCameraModel
 from core_user_feedback.msg import Object, Objects
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../scripts')
+src_dir = os.path.join(os.path.dirname(__file__), '../../scripts')
 sys.path.insert(0, src_dir)
 from detect_objects import detect_objects
 from remove_ground import remove_ground

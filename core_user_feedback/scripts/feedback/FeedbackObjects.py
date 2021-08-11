@@ -5,9 +5,9 @@ import numpy as np
 
 
 ################################################################################
-# CommandVisual
+# FeedbackObjects
 ################################################################################
-class CommandVisual:
+class FeedbackObjects():
 
 
     # Initializer
@@ -16,11 +16,26 @@ class CommandVisual:
         pass
 
 
-    def feedback(self, command):
+    def process(self, objects):
+
+        pass
+
+
+    def audio_feedback(self, objects):
+
+        return 0
+
+
+    def haptics_feedback(self, objects):
+
+        return 0
+
+
+    def visual_feedback(self, objects):
 
         return 0
 
 
 # Main function
 if __name__ == '__main__':
-    cv = CommandVisual()
+    fo = FeedbackObjects()

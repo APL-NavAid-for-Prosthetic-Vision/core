@@ -5,9 +5,9 @@ import numpy as np
 
 
 ################################################################################
-# CommandAudio
+# FeedbackCommand
 ################################################################################
-class CommandAudio:
+class FeedbackCommand():
 
 
     # Initializer
@@ -16,11 +16,26 @@ class CommandAudio:
         pass
 
 
-    def feedback(self, command):
+    def process(self, command):
+
+        pass
+
+
+    def audio_feedback(self, command):
+
+        return 0
+
+
+    def haptics_feedback(self, command):
+
+        return 0
+
+
+    def visual_feedback(self, command):
 
         return 0
 
 
 # Main function
 if __name__ == '__main__':
-    ca = CommandAudio()
+    fc = FeedbackCommand()

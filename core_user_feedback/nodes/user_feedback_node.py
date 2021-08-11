@@ -10,13 +10,16 @@ from core_user_feedback.msg import Objects
 from rtk_msgs.msg import RTKSignal
 from std_msgs.msg import Float64MultiArray
 from dynamic_reconfigure.server import Server
-from core_user_feedback.cfg import UserFeedback
+from core_user_feedback.cfg import UserFeedbackConfig
+from sensor_msgs.msg import CameraInfo
+from image_geometry import PinholeCameraModel
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../scripts')
-sys.path.insert(0, src_dir)
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../scripts'))
 from UserFeedback import UserFeedback
-
+from feedback import *
+from ImplantCrop import ImplantCrop
+from load_implant_cfg import load_implant_cfg
 
 ################################################################################
 # UserFeedbackNode
@@ -33,21 +36,34 @@ class UserFeedbackNode:
         # User feedback
         self.user_feedback = UserFeedback()
 
-        # User feedback strategies
-        self.command_audio = CommandAudio()
-        self.command_haptics = CommandHaptics()
-        self.command_visual = CommandVisual()
-        self.goal_audio = GoalAudio()
-        self.goal_haptics = GoalHaptics()
-        self.goal_visual = GoalVisual()
-        self.objects_audio = ObjectsAudio()
-        self.objects_haptics = ObjectsHaptics()
-        self.objects_visual = ObjectsVisual()
+
+
+
+
+        # Get camera info, construct camera model, save camera frame
+        cam_info_topic = rospy.get_param('~cam_info_topic', "cam_info_topic") # Camera info topic
+        self.cam_info = rospy.wait_for_message(cam_info_topic, CameraInfo, timeout=None)
+        self.cam_model = PinholeCameraModel()
+        self.cam_model.fromCameraInfo(self.cam_info)
+        self.cam_frame = self.cam_info.header.frame_id
+
+        # Implant Parameters
+        self.cfg = load_implant_cfg()
+        self.cfg["image_fov_w"] = np.rad2deg(2 * np.arctan2(self.cam_info.width, 2 * self.cam_info.P[0]))
+        self.cfg["image_fov_h"] = np.rad2deg(2 * np.arctan2(self.cam_info.height, 2 * self.cam_info.P[5]))
+
+        # Construct implant crop class
+        self.implant_crop = ImplantCrop(self.cfg)
+        self.implant_crop.set_input_image_size(self.cam_info.width, self.cam_info.height)
+
+
+
+
 
         # Topic Names
         objects_topic = rospy.get_param('~objects_topic', "objects_topic") # Obstacles
         goal_topic = rospy.get_param('~goal_topic', "goal_topic") # Goal
-        command_topic = rospy.get_param('~command_topic', "img_out_topic") # output topic
+        command_topic = rospy.get_param('~command_topic', "command_topic") # output topic
 
         # Subscribers
         rospy.Subscriber(objects_topic, Objects, self.objects_callback)
@@ -55,43 +71,53 @@ class UserFeedbackNode:
         rospy.Subscriber(command_topic, RTKSignal, self.command_callback)
 
         # Dynamic Parameters
-        srv = Server(UserFeedback, self.param_callback)
+        self.config = None
+        srv = Server(UserFeedbackConfig, self.param_callback)
 
-        # Spin
+        # Publish loop
+        # self.publish_loop()
         rospy.spin()
-
 
     def param_callback(self, config, level):
 
-        command_strategies = []
         if "audio" in config.command_strategies:
-            command_strategies.append(self.command_audio)
+            self.user_feedback.options["command"]["audio"] = True
+        else:
+            self.user_feedback.options["command"]["audio"] = False
         if "haptics" in config.command_strategies:
-            command_strategies.append(self.command_haptics)
+            self.user_feedback.options["command"]["haptics"] = True
+        else:
+            self.user_feedback.options["command"]["haptics"] = False
         if "visual" in config.command_strategies:
-            command_strategies.append(self.command_visual)
-        if command_strategies:
-            self.user_feedback.command_strategies = command_strategies
-
-        goal_strategies = []
+            self.user_feedback.options["command"]["visual"] = True
+        else:
+            self.user_feedback.options["command"]["visual"] = False
         if "audio" in config.goal_strategies:
-            goal_strategies.append(self.goal_audio)
+            self.user_feedback.options["goal"]["audio"] = True
+        else:
+            self.user_feedback.options["goal"]["audio"] = False
         if "haptics" in config.goal_strategies:
-            goal_strategies.append(self.goal_haptics)
+            self.user_feedback.options["goal"]["haptics"] = True
+        else:
+            self.user_feedback.options["goal"]["haptics"] = False
         if "visual" in config.goal_strategies:
-            goal_strategies.append(self.goal_visual)
-        if goal_strategies:
-            self.user_feedback.goal_strategies = goal_strategies
-
-        objects_strategies = []
+            self.user_feedback.options["goal"]["visual"] = True
+        else:
+            self.user_feedback.options["goal"]["visual"] = False
         if "audio" in config.objects_strategies:
-            objects_strategies.append(self.objects_audio)
+            self.user_feedback.options["objects"]["audio"] = True
+        else:
+            self.user_feedback.options["objects"]["audio"] = False
         if "haptics" in config.objects_strategies:
-            objects_strategies.append(self.objects_haptics)
+            self.user_feedback.options["objects"]["haptics"] = True
+        else:
+            self.user_feedback.options["objects"]["haptics"] = False
         if "visual" in config.objects_strategies:
-            objects_strategies.append(self.objects_visual)
-        if objects_strategies:
-            self.user_feedback.objects_strategies = objects_strategies
+            self.user_feedback.options["objects"]["audio"] = True
+        else:
+            self.user_feedback.options["objects"]["audio"] = False
+
+        self.config = config
 
         return config
 
@@ -110,13 +136,13 @@ class UserFeedbackNode:
             objects.append(obj)
         
         # Call objects feedback
-        feedback = self.user_feedback.objects_feedback(objects)
+        self.user_feedback.process_objects(objects)
 
 
     def goal_callback(self, msg):
 
         # Call goal feedback
-        feedback = self.user_feedback.goal_feedback(msg.data)
+        self.user_feedback.process_goal(msg.data)
 
 
     def command_callback(self, msg):
@@ -125,7 +151,21 @@ class UserFeedbackNode:
         command = {"names":msg.names, "values":msg.values}
 
         # Call command feedback
-        feedback = self.user_feedback.command_feedback(command)
+        self.user_feedback.process_command(command)
+
+
+    def publish_loop(self):
+
+        # Loop at 10 Hz
+        rate = rospy.Rate(10)
+        while not rospy.is_shutdown():
+
+            # Get feedback
+            output = self.user_feedback.feedback()
+
+
+
+            rate.sleep()
 
 
 # Main function

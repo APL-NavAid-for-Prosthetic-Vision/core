@@ -5,9 +5,9 @@ import numpy as np
 
 
 ################################################################################
-# ObjectsHaptics
+# FeedbackGoal
 ################################################################################
-class ObjectsHaptics:
+class FeedbackGoal():
 
 
     # Initializer
@@ -16,11 +16,26 @@ class ObjectsHaptics:
         pass
 
 
-    def feedback(self, command):
+    def process(self, goal):
+
+        pass
+
+
+    def audio_feedback(self, goal):
+
+        return 0
+
+
+    def haptics_feedback(self, goal):
+
+        return 0
+
+
+    def visual_feedback(self, goal):
 
         return 0
 
 
 # Main function
 if __name__ == '__main__':
-    oh = ObjectsHaptics()
+    fg = FeedbackGoal()
