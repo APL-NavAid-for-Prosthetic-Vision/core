@@ -23,17 +23,17 @@ class UserFeedback:
         self.command_strategy = command_strategy
 
 
-    def objects_feedback(objects):
+    def objects_feedback(self, objects):
 
         self.objects_strategy.feedback(objects)
 
 
-    def goal_feedback(goal):
+    def goal_feedback(self, goal):
 
         self.goal_strategy.feedback(goal)
 
 
-    def command_feedback(command):
+    def command_feedback(self, command):
 
         self.command_strategy.feedback(command)
 
