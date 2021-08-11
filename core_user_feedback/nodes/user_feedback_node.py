@@ -59,13 +59,13 @@ class UserFeedbackNode:
             objects.append(obj)
         
         # Call objects feedback
-        self.user_feedback.objects_feedback(objects)
+        feedback = self.user_feedback.objects_feedback(objects)
 
 
     def goal_callback(self, msg):
 
         # Call goal feedback
-        self.user_feedback.goal_feedback(msg.data)
+        feedback = self.user_feedback.goal_feedback(msg.data)
 
 
     def command_callback(self, msg):
@@ -74,7 +74,7 @@ class UserFeedbackNode:
         command = {"names":msg.names, "values":msg.values}
 
         # Call command feedback
-        self.user_feedback.command_feedback(command)
+        feedback = self.user_feedback.command_feedback(command)
 
 
 # Main function

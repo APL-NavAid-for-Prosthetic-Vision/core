@@ -25,22 +25,19 @@ class UserFeedback:
 
     def objects_feedback(self, objects):
 
-        self.objects_strategy.feedback(objects)
+        return self.objects_strategy.feedback(objects)
 
 
     def goal_feedback(self, goal):
 
-        self.goal_strategy.feedback(goal)
+        return self.goal_strategy.feedback(goal)
 
 
     def command_feedback(self, command):
 
-        self.command_strategy.feedback(command)
+        return self.command_strategy.feedback(command)
 
 
 # Main function
 if __name__ == '__main__':
-    try:
-        uf = UserFeedback()
-    except rospy.ROSInterruptException:
-        pass
+    uf = UserFeedback()
