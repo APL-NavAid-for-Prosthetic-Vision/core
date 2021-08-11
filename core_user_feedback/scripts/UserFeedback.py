@@ -14,28 +14,37 @@ class UserFeedback:
 
 
     # Initializer
-    def __init__(self, objects_strategy=ObjectsStrategy(), 
-                 goal_strategy=GoalStrategy(), 
-                 command_strategy=CommandStrategy()):
+    def __init__(self, objects_strategies=[ObjectsStrategy()], 
+                 goal_strategies=[GoalStrategy()], 
+                 command_strategies=[CommandStrategy()]):
 
-        self.objects_strategy = objects_strategy
-        self.goal_strategy = goal_strategy
-        self.command_strategy = command_strategy
+        self.objects_strategies = objects_strategies
+        self.goal_strategies = goal_strategies
+        self.command_strategies = command_strategies
 
 
     def objects_feedback(self, objects):
 
-        return self.objects_strategy.feedback(objects)
+        feedback = []
+        for strategy in self.objects_strategies:
+            feedback.append(strategy.feedback(objects))
+        return feedback
 
 
     def goal_feedback(self, goal):
 
-        return self.goal_strategy.feedback(goal)
+        feedback = []
+        for strategy in self.goal_strategies:
+            feedback.append(strategy.feedback(goal))
+        return feedback
 
 
     def command_feedback(self, command):
 
-        return self.command_strategy.feedback(command)
+        feedback = []
+        for strategy in self.command_strategies:
+            feedback.append(strategy.feedback(command))
+        return feedback
 
 
 # Main function
