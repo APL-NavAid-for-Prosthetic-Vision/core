@@ -15,10 +15,12 @@ src_dir = os.path.join(os.path.dirname(__file__), '../scripts')
 sys.path.insert(0, src_dir)
 from UserFeedback import UserFeedback
 
+
 ################################################################################
 # UserFeedbackNode
 ################################################################################
 class UserFeedbackNode:
+
 
     # Initializer
     def __init__(self):
