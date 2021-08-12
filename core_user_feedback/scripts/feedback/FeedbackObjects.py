@@ -11,9 +11,9 @@ class FeedbackObjects():
 
 
     # Initializer
-    def __init__(self):
+    def __init__(self, implant_crop):
 
-        pass
+        self.implant_crop = implant_crop
 
 
     def process(self, objects):

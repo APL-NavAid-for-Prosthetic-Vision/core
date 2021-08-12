@@ -14,20 +14,18 @@ class UserFeedback:
 
 
     # Initializer
-    def __init__(self):
+    def __init__(self, implant_crop):
 
         # options
-        self.options = {"objects":{"audio":False, "haptics":False, 
-                                      "visual": False},
-                           "goal":   {"audio":False, "haptics":False,
-                                      "visual": False},
-                           "command":{"audio":False, "haptics":False,
-                                      "visual": False}}
+        output_modalities = {"audio":False, "haptics":False, "visual": False}
+        self.options = {"objects":  output_modalities,
+                        "goal":     output_modalities,
+                        "command":  output_modalities}
 
         # input modalities
-        self.feedback_objects = FeedbackObjects()
-        self.feedback_goal = FeedbackGoal()
-        self.feedback_command = FeedbackCommand()
+        self.feedback_objects = FeedbackObjects(implant_crop)
+        self.feedback_goal = FeedbackGoal(implant_crop)
+        self.feedback_command = FeedbackCommand(implant_crop)
 
 
     def process_objects(self, objects):

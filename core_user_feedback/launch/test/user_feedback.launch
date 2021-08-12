@@ -52,13 +52,12 @@
     <node pkg="rviz" type="rviz" name="rviz" 
           args="-d $(find core_user_feedback)/rviz/visual_processing.rviz"/>
 
-
-
-
-
-    <!-- Parameters -->
+    <!-- Arguments -->
     <arg name="goal_topic"      value="goal_topic"/>
     <arg name="command_topic"   value="command_topic"/>
+
+    <!-- Global Parameters -->
+    <rosparam file="$(find core_user_feedback)/config/implant_crop.yaml" />
 
     <!-- User Feedback Node -->
     <node pkg="core_user_feedback" type="user_feedback_node.py"
@@ -68,5 +67,9 @@
         <param name="command_topic"     value="$(arg command_topic)"/>
         <param name="cam_info_topic"    value="$(arg cam_info_topic)"/>
     </node>
+
+
+
+
 
 </launch>

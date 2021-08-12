@@ -13,13 +13,14 @@ from dynamic_reconfigure.server import Server
 from core_user_feedback.cfg import UserFeedbackConfig
 from sensor_msgs.msg import CameraInfo
 from image_geometry import PinholeCameraModel
+from geometry_msgs.msg import Pose
 
 # Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../scripts'))
 from UserFeedback import UserFeedback
 from feedback import *
-from ImplantCrop import ImplantCrop
-from load_implant_cfg import load_implant_cfg
+from processing.ImplantCrop import ImplantCrop
+from util.implant_crop_cfg import implant_crop_cfg
 
 ################################################################################
 # UserFeedbackNode
@@ -33,50 +34,35 @@ class UserFeedbackNode:
         # Initialize node
         rospy.init_node('user_feedback_node', anonymous=True)
 
+        # ImplantCrop
+        cfg = implant_crop_cfg()
+        implant_crop = ImplantCrop(cfg)
+
         # User feedback
-        self.user_feedback = UserFeedback()
-
-
-
-
-
-        # Get camera info, construct camera model, save camera frame
-        cam_info_topic = rospy.get_param('~cam_info_topic', "cam_info_topic") # Camera info topic
-        self.cam_info = rospy.wait_for_message(cam_info_topic, CameraInfo, timeout=None)
-        self.cam_model = PinholeCameraModel()
-        self.cam_model.fromCameraInfo(self.cam_info)
-        self.cam_frame = self.cam_info.header.frame_id
-
-        # Implant Parameters
-        self.cfg = load_implant_cfg()
-        self.cfg["image_fov_w"] = np.rad2deg(2 * np.arctan2(self.cam_info.width, 2 * self.cam_info.P[0]))
-        self.cfg["image_fov_h"] = np.rad2deg(2 * np.arctan2(self.cam_info.height, 2 * self.cam_info.P[5]))
-
-        # Construct implant crop class
-        self.implant_crop = ImplantCrop(self.cfg)
-        self.implant_crop.set_input_image_size(self.cam_info.width, self.cam_info.height)
-
-
-
-
+        self.user_feedback = UserFeedback(implant_crop)
 
         # Topic Names
         objects_topic = rospy.get_param('~objects_topic', "objects_topic") # Obstacles
         goal_topic = rospy.get_param('~goal_topic', "goal_topic") # Goal
         command_topic = rospy.get_param('~command_topic', "command_topic") # output topic
+        audio_topic = rospy.get_param('~audio_topic', "audio_topic") # Obstacles
+        haptics_topic = rospy.get_param('~haptics_topic', "haptics_topic") # Goal
+        visual_topic = rospy.get_param('~command_topic', "command_topic") # output topic
 
         # Subscribers
-        rospy.Subscriber(objects_topic, Objects, self.objects_callback)
-        rospy.Subscriber(goal_topic, Float64MultiArray, self.goal_callback)
-        rospy.Subscriber(command_topic, RTKSignal, self.command_callback)
+        rospy.Subscriber("/user_feedback_node/objects", Objects, self.objects_callback)
+        rospy.Subscriber("/user_feedback_node/goal", Pose, self.goal_callback)
+        rospy.Subscriber("/user_feedback_node/command", RTKSignal, self.command_callback)
+
+        # Publishers
+        rospy.Publisher()
 
         # Dynamic Parameters
-        self.config = None
         srv = Server(UserFeedbackConfig, self.param_callback)
 
         # Publish loop
-        # self.publish_loop()
-        rospy.spin()
+        self.publish_loop()
+
 
     def param_callback(self, config, level):
 
@@ -116,9 +102,6 @@ class UserFeedbackNode:
             self.user_feedback.options["objects"]["audio"] = True
         else:
             self.user_feedback.options["objects"]["audio"] = False
-
-        self.config = config
-
         return config
 
 
@@ -157,14 +140,14 @@ class UserFeedbackNode:
     def publish_loop(self):
 
         # Loop at 10 Hz
-        rate = rospy.Rate(10)
+        rate = rospy.Rate(100)
         while not rospy.is_shutdown():
 
             # Get feedback
             output = self.user_feedback.feedback()
 
 
-
+            #
             rate.sleep()
 
 
