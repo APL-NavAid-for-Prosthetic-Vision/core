@@ -71,6 +71,8 @@ add_message_files(
   FILES
   Object.msg
   Objects.msg
+  TactorsMskVal.msg
+  Audio.msg
 )
 
 # # Generate services in the 'srv' folder

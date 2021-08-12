@@ -21,19 +21,19 @@ class FeedbackCommand():
         pass
 
 
-    def audio_feedback(self, command):
+    def audio_feedback(self):
 
-        return 0
-
-
-    def haptics_feedback(self, command):
-
-        return 0
+        return {'text':'', 'location':''}
 
 
-    def visual_feedback(self, command):
+    def haptics_feedback(self):
 
-        return 0
+        return {'mask':0, 'value':0}
+
+
+    def visual_feedback(self):
+
+        return np.zeros((100, 100))
 
 
 # Main function

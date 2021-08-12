@@ -6,14 +6,15 @@ import sys, os
 
 # ROS Imports
 import rospy
-from core_user_feedback.msg import Objects
+from core_user_feedback.msg import Objects, TactorsMskVal, Audio
 from rtk_msgs.msg import RTKSignal
 from std_msgs.msg import Float64MultiArray
 from dynamic_reconfigure.server import Server
 from core_user_feedback.cfg import UserFeedbackConfig
-from sensor_msgs.msg import CameraInfo
+from sensor_msgs.msg import Image, CameraInfo
 from image_geometry import PinholeCameraModel
 from geometry_msgs.msg import Pose
+from cv_bridge import CvBridge
 
 # Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../scripts'))
@@ -41,24 +42,21 @@ class UserFeedbackNode:
         # User feedback
         self.user_feedback = UserFeedback(implant_crop)
 
-        # Topic Names
-        objects_topic = rospy.get_param('~objects_topic', "objects_topic") # Obstacles
-        goal_topic = rospy.get_param('~goal_topic', "goal_topic") # Goal
-        command_topic = rospy.get_param('~command_topic', "command_topic") # output topic
-        audio_topic = rospy.get_param('~audio_topic', "audio_topic") # Obstacles
-        haptics_topic = rospy.get_param('~haptics_topic', "haptics_topic") # Goal
-        visual_topic = rospy.get_param('~command_topic', "command_topic") # output topic
-
         # Subscribers
         rospy.Subscriber("/user_feedback_node/objects", Objects, self.objects_callback)
         rospy.Subscriber("/user_feedback_node/goal", Pose, self.goal_callback)
         rospy.Subscriber("/user_feedback_node/command", RTKSignal, self.command_callback)
 
         # Publishers
-        rospy.Publisher()
+        self.audio_publisher = rospy.Publisher("/user_feedback_node/audio", Audio)
+        self.haptics_publisher = rospy.Publisher("/user_feedback_node/haptics", TactorsMskVal)
+        self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
 
         # Dynamic Parameters
         srv = Server(UserFeedbackConfig, self.param_callback)
+
+        # CV Bridge
+        self.cv_bridge = CvBridge()
 
         # Publish loop
         self.publish_loop()
@@ -139,15 +137,31 @@ class UserFeedbackNode:
 
     def publish_loop(self):
 
-        # Loop at 10 Hz
+        # Loop at 100 Hz
         rate = rospy.Rate(100)
         while not rospy.is_shutdown():
 
             # Get feedback
             output = self.user_feedback.feedback()
 
+            # Publish audio feedback
+            audio_msg = Audio()
+            for audio in output['audio']:
+                audio_msg.text = audio['text']
+                audio_msg.location = audio['location']
+            self.audio_publisher.publish(audio_msg)
 
-            #
+            # Publish haptics feedback
+            haptics_msg = TactorsMskVal()
+            haptics_msg.mask = output['haptics']['mask']
+            haptics_msg.value = output['haptics']['value']
+            self.haptics_publisher.publish(haptics_msg)
+
+            # Publish visual feedback
+            visual_msg = self.cv_bridge.cv2_to_imgmsg(output['visual'], encoding="passthrough")
+            self.visual_publisher.publish(visual_msg)
+
+            # Pause for rate
             rate.sleep()
 
 

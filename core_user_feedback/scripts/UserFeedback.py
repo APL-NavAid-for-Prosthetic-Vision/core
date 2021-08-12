@@ -55,7 +55,7 @@ class UserFeedback:
             audio_output.append(self.feedback_command.audio_feedback())
         
         # haptics
-        haptics_output = None
+        haptics_output = {'mask':0, 'value':0}
         if self.options["command"]["haptics"]:
             haptics_output = self.feedback_command.haptics_feedback()
         elif self.options["objects"]["haptics"]:
@@ -64,7 +64,7 @@ class UserFeedback:
             haptics_output = self.feedback_goal.haptics_feedback()
         
         # visual
-        visual_output = np.zeros(100, 100)
+        visual_output = np.zeros((100, 100))
         if self.options["objects"]["visual"]:
             image = self.feedback_objects.visual_feedback()
         elif self.options["goal"]["visual"]:
