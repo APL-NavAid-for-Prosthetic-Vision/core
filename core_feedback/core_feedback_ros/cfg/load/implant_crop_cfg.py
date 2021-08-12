@@ -1,4 +1,6 @@
 import rospy
+from sensor_msgs.msg import CameraInfo
+
 
 def implant_crop_cfg():
     cfg = {'camera':{'roi':{}}, 'implant':{}}
@@ -24,3 +26,22 @@ def implant_crop_cfg():
     cfg['implant']['xoff'] = rospy.get_param('implant_crop/implant/xoff', 0)
     cfg['implant']['yoff'] = rospy.get_param('implant_crop/implant/yoff', 0)
     return cfg
+
+
+def cfg_to_caminfo(cfg):
+    caminfo = CameraInfo()
+    caminfo.D = cfg['camera']['D']
+    caminfo.K = cfg['camera']['K']
+    caminfo.P = cfg['camera']['P']
+    caminfo.R = cfg['camera']['R']
+    caminfo.binning_x = cfg['camera']['binning_x']
+    caminfo.binning_y = cfg['camera']['binning_y']
+    caminfo.distortion_model = cfg['camera']['distortion_model']
+    caminfo.height = cfg['camera']['height']
+    caminfo.roi.do_rectify = cfg['camera']['roi']['do_rectify']
+    caminfo.roi.height = cfg['camera']['roi']['height']
+    caminfo.roi.width = cfg['camera']['roi']['width']
+    caminfo.roi.x_offset = cfg['camera']['roi']['x_offset']
+    caminfo.roi.y_offset = cfg['camera']['roi']['y_offset']
+    caminfo.width = cfg['camera']['width']
+    return caminfo

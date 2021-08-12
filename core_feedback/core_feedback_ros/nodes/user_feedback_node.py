@@ -8,11 +8,9 @@ import sys, os
 import rospy
 from core_user_feedback.msg import Objects, TactorsMskVal, Audio
 from rtk_msgs.msg import RTKSignal
-from std_msgs.msg import Float64MultiArray
 from dynamic_reconfigure.server import Server
 from core_user_feedback.cfg import UserFeedbackConfig
-from sensor_msgs.msg import Image, CameraInfo
-from image_geometry import PinholeCameraModel
+from sensor_msgs.msg import Image
 from geometry_msgs.msg import Pose
 from cv_bridge import CvBridge
 
@@ -98,9 +96,9 @@ class UserFeedbackNode:
         else:
             self.user_feedback.options["objects"]["haptics"] = False
         if "visual" in config.objects_strategies:
-            self.user_feedback.options["objects"]["audio"] = True
+            self.user_feedback.options["objects"]["visual"] = True
         else:
-            self.user_feedback.options["objects"]["audio"] = False
+            self.user_feedback.options["objects"]["visual"] = False
         return config
 
 
@@ -159,8 +157,9 @@ class UserFeedbackNode:
             self.haptics_publisher.publish(haptics_msg)
 
             # Publish visual feedback
-            visual_msg = self.cv_bridge.cv2_to_imgmsg(output['visual'], encoding="passthrough")
-            self.visual_publisher.publish(visual_msg)
+            if output['visual'] is not None:
+                visual_msg = self.cv_bridge.cv2_to_imgmsg(output['visual'], encoding="passthrough")
+                self.visual_publisher.publish(visual_msg)
 
             # Pause for rate
             rate.sleep()

@@ -14,11 +14,12 @@ class FeedbackObjects():
     def __init__(self, implant_crop):
 
         self.implant_crop = implant_crop
+        self.objects = None
 
 
     def process(self, objects):
 
-        pass
+        self.objects = objects
 
 
     def audio_feedback(self):
@@ -33,7 +34,20 @@ class FeedbackObjects():
 
     def visual_feedback(self):
 
-        return np.zeros((100, 100))
+        # If no objects, return none
+        if self.objects is None: return None
+
+        # If objects, return cropped image with drawn objects
+        image = np.zeros((self.implant_crop.implant_h, 
+                          self.implant_crop.implant_w), dtype=np.uint8)
+        # print("-"*50)
+        for obj in self.objects:
+            # print(obj["objectPixel"])
+            uv, in_crop = self.implant_crop.get_pixel_location_in_roi(obj["objectPixel"])
+            # print(uv)
+            if in_crop:
+                image[uv[0], uv[1]] = 255
+        return image
 
 
 # Main function

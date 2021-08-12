@@ -64,11 +64,11 @@ class UserFeedback:
             haptics_output = self.feedback_goal.haptics_feedback()
         
         # visual
-        visual_output = np.zeros((100, 100))
+        visual_output = None
         if self.options["objects"]["visual"]:
-            image = self.feedback_objects.visual_feedback()
+            visual_output = self.feedback_objects.visual_feedback()
         elif self.options["goal"]["visual"]:
-            image = self.feedback_goal.visual_feedback()
+            visual_output = self.feedback_goal.visual_feedback()
         if self.options["command"]["visual"]:
             pass
 
