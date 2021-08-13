@@ -14,7 +14,7 @@ class UserFeedback:
 
 
     # Initializer
-    def __init__(self, implant_crop):
+    def __init__(self, implant_crop, dist_thresh):
 
         # options
         output_modalities = {"audio":False, "haptics":False, "visual": False}
@@ -23,7 +23,7 @@ class UserFeedback:
                         "command":  output_modalities}
 
         # input modalities
-        self.feedback_objects = FeedbackObjects(implant_crop)
+        self.feedback_objects = FeedbackObjects(implant_crop, dist_thresh)
         self.feedback_goal = FeedbackGoal(implant_crop)
         self.feedback_command = FeedbackCommand(implant_crop)
 
@@ -48,12 +48,13 @@ class UserFeedback:
         # audio
         audio_output = []
         if self.options["objects"]["audio"]:
-            audio_output.append(self.feedback_objects.audio_feedback())
+            audio_output = audio_output + self.feedback_objects.audio_feedback()
         if self.options["goal"]["audio"]:
-            audio_output.append(self.feedback_goal.audio_feedback())
+            audio_output = audio_output + self.feedback_goal.audio_feedback()
         if self.options["command"]["audio"]:
-            audio_output.append(self.feedback_command.audio_feedback())
-        
+            audio_output = audio_output + self.feedback_command.audio_feedback()
+        # print(audio_output)
+
         # haptics
         haptics_output = {'mask':0, 'value':0}
         if self.options["command"]["haptics"]:

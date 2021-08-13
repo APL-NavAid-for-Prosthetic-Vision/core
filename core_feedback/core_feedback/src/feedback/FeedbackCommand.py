@@ -23,7 +23,7 @@ class FeedbackCommand():
 
     def audio_feedback(self):
 
-        return {'text':'', 'location':''}
+        return []
 
 
     def haptics_feedback(self):

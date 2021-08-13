@@ -39,7 +39,8 @@ class UserFeedbackNode:
         implant_crop = ImplantCrop(cfg)
 
         # User feedback
-        self.user_feedback = UserFeedback(implant_crop)
+        dist_thresh = 0.5
+        self.user_feedback = UserFeedback(implant_crop, dist_thresh)
 
         # Subscribers
         rospy.Subscriber("/user_feedback_node/objects", Objects, self.objects_callback)
@@ -144,11 +145,16 @@ class UserFeedbackNode:
             output = self.user_feedback.feedback()
 
             # Publish audio feedback
+            print(output['audio'])
             audio_msg = Audio()
             for audio in output['audio']:
+                print(audio)
                 audio_msg.text = audio['text']
-                audio_msg.location = audio['location']
-            self.audio_publisher.publish(audio_msg)
+                audio_msg.location.x = audio['location'][0]
+                audio_msg.location.y = audio['location'][1]
+                audio_msg.location.z = audio['location'][2]
+                print(audio_msg)
+                self.audio_publisher.publish(audio_msg)
 
             # Publish haptics feedback
             haptics_msg = TactorsMskVal()

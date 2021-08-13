@@ -106,7 +106,6 @@ class VisualProcessing:
         num_labels, img = cv2.connectedComponents(processed_img)
 
         # Object Positions & Distances
-        print("-"*50)
         objects = []
         for label in range(1, num_labels):
 
@@ -118,14 +117,13 @@ class VisualProcessing:
             mean_x = int(np.mean(idx[0]))
             mean_y = int(np.mean(idx[1]))
             pixel = np.array([mean_x, mean_y])
-            print(pixel)
 
             # object distance
-            dist = np.min(depth[idx])
+            dist = np.min(depth[idx])/1000.0
 
             # object position
             ray = np.asarray(self.projectPixelTo3dRay(pixel, self.projMat))
-            position = ray*dist/1000.0
+            position = ray*dist
 
             # object type
             if (semanticImg is not None) and (semanticMap is not None) and \
