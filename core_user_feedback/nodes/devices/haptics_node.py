@@ -9,6 +9,7 @@ import numpy as np
 import rospy
 from std_msgs.msg import UInt8
 from std_msgs.msg import Bool
+from core_output.msg import TactorsMskVal
 
 # Custom Imports
 src_dir = os.path.join(os.path.dirname(__file__), '../../../')
@@ -30,10 +31,12 @@ class Haptics:
 
         # Create Haptic Device
         self.device = HapticDevice()
+        self.device.single_pulse_all_tactors()
 
         # Subscribers
         rospy.Subscriber("/haptics_interface/set_tactors_mask", UInt8, self.set_tactors_mask_callback)
         rospy.Subscriber("/haptics_interface/set_realtime_value", UInt8, self.set_realtime_value_callback)
+        rospy.Subscriber("/haptics_interface/set_tactors_to_intensity", TactorsMskVal, self.set_tactors_to_intensity_callback)
         rospy.Subscriber("/haptics_interface/single_pulse_all_tactors", Bool, self.single_pulse_all_tactors_callback)
 
         # Keep python alive
@@ -43,7 +46,7 @@ class Haptics:
     # Set Tactors Mask
     def set_tactors_mask_callback(self, msg):
 
-        self.device.set_tactors_mask(msg.data)
+        self.device.set_tactors_mask_original(msg.data)
 
 
     # Set Realtime Value
@@ -53,14 +56,23 @@ class Haptics:
             print("Warning: Haptic Realtime Value Invalid: " + str(msg.data) + ">127")
             return
 
-        self.device.set_tactors_mask(msg.data)
+        self.device.set_realtime_value(msg.data)
+
+
+    def set_tactors_to_intensity_callback(self, msg):
+
+        if (msg.data > 127):
+            print("Warning: Haptic Realtime Value Invalid: " + str(msg.value) + ">127")
+            return
+
+        self.device.set_tactors_to_intensity(msg.mask, msg.value)
 
 
     # Single Pulse All Tactors
     def single_pulse_all_tactors_callback(self, msg):
 
         if msg.data:
-            self.device.single_pulse_all_tactors(msg.data)
+            self.device.single_pulse_all_tactors()
 
 
 # main function

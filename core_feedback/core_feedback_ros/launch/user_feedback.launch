@@ -1,0 +1,32 @@
+<launch>
+
+    <!-- Arguments -->
+    <arg name="img_out_topic"   default="/visual_processing/img_out"/>
+    <arg name="img_in_topic"    default="/rtabmap/registered_data"/>
+
+    <!-- Global Parameters -->
+    <rosparam file="$(find core_feedback_ros)/cfg/implant_crop.yaml" />
+
+    <!-- Launch navmap -->
+    <include file="$(find navmap_core)/launch/rtabmap_mapping_rs_aruco_landmarks.launch"/>
+
+    <!-- Launch visual processing -->
+    <node pkg="core_feedback_ros" type="visual_processing_node.py"
+          name="visual_processing_node" output="screen">
+        <remap from="/visual_processing_node/img_in"  to="$(arg img_in_topic)"/>
+        <remap from="/visual_processing_node/img_out" to="$(arg img_out_topic)"/>
+        <rosparam file="$(find core_feedback_ros)/cfg/visual_processing.yaml"/>
+        <param name="semantic_seg_yaml" value="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
+    </node>
+
+    <!-- User Feedback Node -->
+    <node pkg="core_feedback_ros" type="user_feedback_node.py"
+          name="user_feedback_node" output="screen">
+        <remap from="/user_feedback_node/objects"  to="/visual_processing_node/objects"/>
+    </node>
+
+    <!-- Run rviz -->
+    <node pkg="rviz" type="rviz" name="rviz" 
+          args="-d $(find core_feedback_ros)/rviz/visual_processing.rviz"/>
+
+</launch>
