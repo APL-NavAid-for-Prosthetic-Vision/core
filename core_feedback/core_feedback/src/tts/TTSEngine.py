@@ -17,13 +17,13 @@ class TTSEngine(ABC):
 
     # Save Audio
     @abstractmethod
-    def save(self, text):
+    def save(self, text: str, filename: str):
 
         pass
 
 
     # Set Realtime Value
     @abstractmethod
-    def speak(self, text, location):
+    def speak(self, text: str, location: list = [0, 0, 0]):
 
         pass
