@@ -2,6 +2,7 @@
 
 # Python Imports
 from abc import ABC, abstractmethod
+from typing import List, Tuple
 
 ################################################################################
 # TTSEngine
@@ -15,15 +16,19 @@ class TTSEngine(ABC):
         pass
 
 
-    # Save Audio
     @abstractmethod
     def save(self, text: str, filename: str):
 
         pass
 
 
-    # Set Realtime Value
     @abstractmethod
     def speak(self, text: str, location: list = [0, 0, 0]):
+
+        pass
+
+
+    @abstractmethod
+    def convert(self, text: str) -> Tuple[List[int], int]:
 
         pass
