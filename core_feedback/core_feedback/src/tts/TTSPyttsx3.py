@@ -3,6 +3,7 @@
 # Python Imports
 import pyttsx3
 import os
+import time
 
 # Custom Imports
 from TTSEngine import TTSEngine
@@ -29,10 +30,8 @@ class TTSPyttsx3(TTSEngine):
 
     # Set Realtime Value
     def speak(self, text, location=[0, 0, 0]):
-
         self.engine.say(text)
         self.engine.runAndWait()
-
 
 
 
@@ -40,5 +39,5 @@ class TTSPyttsx3(TTSEngine):
 if __name__ == '__main__':
     
     tts_engine = TTSPyttsx3()
-    tts_engine.save(text="This is a text to speech test.", filename="pyttsx3_test.mp3")
     tts_engine.speak(text="This is a text to speech test.")
+    tts_engine.save(text="This is a text to speech test.", filename="pyttsx3_test.mp3")
