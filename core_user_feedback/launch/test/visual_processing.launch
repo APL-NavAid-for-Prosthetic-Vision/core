@@ -4,9 +4,12 @@
     <!-- Params -->
     <arg name="cam_info_topic"  default="/d400/aligned_depth_to_color/camera_info"/>
     <arg name="img_out_topic"   default="/visual_processing/img_out"/>
-    <arg name="thresh"          default="1"/>
+    <arg name="objects_topic"   default="/visual_processing/objects_topic"/>
+    <arg name="thresh"          default="1.0
+    "/>
     <arg name="kernel"          default="25"/>
     <arg name="implant_yaml"    default="$(find core_user_feedback)/config/implant.yaml"/>
+    <arg name="semantic_seg_yaml" default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
 
     <!-- Input Options -->
     <!-- <arg name="img_type"        default="depth"/>
@@ -18,8 +21,8 @@
 
     <!-- Output Options -->
     <!-- <arg name="output_type"     default="depth"/> -->
-    <!-- <arg name="output_type"     default="processed"/> -->
-    <arg name="output_type"     default="objects"/>
+    <arg name="output_type"     default="processed"/>
+    <!-- <arg name="output_type"     default="objects"/> -->
 
 
     <!-- Image Crop Arguments -->
@@ -35,9 +38,11 @@
         <param name="img_type"          value="$(arg img_type)"/>
         <param name="img_in_topic"      value="$(arg img_in_topic)"/>
         <param name="img_out_topic"     value="$(arg img_out_topic)"/>
+        <param name="objects_topic"     value="$(arg objects_topic)"/>
         <param name="thresh"            value="$(arg thresh)"/>
         <param name="kernel"            value="$(arg kernel)"/>
         <param name="output_type"       value="$(arg output_type)"/>
+        <param name="semantic_seg_yaml" value="$(arg semantic_seg_yaml)"/>
     </node>
 
     <!-- Run rviz -->

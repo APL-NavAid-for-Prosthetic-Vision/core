@@ -1,0 +1,55 @@
+#!/usr/bin/env python
+
+# Python Imports
+from abc import ABC, abstractmethod
+from typing import List, Tuple
+from openal import audio, al
+import time
+
+################################################################################
+# TTSEngine
+################################################################################
+class TTSEngine(ABC):
+
+
+    # Initializer
+    def __init__(self):
+
+        # Create and activate device
+        self.sink = audio.SoundSink()
+        self.sink.activate()
+
+        # Create sound source
+        self.source = audio.SoundSource()
+
+
+    def speak(self, text: str, location: list = [0, 0, 0]):
+
+        # Convert text to speech
+        (data, channels, bitrate, size, frequency) = self.convert(text)
+        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+
+        # Set sound location
+        self.source.position = location
+
+        # Set speech as sound data
+        self.source.bufferqueue.clear()
+        self.source.queue(sounddata)
+        self.sink.update()
+
+        # Play sound
+        self.sink.play(self.source)
+        self.sink.update()
+
+        # Wait until sound is done playing
+        state = al.ALint(0)
+        al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+        while(state.value == al.AL_PLAYING):
+            al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+            time.sleep(0.1)
+
+
+    @abstractmethod
+    def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
+
+        pass
