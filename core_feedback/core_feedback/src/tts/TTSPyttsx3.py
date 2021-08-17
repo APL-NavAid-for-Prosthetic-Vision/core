@@ -23,26 +23,32 @@ class TTSPyttsx3(TTSEngine):
     # Initializer
     def __init__(self):
 
+        # Create engine
         self.engine = pyttsx3.init()
+        
+        # Set engine properties
         self.engine.setProperty('rate', 150)
         self.engine.setProperty('voice', 'english-us')
+
+        # Set directory path
         self.dir_path: str = os.path.join(os.path.dirname(os.path.realpath(__file__)), "tmp")
+        
+        # Call super class init
         super(TTSPyttsx3, self).__init__()
 
 
     def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
 
+        # Save text to speech to file
         self.engine.save_to_file(text, os.path.join(self.dir_path, "pyttsx3_tmp.wav"))
-        
         self.engine.proxy.endLoop(self.engine._driverLoop)
         self.engine._inLoop = False
-
         self.engine.runAndWait()
-        # self.engine.stop()
+
+        # load text to speech data
         sound: AudioSegment = AudioSegment.from_wav(os.path.join(self.dir_path, "pyttsx3_tmp.wav"))
         data: List[int] = sound.get_array_of_samples()
         frame_rate: int = sound.frame_rate
-
         return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
 
 

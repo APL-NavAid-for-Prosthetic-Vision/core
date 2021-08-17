@@ -24,10 +24,10 @@ class AudioNode:
     def __init__(self):
 
         # Start Node
-        rospy.init_node('haptics_interface', anonymous=True)
+        rospy.init_node('audio_interface', anonymous=True)
 
         # Create TTS Engine
-        tts_engine: str = rospy.get_param('~tts_engine', "pyttsx3")
+        tts_engine: str = rospy.get_param('~tts_engine', "google")
         if (tts_engine == "pyttsx3"):
             self.tts_engine: TTSPyttsx3 = TTSPyttsx3()
         elif (tts_engine == "google"):
@@ -45,7 +45,8 @@ class AudioNode:
     # Audio Callback
     def audio_callback(self, msg: Audio):
 
-        self.tts_engine.speak(msg.text, msg.location)
+        location = [msg.location.x, msg.location.y, msg.location.z]
+        self.tts_engine.speak(msg.text, location)
 
 
 # main function

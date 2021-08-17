@@ -24,16 +24,24 @@ class TTSGoogle(TTSEngine):
     # Initializer
     def __init__(self, lang='en', slow=False):
 
+        # Set text to speech params
         self.lang: str = lang
         self.slow: bool = slow
+
+        # Set directory path
         self.dir_path: str = os.path.join(os.path.dirname(os.path.realpath(__file__)), "tmp")
+
+        # Call super class init
         super(TTSGoogle, self).__init__()
 
 
     def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
 
+        # Save text to speech to file
         obj: gTTS = gTTS(text=text, lang=self.lang, slow=self.slow)
         obj.save(os.path.join(self.dir_path, "gtts_tmp.mp3"))
+
+        # load text to speech data
         sound: AudioSegment = AudioSegment.from_mp3(os.path.join(self.dir_path, "gtts_tmp.mp3"))
         data: List[int] = sound.get_array_of_samples()
         frame_rate: int = sound.frame_rate
