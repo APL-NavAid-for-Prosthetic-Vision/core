@@ -16,7 +16,7 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../scripts')
+src_dir = os.path.join(os.path.dirname(__file__), '../../scripts')
 sys.path.insert(0, src_dir)
 from load_implant_cfg import load_implant_cfg
 
