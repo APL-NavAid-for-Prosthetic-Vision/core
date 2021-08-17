@@ -9,10 +9,10 @@ import numpy as np
 import rospy
 from std_msgs.msg import UInt8
 from std_msgs.msg import Bool
-from core_output.msg import TactorsMskVal
+from core_feedback_msgs.msg import TactorsMskVal
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../../../')
+src_dir = os.path.join(os.path.dirname(__file__), '../../../../..')
 sys.path.insert(0, src_dir)
 from haptic.HapticDevice import HapticDevice
 
@@ -27,17 +27,20 @@ class Haptics:
     def __init__(self):
 
         # Start Node
-        rospy.init_node('haptics_interface', anonymous=True)
+        rospy.init_node('haptics_node', anonymous=True)
 
         # Create Haptic Device
-        self.device = HapticDevice()
-        self.device.single_pulse_all_tactors()
+        try:
+            self.device = HapticDevice()
+            self.device.single_pulse_all_tactors()
+        except:
+            sys.exit("Haptics device not connected")
 
         # Subscribers
-        rospy.Subscriber("/haptics_interface/set_tactors_mask", UInt8, self.set_tactors_mask_callback)
-        rospy.Subscriber("/haptics_interface/set_realtime_value", UInt8, self.set_realtime_value_callback)
-        rospy.Subscriber("/haptics_interface/set_tactors_to_intensity", TactorsMskVal, self.set_tactors_to_intensity_callback)
-        rospy.Subscriber("/haptics_interface/single_pulse_all_tactors", Bool, self.single_pulse_all_tactors_callback)
+        rospy.Subscriber("/haptics_node/set_tactors_mask", UInt8, self.set_tactors_mask_callback)
+        rospy.Subscriber("/haptics_node/set_realtime_value", UInt8, self.set_realtime_value_callback)
+        rospy.Subscriber("/haptics_node/set_tactors_to_intensity", TactorsMskVal, self.set_tactors_to_intensity_callback)
+        rospy.Subscriber("/haptics_node/single_pulse_all_tactors", Bool, self.single_pulse_all_tactors_callback)
 
         # Keep python alive
         rospy.spin()

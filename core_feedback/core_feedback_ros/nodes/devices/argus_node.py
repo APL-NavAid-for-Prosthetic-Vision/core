@@ -16,9 +16,9 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../scripts')
-sys.path.insert(0, src_dir)
-from load_implant_cfg import load_implant_cfg
+path = os.path.join(os.path.dirname(__file__), '../../cfg/load')
+sys.path.insert(0, path)
+from implant_crop_cfg import implant_crop_cfg
 
 
 ################################################################################
@@ -36,13 +36,10 @@ class ArgusNode:
     def __init__(self):
 
         # Start Node
-        rospy.init_node('argus_interface', anonymous=True)
-
-        # Parameters
-        img_in_topic = rospy.get_param('~img_in_topic', "img_in_topic")
+        rospy.init_node('visual_node', anonymous=True)
 
         # Implant Parameters
-        self.cfg = load_implant_cfg()
+        self.cfg = implant_crop_cfg()
 
         # # Parameters
         monitors = get_monitors()[-1]
@@ -53,8 +50,8 @@ class ArgusNode:
             print("WARNING: INCORRECT SCREEN RESOLUTION")
         self.ntsc_fov_w = 49.0
         self.ntsc_fov_h = 38.6
-        self.implant_xoff = self.cfg["implant_xoff"]
-        self.implant_yoff = self.cfg["implant_yoff"]
+        self.implant_xoff = self.cfg["implant"]["xoff"]
+        self.implant_yoff = self.cfg["implant"]["yoff"]
 
         # Parameter correction (experimentally determined)
         window_pixel_w_hardcoded = rospy.get_param('~window_pixel_w', np.nan)
@@ -66,8 +63,8 @@ class ArgusNode:
            np.isnan(window_pixel_w_offset_hardcoded) or 
            np.isnan(window_pixel_h_offset_hardcoded)):
             # calculate window size
-            self.window_pixel_w = int(np.round(self.ntsc_pixel_w * (self.cfg["implant_fov_w"] / self.ntsc_fov_w)))
-            self.window_pixel_h = int(np.round(self.ntsc_pixel_h * (self.cfg["implant_fov_h"] / self.ntsc_fov_h)))
+            self.window_pixel_w = int(np.round(self.ntsc_pixel_w * (self.cfg["implant"]["fov_w"] / self.ntsc_fov_w)))
+            self.window_pixel_h = int(np.round(self.ntsc_pixel_h * (self.cfg["implant"]["fov_h"] / self.ntsc_fov_h)))
             # calculate window position
             self.window_pixel_w_offset = int(np.round(self.implant_xoff * (self.ntsc_pixel_w / self.ntsc_fov_w) + (self.ntsc_pixel_w-self.window_pixel_w) / 2.0))
             self.window_pixel_h_offset = int(np.round(self.implant_yoff * (self.ntsc_pixel_h / self.ntsc_fov_h) + (self.ntsc_pixel_h-self.window_pixel_h) / 2.0))
@@ -81,14 +78,14 @@ class ArgusNode:
         self.cv_bridge = CvBridge()
 
         # Publisher
-        self.pub = rospy.Publisher("argus_interface/img_debug", Image, queue_size=1)
+        self.pub = rospy.Publisher("/visual_node/img_debug", Image, queue_size=1)
 
         # Subscriber
-        rospy.Subscriber(img_in_topic, Image, self.callback)
-        rospy.Subscriber("/window_xoff", Int32, self.xoff_callback)
-        rospy.Subscriber("/window_yoff", Int32, self.yoff_callback)
-        rospy.Subscriber("/window_width", Int32, self.width_callback)
-        rospy.Subscriber("/window_height", Int32, self.height_callback)
+        rospy.Subscriber("/visual_node/visual", Image, self.callback)
+        rospy.Subscriber("/visual_node/window_xoff", Int32, self.xoff_callback)
+        rospy.Subscriber("/visual_node/window_yoff", Int32, self.yoff_callback)
+        rospy.Subscriber("/visual_node/window_width", Int32, self.width_callback)
+        rospy.Subscriber("/visual_node/window_height", Int32, self.height_callback)
 
         # spin() simply keeps python from exiting until this node is stopped
         # rospy.spin()

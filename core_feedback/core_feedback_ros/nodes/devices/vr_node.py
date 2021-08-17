@@ -15,13 +15,12 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
 
 # Custom Imports
-path = os.path.join(os.path.dirname(__file__), '../../../vr/Assets/python_scripts')
+path = os.path.join(os.path.dirname(__file__), '../../../../../vr/Assets/python_scripts')
 sys.path.insert(0, path)
-path = os.path.join(os.path.dirname(__file__), '../scripts')
+path = os.path.join(os.path.dirname(__file__), '../../cfg/load')
 sys.path.insert(0, path)
 from GridSender import GridSender
-from load_implant_cfg import load_implant_cfg
-
+from implant_crop_cfg import implant_crop_cfg
 
 
 ################################################################################
@@ -35,18 +34,11 @@ class VR:
     def __init__(self):
 
         # Start Node
-        rospy.init_node('vr', anonymous=True)
-
-        # Parameters
-        oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
-        img_in_topic = rospy.get_param('~img_in_topic', "img_in_topic")
-        width_topic = rospy.get_param('~width_topic', "width_topic")
-        height_topic = rospy.get_param('~height_topic', "height_topic")
-        rotation_topic = rospy.get_param('~rotation_topic', "rotation_topic")
+        rospy.init_node('visual_node', anonymous=True)
 
         # Implant Parameters
         oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
-        self.cfg = load_implant_cfg()
+        self.cfg = implant_crop_cfg()
 
         # Create json file
         self.write_json()
@@ -54,7 +46,7 @@ class VR:
         # GridSender
         tcp_port = 11000    #tcp port that will be used to send configurations
         udp_port = 9997     #udp port that will be used to stream images
-        json_file_path = os.path.join(os.path.dirname(__file__), '../config/vr.json') # path to json file containing the configurations for the vr app
+        json_file_path = os.path.join(os.path.dirname(__file__), '../../cfg/vr.json') # path to json file containing the configurations for the vr app
         self.grid_sender = GridSender(oculus_ip_address , tcp_port, udp_port, json_file_path)
         self.grid_sender.send_config()
 
@@ -62,13 +54,13 @@ class VR:
         self.cv_bridge = CvBridge()
 
         # Publisher
-        self.pub = rospy.Publisher("vr_interface/img_debug", Image, queue_size=1)
+        self.pub = rospy.Publisher("/visual_node/img_debug", Image, queue_size=1)
 
         # Subscriber
-        rospy.Subscriber(img_in_topic, Image, self.callback)
-        rospy.Subscriber(width_topic, Int32, self.width_callback)
-        rospy.Subscriber(height_topic, Int32, self.height_callback)
-        rospy.Subscriber(rotation_topic, Int32, self.rotation_callback)
+        rospy.Subscriber("/visual_node/visual", Image, self.callback)
+        rospy.Subscriber("/visual_node/width", Int32, self.width_callback)
+        rospy.Subscriber("/visual_node/height", Int32, self.height_callback)
+        rospy.Subscriber("/visual_node/rotation", Int32, self.rotation_callback)
 
         # spin() simply keeps python from exiting until this node is stopped
         rospy.spin()
@@ -76,26 +68,26 @@ class VR:
 
     # Generate modified json file with correct vr display parameters
     def write_json(self):
-        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
+        base_config = os.path.join(os.path.dirname(__file__), '../../cfg/base_vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
-            data['grid_rotation'] = self.cfg["implant_rot"]
-        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
-        with open(config, 'w') as outfile:
+            data['resolution'] = [self.cfg["implant"]["pixel_h"], self.cfg["implant"]["pixel_w"]]
+            data['grid_rotation'] = self.cfg["implant"]["rot"]
+        cfg = os.path.join(os.path.dirname(__file__), '../../cfg/vr.json')
+        with open(cfg, 'w') as outfile:
             json.dump(data, outfile)
 
 
     def width_callback(self, msg):
         # Set new width
-        self.cfg["implant_pixel_w"] = msg.data
+        self.cfg["implant"]["pixel_w"] = msg.data
         # Generate modified json file
-        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
-        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        base_config = os.path.join(os.path.dirname(__file__), '../../cfg/base_vr.json')
+        cfg = os.path.join(os.path.dirname(__file__), '../../cfg/vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
-        with open(config, 'w') as outfile:
+            data['resolution'] = [self.cfg["implant"]["pixel_h"], self.cfg["implant"]["pixel_w"]]
+        with open(cfg, 'w') as outfile:
             json.dump(data, outfile)
 
         # Send modified json file 
@@ -103,42 +95,42 @@ class VR:
 
     def height_callback(self, msg):
         # Set new width
-        self.cfg["implant_pixel_h"] = msg.data
+        self.cfg["implant"]["pixel_h"] = msg.data
         # Generate modified json file
-        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
-        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        base_config = os.path.join(os.path.dirname(__file__), '../../cfg/base_vr.json')
+        cfg = os.path.join(os.path.dirname(__file__), '../../cfg/vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
-        with open(config, 'w') as outfile:
+            data['resolution'] = [self.cfg["implant"]["pixel_h"], self.cfg["implant"]["pixel_w"]]
+        with open(cfg, 'w') as outfile:
             json.dump(data, outfile)
         # Send modified json file 
         self.grid_sender.send_config()
 
     def rotation_callback(self, msg):
         # Set new rotation
-        self.cfg["implant_rot"] = msg.data
+        self.cfg["implant"]["rot"] = msg.data
         # Generate modified json file
-        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
-        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        base_config = os.path.join(os.path.dirname(__file__), '../../cfg/base_vr.json')
+        cfg = os.path.join(os.path.dirname(__file__), '../../cfg/vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
-            data['grid_rotation'] = self.cfg["implant_rot"]
-        with open(config, 'w') as outfile:
+            data['resolution'] = [self.cfg["implant"]["pixel_h"], self.cfg["implant"]["pixel_w"]]
+            data['grid_rotation'] = self.cfg["implant"]["rot"]
+        with open(cfg, 'w') as outfile:
             json.dump(data, outfile)
         # Send modified json file 
         self.grid_sender.send_config()
 
     def update_json(self):
         # Generate modified json file
-        base_config = os.path.join(os.path.dirname(__file__), '../config/base_vr.json')
-        config = os.path.join(os.path.dirname(__file__), '../config/vr.json')
+        base_config = os.path.join(os.path.dirname(__file__), '../../cfg/base_vr.json')
+        cfg = os.path.join(os.path.dirname(__file__), '../../cfg/vr.json')
         with open(base_config) as json_file:
             data = json.load(json_file)
-            data['resolution'] = [self.cfg["implant_pixel_h"], self.cfg["implant_pixel_w"]]
-            data['grid_rotation'] = self.cfg["implant_rot"]
-        with open(config, 'w') as outfile:
+            data['resolution'] = [self.cfg["implant"]["pixel_h"], self.cfg["implant"]["pixel_w"]]
+            data['grid_rotation'] = self.cfg["implant"]["rot"]
+        with open(cfg, 'w') as outfile:
             json.dump(data, outfile)
         # Send modified json file 
         self.grid_sender.send_config()
@@ -147,7 +139,7 @@ class VR:
     def callback(self, msg):
 
         # Grab implant cfg
-        new_cfg = load_implant_cfg()
+        new_cfg = implant_crop_cfg()
         if (new_cfg != self.cfg):
             self.cfg = new_cfg
             self.update_json()
@@ -156,7 +148,7 @@ class VR:
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
         # Resize Image
-        image = cv2.resize(image, (self.cfg["implant_pixel_w"], self.cfg["implant_pixel_h"]), interpolation=cv2.INTER_AREA)
+        image = cv2.resize(image, (self.cfg["implant"]["pixel_w"], self.cfg["implant"]["pixel_h"]), interpolation=cv2.INTER_AREA)
         image = image.astype(np.uint8)
 
         # Publish image for debug visualization
@@ -164,7 +156,7 @@ class VR:
         self.pub.publish(msg)
 
         # Rotate Image
-        # image = self.rotate_image(image, self.cfg["implant_rot"])
+        # image = self.rotate_image(image, self.cfg["implant"]["rot"])
 
         # Convert image to byte array
         image = np.flip(image, axis=0)
