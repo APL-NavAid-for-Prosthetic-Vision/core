@@ -208,9 +208,10 @@ class ImplantCrop:
         P = np.dot(self.rotMat, P)
         P = P[:2]
         point = self.closest_on_rect(P, TL, TR, BR, BL)
-        point[0] = point[0] - self.crop_rot_img_tl_x
-        point[1] = point[1] - self.crop_rot_img_tl_y
-        return point
+        final_point = [0, 0]
+        final_point[1] = int((point[0] - self.crop_rot_img_tl_x)/(self.crop_rot_img_br_x - self.crop_rot_img_tl_x) * (self.implant_w-1))
+        final_point[0] = int((point[1] - self.crop_rot_img_tl_y)/(self.crop_rot_img_br_y - self.crop_rot_img_tl_y) * (self.implant_h-1))
+        return final_point
 
     # Crop image according to patient parameters
     def get_implant_roi(self, input_frame):

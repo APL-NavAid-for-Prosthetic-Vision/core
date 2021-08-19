@@ -23,13 +23,14 @@ class VisualProcessing:
         self.output_type = output_type
 
         # Get semantic segmenation labels
-        with open(semantic_seg_yaml, 'r') as stream:
-            try:
-                tmp = yaml.safe_load(stream)
-                self.semanticLabels = dict((v,k) for k,v in tmp['static'].items())
-            except yaml.YAMLError as exc:
-                print(exc)
-                self.semanticLabels = None
+        if semantic_seg_yaml is not None:
+            with open(semantic_seg_yaml, 'r') as stream:
+                try:
+                    tmp = yaml.safe_load(stream)
+                    self.semanticLabels = dict((v,k) for k,v in tmp['static'].items())
+                except yaml.YAMLError as exc:
+                    print(exc)
+                    self.semanticLabels = None
 
 
 
@@ -144,7 +145,10 @@ class VisualProcessing:
         return objects, processed_img
 
 
-    def projectPixelTo3dRay(self, uv_rect, P):
+    def projectPixelTo3dRay(self, uv_rect, P = None):
+
+        if P is None:
+            P = self.projMat
 
         fx = P[0,0]
         fy = P[1,1]
@@ -156,6 +160,24 @@ class VisualProcessing:
         return ray
 
 
-# Main function
-if __name__ == '__main__':
-    vp = VisualProcessing()
+    def project3dToPixel(self, xyz, P = None):
+
+        if P is None:
+            P = self.projMat
+
+        fx = P[0,0]
+        fy = P[1,1]
+        cx = P[0,2]
+        cy = P[1,2]
+        Tx = P[0,3]
+        Ty = P[1,3]
+        uv_rect = [0, 0]
+        uv_rect[0] = (fx*xyz[0] + Tx) / xyz[2] + cx
+        uv_rect[1] = (fy*xyz[1] + Ty) / xyz[2] + cy
+        return uv_rect
+
+    
+    def cropImg(self, img):
+
+        img = self.implant_crop.get_implant_roi(img)
+        return img

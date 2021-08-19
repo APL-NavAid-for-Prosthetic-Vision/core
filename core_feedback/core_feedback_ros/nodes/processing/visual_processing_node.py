@@ -14,7 +14,7 @@ from rtabmap_ros.msg import RGBDSemanticDetection
 from rtabmap_ros.msg import RegisteredData
 from cv_bridge import CvBridge
 from image_geometry import PinholeCameraModel
-from core_user_feedback.msg import Object, Objects
+from core_feedback_msgs.msg import Object, Objects
 
 # Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../core_feedback/src'))

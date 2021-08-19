@@ -1,0 +1,27 @@
+<launch>
+
+    <!-- Oculus IP Address -->
+    <arg name="oculus_ip_address"       default="192.168.0.30"/>
+
+    <!-- Global Parameters -->
+    <rosparam file="$(find core_feedback_ros)/cfg/implant_crop.yaml" />
+
+    <!-- Launch camera -->
+    <include file="$(find navmap_sensors)/launch/rs_d455_base.launch"/>
+
+    <!-- Crop image -->
+    <node pkg="core_feedback_ros" type="crop_img_node.py" name="crop_img_node" output="screen">
+        <remap from="/crop_img_node/img_in" to="/d400/color/image_rect"/>
+        <remap from="/crop_img_node/img_out" to="/visual_node/visual"/>
+    </node>
+
+    <!-- VR Headset -->
+    <node pkg="core_feedback_ros" name="visual_node" type="vr_node.py">
+        <param name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
+    </node>
+
+    <!-- Rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/vr.rviz"/>
+
+</launch>

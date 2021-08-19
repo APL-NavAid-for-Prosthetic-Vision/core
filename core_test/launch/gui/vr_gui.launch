@@ -1,0 +1,24 @@
+<launch>
+
+    <!-- Oculus IP Address -->
+    <arg name="oculus_ip_address"       default="192.168.0.30"/>
+
+    <!-- Global Parameters -->
+    <rosparam file="$(find core_feedback_ros)/cfg/implant_crop.yaml" />
+
+    <!-- VR Headset -->
+    <node pkg="core_feedback_ros" name="visual_node" type="vr_node.py">
+        <param name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
+    </node>
+
+    <!-- Launch GUI node -->
+    <node pkg="core_input" type="gui.py" name="gui" output="screen" required="true">
+        <param name="img_out_topic" value="/visual_node/visual"/>
+        <param name="img_in_topic"  value="/visual_node/img_debug"/>
+    </node>
+
+    <!-- Rviz -->
+    <node type="rviz" name="rviz" pkg="rviz" 
+          args="-d $(find core_test)/rviz/vr.rviz"/>
+
+</launch>

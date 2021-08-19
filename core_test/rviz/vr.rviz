@@ -54,7 +54,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /vr_interface/img_debug
+      Image Topic: /visual_node/img_debug
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -130,5 +130,5 @@ Window Geometry:
   Views:
     collapsed: false
   Width: 1376
-  X: 620
-  Y: 253
+  X: 544
+  Y: 156

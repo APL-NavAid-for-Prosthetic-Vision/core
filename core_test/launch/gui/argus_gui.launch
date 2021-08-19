@@ -1,0 +1,15 @@
+<launch>
+
+    <!-- Global Parameters -->
+    <rosparam file="$(find core_feedback_ros)/cfg/implant_crop.yaml" />
+
+    <!-- Argus Node -->
+    <node pkg="core_feedback_ros" type="argus_node.py" name="visual_node"/>
+
+    <!-- Launch GUI node -->
+    <node pkg="core_input" type="gui.py" name="gui" output="screen" required="true">
+        <param name="img_out_topic" value="/visual_node/visual"/>
+        <param name="img_in_topic"  value="/visual_node/img_debug"/>
+    </node>
+
+</launch>
