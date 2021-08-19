@@ -7,7 +7,7 @@ import numpy as np
 
 # ROS Imports
 import rospy
-from core_user_feedback.msg import Audio
+from core_feedback_msgs.msg import Audio
 
 # Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../core_feedback/src'))

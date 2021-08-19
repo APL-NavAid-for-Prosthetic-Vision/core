@@ -28,7 +28,8 @@ from implant_crop_cfg import implant_crop_cfg
 # Note: will display image on left monitor with parameters from second monitor
 #       thus, ensure that the second monitor is left
 # Note: if assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
-# The parameter corrections can be calculated using core_user_feedback/scripts/calc_param_corrections.py
+# The parameter corrections can be calculated using core_feedback/util/calc_param_corrections.py
+# Note: those calculations are not currently working.  For now, input window params directly
 ################################################################################
 class ArgusNode:
 
