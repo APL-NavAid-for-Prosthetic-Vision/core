@@ -22,6 +22,31 @@
         <param name="marker_frame"          value="aruco_marker_frame"/>
     </node>
 
+    <!-- RTK -->
+    <arg name="platform_name"         default="device_base"/>
+    <arg name="ugv_config_file"       default="biped_rs_platform_environment.yaml"/>
+    <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/$(arg ugv_config_file)"/>
+    <arg name="use_simulator"         default="false"/>  <!-- True to use the simulator -->
+    <param name="/platform_names"     value="$(arg platform_name)"/>
+    <include file="$(find ugv_simulator)/launch/base/base_environment.launch">
+        <arg name="environment_yaml"    value="$(find navmap_core)/config/biped_interface_environment.yaml"/>
+        <arg name="use_rviz"            value="false"/>
+        <arg name="use_static_map"      value="false"/>
+    </include>
+    <include file="$(find ugv_simulator)/launch/base/base_platform.launch">
+        <arg name="ugv_name"                value="$(arg platform_name)"/>
+        <arg name="platform_yaml"           value="$(arg ugv_config_file_path)" />
+        <arg name="use_simulator"           value="$(arg use_simulator)" />
+        <arg name="use_controller"          value="true"/>
+        <arg name="use_estimator"           value="true"/>
+        <arg name="estimator_node"          value="ugv_odometry_estimator_node"/>
+        <arg name="use_platform_map"        value="false"/>
+        <arg name="use_map_converter"       value="false"/>
+        <arg name="ctrl_prefix_args"        value=""/>
+        <arg name="estimator_prefix_args"   value=""/>   
+    </include>
+    <node name="ugv_goal_node" pkg="ugv_goal" type="ugv_goal_node" output="screen"/>
+
     <!-- Launch rviz -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
 
