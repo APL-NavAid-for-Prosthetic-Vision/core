@@ -59,7 +59,7 @@
   <build_depend>image_geometry</build_depend>
   <build_depend>core_feedback_ros</build_depend>
   <build_depend>core_feedback_msgs</build_depend>
-  <build_depend>core_input</build_depend>
+  <build_depend>core_input_ros</build_depend>
   <build_depend>navmap_sensors</build_depend>
   <build_depend>navmap_landmark</build_depend>
   <build_depend>rviz</build_depend>
@@ -74,7 +74,7 @@
   <build_export_depend>image_geometry</build_export_depend>
   <build_export_depend>core_feedback_ros</build_export_depend>
    <build_export_depend>core_feedback_msgs</build_export_depend>
-  <build_export_depend>core_input</build_export_depend>
+  <build_export_depend>core_input_ros</build_export_depend>
   <build_export_depend>navmap_sensors</build_export_depend>
   <build_export_depend>navmap_landmark</build_export_depend>
   <build_export_depend>rviz</build_export_depend>
@@ -89,7 +89,7 @@
   <exec_depend>image_geometry</exec_depend>
   <exec_depend>core_feedback_ros</exec_depend>
   <exec_depend>core_feedback_msgs</exec_depend>
-  <exec_depend>core_input</exec_depend>
+  <exec_depend>core_input_ros</exec_depend>
   <exec_depend>navmap_sensors</exec_depend>
   <exec_depend>navmap_landmark</exec_depend>
   <exec_depend>rviz</exec_depend>

@@ -7,7 +7,7 @@
     <arg name="img_in_topic"        default="img_in_topic"/>
 
     <!-- Launch GUI node -->
-    <node pkg="core_input" type="gui.py" name="gui" output="screen" required="true">
+    <node pkg="core_input_ros" type="gui.py" name="gui" output="screen" required="true">
         <param name="img_out_topic" value="$(arg img_out_topic)"/>
         <param name="img_in_topic"  value="$(arg img_in_topic)"/>
     </node>
