@@ -53,7 +53,6 @@ class UserFeedback:
             audio_output = audio_output + self.feedback_goal.audio_feedback()
         if self.options["command"]["audio"]:
             audio_output = audio_output + self.feedback_command.audio_feedback()
-        # print(audio_output)
 
         # haptics
         haptics_output = {'mask':0, 'value':0}

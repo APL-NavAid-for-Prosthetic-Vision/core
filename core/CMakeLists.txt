@@ -18,6 +18,8 @@ find_package(catkin REQUIRED COMPONENTS
   navmap_sensors
   rviz
   aruco_ros
+  core_feedback_ros
+  core_feedback_msgs
 )
 
 ## System dependencies are found with CMake's conventions
