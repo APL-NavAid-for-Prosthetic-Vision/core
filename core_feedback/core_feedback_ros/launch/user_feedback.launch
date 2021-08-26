@@ -6,9 +6,6 @@
     <!-- Global Parameters -->
     <rosparam file="$(find core_feedback_ros)/cfg/implant_crop.yaml" />
 
-    <!-- Launch navmap -->
-    <include file="$(find navmap_core)/launch/rtabmap_mapping_rs_aruco_landmarks.launch"/>
-
     <!-- Launch visual processing -->
     <node pkg="core_feedback_ros" type="visual_processing_node.py"
           name="visual_processing_node" output="screen">
@@ -48,9 +45,5 @@
           name="haptics_node" output="screen">
         <remap from="/haptics_node/set_tactors_to_intensity" to="/user_feedback_node/haptics"/>
     </node>    
-
-    <!-- Run rviz -->
-    <node pkg="rviz" type="rviz" name="rviz" 
-          args="-d $(find core_feedback_ros)/rviz/visual_processing.rviz"/>
 
 </launch>

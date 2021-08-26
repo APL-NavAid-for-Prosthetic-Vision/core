@@ -9,7 +9,7 @@ import rospy
 from core_feedback_msgs.msg import Objects, TactorsMskVal, Audio
 from rtk_msgs.msg import RTKSignal
 from dynamic_reconfigure.server import Server
-from core_feedback_msgs.cfg import UserFeedbackConfig
+from core_feedback_ros.cfg import UserFeedbackConfig
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Pose
 from cv_bridge import CvBridge
@@ -129,7 +129,7 @@ class UserFeedbackNode:
     def command_callback(self, msg):
 
         # Convert ros message to python
-        command = {"names":msg.names, "values":msg.values}
+        command = dict(zip(msg.names, msg.values))
 
         # Call command feedback
         self.user_feedback.process_command(command)
