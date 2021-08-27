@@ -19,14 +19,25 @@ class SpeechProcessing:
         goal_script = 'bring me to landmark'
         idx = speech.rfind(goal_script) 
         if idx != -1:
-            landmark_number_str = speech[idx+len(goal_script)+1:]
-            if landmark_number_str.isnumeric():
-                landmark_number = int(landmark_number_str)
-            else:
-                landmark_number = self.text2int(landmark_number_str)
-            return ("set_goal", landmark_number)
+            landmark_number_str = self.fixword(speech[idx+len(goal_script)+1:])
+            try:
+                if landmark_number_str.isnumeric():
+                    landmark_number = int(landmark_number_str)
+                else:
+                    landmark_number = self.text2int(landmark_number_str)
+                return ("set_goal", landmark_number)
+            except:
+                pass
 
         return None
+
+
+    def fixword(self, text):
+        if "for" in text:
+            return "four"
+        else:
+            return text
+
 
     def text2int(self, textnum, numwords={}):
 

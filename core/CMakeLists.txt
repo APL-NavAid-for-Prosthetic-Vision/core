@@ -20,6 +20,7 @@ find_package(catkin REQUIRED COMPONENTS
   aruco_ros
   core_feedback_ros
   core_feedback_msgs
+  core_input_ros
 )
 
 ## System dependencies are found with CMake's conventions
