@@ -49,7 +49,8 @@
     <node name="ugv_goal_node" pkg="ugv_goal" type="ugv_goal_node" output="screen"/>
 
     <!-- User Input -->
-    <node pkg="core_input_ros" name="speech_interface_node" type="speech_interface_node.py" output="screen"/>
+    <!-- <node pkg="core_input_ros" name="speech_interface_node" type="speech_interface_node.py" output="screen"/> -->
+    <node pkg="core_input_ros" name="mycroft_node" type="mycroft_node.py" output="screen"/>
 
     <!-- User Feedback -->
     <remap from="/user_feedback_node/command"  to="/device_base/control"/>

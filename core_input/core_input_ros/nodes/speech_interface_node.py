@@ -99,7 +99,7 @@ class SpeechInterfaceNode:
                             # Publish goals
                             self.goals_publisher.publish(goals)
 
-                            # Publishplan and launch signals
+                            # Publish plan and launch signals
                             if not self.launched:
                                 plan = Bool()
                                 plan.data = True
