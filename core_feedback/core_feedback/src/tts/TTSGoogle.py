@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
 from TTSEngine import TTSEngine
 
 ################################################################################
-# TTSGoogle
+# TTSGoogle: Text to speech using gTTS
 ################################################################################
 class TTSGoogle(TTSEngine):
 
@@ -35,6 +35,7 @@ class TTSGoogle(TTSEngine):
         super(TTSGoogle, self).__init__()
 
 
+    # Convert text to speech
     def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
 
         # Save text to speech to file

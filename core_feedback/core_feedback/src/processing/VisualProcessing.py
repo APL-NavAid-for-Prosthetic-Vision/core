@@ -7,7 +7,7 @@ import yaml
 
 
 ################################################################################
-# VisualProcessing
+# VisualProcessing: Converts input images to detected objects
 ################################################################################
 class VisualProcessing:
 
@@ -16,6 +16,7 @@ class VisualProcessing:
     def __init__(self, projMat, implant_crop, thresh, kernel, output_type, 
                  semantic_seg_yaml):
 
+        # Paramters
         self.projMat = projMat
         self.implant_crop = implant_crop
         self.thresh = thresh
@@ -33,7 +34,7 @@ class VisualProcessing:
                     self.semanticLabels = None
 
 
-
+    # Convert image to objects
     def process(self, image, semanticImg = None, semanticMap = None):
 
         # Remove ground
@@ -62,10 +63,10 @@ class VisualProcessing:
                 uv, in_crop = self.implant_crop.get_pixel_location_in_roi(obj["objectPixel"])
                 if in_crop:
                     image[uv[0], uv[1]] = 255
+        # Draw objects on full image (instead of crop)            
         elif self.output_type == "objects_full":
             image = np.zeros((self.implant_crop.image_h, self.implant_crop.image_w), dtype=np.uint8)
             for obj in objects:
-                print("Draw", obj["objectPixel"])
                 image[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255
         else:
             image = None
@@ -73,6 +74,7 @@ class VisualProcessing:
         return image, objects
 
 
+    # Remove ground pixels
     def remove_ground(self, image, semanticImg, semanticMap):
 
         # Find labels associated with ground
@@ -90,6 +92,7 @@ class VisualProcessing:
         return image_out
 
 
+    # Detect objects
     def detect_objects(self, depth, semanticImg = None, semanticMap = None ):
 
         # Thresholding
@@ -145,6 +148,7 @@ class VisualProcessing:
         return objects, processed_img
 
 
+    # project pixel to a ray in 3d space
     def projectPixelTo3dRay(self, uv_rect, P = None):
 
         if P is None:
@@ -160,6 +164,7 @@ class VisualProcessing:
         return ray
 
 
+    # project a 3d position onto a pixel
     def project3dToPixel(self, xyz, P = None):
 
         if P is None:
@@ -177,6 +182,7 @@ class VisualProcessing:
         return uv_rect
 
     
+    # return the image crop
     def cropImg(self, img):
 
         img = self.implant_crop.get_implant_roi(img)

@@ -5,7 +5,7 @@ import numpy as np
 
 
 ################################################################################
-# FeedbackCommand
+# FeedbackCommand: Converts command signal to feedback signals
 ################################################################################
 class FeedbackCommand():
 
@@ -13,6 +13,7 @@ class FeedbackCommand():
     # Initializer
     def __init__(self, implant_crop):
 
+        # Crops images
         self.implant_crop = implant_crop
 
         # Human Interpretable Commands
@@ -20,6 +21,7 @@ class FeedbackCommand():
         self.angular = 0
 
 
+    # Processes command signal
     def process(self, command):
 
         # Convert from rtk command to human interpretable   
@@ -43,6 +45,7 @@ class FeedbackCommand():
             self.angular = -1   
 
 
+    # Generate audio feedback signal
     def audio_feedback(self):
 
         text = ""
@@ -65,16 +68,13 @@ class FeedbackCommand():
         return [{'text': text, 'location': [0, 0, 0]}]
 
 
+    # Generate haptics feedback signal
     def haptics_feedback(self):
 
-        return {'mask':0, 'value':0}
+        raise NotImplementedError
 
 
+    # Generate visual feedback signal
     def visual_feedback(self):
 
-        return np.zeros((100, 100))
-
-
-# Main function
-if __name__ == '__main__':
-    fc = FeedbackCommand()
+        raise NotImplementedError

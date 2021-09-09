@@ -65,6 +65,7 @@ class MycroftNode:
         os.system("mycroft-stop")
 
 
+    # listen for user input
     def listen(self):
 
         # get data

@@ -2,10 +2,10 @@
 
 # Python Imports
 import numpy as np
-import time
+
 
 ################################################################################
-# FeedbackObjects
+# FeedbackObjects: Converts objects signal to feedback signal
 ################################################################################
 class FeedbackObjects():
 
@@ -13,17 +13,22 @@ class FeedbackObjects():
     # Initializer
     def __init__(self, implant_crop, dist_thresh):
 
+        # Crops images
         self.implant_crop = implant_crop
+
+        # Parameters
         self.objects = []
         self.prev_objects = []
         self.dist_thresh = dist_thresh
 
 
+    # Process objects signal
     def process(self, objects):
 
         self.objects = objects
 
 
+    # Generate audio feedback signal
     def audio_feedback(self):
 
         # If no objects, return none
@@ -54,11 +59,13 @@ class FeedbackObjects():
         return audio
 
 
+    # Generate haptics feedback signal
     def haptics_feedback(self):
 
-        return {'mask':0, 'value':0}
+        raise NotImplementedError
 
 
+    # Generate visual feedback signal
     def visual_feedback(self):
 
         # If no objects, return none
@@ -76,7 +83,3 @@ class FeedbackObjects():
                 image[uv[0], uv[1]] = 255
         return image
 
-
-# Main function
-if __name__ == '__main__':
-    fo = FeedbackObjects()

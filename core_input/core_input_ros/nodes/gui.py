@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(__file__) + "/../../..")
 from gui_hst.gui import CoreGUI
 
 ################################################################################
-# ROS app behind GUI
+# ROS app behind GUI for human subject testing
 ################################################################################
 class GUI:
     # Initializer

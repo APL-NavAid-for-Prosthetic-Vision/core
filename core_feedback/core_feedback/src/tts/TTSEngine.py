@@ -7,7 +7,7 @@ from openal import audio, al
 import time
 
 ################################################################################
-# TTSEngine
+# TTSEngine: Abstract base class for text to speech
 ################################################################################
 class TTSEngine(ABC):
 
@@ -23,6 +23,7 @@ class TTSEngine(ABC):
         self.source = audio.SoundSource()
 
 
+    # Speak the text at a given location (i.e. spatial sound using openal)
     def speak(self, text: str, location: list = [0, 0, 0]):
 
         # Convert text to speech
@@ -49,6 +50,7 @@ class TTSEngine(ABC):
             time.sleep(0.1)
 
 
+    # Converts text to speech, must be implemented by sub classes
     @abstractmethod
     def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
 

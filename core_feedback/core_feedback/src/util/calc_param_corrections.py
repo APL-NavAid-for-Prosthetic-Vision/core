@@ -2,6 +2,7 @@
 # Adjust the window size and position until alignment is perfect
 # Use the window size and position as the inputs
 # Assumes 0 patient offset and 0 patient rotation
+# WARNING: THIS ISN'T WORKING RIGHT NOW FOR SOME REASON, DON'T USE THIS
 
 # Inputs
 window_width = 258#286

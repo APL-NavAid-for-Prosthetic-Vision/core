@@ -2,7 +2,7 @@
 
 
 ################################################################################
-# SpeechProcessing
+# SpeechProcessing: Skill identification and tts correction
 ################################################################################
 class SpeechProcessing:
 
@@ -12,7 +12,7 @@ class SpeechProcessing:
 
         pass
 
-
+    # Identify skills and process text accordingly
     def process(self, speech):
 
         # Set Goal Skill
@@ -32,13 +32,14 @@ class SpeechProcessing:
         return None
 
 
+    # add fixes for common tts errors here
     def fixword(self, text):
         if "for" in text:
             return "four"
         else:
             return text
 
-
+    # convert from words to numbers
     def text2int(self, textnum, numwords={}):
 
         if not numwords:

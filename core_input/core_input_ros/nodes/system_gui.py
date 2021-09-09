@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(__file__) + "/../../..")
 from gui_hst.system_gui import SystemGUI
 
 ################################################################################
-# ROS app behind GUI
+# ROS app behind GUI for resizing OpenCV window for argus
 ################################################################################
 class SystemGUIROS:
     # Initializer

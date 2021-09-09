@@ -84,6 +84,7 @@ class VisualProcessingNode:
         rospy.spin()
 
 
+    # Callback for depth images
     def depth_callback(self, msg):
 
         # Get depth image
@@ -96,6 +97,7 @@ class VisualProcessingNode:
         self.publish(msg.header, image, objects)
 
 
+    # Callback for RGB Depth Semantic images
     def rgbds_callback(self, msg):
 
         # Get depth image
@@ -108,6 +110,7 @@ class VisualProcessingNode:
         self.publish(msg.header, image, objects)
 
 
+    # Callback for registered images from RTAB-Map
     def registered_callback(self, msg):
 
         # Get depth image
@@ -124,6 +127,7 @@ class VisualProcessingNode:
         self.publish(msg.header, image, objects)
 
 
+    # Publish objects
     def publish(self, header, image, objects):
 
         # Publish image

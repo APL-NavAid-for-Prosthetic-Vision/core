@@ -20,7 +20,7 @@ from SpeechProcessing import SpeechProcessing
 
 
 ################################################################################
-# SpeechInterfaceNode
+# SpeechInterfaceNode: Alternative speech interface to Mycroft AI
 ################################################################################
 class SpeechInterfaceNode:
 
@@ -58,6 +58,7 @@ class SpeechInterfaceNode:
             r.sleep() 
 
 
+    # Listen for user input
     def listen(self):
 
         query = self.sr.listen()

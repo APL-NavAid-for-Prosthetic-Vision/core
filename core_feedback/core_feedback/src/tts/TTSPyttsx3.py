@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
 from TTSEngine import TTSEngine
 
 ################################################################################
-# TTSPyttsx3
+# TTSPyttsx3: Text to speech using pyttsx3
 ################################################################################
 class TTSPyttsx3(TTSEngine):
 
@@ -37,6 +37,7 @@ class TTSPyttsx3(TTSEngine):
         super(TTSPyttsx3, self).__init__()
 
 
+    # Convert text to speech
     def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
 
         # Save text to speech to file
