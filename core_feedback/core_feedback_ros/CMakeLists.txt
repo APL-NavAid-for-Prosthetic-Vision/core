@@ -27,7 +27,6 @@ find_package(catkin REQUIRED COMPONENTS
   rtabmap_ros
   navmap_core
   objectrecognition
-  audio_3D
   dynamic_reconfigure
   core_feedback_msgs
 )
