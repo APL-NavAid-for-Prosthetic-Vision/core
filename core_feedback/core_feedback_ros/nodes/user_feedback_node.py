@@ -46,6 +46,7 @@ class UserFeedbackNode:
         rospy.Subscriber("/user_feedback_node/objects", Objects, self.objects_callback)
         rospy.Subscriber("/user_feedback_node/goal", Pose, self.goal_callback)
         rospy.Subscriber("/user_feedback_node/command", RTKSignal, self.command_callback)
+        rospy.Subscriber("/user_feedback_node/image", Image, self.image_callback)
 
         # Publishers
         self.audio_publisher = rospy.Publisher("/user_feedback_node/audio", Audio)
@@ -64,6 +65,7 @@ class UserFeedbackNode:
 
     def param_callback(self, config, level):
 
+        # Command
         if "audio" in config.command_strategies:
             self.user_feedback.options["command"]["audio"] = True
         else:
@@ -76,6 +78,8 @@ class UserFeedbackNode:
             self.user_feedback.options["command"]["visual"] = True
         else:
             self.user_feedback.options["command"]["visual"] = False
+
+        # Goal
         if "audio" in config.goal_strategies:
             self.user_feedback.options["goal"]["audio"] = True
         else:
@@ -88,6 +92,8 @@ class UserFeedbackNode:
             self.user_feedback.options["goal"]["visual"] = True
         else:
             self.user_feedback.options["goal"]["visual"] = False
+
+        # Objects
         if "audio" in config.objects_strategies:
             self.user_feedback.options["objects"]["audio"] = True
         else:
@@ -100,6 +106,21 @@ class UserFeedbackNode:
             self.user_feedback.options["objects"]["visual"] = True
         else:
             self.user_feedback.options["objects"]["visual"] = False
+
+        # Image
+        if "audio" in config.image_strategies:
+            self.user_feedback.options["image"]["audio"] = True
+        else:
+            self.user_feedback.options["image"]["audio"] = False
+        if "haptics" in config.image_strategies:
+            self.user_feedback.options["image"]["haptics"] = True
+        else:
+            self.user_feedback.options["image"]["haptics"] = False
+        if "visual" in config.image_strategies:
+            self.user_feedback.options["image"]["visual"] = True
+        else:
+            self.user_feedback.options["image"]["visual"] = False
+
         return config
 
 
@@ -119,6 +140,13 @@ class UserFeedbackNode:
         # Call objects feedback
         self.user_feedback.process_objects(objects)
 
+        # Publish visual feedback
+        if (self.user_feedback.options["objects"]["visual"]):
+            visual_output = self.user_feedback.feedback_visual()
+            if visual_output is not None:
+                visual_msg = self.cv_bridge.cv2_to_imgmsg(visual_output, encoding="passthrough")
+                self.visual_publisher.publish(visual_msg)
+
 
     def goal_callback(self, msg):
 
@@ -135,6 +163,22 @@ class UserFeedbackNode:
         self.user_feedback.process_command(command)
 
 
+    def image_callback(self, msg):
+
+        # Convert message to CV image
+        image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+
+        # Call command feedback
+        self.user_feedback.process_image(image)
+
+        # Publish visual feedback
+        if (self.user_feedback.options["image"]["visual"]):
+            visual_output = self.user_feedback.feedback_visual()
+            if visual_output is not None:
+                visual_msg = self.cv_bridge.cv2_to_imgmsg(visual_output, encoding="passthrough")
+                self.visual_publisher.publish(visual_msg)
+
+
     def publish_loop(self):
 
         # Loop at 100 Hz
@@ -142,11 +186,11 @@ class UserFeedbackNode:
         while not rospy.is_shutdown():
 
             # Get feedback
-            output = self.user_feedback.feedback()
 
             # Publish audio feedback
+            audio_output = self.user_feedback.feedback_audio()
             audio_msg = Audio()
-            for audio in output['audio']:
+            for audio in audio_output:
                 audio_msg.text = audio['text']
                 audio_msg.location.x = audio['location'][0]
                 audio_msg.location.y = audio['location'][1]
@@ -154,15 +198,17 @@ class UserFeedbackNode:
                 self.audio_publisher.publish(audio_msg)
 
             # Publish haptics feedback
+            haptics_output = self.user_feedback.feedback_haptics()
             haptics_msg = TactorsMskVal()
-            haptics_msg.mask = output['haptics']['mask']
-            haptics_msg.value = output['haptics']['value']
+            haptics_msg.mask = haptics_output['mask']
+            haptics_msg.value = haptics_output['value']
             self.haptics_publisher.publish(haptics_msg)
 
-            # Publish visual feedback
-            if output['visual'] is not None:
-                visual_msg = self.cv_bridge.cv2_to_imgmsg(output['visual'], encoding="passthrough")
-                self.visual_publisher.publish(visual_msg)
+            # # Publish visual feedback
+            # visual_output = self.user_feedback.feedback_visual()
+            # if visual_output is not None:
+            #     visual_msg = self.cv_bridge.cv2_to_imgmsg(visual_output, encoding="passthrough")
+            #     self.visual_publisher.publish(visual_msg)
 
             # Pause for rate
             rate.sleep()

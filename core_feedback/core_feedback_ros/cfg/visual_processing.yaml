@@ -1,4 +1,4 @@
 img_type: 'registered'
-output_type: 'processed_full'
+output_type: 'gray'
 thresh: 1.0
 kernel: 25

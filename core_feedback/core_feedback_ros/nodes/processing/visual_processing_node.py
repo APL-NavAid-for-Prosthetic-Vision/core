@@ -40,7 +40,7 @@ class VisualProcessingNode:
         output_type = rospy.get_param('~output_type', "none")
         if (output_type != "depth" and output_type != "processed" and 
             output_type != "processed_full" and output_type != "objects" and
-            output_type != "objects_full"):
+            output_type != "objects_full" and output_type != "gray"):
             output_type = "none"
         thresh = rospy.get_param('~thresh', 1) # Camera info topic
         kernel = rospy.get_param('~kernel', 20) # Camera info topic
@@ -87,6 +87,9 @@ class VisualProcessingNode:
     # Callback for depth images
     def depth_callback(self, msg):
 
+        # UNTESTED FOR A WHILE
+        raise NotImplementedError
+
         # Get depth image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
@@ -99,6 +102,9 @@ class VisualProcessingNode:
 
     # Callback for RGB Depth Semantic images
     def rgbds_callback(self, msg):
+
+        # UNTESTED FOR A WHILE
+        raise NotImplementedError
 
         # Get depth image
         image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
@@ -116,12 +122,17 @@ class VisualProcessingNode:
         # Get depth image
         image = self.cv_bridge.imgmsg_to_cv2(msg.depthImage, desired_encoding="passthrough")
 
+        # Get rgb image
+        rgb_image = self.cv_bridge.imgmsg_to_cv2(msg.rgbImage, desired_encoding="passthrough")
+        gray_image = cv2.cvtColor(rgb_image, cv2.COLOR_BGR2GRAY)
+
+
         # Get semantic mask
         semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semanticMaskImage, desired_encoding="passthrough")
         semanticMap = (msg.occupancyMapkeys, msg.occupancyMapObjectValue)
 
         # Process image
-        image, objects = self.visual_processing.process(image, semanticImg, semanticMap)
+        image, objects = self.visual_processing.process(image, gray_image, semanticImg, semanticMap)
 
         # Publish objects
         self.publish(msg.header, image, objects)

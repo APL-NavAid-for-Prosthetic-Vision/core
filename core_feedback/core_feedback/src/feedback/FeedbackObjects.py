@@ -68,12 +68,13 @@ class FeedbackObjects():
     # Generate visual feedback signal
     def visual_feedback(self):
 
-        # If no objects, return none
-        if not self.objects: return None
-
         # If objects, return cropped image with drawn objects
         image = np.zeros((self.implant_crop.implant_h, 
                           self.implant_crop.implant_w), dtype=np.uint8)
+
+        # If no objects, return none
+        if not self.objects: return image
+
         # print("-"*50)
         for obj in self.objects:
             # print(obj["objectPixel"])

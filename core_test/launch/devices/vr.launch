@@ -1,7 +1,7 @@
 <launch>
 
     <!-- Oculus IP Address -->
-    <arg name="oculus_ip_address"       default="192.168.0.30"/>
+    <arg name="oculus_ip_address"       default="192.168.3.3"/>
 
     <!-- Global Parameters -->
     <rosparam file="$(find core_feedback_ros)/cfg/implant_crop.yaml" />
@@ -12,7 +12,7 @@
     </node>
 
     <!-- VR Headset -->
-    <node pkg="core_feedback_ros" name="visual_node" type="vr_node.py">
+    <node pkg="core_feedback_ros" name="visual_node" type="vr_node.py" output="screen">
         <param name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
     </node>
 

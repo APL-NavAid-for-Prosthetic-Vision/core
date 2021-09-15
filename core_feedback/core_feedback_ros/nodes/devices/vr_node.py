@@ -38,6 +38,10 @@ class VR:
 
         # Implant Parameters
         oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
+        print("-"*50)
+        print("HEY ADAM")
+        print("192.168.3.3")
+        print("-"*50)
         self.cfg = implant_crop_cfg()
 
         # Create json file

@@ -20,12 +20,14 @@ class UserFeedback:
         output_modalities = {"audio":False, "haptics":False, "visual": False}
         self.options = {"objects":  output_modalities,
                         "goal":     output_modalities,
-                        "command":  output_modalities}
+                        "command":  output_modalities,
+                        "image":    output_modalities}
 
         # input modalities
         self.feedback_objects = FeedbackObjects(implant_crop, dist_thresh)
         self.feedback_goal = FeedbackGoal(implant_crop)
         self.feedback_command = FeedbackCommand(implant_crop)
+        self.feedback_image = FeedbackImage(implant_crop)
 
 
     def process_objects(self, objects):
@@ -43,42 +45,52 @@ class UserFeedback:
         self.feedback_command.process(command)
 
 
-    def feedback(self):
+    def process_image(self, image):
 
-        # audio
+        self.feedback_image.process(image)
+
+
+    def feedback_audio(self):
+
         audio_output = []
         if self.options["objects"]["audio"]:
             audio_output = audio_output + self.feedback_objects.audio_feedback()
         if self.options["goal"]["audio"]:
-            audio_output = audio_output + self.feedback_goal.audio_feedback()
+            pass # audio_output = audio_output + self.feedback_goal.audio_feedback()
         if self.options["command"]["audio"]:
             audio_output = audio_output + self.feedback_command.audio_feedback()
-        # print(audio_output)
-
-        # haptics
-        haptics_output = {'mask':0, 'value':0}
-        if self.options["command"]["haptics"]:
-            haptics_output = self.feedback_command.haptics_feedback()
-        elif self.options["objects"]["haptics"]:
-            haptics_output = self.feedback_objects.haptics_feedback()
-        elif self.options["goal"]["haptics"]:
-            haptics_output = self.feedback_goal.haptics_feedback()
-        
-        # visual
-        visual_output = None
-        if self.options["objects"]["visual"]:
-            visual_output = self.feedback_objects.visual_feedback()
-        elif self.options["goal"]["visual"]:
-            visual_output = self.feedback_goal.visual_feedback()
-        if self.options["command"]["visual"]:
+        if self.options["image"]["audio"]:
             pass
 
-        # output
-        output = {"audio":audio_output, "haptics":haptics_output, 
-                  "visual":visual_output}
-        return output
+        return audio_output
 
 
-# Main function
-if __name__ == '__main__':
-    uf = UserFeedback()
+    def feedback_haptics(self):
+
+        haptics_output = {'mask':0, 'value':0}
+        if self.options["command"]["haptics"]:
+            pass # haptics_output = self.feedback_command.haptics_feedback()
+        elif self.options["objects"]["haptics"]:
+            pass # haptics_output = self.feedback_objects.haptics_feedback()
+        elif self.options["goal"]["haptics"]:
+            pass # haptics_output = self.feedback_goal.haptics_feedback()
+        elif self.options["image"]["haptics"]:
+            pass
+
+        return haptics_output
+
+    
+    def feedback_visual(self):
+
+        # visual
+        visual_output = None
+        if self.options["image"]["visual"]:
+            visual_output = self.feedback_image.visual_feedback()
+        elif self.options["objects"]["visual"]:
+            visual_output = self.feedback_objects.visual_feedback()
+        elif self.options["goal"]["visual"]:
+            pass # visual_output = self.feedback_goal.visual_feedback()
+        elif self.options["command"]["visual"]:
+            pass # visual_outptut = self.feedback_command.visual_feedback()
+
+        return visual_output

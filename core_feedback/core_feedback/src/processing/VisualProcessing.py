@@ -35,7 +35,7 @@ class VisualProcessing:
 
 
     # Convert image to objects
-    def process(self, image, semanticImg = None, semanticMap = None):
+    def process(self, image, gray_image = None, semanticImg = None, semanticMap = None):
 
         # Remove ground
         if (semanticImg is not None) and (semanticMap is not None):
@@ -68,6 +68,11 @@ class VisualProcessing:
             image = np.zeros((self.implant_crop.image_h, self.implant_crop.image_w), dtype=np.uint8)
             for obj in objects:
                 image[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255
+        elif self.output_type == "gray":
+            if gray_image is not None:
+                image = self.implant_crop.get_implant_roi(gray_image)
+            else:
+                image = np.zeros((self.implant_crop.image_h, self.implant_crop.image_w), dtype=np.uint8)
         else:
             image = None
 
