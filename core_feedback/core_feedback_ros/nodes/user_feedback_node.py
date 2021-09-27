@@ -13,6 +13,10 @@ from core_feedback_ros.cfg import UserFeedbackConfig
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Pose
 from cv_bridge import CvBridge
+from nav_msgs.msg import Path as NavPath
+import tf
+from tf.transformations import quaternion_matrix
+
 
 # Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/src'))
@@ -46,8 +50,11 @@ class UserFeedbackNode:
         # Subscribers
         rospy.Subscriber("/user_feedback_node/objects", Objects, self.objects_callback)
         rospy.Subscriber("/user_feedback_node/goal", Pose, self.goal_callback)
-        rospy.Subscriber("/user_feedback_node/command", RTKSignal, self.command_callback)
+        rospy.Subscriber("/user_feedback_node/path", NavPath, self.path_callback)
         rospy.Subscriber("/user_feedback_node/image", Image, self.image_callback)
+
+        # TF Listener
+        self.listener = tf.TransformListener()
 
         # Publishers
         self.audio_publisher = rospy.Publisher("/user_feedback_node/audio", Audio)
@@ -67,18 +74,18 @@ class UserFeedbackNode:
     def param_callback(self, config, level):
 
         # Command
-        if "audio" in config.command_strategies.split():
-            self.user_feedback.options["command"]["audio"] = True
+        if "audio" in config.path_strategies.split():
+            self.user_feedback.options["path"]["audio"] = True
         else:
-            self.user_feedback.options["command"]["audio"] = False
-        if "haptics" in config.command_strategies.split():
-            self.user_feedback.options["command"]["haptics"] = True
+            self.user_feedback.options["path"]["audio"] = False
+        if "haptics" in config.path_strategies.split():
+            self.user_feedback.options["path"]["haptics"] = True
         else:
-            self.user_feedback.options["command"]["haptics"] = False
-        if "visual" in config.command_strategies.split():
-            self.user_feedback.options["command"]["visual"] = True
+            self.user_feedback.options["path"]["haptics"] = False
+        if "visual" in config.path_strategies.split():
+            self.user_feedback.options["path"]["visual"] = True
         else:
-            self.user_feedback.options["command"]["visual"] = False
+            self.user_feedback.options["path"]["visual"] = False
 
         # Goal
         if "audio" in config.goal_strategies.split():
@@ -134,7 +141,7 @@ class UserFeedbackNode:
                    "objectDist":obj_msg.objectDist, 
                    "objectPixel":[obj_msg.objectPixel.x, obj_msg.objectPixel.y],
                    "objectPosition":[obj_msg.objectPosition.x, 
-                                     obj_msg.objectPosition.y, 
+                                     obj_msg.objectPosition.y,
                                      obj_msg.objectPosition.z]}
             objects.append(obj)
 
@@ -155,13 +162,28 @@ class UserFeedbackNode:
         self.user_feedback.process_goal(msg.data)
 
 
-    def command_callback(self, msg):
+    def path_callback(self, msg):
+
+        # Get TF tranform from world to cameras
+        try:
+            (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
+        except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
+            return
+        F = quaternion_matrix(rot)
+        F[0:3, 3] = np.array(trans)
 
         # Convert ros message to python
-        command = dict(zip(msg.names, msg.values))
+        path = np.zeros((4, len(msg.poses)))
+        path[3, :] = np.ones(len(msg.poses))
+        for (i, pose_stamped) in enumerate(msg.poses):
+            path[0, i] = pose_stamped.pose.position.x
+            path[1, i] = pose_stamped.pose.position.y
+        
+        # Transform path to body frame
+        path = np.dot(F, path)
 
-        # Call command feedback
-        self.user_feedback.process_command(command)
+        # Call path feedback
+        self.user_feedback.process_path(path[0:2, :])
 
 
     def image_callback(self, msg):
@@ -169,7 +191,7 @@ class UserFeedbackNode:
         # Convert message to CV image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
-        # Call command feedback
+        # Call image feedback
         self.user_feedback.process_image(image)
 
         # Publish visual feedback

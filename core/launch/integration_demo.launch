@@ -63,7 +63,7 @@
     <!-- <node pkg="core_input_ros" name="mycroft_node" type="mycroft_node.py" output="screen"/>-->
 
     <!-- User Feedback -->
-    <remap from="/user_feedback_node/command"  to="/device_base/control"/>
+    <remap from="/user_feedback_node/path"  to="/republish/0_rrt_pre_smooth"/>
     <include file="$(find core_feedback_ros)/launch/user_feedback.launch">
         <arg name="visual_mode"         value="$(arg vision_mode)"/>
         <arg name="crop_cfg"            value="$(arg crop_cfg)"/>

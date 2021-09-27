@@ -1,9 +1,4 @@
-command_strategies: 'audio'
+path_strategies: 'audio'
 goal_strategies: ''
 image_strategies: 'visual'
 objects_strategies: 'audio'
-
-# command_strategies: ''
-# goal_strategies: ''
-# image_strategies: ''
-# objects_strategies: ''

@@ -20,13 +20,13 @@ class UserFeedback:
         output_modalities = {"audio":False, "haptics":False, "visual": False}
         self.options = {"objects":  output_modalities.copy(),
                         "goal":     output_modalities.copy(),
-                        "command":  output_modalities.copy(),
+                        "path":  output_modalities.copy(),
                         "image":    output_modalities.copy()}
 
         # input modalities
         self.feedback_objects = FeedbackObjects(implant_crop, dist_thresh)
         self.feedback_goal = FeedbackGoal(implant_crop)
-        self.feedback_command = FeedbackCommand(implant_crop)
+        self.feedback_path = FeedbackPath(implant_crop)
         self.feedback_image = FeedbackImage(implant_crop)
 
 
@@ -40,9 +40,9 @@ class UserFeedback:
         self.feedback_goal.process(goal)
 
 
-    def process_command(self, command):
+    def process_path(self, path):
 
-        self.feedback_command.process(command)
+        self.feedback_path.process(path)
 
 
     def process_image(self, image):
@@ -57,8 +57,8 @@ class UserFeedback:
             audio_output = audio_output + self.feedback_objects.audio_feedback()
         if self.options["goal"]["audio"]:
             pass # audio_output = audio_output + self.feedback_goal.audio_feedback()
-        if self.options["command"]["audio"]:
-            audio_output = audio_output + self.feedback_command.audio_feedback()
+        if self.options["path"]["audio"]:
+            audio_output = audio_output + self.feedback_path.audio_feedback()
         if self.options["image"]["audio"]:
             pass
 
@@ -68,8 +68,8 @@ class UserFeedback:
     def feedback_haptics(self):
 
         haptics_output = {'mask':0, 'value':0}
-        if self.options["command"]["haptics"]:
-            pass # haptics_output = self.feedback_command.haptics_feedback()
+        if self.options["path"]["haptics"]:
+            pass # haptics_output = self.feedback_path.haptics_feedback()
         elif self.options["objects"]["haptics"]:
             pass # haptics_output = self.feedback_objects.haptics_feedback()
         elif self.options["goal"]["haptics"]:
@@ -90,7 +90,7 @@ class UserFeedback:
             visual_output = self.feedback_objects.visual_feedback()
         elif self.options["goal"]["visual"]:
             pass # visual_output = self.feedback_goal.visual_feedback()
-        elif self.options["command"]["visual"]:
-            pass # visual_outptut = self.feedback_command.visual_feedback()
+        elif self.options["path"]["visual"]:
+            pass # visual_outptut = self.feedback_path.visual_feedback()
 
         return visual_output

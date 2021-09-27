@@ -22,7 +22,7 @@
 
     <!-- User Feedback Node -->
     <node pkg="core_feedback_ros" type="user_feedback_node.py"
-          name="user_feedback_node" output="screen">
+          name="user_feedback_node" output="screen" launch-prefix="xterm -e">
         <remap from="/user_feedback_node/objects"  to="/visual_processing_node/objects"/>
         <remap from="/user_feedback_node/image"    to="/visual_processing_node/img_out"/>
         <rosparam file="$(find core_feedback_ros)/cfg/user_feedback.yaml"/>
