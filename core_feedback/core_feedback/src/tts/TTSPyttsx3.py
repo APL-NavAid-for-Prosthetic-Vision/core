@@ -41,6 +41,9 @@ class TTSPyttsx3(TTSEngine):
     def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
 
         # Save text to speech to file
+        print("-"*50)
+        print(text)
+        print("-"*50)
         self.engine.save_to_file(text, os.path.join(self.dir_path, "pyttsx3_tmp.wav"))
         self.engine.proxy.endLoop(self.engine._driverLoop)
         self.engine._inLoop = False

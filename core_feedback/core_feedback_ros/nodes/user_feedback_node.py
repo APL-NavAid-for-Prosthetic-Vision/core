@@ -39,7 +39,8 @@ class UserFeedbackNode:
         implant_crop = ImplantCrop(cfg)
 
         # User feedback
-        dist_thresh = 0.5
+        # TODO: ADD DIST THRESH AS A ROS PARAMETER, ADD TO YAML FILE
+        dist_thresh = 1.0
         self.user_feedback = UserFeedback(implant_crop, dist_thresh)
 
         # Subscribers
@@ -66,57 +67,57 @@ class UserFeedbackNode:
     def param_callback(self, config, level):
 
         # Command
-        if "audio" in config.command_strategies:
+        if "audio" in config.command_strategies.split():
             self.user_feedback.options["command"]["audio"] = True
         else:
             self.user_feedback.options["command"]["audio"] = False
-        if "haptics" in config.command_strategies:
+        if "haptics" in config.command_strategies.split():
             self.user_feedback.options["command"]["haptics"] = True
         else:
             self.user_feedback.options["command"]["haptics"] = False
-        if "visual" in config.command_strategies:
+        if "visual" in config.command_strategies.split():
             self.user_feedback.options["command"]["visual"] = True
         else:
             self.user_feedback.options["command"]["visual"] = False
 
         # Goal
-        if "audio" in config.goal_strategies:
+        if "audio" in config.goal_strategies.split():
             self.user_feedback.options["goal"]["audio"] = True
         else:
             self.user_feedback.options["goal"]["audio"] = False
-        if "haptics" in config.goal_strategies:
+        if "haptics" in config.goal_strategies.split():
             self.user_feedback.options["goal"]["haptics"] = True
         else:
             self.user_feedback.options["goal"]["haptics"] = False
-        if "visual" in config.goal_strategies:
+        if "visual" in config.goal_strategies.split():
             self.user_feedback.options["goal"]["visual"] = True
         else:
             self.user_feedback.options["goal"]["visual"] = False
 
         # Objects
-        if "audio" in config.objects_strategies:
+        if "audio" in config.objects_strategies.split():
             self.user_feedback.options["objects"]["audio"] = True
         else:
             self.user_feedback.options["objects"]["audio"] = False
-        if "haptics" in config.objects_strategies:
+        if "haptics" in config.objects_strategies.split():
             self.user_feedback.options["objects"]["haptics"] = True
         else:
             self.user_feedback.options["objects"]["haptics"] = False
-        if "visual" in config.objects_strategies:
+        if "visual" in config.objects_strategies.split():
             self.user_feedback.options["objects"]["visual"] = True
         else:
             self.user_feedback.options["objects"]["visual"] = False
 
         # Image
-        if "audio" in config.image_strategies:
+        if "audio" in config.image_strategies.split():
             self.user_feedback.options["image"]["audio"] = True
         else:
             self.user_feedback.options["image"]["audio"] = False
-        if "haptics" in config.image_strategies:
+        if "haptics" in config.image_strategies.split():
             self.user_feedback.options["image"]["haptics"] = True
         else:
             self.user_feedback.options["image"]["haptics"] = False
-        if "visual" in config.image_strategies:
+        if "visual" in config.image_strategies.split():
             self.user_feedback.options["image"]["visual"] = True
         else:
             self.user_feedback.options["image"]["visual"] = False
@@ -136,7 +137,7 @@ class UserFeedbackNode:
                                      obj_msg.objectPosition.y, 
                                      obj_msg.objectPosition.z]}
             objects.append(obj)
-        
+
         # Call objects feedback
         self.user_feedback.process_objects(objects)
 
@@ -189,6 +190,7 @@ class UserFeedbackNode:
 
             # Publish audio feedback
             audio_output = self.user_feedback.feedback_audio()
+
             audio_msg = Audio()
             for audio in audio_output:
                 audio_msg.text = audio['text']

@@ -16,7 +16,7 @@ class SpeechProcessing:
     def process(self, speech):
 
         # Set Goal Skill
-        goal_script = 'bring me to landmark'
+        goal_script = 'set goal to landmark'
         idx = speech.rfind(goal_script) 
         if idx != -1:
             landmark_number_str = self.fixword(speech[idx+len(goal_script)+1:])

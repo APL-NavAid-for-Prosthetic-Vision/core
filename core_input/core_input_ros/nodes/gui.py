@@ -19,7 +19,7 @@ from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 
 # Custom Imports
-sys.path.insert(0, os.path.dirname(__file__) + "/../../..")
+sys.path.insert(0, os.path.dirname(__file__) + "/../../../..")
 from gui_hst.gui import CoreGUI
 
 ################################################################################

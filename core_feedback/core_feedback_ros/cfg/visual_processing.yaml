@@ -1,4 +1,4 @@
 img_type: 'registered'
-output_type: 'gray'
-thresh: 1.0
+output_type: 'processed'
+thresh: 2.0
 kernel: 25

@@ -1,9 +1,9 @@
-# command_strategies: 'audio, haptics'
-# goal_strategies: ''
-# image_strategies: 'visual'
-# objects_strategies: 'audio'
-
-command_strategies: ''
+command_strategies: 'audio'
 goal_strategies: ''
-image_strategies: ''
-objects_strategies: ''
+image_strategies: 'visual'
+objects_strategies: 'audio'
+
+# command_strategies: ''
+# goal_strategies: ''
+# image_strategies: ''
+# objects_strategies: ''

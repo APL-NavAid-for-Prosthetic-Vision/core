@@ -18,10 +18,10 @@ class UserFeedback:
 
         # options
         output_modalities = {"audio":False, "haptics":False, "visual": False}
-        self.options = {"objects":  output_modalities,
-                        "goal":     output_modalities,
-                        "command":  output_modalities,
-                        "image":    output_modalities}
+        self.options = {"objects":  output_modalities.copy(),
+                        "goal":     output_modalities.copy(),
+                        "command":  output_modalities.copy(),
+                        "image":    output_modalities.copy()}
 
         # input modalities
         self.feedback_objects = FeedbackObjects(implant_crop, dist_thresh)
