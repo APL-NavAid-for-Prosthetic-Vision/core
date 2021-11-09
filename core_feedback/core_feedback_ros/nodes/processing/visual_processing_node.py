@@ -36,7 +36,7 @@ class VisualProcessingNode:
         rospy.init_node('visual_processing', anonymous=True)
 
         # Params
-        img_type = rospy.get_param('~img_type', "depth")
+        img_type = rospy.get_param('~img_type', "rgbds")
         output_type = rospy.get_param('~output_type', "none")
         if (output_type != "depth" and output_type != "processed" and 
             output_type != "processed_full" and output_type != "objects" and
@@ -102,6 +102,42 @@ class VisualProcessingNode:
 
     # Callback for RGB Depth Semantic images
     def rgbds_callback(self, msg):
+
+        # Get depth image
+        image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+
+        # Process image
+        image, objects = self.visual_processing.process(image)
+
+        # Publish objects
+        self.publish(msg.header, image, objects)
+
+
+
+
+        # Get depth image
+        image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+
+        # Get rgb image
+        rgb_image = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+        gray_image = cv2.cvtColor(rgb_image, cv2.COLOR_BGR2GRAY)
+
+        # TODO: replace this with service call (Nico to implement)
+        # Get semantic mask
+        # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+        # semanticMap = (msg.occupancyMapkeys, msg.occupancyMapObjectValue)
+        semanticImg = None
+        semanticMap = None
+
+        # Process image
+        image, objects = self.visual_processing.process(image, gray_image, semanticImg, semanticMap)
+
+        # Publish objects
+        self.publish(msg.header, image, objects)        
+
+
+    # Callback for RGB Depth Semantic images
+    def rgbds_callback_old(self, msg):
 
         # UNTESTED FOR A WHILE
         raise NotImplementedError
