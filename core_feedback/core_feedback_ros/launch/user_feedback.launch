@@ -37,6 +37,7 @@
     </node>
 
     <!-- Visual Feedback -->
+
     <node pkg="core_feedback_ros" type="vr_node.py"
           name="visual_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')">
@@ -50,9 +51,10 @@
     </node>
 
     <!-- Haptics Feedback -->
+
     <node pkg="core_feedback_ros" type="haptics_node.py"
-          name="haptics_node" output="screen">
-        <remap from="/haptics_node/set_tactors_to_intensity" to="/user_feedback_node/haptics"/>
+          name="haptics_node" output="screen">          
+          <remap from="/haptics_node/set_tactors_to_intensity" to="/user_feedback_node/haptics"/>
     </node>    
 
 </launch>
