@@ -5,13 +5,13 @@ Contains nodes and launch files for integration testing.
 
 ## Launch files
 * Devices
-    * argus_hst.launch: Launch argus for human subject testing
+    * argus_hst.launch: Launch argus output window for human subject testing
     * argus.launch: Test argus node
     * audio.launch: Test audio node
     * vr.launch: Test vr node
     * TODO: add haptics test
 * GUI
-    * argus_gui.launch: Launches argus and human subject testing gui
+    * argus_gui.launch: Launches argus output window and human subject testing gui
     * gui.launch: Launches human subject testing gui
     * vr_gui.launch: Launches vr and human subject testing gui
 * Sensors

@@ -212,14 +212,16 @@ class UserFeedbackNode:
 
             # Publish audio feedback
             audio_output = self.user_feedback.feedback_audio()
+            
 
             audio_msg = Audio()
-            for audio in audio_output:
-                audio_msg.text = audio['text']
-                audio_msg.location.x = audio['location'][0]
-                audio_msg.location.y = audio['location'][1]
-                audio_msg.location.z = audio['location'][2]
-                self.audio_publisher.publish(audio_msg)
+            if(len(audio_output) > 0):
+                for audio in audio_output:
+                    audio_msg.text = audio['text']
+                    audio_msg.location.x = audio['location'][0]
+                    audio_msg.location.y = audio['location'][1]
+                    audio_msg.location.z = audio['location'][2]
+                    self.audio_publisher.publish(audio_msg)
 
             # Publish haptics feedback
             haptics_output = self.user_feedback.feedback_haptics()

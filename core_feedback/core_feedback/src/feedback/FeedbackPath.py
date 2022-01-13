@@ -18,7 +18,7 @@ class FeedbackPath():
         self.implant_crop = implant_crop
 
         # Human Interpretable Commands
-        self.angle = 0
+        self.angle = None
 
 
     # Processes command signal
@@ -33,6 +33,9 @@ class FeedbackPath():
     # Generate audio feedback signal
     def audio_feedback(self):
 
+        if self.angle is None:
+            return []
+        
         text = ""
         # Turn if angle is beyond threshold
         if self.angle > 45:

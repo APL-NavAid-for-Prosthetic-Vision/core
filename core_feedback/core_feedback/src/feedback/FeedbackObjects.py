@@ -32,7 +32,7 @@ class FeedbackObjects():
     def audio_feedback(self):
 
         # If no objects, return none
-        if self.objects is None: return None
+        if self.objects is None: return []
 
         # Create audio_message
         # TODO: This doesn't work well in uncontrolled settings:
@@ -54,7 +54,7 @@ class FeedbackObjects():
                               'location':obj["objectPosition"]})
 
         # keep track of previous object readings
-        self.prev_objects = self.objects
+        self.prev_objects = self.objects.copy()
 
         return audio
 

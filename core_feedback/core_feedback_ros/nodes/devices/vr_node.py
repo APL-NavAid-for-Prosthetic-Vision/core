@@ -62,6 +62,7 @@ class VR:
 
         # Subscriber
         rospy.Subscriber("/visual_node/visual", Image, self.callback)
+
         rospy.Subscriber("/visual_node/width", Int32, self.width_callback)
         rospy.Subscriber("/visual_node/height", Int32, self.height_callback)
         rospy.Subscriber("/visual_node/rotation", Int32, self.rotation_callback)

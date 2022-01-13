@@ -17,11 +17,11 @@ class UserFeedback:
     def __init__(self, implant_crop, dist_thresh):
 
         # options
-        output_modalities = {"audio":False, "haptics":False, "visual": False}
-        self.options = {"objects":  output_modalities.copy(),
-                        "goal":     output_modalities.copy(),
-                        "path":  output_modalities.copy(),
-                        "image":    output_modalities.copy()}
+        self.output_modalities = {"audio": False, "haptics": False, "visual": False}
+        self.options = {"objects":  self.output_modalities.copy(),
+                        "goal":     self.output_modalities.copy(),
+                        "path":  self.output_modalities.copy(),
+                        "image":    self.output_modalities.copy()}
 
         # input modalities
         self.feedback_objects = FeedbackObjects(implant_crop, dist_thresh)
@@ -55,13 +55,14 @@ class UserFeedback:
         audio_output = []
         if self.options["objects"]["audio"]:
             audio_output = audio_output + self.feedback_objects.audio_feedback()
+            
         if self.options["goal"]["audio"]:
             pass # audio_output = audio_output + self.feedback_goal.audio_feedback()
         if self.options["path"]["audio"]:
             audio_output = audio_output + self.feedback_path.audio_feedback()
         if self.options["image"]["audio"]:
             pass
-
+        
         return audio_output
 
 

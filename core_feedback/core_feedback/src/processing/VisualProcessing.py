@@ -45,7 +45,7 @@ class VisualProcessing:
         objects, processed_img = self.detect_objects(image,
                                                      semanticImg=semanticImg, 
                                                      semanticMap=semanticMap)
-
+        
         # Crop depth image
         if self.output_type == "depth":
             image = self.implant_crop.get_implant_roi(image)

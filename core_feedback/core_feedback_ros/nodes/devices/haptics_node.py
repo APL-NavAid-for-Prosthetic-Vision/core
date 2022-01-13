@@ -15,6 +15,8 @@ from core_feedback_msgs.msg import TactorsMskVal
 src_dir = os.path.join(os.path.dirname(__file__), '../../../../..')
 sys.path.insert(0, src_dir)
 from haptic.HapticDevice import HapticDevice
+from haptic.HapticPattern import HapticPattern
+
 
 
 ################################################################################

@@ -8,6 +8,7 @@ import yaml
 
 # ROS Imports
 import rospy
+from rospy.core import rospyerr
 from sensor_msgs.msg import Image
 from sensor_msgs.msg import CameraInfo
 from rtabmap_ros.msg import RGBDSemanticDetection
@@ -105,7 +106,7 @@ class VisualProcessingNode:
 
         # Get depth image
         image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-
+        
         # Process image
         image, objects = self.visual_processing.process(image)
 

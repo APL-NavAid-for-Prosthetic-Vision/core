@@ -44,7 +44,8 @@ class AudioNode:
 
     # Audio Callback
     def audio_callback(self, msg: Audio):
-
+        
+        
         location = [msg.location.x, msg.location.y, msg.location.z]
         self.tts_engine.speak(msg.text, location)
 
