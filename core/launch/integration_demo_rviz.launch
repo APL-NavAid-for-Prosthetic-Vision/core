@@ -1,6 +1,11 @@
 <launch>
 
+    <arg name="use_rviz" default="true"/>
+    <arg name="selector" default="false"/>
+    <arg name="rviz_config" default="$(find core)/rviz/rtk_rs_perception.rviz"/>
     <!-- Launch rviz -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
-
+    <group if="$(arg selector)">
+        <node name="landmark_selector_node" pkg="rtabmap_ros" type="landmark_selector_node.py"/>
+    </group>
 </launch>
