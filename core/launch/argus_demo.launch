@@ -1,9 +1,11 @@
 <launch>
 
-    <!-- Arguments -->
+<!-- Arguments -->
     <arg name="use_rviz"    default="false"/>
     <arg name="rviz_config" default="$(find core)/rviz/rtk_rs_perception.rviz"/>
-
+    <arg name="visual_mode"    default="vr"/>
+    
+    
     <!-- Configuration -->
     <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
     <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
@@ -21,19 +23,7 @@
         <arg name="serial_no_camera2"   value=""/>
         <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
     </include>  
-
-    <!-- AR Tag Detection -->
-    <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">
-        <remap from="/camera_info"          to="/d400/color/camera_info"/>
-        <param name="image_is_rectified"    value="true"/>
-        <param name="marker_size"           value="0.914"/>
-        <param name="marker_id"             value="0 1 2 3 4 5 6 7 8 9"/>
-        <param name="reference_frame"       value="base_link"/>
-        <param name="camera_frame"          value="d400_color_optical_frame"/>
-        <param name="marker_frame"          value="aruco_marker_frame"/>
-        <param name="auto_export_landmarks" value="true"/>
-    </node>
-
+    
     <!-- RTK -->
     <arg name="platform_name"         default="device_base"/>
     <arg name="use_simulator"         default="false"/>
@@ -57,24 +47,41 @@
     </include>
     <node name="ugv_goal_node" pkg="ugv_goal" type="ugv_goal_node" output="screen"/>
 
-    <!-- User Input -->
-    <node pkg="core_input_ros" name="speech_interface_node" type="speech_interface_node.py" output="screen"
-             launch-prefix="xterm -e"/> 
-    <!-- <node pkg="core_input_ros" name="mycroft_node" type="mycroft_node.py" output="screen"/>-->
+    <!-- AR Tag Detection -->
+    <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">
+        <remap from="/camera_info"          to="/d400/color/camera_info"/>
+        <param name="image_is_rectified"    value="true"/>
+        <param name="marker_size"           value="0.914"/>
+        <param name="marker_id"             value="0 1 2 3 4 5 6 7 8 9"/>
+        <param name="reference_frame"       value="base_link"/>
+        <param name="camera_frame"          value="d400_color_optical_frame"/>
+        <param name="marker_frame"          value="aruco_marker_frame"/>
+        <param name="auto_export_landmarks" value="true"/>
+    </node>
 
-    <!-- User Feedback -->
-    <remap from="/user_feedback_node/path"  to="/republish/0_rrt_pre_smooth"/>
-    <include file="$(find core_feedback_ros)/launch/user_feedback.launch">
-        <arg name="visual_mode"         value="$(arg vision_mode)"/>
-        <arg name="crop_cfg"            value="$(arg crop_cfg)"/>
-        <arg name="vis_proc_cfg"        value="$(arg vis_proc_cfg)"/>
-        <arg name="semantic_seg_yaml"   value="$(arg semantic_seg_yaml)"/>
-        <arg name="tts_engine"          value="$(arg tts_engine)"/>
-        <arg name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
-         <arg name="user_feedback_cfg"   value="$(arg user_feedback_cfg)"/>
-    </include>
+    <node pkg="core_test" name="argus_demo_node" type="argus_demo_node.py"
+        output="screen" launch-prefix="xterm -e"/>
 
-    <!-- Launch rviz -->
+    <node pkg="core_feedback_ros" type="vr_node.py"
+          name="vr_node" output="screen" 
+          if="$(eval arg('visual_mode') == 'vr')" launch-prefix="xterm -e">
+        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+        <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
+    </node>
+    <node pkg="core_feedback_ros" type="argus_node.py"
+          name="argus_node" output="screen" 
+          if="$(eval arg('visual_mode') == 'argus')">
+        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+    </node>
+
+    
+    
+    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
+        output="screen" launch-prefix="xterm -e"/> -->
+    
+
+     <!-- Launch rviz -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
+
 
 </launch>

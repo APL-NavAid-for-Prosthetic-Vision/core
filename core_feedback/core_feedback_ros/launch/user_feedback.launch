@@ -24,7 +24,7 @@
 
     <!-- User Feedback Node -->
     <node pkg="core_feedback_ros" type="user_feedback_node.py"
-          name="user_feedback_node" output="screen">
+          name="user_feedback_node" output="screen" launch-prefix="xterm -e">
         <remap from="/user_feedback_node/objects"  to="/visual_processing_node/objects"/>
         <remap from="/user_feedback_node/image"    to="/visual_processing_node/img_out"/>
         <rosparam file="$(find core_feedback_ros)/cfg/user_feedback.yaml"/>
@@ -41,7 +41,7 @@
 
     <node pkg="core_feedback_ros" type="vr_node.py"
           name="visual_node" output="screen" 
-          if="$(eval arg('visual_mode') == 'vr')">
+          if="$(eval arg('visual_mode') == 'vr')" launch-prefix='xterm -e'>
         <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>

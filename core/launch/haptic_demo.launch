@@ -1,7 +1,7 @@
 <launch>
 
 <!-- Arguments -->
-    <arg name="use_rviz"    default="true"/>
+    <arg name="use_rviz"    default="false"/>
     <arg name="rviz_config" default="$(find core)/rviz/rtk_rs_perception.rviz"/>
 
     
@@ -59,10 +59,10 @@
     </node>
 
     <node pkg="core_test" name="haptic_demo_node" type="haptic_demo_node.py"
-        output="screen" launch-prefix="xterm -e"/>
+        output="screen" />
     
-    <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
-        output="screen" launch-prefix="xterm -e"/>
+    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
+        output="screen" launch-prefix="xterm -e"/> -->
     
 
      <!-- Launch rviz -->

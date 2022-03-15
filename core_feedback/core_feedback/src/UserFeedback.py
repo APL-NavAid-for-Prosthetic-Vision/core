@@ -88,6 +88,7 @@ class UserFeedback:
         if self.options["image"]["visual"]:
             visual_output = self.feedback_image.visual_feedback()
         elif self.options["objects"]["visual"]:
+            
             visual_output = self.feedback_objects.visual_feedback()
         elif self.options["goal"]["visual"]:
             pass # visual_output = self.feedback_goal.visual_feedback()

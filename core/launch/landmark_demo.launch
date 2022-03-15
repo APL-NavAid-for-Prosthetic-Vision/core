@@ -1,9 +1,10 @@
 <launch>
 
 <!-- Arguments -->
-    <arg name="use_rviz"    default="true"/>
+    <arg name="use_rviz"    default="false"/>
     <arg name="rviz_config" default="$(find core)/rviz/rtk_rs_perception.rviz"/>
-
+    <arg name="visual_mode"    default="vr"/>
+    
     
     <!-- Configuration -->
     <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
@@ -58,8 +59,26 @@
         <param name="auto_export_landmarks" value="true"/>
     </node>
 
-    <node pkg="core_test" name="sound_demo_node" type="sound_demo_node.py"
-        output="screen"/>
+    <node pkg="core_test" name="landmark_driver_node" type="landmark_driver_node.py"
+        output="screen" launch-prefix="xterm -e"/>
+
+    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py" output="screen" launch-prefix="xterm -e"/> -->
+    <!-- <node pkg="core_feedback_ros" type="vr_node.py"
+          name="vr_node" output="screen" 
+          if="$(eval arg('visual_mode') == 'vr')" launch-prefix="xterm -e">
+        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+        <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
+    </node>
+    <node pkg="core_feedback_ros" type="argus_node.py"
+          name="argus_node" output="screen" 
+          if="$(eval arg('visual_mode') == 'argus')">
+        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+    </node> -->
+
+    
+    
+    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
+        output="screen" launch-prefix="xterm -e"/> -->
     
 
      <!-- Launch rviz -->
