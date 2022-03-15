@@ -43,22 +43,22 @@ class HapticLandmark:
 
         if angle >= 5 and angle < 45:
             self.patterns[2].playPattern(self.device)
-            print("played pattern short-right")
+            #print("played pattern short-right")
         elif angle >= 45 and angle < 150:
             self.patterns[3].playPattern(self.device)
-            print("played pattern far-right")
+            #print("played pattern far-right")
         elif angle >= 150:
             self.patterns[5].playPattern(self.device)
-            print("played pattern behind_right")
+            #print("played pattern behind_right")
         elif angle <= -5 and angle > -45:
             self.patterns[1].playPattern(self.device)
-            print("played pattern short-left")
+            #print("played pattern short-left")
         elif angle <= -45 and angle > -150:
             self.patterns[0].playPattern(self.device) 
-            print("played pattern far-left")
+            #print("played pattern far-left")
         elif angle <= -150:
             self.patterns[6].playPattern(self.device)
-            print("played pattern behind left")
+            #print("played pattern behind left")
 
     def process_path(self, path):
         angle = -self.path_angle(path[0:2, :])
@@ -75,14 +75,11 @@ class HapticLandmark:
                 angle += 360
             return angle
             
-        
-        dir_towards_landmark = dirs_towards_landmarks[0]
+        if len(dirs_towards_landmarks) > 0:
+            dir_towards_landmark = dirs_towards_landmarks[0]
+            angle = angle_deg(body_look_dir, dir_towards_landmark)
+            self.play_pattern(angle)
 
-        angle = angle_deg(body_look_dir, dir_towards_landmark)
-        
-        self.play_pattern(angle)
-        
-        
         return
         
 

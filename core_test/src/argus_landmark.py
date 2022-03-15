@@ -36,7 +36,7 @@ class ArgusLandmark:
             u_phi = np.arccos(u[2] / math.sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]))
             v_phi = np.arccos(v[2] / math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]))
             angle = np.degrees(u_phi - v_phi)
-            print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
+            #print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
             return angle
         
         pixel_locations = []
@@ -82,7 +82,7 @@ class ArgusLandmark:
         image = np.zeros((self.implant_crop.implant_h, 
                           self.implant_crop.implant_w), dtype=np.uint8)
         
-        print("pixel locations:", pixel_locations)
+        
         for pixel_loc in pixel_locations:
             image[pixel_loc[0], pixel_loc[1]] = 255
         

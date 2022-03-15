@@ -21,7 +21,6 @@ class AudioLandmark:
 
     def process(self, body_pos_map, body_look_dir_map, landmark_locations):
         
-        
         self.sink.listener.position = list(body_pos_map)
         self.sink.listener.orientation = [
             body_look_dir_map[0], # listener look direction
