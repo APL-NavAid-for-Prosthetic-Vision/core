@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 
 # Python Imports
-
-
 import os
 import sys
 import numpy as np
 import math
 from genpy import Time
+from threading import Lock
+from queue import Queue
 
 from utils import *
 
@@ -63,15 +63,18 @@ class LandmarkDriver:
         self.odom_update_rate = 20
         self.last_odom_update_time = 0
         self.mapping_updated = False
+        self.mapping_msg = None
         
         # matrices for tracking map pose (initialize to identity)
         self.T_map2body = np.eye(4)            # current map pose estimate (including updates from odometry)
         self.T_map2body_mapping = np.eye(4)    # map pose from last mapping update
         self.T_body2odom_mapping = np.eye(4)   # odometry pose from last mapping update
+        mapping_lock = Lock()
+        odom_queue = Queue(1000)
 
         # ROS subscribers
-        rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback)
-        rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback)
+        rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
+        rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1, buff_size=65536)
         #rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback)
         
         # ROS publishers
@@ -173,11 +176,17 @@ class LandmarkDriver:
             msg.pose.pose.orientation.w
         ]
         R_map2body_mapping = tf.transformations.quaternion_matrix(q_map2body_mapping)
+
+        # lock: acquire
+        self.mapping_lock.acquire(True)
+        
         self.T_map2body_mapping = BuildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
+        self.T_map2body = self.T_map2body_mapping
+        self.mapping_msg = msg
         self.mapping_updated = True
 
-        # update current map pose estimate
-        self.T_map2body = self.T_map2body_mapping
+        # lock: release
+        self.mapping_lock.release()
 
         # Landmarks
         self.num_mapping_callback += 1
@@ -186,36 +195,65 @@ class LandmarkDriver:
             self.update_landmarks()
             self.num_mapping_callback = self.num_mapping_callback % 6
 
-        # update user feedback for updated map and landmark positions
+        # update user feedback for landmarks
         self.update_user_feedback()
 
     
     def odom_callback(self, msg):
         
-        # save odometry corresponding to last pose
+        # save message to search past messages for each mapping update
+        self.odom_queue.put_nowait(msg)
+
+        # lock: acquire
+        self.lock_T_map2body.acquire(True)
+
+        # save odometry corresponding to last mapping update
         if self.mapping_updated:
-            #self.odom_of_last_pose_msg = msg
+            
+            if self.odom_queue.empty():
+                rospy.logerr(f"no odom msg in queue for mapping update time {self.mapping_msg.header.stamp.to_sec()}")
+                return
+
+            # find odom message corresponding to the last mapping update
+            q_msg = None
+            while not self.odom_queue.empty():
+                q_msg = self.odom_queue.get_nowait()
+                if q_msg.header.stamp.to_sec() >= self.mapping_msg.header.stamp.to_sec():
+                    break
+            if q_msg.header.stamp.to_sec() < self.mapping_msg.header.stamp.to_sec():
+                # no odom match found
+                rospy.logerr(f"no odom msg matches mapping update time {self.mapping_msg.header.stamp.to_sec()}, closest odom time {q_msg.header.stamp.to_sec()}")
+                return
+            elif q_msg.header.stamp.to_sec() > self.mapping_msg.header.stamp.to_sec() + 0.1:
+                rospy.logwarn(f"odom msg time widely differs from mapping update time {self.mapping_msg.header.stamp.to_sec()} by {q_msg.header.stamp.to_sec() - self.mapping_msg.header.stamp.to_sec()} seconds")
+
+            # save odom pose corresponding to the last mapping update
             t_odom2body_mapping = [
-                msg.pose.pose.position.x,
-                msg.pose.pose.position.y,
-                msg.pose.pose.position.z
+                q_msg.pose.pose.position.x,
+                q_msg.pose.pose.position.y,
+                q_msg.pose.pose.position.z
             ]
             q_odom2body_mapping = [
-                msg.pose.pose.orientation.x,
-                msg.pose.pose.orientation.y,
-                msg.pose.pose.orientation.z,
-                msg.pose.pose.orientation.w
+                q_msg.pose.pose.orientation.x,
+                q_msg.pose.pose.orientation.y,
+                q_msg.pose.pose.orientation.z,
+                q_msg.pose.pose.orientation.w
             ]
             R_odom2body_mapping = tf.transformations.quaternion_matrix(q_odom2body_mapping)
             T_odom2body_mapping = BuildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
             self.T_body2odom_mapping = InverseXfm3D(T_odom2body_mapping)
+            
+            self.last_odom_update_time = q_msg.header.stamp.to_sec()
             self.mapping_updated = False
-        
-        current_time = time.time()
-        
+
+
         # update map pose from odometry at the set odometry rate
-        if current_time - self.last_odom_update_time > 1/self.odom_update_rate:
-            self.last_odom_update_time = current_time
+        update_feedback = False
+        odom_time = msg.header.stamp.to_sec()
+        if odom_time - self.last_odom_update_time >= 1/self.odom_update_rate:
+
+            update_feedback = True
+            self.last_odom_update_time = odom_time
 
             t_odom2body = [
                 msg.pose.pose.position.x,
@@ -229,14 +267,19 @@ class LandmarkDriver:
                 msg.pose.pose.orientation.w
             ]
             R_odom2body = tf.transformations.quaternion_matrix(q_odom2body)
-            T_odom2body = BuildXfm3D(R_odom2body[:3,:3], t_odom2body)        
+            R_odom2body = R_odom2body[:3,:3]
+            T_odom2body = BuildXfm3D(R_odom2body, t_odom2body)        
 
             # use odometry to compute change in pose since the last mapping update
             # and apply the change in pose to update the current map pose estimate
             T_delta = T_odom2body * self.T_body2odom_mapping
             self.T_map2body = T_delta * self.T_map2body_mapping
 
-            # update user feedback for updated map and landmark positions
+        # lock: release
+        self.lock_T_map2body.release()
+
+        if update_feedback:
+            # update user feedback for landmarks
             self.update_user_feedback()
 
 
@@ -245,26 +288,91 @@ class LandmarkDriver:
         Output landmark-based user feedback
         """
 
+        # lock: acquire
+        self.lock_T_map2body.acquire(True)
+
+        # get body postiion and look direction relative to map
         body_pos_map, body_look_dir_map = self.get_body_location(self.T_map2body)
+
+        # lock: release
+        self.lock_T_map2body.release()        
         
-        #body_look_dir_map[2] = 0
-
-        dirs_towards_landmarks = []
+        # get landmark offsets in map frame
+        #  specified as offset vector (x,y,z)
+        landmark_offsets_map = []
         for landmark_location in self.landmark_locations:
-            dir_from_pose_2_landmark_map = np.subtract(landmark_location, body_pos_map)
-            dirs_towards_landmarks.append(dir_from_pose_2_landmark_map)
+            landmark_offset = np.subtract(landmark_location, body_pos_map)
+            landmark_offsets_map.append(landmark_offset)
 
-        if len(dirs_towards_landmarks) > 0:
-            print(f"landmark: {self.landmarks[0].landmarkId}  landmark_dir{dirs_towards_landmarks[0]}")
+        # debug
+        # compute landmark offsets in body frame
+        #  specified as (horiz_angle, vert_angle, distance)
+        landmark_offsets_body = self.compute_body_look_dir_offsets(body_look_dir_map, landmark_offsets_map)
+        if len(landmark_offsets_body) > 0:
+            print(f"landmark: {self.landmarks[0].landmarkId}  landmark_offset{landmark_offsets_body[0]}")
         else:
             print(f"landmark: none")
+        
+        self.haptics.process(body_look_dir_map, landmark_offsets_map)
+        #self.audio.process(body_pos_map, body_look_dir_map, self.landmark_locations)
 
-        image = self.argus.process(body_look_dir_map, dirs_towards_landmarks)
-        self.haptics.process(body_look_dir_map, dirs_towards_landmarks)
-        #self.audio.process(body_pos_map, body_look_dir_map, landmark_locations)
-
+        image = self.argus.process(body_look_dir_map, landmark_offsets_map)
         visual_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
         self.visual_publisher.publish(visual_msg)
+
+
+    def compute_body_look_dir_offsets(self, body_look_dir_map, landmark_offsets_map):
+        """
+        Compute the offset between the body look direction and each offset vector 
+        where the body look direction and offsets are given wrt the map frame.
+
+            NOTE: this method implicitly assumes that the body frame is level with the map
+                  frame about the roll (x - forward) axis, since we are only specifying the
+                  body look direction and not the complete pose of the body frame
+
+            return      list of offsets (horiz_angle, vert_angle, distance) where 
+                            horiz_angle [-180, +180] (degrees)
+                            vert_angle  [-180, +180] (degrees)
+                            distance    (meters)
+        """  
+        landmark_offsets_body = []
+        for offset in landmark_offsets_map:
+            horiz_angle = self.angular_diff_horiz_deg(body_look_dir_map, offset)
+            vert_angle = self.angular_diff_vert_deg(body_look_dir_map, offset)
+            distance = np.norm(offset)
+            landmark_offsets_body.append((horiz_angle, vert_angle, distance))
+        return landmark_offsets_body
+
+    def angular_diff_horiz_deg(self, u, v):
+        """
+        Return the horizontal component of the angle between two input vectors
+        u and v where a positive difference means that v is located counter-clockwise of u.
+
+            return      horizontal angle [-180, +180] (degrees)
+        """        
+        # convert to spherical coordinates for x,y plane (azimuth) and subtract
+        horiz_angle = np.degrees(np.arctan2(u[1], u[0]) - np.arctan2(v[1], v[0]))
+        if horiz_angle > 180:
+            horiz_angle -= 360
+        elif horiz_angle < -180:
+            horiz_angle += 360
+        return horiz_angle
+
+    def angular_diff_vert_deg(self, u, v):
+        """
+        Return the vertical component of the angle between two input vectors
+        u and v where a positive difference means that v is above u.
+
+            return      vertical angle [-180, +180] (degrees)
+        """
+        # compute the polar (vertical) angle of each vector in spherical coordinates
+        # and subtract
+        #  Note: the polar angle increases moving downward from the north pole
+        u_theta = np.arccos(u[2] / math.sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]))
+        v_theta = np.arccos(v[2] / math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]))
+        vert_angle = np.degrees(u_theta - v_theta)
+        #print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
+        return vert_angle
 
 
 if __name__ == '__main__':

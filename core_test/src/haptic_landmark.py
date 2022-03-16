@@ -66,7 +66,7 @@ class HapticLandmark:
 
 
     def process(self, body_look_dir, dirs_towards_landmarks):
-
+        
         def angle_deg(u, v):
             angle = np.degrees(np.arctan2(u[1], u[0]) - np.arctan2(v[1], v[0]))
             if angle > 180:
@@ -74,17 +74,9 @@ class HapticLandmark:
             elif angle < -180:
                 angle += 360
             return angle
-            
+               
         if len(dirs_towards_landmarks) > 0:
             dir_towards_landmark = dirs_towards_landmarks[0]
             angle = angle_deg(body_look_dir, dir_towards_landmark)
             self.play_pattern(angle)
-
         return
-        
-
-        
-        
-       
-
-        
