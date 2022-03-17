@@ -53,7 +53,7 @@ class LandmarkDriver:
         cfg = implant_crop_cfg()
         self.implant_crop = ImplantCrop(cfg) 
 
-        self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=100, vertical_fov=50)
+        self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=20, vertical_fov=12)
         self.haptics = HapticLandmark()
         #self.audio = AudioLandmark()
 
