@@ -4,6 +4,7 @@
 
 import os
 import sys
+from time import time
 import numpy as np
 import math
 from math import atan2
@@ -17,7 +18,7 @@ from haptic.HapticPattern import HapticPattern
 
 
 class HapticLandmark:
-    def __init__(self):
+    def __init__(self, update_frequency=4):
         self.device = HapticDevice()
         print("HAPTIC DEVICE LAUNCHED")
         self.patterns = [HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern()]
@@ -29,6 +30,9 @@ class HapticLandmark:
         self.patterns[4].addActuations([1, 2], [0, 0], [0.02, 0.02], [32, 32])
         self.patterns[5].addActuations([3, 6], [0, 0], [0.02, 0.02], [127, 127])
         self.patterns[6].addActuations([0, 6], [0, 0], [0.02, 0.02], [127, 127])
+
+        self.frequency = update_frequency
+        self.prev_time = time()
         
     def path_angle(self, path):
 
@@ -67,6 +71,10 @@ class HapticLandmark:
 
     def process(self, body_look_dir, dirs_towards_landmarks):
         
+        curr_time = time()
+        if curr_time - self.prev_time < 1/self.frequency:
+            return
+
         def angle_deg(u, v):
             angle = np.degrees(np.arctan2(u[1], u[0]) - np.arctan2(v[1], v[0]))
             if angle > 180:
@@ -79,4 +87,6 @@ class HapticLandmark:
             dir_towards_landmark = dirs_towards_landmarks[0]
             angle = angle_deg(body_look_dir, dir_towards_landmark)
             self.play_pattern(angle)
+        
+        self.prev_time = curr_time
         return

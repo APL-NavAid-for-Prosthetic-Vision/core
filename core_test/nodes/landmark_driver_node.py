@@ -53,7 +53,7 @@ class LandmarkDriver:
         cfg = implant_crop_cfg()
         self.implant_crop = ImplantCrop(cfg) 
 
-        self.argus = ArgusLandmark(self.implant_crop)
+        self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=100, vertical_fov=50)
         self.haptics = HapticLandmark()
         #self.audio = AudioLandmark()
 
@@ -61,20 +61,24 @@ class LandmarkDriver:
         self.landmark_locations = []    # list of landmark locations in map coordinates
         self.num_mapping_callback = 0
         self.odom_update_rate = 20
-        self.last_odom_update_time = 0
         self.mapping_updated = False
         self.mapping_msg = None
+        self.mapping_time = None
+        self.last_feedback_update_time = 0    # time of last user feedback update from odometry
+        self.last_odom_mapping_time = 0   # time of the odometry message matched to mapping message
         
-        # matrices for tracking map pose (initialize to identity)
-        self.T_map2body = np.eye(4)            # current map pose estimate (including updates from odometry)
-        self.T_map2body_mapping = np.eye(4)    # map pose from last mapping update
-        self.T_body2odom_mapping = np.eye(4)   # odometry pose from last mapping update
-        mapping_lock = Lock()
-        odom_queue = Queue(1000)
+        # matrices for tracking map pose
+        self.T_map2body = None            # current map pose estimate (including updates from odometry)
+        self.T_map2body_mapping = None    # map pose from last mapping update
+        self.T_map2body_mapping_for_odom = None  # local copy for odometry callback so we don't need to lock as frequently
+        self.T_body2odom_mapping = None   # odometry pose from last mapping update
+
+        self.mapping_lock = Lock()
+        self.odom_queue = Queue(1000)
 
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
-        rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1, buff_size=65536)
+        rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         #rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback)
         
         # ROS publishers
@@ -181,9 +185,12 @@ class LandmarkDriver:
         self.mapping_lock.acquire(True)
         
         self.T_map2body_mapping = BuildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
-        self.T_map2body = self.T_map2body_mapping
         self.mapping_msg = msg
         self.mapping_updated = True
+
+        # rospy.logwarn(f"=========  mapping update  (time: {mapping_time})")
+        # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
+        # #rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")        
 
         # lock: release
         self.mapping_lock.release()
@@ -195,65 +202,84 @@ class LandmarkDriver:
             self.update_landmarks()
             self.num_mapping_callback = self.num_mapping_callback % 6
 
+        # only update user feedback in odom callback
         # update user feedback for landmarks
-        self.update_user_feedback()
+        #self.update_user_feedback()
 
     
     def odom_callback(self, msg):
         
         # save message to search past messages for each mapping update
-        self.odom_queue.put_nowait(msg)
+        #  don't need to save entire message, just save time and pose
+        self.odom_queue.put_nowait((msg.header.stamp.to_sec(), msg.pose.pose))
 
-        # lock: acquire
-        self.lock_T_map2body.acquire(True)
+        # wait for mapping initialized
+        # (don't run odom until after first mapping message rx'd)
+        if self.mapping_msg is None:
+            return
 
         # save odometry corresponding to last mapping update
         if self.mapping_updated:
-            
+            # lock: acquire
+            self.mapping_lock.acquire(True)
+
+            # create local copy for this callback so we don't need to lock as frequently
+            # (i.e., so we don't have to lock outside this mapping_update condition)
+            self.T_map2body_mapping_for_odom = np.copy(self.T_map2body_mapping)
+            self.mapping_time = self.mapping_msg.header.stamp.to_sec()
+            self.mapping_updated = False
+
+            # lock: release
+            self.mapping_lock.release()
+
+        # find new odom message corresponding to new mapping time if needed
+        if self.last_odom_mapping_time < self.mapping_time:
+
             if self.odom_queue.empty():
-                rospy.logerr(f"no odom msg in queue for mapping update time {self.mapping_msg.header.stamp.to_sec()}")
+                rospy.logwarn(f"no odom msg in queue for mapping update time {self.mapping_time}")
                 return
 
             # find odom message corresponding to the last mapping update
-            q_msg = None
+            q_item = None
             while not self.odom_queue.empty():
-                q_msg = self.odom_queue.get_nowait()
-                if q_msg.header.stamp.to_sec() >= self.mapping_msg.header.stamp.to_sec():
+                q_time, q_pose = self.odom_queue.get_nowait()
+                if q_time >= self.mapping_time:
                     break
-            if q_msg.header.stamp.to_sec() < self.mapping_msg.header.stamp.to_sec():
+            if q_time < self.mapping_time or abs(q_time - self.mapping_time) > 0.05:
                 # no odom match found
-                rospy.logerr(f"no odom msg matches mapping update time {self.mapping_msg.header.stamp.to_sec()}, closest odom time {q_msg.header.stamp.to_sec()}")
+                # this can happen if an odom message is available but still in the ros queue
+                # if this callback isn't being called frequent enough; so return without warning
+                # to engage the callback again so the odom queue can refill
+                #rospy.logwarn(f"no odom msg matches mapping update time {mapping_time}, closest odom time {q_time}, difference {q_time - mapping_time} seconds")
                 return
-            elif q_msg.header.stamp.to_sec() > self.mapping_msg.header.stamp.to_sec() + 0.1:
-                rospy.logwarn(f"odom msg time widely differs from mapping update time {self.mapping_msg.header.stamp.to_sec()} by {q_msg.header.stamp.to_sec() - self.mapping_msg.header.stamp.to_sec()} seconds")
 
             # save odom pose corresponding to the last mapping update
             t_odom2body_mapping = [
-                q_msg.pose.pose.position.x,
-                q_msg.pose.pose.position.y,
-                q_msg.pose.pose.position.z
+                q_pose.position.x,
+                q_pose.position.y,
+                q_pose.position.z
             ]
             q_odom2body_mapping = [
-                q_msg.pose.pose.orientation.x,
-                q_msg.pose.pose.orientation.y,
-                q_msg.pose.pose.orientation.z,
-                q_msg.pose.pose.orientation.w
+                q_pose.orientation.x,
+                q_pose.orientation.y,
+                q_pose.orientation.z,
+                q_pose.orientation.w
             ]
             R_odom2body_mapping = tf.transformations.quaternion_matrix(q_odom2body_mapping)
-            T_odom2body_mapping = BuildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
-            self.T_body2odom_mapping = InverseXfm3D(T_odom2body_mapping)
-            
-            self.last_odom_update_time = q_msg.header.stamp.to_sec()
-            self.mapping_updated = False
+            self.T_odom2body_mapping = BuildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
+            self.T_body2odom_mapping = InverseXfm3D(self.T_odom2body_mapping)
+
+            # rospy.logwarn(f"=========  odom mapping update  (time: {q_time})")
+            # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
+            # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
+            # rospy.logwarn(f"T_odom2body_mapping: {self.T_odom2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_odom2body_mapping)}")
+
+            self.last_odom_mapping_time = self.mapping_time
 
 
         # update map pose from odometry at the set odometry rate
-        update_feedback = False
         odom_time = msg.header.stamp.to_sec()
-        if odom_time - self.last_odom_update_time >= 1/self.odom_update_rate:
-
-            update_feedback = True
-            self.last_odom_update_time = odom_time
+        if odom_time - self.last_feedback_update_time >= 1/self.odom_update_rate:
 
             t_odom2body = [
                 msg.pose.pose.position.x,
@@ -272,15 +298,20 @@ class LandmarkDriver:
 
             # use odometry to compute change in pose since the last mapping update
             # and apply the change in pose to update the current map pose estimate
-            T_delta = T_odom2body * self.T_body2odom_mapping
-            self.T_map2body = T_delta * self.T_map2body_mapping
+            T_delta = np.matmul(T_odom2body, self.T_body2odom_mapping)
+            self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
 
-        # lock: release
-        self.lock_T_map2body.release()
+            # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
+            # rospy.logwarn(f"T_odom2body:         {T_odom2body[:3,3]}  {tf.transformations.quaternion_from_matrix(T_odom2body)}")
+            # rospy.logwarn(f"T_odom2body_mapping: {self.T_odom2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_odom2body_mapping)}")
+            # rospy.logwarn(f"T_delta:             {T_delta[:3,3]}  {tf.transformations.quaternion_from_matrix(T_delta)}")
+            # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
+            # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
 
-        if update_feedback:
             # update user feedback for landmarks
             self.update_user_feedback()
+
+            self.last_feedback_update_time = odom_time
 
 
     def update_user_feedback(self):
@@ -288,14 +319,8 @@ class LandmarkDriver:
         Output landmark-based user feedback
         """
 
-        # lock: acquire
-        self.lock_T_map2body.acquire(True)
-
         # get body postiion and look direction relative to map
         body_pos_map, body_look_dir_map = self.get_body_location(self.T_map2body)
-
-        # lock: release
-        self.lock_T_map2body.release()        
         
         # get landmark offsets in map frame
         #  specified as offset vector (x,y,z)
@@ -339,7 +364,8 @@ class LandmarkDriver:
         for offset in landmark_offsets_map:
             horiz_angle = self.angular_diff_horiz_deg(body_look_dir_map, offset)
             vert_angle = self.angular_diff_vert_deg(body_look_dir_map, offset)
-            distance = np.norm(offset)
+            distance = 1
+            distance = np.linalg.norm(offset)
             landmark_offsets_body.append((horiz_angle, vert_angle, distance))
         return landmark_offsets_body
 
