@@ -54,7 +54,7 @@ class LandmarkDriver:
         self.implant_crop = ImplantCrop(cfg) 
 
         self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=20, vertical_fov=12)
-        self.haptics = HapticLandmark()
+        self.haptics = HapticLandmark(update_frequency=6)
         #self.audio = AudioLandmark()
 
         self.landmarks = []
@@ -382,36 +382,6 @@ class LandmarkDriver:
             landmark_offsets_body.append((horiz_angle, vert_angle, distance))
         return landmark_offsets_body
 
-    def angular_diff_horiz_deg(self, u, v):
-        """
-        Return the horizontal component of the angle between two input vectors
-        u and v where a positive difference means that v is located counter-clockwise of u.
-
-            return      horizontal angle [-180, +180] (degrees)
-        """        
-        # convert to spherical coordinates for x,y plane (azimuth) and subtract
-        horiz_angle = np.degrees(np.arctan2(u[1], u[0]) - np.arctan2(v[1], v[0]))
-        if horiz_angle > 180:
-            horiz_angle -= 360
-        elif horiz_angle < -180:
-            horiz_angle += 360
-        return horiz_angle
-
-    def angular_diff_vert_deg(self, u, v):
-        """
-        Return the vertical component of the angle between two input vectors
-        u and v where a positive difference means that v is above u.
-
-            return      vertical angle [-180, +180] (degrees)
-        """
-        # compute the polar (vertical) angle of each vector in spherical coordinates
-        # and subtract
-        #  Note: the polar angle increases moving downward from the north pole
-        u_theta = np.arccos(u[2] / math.sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]))
-        v_theta = np.arccos(v[2] / math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]))
-        vert_angle = np.degrees(u_theta - v_theta)
-        #print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
-        return vert_angle
 
 
 if __name__ == '__main__':
