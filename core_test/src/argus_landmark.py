@@ -79,8 +79,8 @@ class ArgusLandmark:
             # pixel_locations.append((landmark_pixel_y, landmark_pixel_x))
         
         
-        image = np.zeros((self.implant_crop.implant_h, 
-                          self.implant_crop.implant_w), dtype=np.uint8)
+        image = np.ones((self.implant_crop.implant_h, 
+                          self.implant_crop.implant_w), dtype=np.uint8) * 13
         
         
         for pixel_loc in pixel_locations:
