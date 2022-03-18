@@ -7,7 +7,7 @@ import numpy as np
 import math
 from genpy import Time
 from threading import Lock
-from queue import Queue
+from collections import deque
 
 from utils import *
 
@@ -63,7 +63,7 @@ class LandmarkDriver:
         self.odom_update_rate = 20
         self.mapping_updated = False
         self.mapping_msg = None
-        self.mapping_time = None
+        self.mapping_time = 0
         self.last_feedback_update_time = 0    # time of last user feedback update from odometry
         self.last_odom_mapping_time = 0   # time of the odometry message matched to mapping message
         
@@ -74,7 +74,7 @@ class LandmarkDriver:
         self.T_body2odom_mapping = None   # odometry pose from last mapping update
 
         self.mapping_lock = Lock()
-        self.odom_queue = Queue(1000)
+        self.odom_queue = deque(maxlen=1000)
 
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
@@ -166,6 +166,8 @@ class LandmarkDriver:
 
     def mapping_callback(self, msg):
         
+        #rospy.logdebug("mapping_callback()")
+
         # Map pose
         # save pose for mapping update
         t_map2body_mapping = [
@@ -202,24 +204,23 @@ class LandmarkDriver:
             self.update_landmarks()
             self.num_mapping_callback = self.num_mapping_callback % 6
 
-        # only update user feedback in odom callback
-        # update user feedback for landmarks
-        #self.update_user_feedback()
-
     
     def odom_callback(self, msg):
         
-        # save message to search past messages for each mapping update
-        #  don't need to save entire message, just save time and pose
-        self.odom_queue.put_nowait((msg.header.stamp.to_sec(), msg.pose.pose))
+        #rospy.logdebug("odom_callback()")
+
+        # save odom data to queue for matching to next mapping update time
+        self.odom_queue.appendleft((msg.header.stamp.to_sec(), msg.pose.pose))
 
         # wait for mapping initialized
         # (don't run odom until after first mapping message rx'd)
         if self.mapping_msg is None:
+            #rospy.logdebug("odom_callback: mapping not initialized")
             return
 
-        # save odometry corresponding to last mapping update
+        # make local copies of data from last mapping update
         if self.mapping_updated:
+
             # lock: acquire
             self.mapping_lock.acquire(True)
 
@@ -232,26 +233,34 @@ class LandmarkDriver:
             # lock: release
             self.mapping_lock.release()
 
+            #rospy.logdebug(f"odom_callback: mapping updated (time: {self.mapping_time})")
+
         # find new odom message corresponding to new mapping time if needed
         if self.last_odom_mapping_time < self.mapping_time:
 
-            if self.odom_queue.empty():
-                rospy.logwarn(f"no odom msg in queue for mapping update time {self.mapping_time}")
+            #rospy.logdebug("odom_callback: find odom for mapping update")
+
+            if len(self.odom_queue) == 0:
+                rospy.logdebug(f"no odom msg in queue for mapping update time {self.mapping_time}")
                 return
 
             # find odom message corresponding to the last mapping update
             q_item = None
-            while not self.odom_queue.empty():
-                q_time, q_pose = self.odom_queue.get_nowait()
+            while len(self.odom_queue) > 0:
+                q_time, q_pose = self.odom_queue.pop()
                 if q_time >= self.mapping_time:
+                    # add last item back to front of queue in case odom gets ahead of mapping
+                    # we don't want to loop on the odom callback and continue removing messages
+                    self.odom_queue.append((q_time, q_pose))
                     break
             if q_time < self.mapping_time or abs(q_time - self.mapping_time) > 0.05:
                 # no odom match found
                 # this can happen if an odom message is available but still in the ros queue
                 # if this callback isn't being called frequent enough; so return without warning
                 # to engage the callback again so the odom queue can refill
-                #rospy.logwarn(f"no odom msg matches mapping update time {mapping_time}, closest odom time {q_time}, difference {q_time - mapping_time} seconds")
+                #rospy.logwarn(f"no odom msg matches mapping update time {self.mapping_time}, closest odom time {q_time}, difference {q_time - self.mapping_time} seconds")
                 return
+            #rospy.logdebug(f"found odom msg {q_time} matching mapping update time {self.mapping_time}")
 
             # save odom pose corresponding to the last mapping update
             t_odom2body_mapping = [
@@ -280,6 +289,8 @@ class LandmarkDriver:
         # update map pose from odometry at the set odometry rate
         odom_time = msg.header.stamp.to_sec()
         if odom_time - self.last_feedback_update_time >= 1/self.odom_update_rate:
+
+            #rospy.logdebug("odom_callback: update map pose")
 
             t_odom2body = [
                 msg.pose.pose.position.x,
@@ -313,6 +324,8 @@ class LandmarkDriver:
 
             self.last_feedback_update_time = odom_time
 
+        #rospy.logdebug("odom_callback: done")
+
 
     def update_user_feedback(self):
         """
@@ -329,14 +342,14 @@ class LandmarkDriver:
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             landmark_offsets_map.append(landmark_offset)
 
-        # debug
-        # compute landmark offsets in body frame
-        #  specified as (horiz_angle, vert_angle, distance)
-        landmark_offsets_body = self.compute_body_look_dir_offsets(body_look_dir_map, landmark_offsets_map)
-        if len(landmark_offsets_body) > 0:
-            print(f"landmark: {self.landmarks[0].landmarkId}  landmark_offset{landmark_offsets_body[0]}")
-        else:
-            print(f"landmark: none")
+        # # debug
+        # # compute landmark offsets in body frame
+        # #  specified as (horiz_angle, vert_angle, distance)
+        # landmark_offsets_body = self.compute_body_look_dir_offsets(body_look_dir_map, landmark_offsets_map)
+        # if len(landmark_offsets_body) > 0:
+        #     rospy.logdebug(f"user feedback landmark: {self.landmarks[0].landmarkId}  landmark_offset{landmark_offsets_body[0]}")
+        # else:
+        #     rospy.logdebug(f"user feedback landmark: none")
         
         self.haptics.process(body_look_dir_map, landmark_offsets_map)
         #self.audio.process(body_pos_map, body_look_dir_map, self.landmark_locations)

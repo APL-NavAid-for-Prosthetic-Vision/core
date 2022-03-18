@@ -18,7 +18,7 @@ from haptic.HapticPattern import HapticPattern
 
 
 class HapticLandmark:
-    def __init__(self, update_frequency=4):
+    def __init__(self, update_frequency=6):
         self.device = HapticDevice()
         print("HAPTIC DEVICE LAUNCHED")
         self.patterns = [HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern()]
