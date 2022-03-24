@@ -17,16 +17,6 @@ def BuildXfm3D(R, t):
     T[3,3] = 1
     return T
 
-def DirfmQuat(R):
-  x = R[0]
-  y = R[1]
-  z = R[2]
-  w = R[3]
-  V = []
-  V.append(2 * (x * z - w * y))
-  V.append(2 * (y * z + w * x))
-  V.append(1 - 2 * (x * x + y * y))
-  return V
 
 def ApplyXfm3D(T, v):
     """
@@ -105,3 +95,15 @@ def Quat2Rot(quat):
         [-sin_p, cos_p * sin_r, cos_p * cos_r]
     ])
     return rot
+
+
+def DirfmQuat(R):
+  x = R[0]
+  y = R[1]
+  z = R[2]
+  w = R[3]
+  V = []
+  V.append(2 * (x * z - w * y))
+  V.append(2 * (y * z + w * x))
+  V.append(1 - 2 * (x * x + y * y))
+  return V

@@ -78,6 +78,7 @@ class FeedbackObjects():
         # print("-"*50)
         for obj in self.objects:
             # print(obj["objectPixel"])
+            #print("object:", obj, "\nPixel location of object: ", obj["objectPixel"])
             uv, in_crop = self.implant_crop.get_pixel_location_in_roi(obj["objectPixel"])
             # print(uv)
             if in_crop:

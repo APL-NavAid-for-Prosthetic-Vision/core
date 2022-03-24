@@ -40,13 +40,13 @@ class HapticDemo:
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.pose_callback)
         
         self.device = HapticDevice()
-        
+        print("HAPTIC DEVICE LAUNCHED")
         self.patterns = [HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern(), HapticPattern()]
         
-        self.patterns[0].addActuation(0, 0, 0.1, 127)
-        self.patterns[1].addActuation(1, 0, 0.1, 127)
-        self.patterns[2].addActuation(2, 0, 0.1, 127)
-        self.patterns[3].addActuation(3, 0, 0.1, 127)
+        self.patterns[0].addActuation(0, 0, 0.02, 127)
+        self.patterns[1].addActuation(1, 0, 0.02, 127)
+        self.patterns[2].addActuation(2, 0, 0.02, 127)
+        self.patterns[3].addActuation(3, 0, 0.02, 127)
         self.patterns[4].addActuations([1, 2], [0, 0], [0.05, 0.05], [32, 32])
         self.patterns[5].addActuations([3, 6], [0, 0], [0.05, 0.05], [127, 127])
         self.patterns[6].addActuations([0, 6], [0, 0], [0.05, 0.05], [127, 127])
@@ -132,7 +132,6 @@ class HapticDemo:
         elif angle <= -150:
             self.patterns[6].playPattern(self.device)
         
-            
         return
         
 

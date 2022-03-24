@@ -38,6 +38,7 @@ class VR:
 
         # Implant Parameters
         oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
+        print("OCULUS IP:", oculus_ip_address)
         print("-"*50)
         print("HEY ADAM")
         print("192.168.3.3")
@@ -143,6 +144,7 @@ class VR:
     # Receive image to display
     def callback(self, msg):
 
+        
         # Grab implant cfg
         new_cfg = implant_crop_cfg()
         if (new_cfg != self.cfg):
@@ -166,6 +168,8 @@ class VR:
         # Convert image to byte array
         image = np.flip(image, axis=0)
         image = np.flip(image, axis=1)
+
+        
         array = image.flatten()
 
         # Send array to VR headset
@@ -180,4 +184,5 @@ class VR:
 
 # main function
 if __name__ == '__main__':
+    rospy.wait_for_service('/rtabmap/selected_landmarks')
     vr = VR()
