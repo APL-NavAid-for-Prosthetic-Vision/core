@@ -1,6 +1,11 @@
 <launch>
 
+    <arg name="use_rviz" default="true"/>
+    <arg name="selector" default="false"/>
+    <arg name="rviz_config" default="$(find core)/rviz/rtk_rs_perception.rviz"/>
     <!-- Launch rviz -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
-
+    <group if="$(arg selector)">
+        <node name="driver_gui" pkg="core_test" type="driver_gui_node.py" output="screen"/>
+    </group>
 </launch>

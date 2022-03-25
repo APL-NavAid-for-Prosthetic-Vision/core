@@ -10,6 +10,11 @@ import numpy as np
 
 # custom modules
 sys.path.insert(0, "../" + os.path.dirname(__file__))
+sys.path.insert(0, "../../../../")
+from rtabmap_ros.srv import *
+from rtabmap_ros.msg import Landmark
+
+import rospy
 
 
 ################################################################################
@@ -26,21 +31,22 @@ class LandmarkSelectorWindow(QGroupBox):
         self.COLORTABLE=[]
         for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
 
-        # Frame Info Group
+        # Landmark Info Group
         info_group = QGroupBox("Landmark Info")
-        self.info = QLabel("Landmark 0 of 0")
+        # self.info = QLabel("Landmark 0 of 0")
         self.landmark_line_edit = QLineEdit("")
         change_frame_button = QPushButton("Change Name")
         change_frame_button.clicked.connect(self.changeFrameNameClicked)
         info_layout = QGridLayout()
         info_layout.addWidget(self.landmark_line_edit, 0, 0, 1, 1)
         info_layout.addWidget(change_frame_button, 0, 1, 1, 1)
-        info_layout.addWidget(self.info, 1, 0, 1, 2)
+        # info_layout.addWidget(self.info, 1, 0, 1, 2)
         info_group.setLayout(info_layout)
 
-        # Frame Sequence Group
+        # Landmark Selector Group
         landmark_selector_group = QGroupBox("Landmark Selector")
         self.widget_list = QListWidget()
+        self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
         self.widget_list.setIconSize(QSize(100, 100))
         self.widget_list.currentItemChanged.connect(self.currentItemChanged)
         self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
@@ -54,6 +60,8 @@ class LandmarkSelectorWindow(QGroupBox):
         layout.addWidget(info_group, 1)
         layout.addWidget(landmark_selector_group, 6)
         self.setLayout(layout)
+
+        self.landmarks = {}
 
 
 
@@ -79,8 +87,7 @@ class LandmarkSelectorWindow(QGroupBox):
         row = self.widget_list.row(curr_item)
         if row == -1: return
 
-        # Update display info
-        self.info.setText("Landmark " + str(row+1) + " of  " + str(self.widget_list.count()))
+        
         
         #TODO edit name of landmark that shows up in landmark name edit area
         #self.landmark_line_edit.setText(self.frame_sequence[row]["frame_name"])
@@ -92,147 +99,74 @@ class LandmarkSelectorWindow(QGroupBox):
 
         # Get current row and item
         row = self.widget_list.currentRow()
-        item = self.widget_list.currentItem()
-        if item is None: return
+        items = self.widget_list.selectedItems()
+        if len(items) == 0:
+            return
 
         # Update name in frame sequence and widget list
-       
-        item.setText(item.text().split(": ",1)[0] + ": " + self.landmark_line_edit.text())
+        for item in items:
+            item.setText(item.text().split(": ",1)[0] + ": " + self.landmark_line_edit.text())
 
 
     ### Helper functions
     # add frame to sequence
-    def addFrame(self, aruco_name, grid):
+    def addAruco(self, aruco_name, id):
 
         # Get current row
         row = self.widget_list.currentRow()
 
         #TODO Create icon from aruco tag
-        height, width = grid.shape[:2]
-        img = grid * 8
-        img = np.require(img.data, np.uint8, 'C')
-        qimg = QImage(img, width, height, width, QImage.Format_Indexed8)
-        qimg.setColorTable(self.COLORTABLE)
+        with open(f'aruco_tags/aruco-{str(id)}.jpg', 'rb') as f:
+            img = f.read()
+        qimg = QImage()
+        qimg.loadFromData(img)
         qpix = QPixmap.fromImage(qimg)
-        qpix = qpix.scaled(100, 100, Qt.KeepAspectRatio)
+        qpix = qpix.scaled(75, 75, Qt.KeepAspectRatio)
         qicon = QIcon(qpix)
 
         # Add new item to widget list
         item = QListWidgetItem(qicon, str(row+2) + ": " + aruco_name)
+        item.landmarkId = id
         self.widget_list.insertItem(row+1, item)
 
         # Set current row to new item
-        self.widget_list.setCurrentRow(row+1)
+        #self.widget_list.setCurrentRow(row+1)
 
-        # Change info text
-        self.info.setText("Landmark " + str(row+2) + " of  " + str(self.widget_list.count()))
+        # # Change info text
+        # self.info.setText("Landmark " + str(row+2) + " of  " + str(self.widget_list.count()))
 
         # Renumber widget list
         for i in range(row+2, self.widget_list.count()):
             item = self.widget_list.item(i)
             item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
 
+    def get_selected_landmarks(self):
+        selectedLandmarks = []
+        for item in self.widget_list.selectedItems():
+            selectedLandmarks.append(self.landmarks[item.landmarkId])
+        return selectedLandmarks
 
-    # delete frame from sequence
-    def deleteFrame(self):
-
-        # Get current row
-        row = self.widget_list.currentRow()
-        if row == -1: return
-
-        # Remove item from widget list
-        self.widget_list.takeItem(row)
-
-        # Delete element from frame sequence
-        del self.frame_sequence[row]
-
-        # Change info text
-        row = self.widget_list.currentRow()
-        if row == -1: 
-            self.info.setText("Frame 0 of 0")
+    def update_landmarks(self):
+        print("UPDATE")
+        try:
+            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
+            resp1 = query_service(LandmarksQueryRequest(False, 20.0))
+            
+        except rospy.ServiceException as e:
+            print("Service call failed: %s"%e)
+           
             return
-        self.info.setText(self.frame_sequence[row]["frame_name"] + ": Frame " + 
-                          str(row) + " of  " + str(self.widget_list.count()))
+        
+        
+        landmarks = resp1.landmarks
+        for landmark in landmarks:
+            if landmark.landmarkId not in self.landmarks.keys():
+                self.addAruco(f"Aruco {str(landmark.landmarkId)}", landmark.landmarkId)
+            self.landmarks[landmark.landmarkId] = landmark
 
-        # Renumber widget list
-        for i in range(row, self.widget_list.count()):
-            item = self.widget_list.item(i)
-            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
+        
+            
 
-
-    # replace frame with grid state
-    def replaceFrame(self, frame_idx):
-
-        # get item
-        item = self.widget_list.item(frame_idx)
-
-        # get grid
-        grid = self.gui.img_grid.getGrid()
-
-        # create icon
-        height, width = grid.shape[:2]
-        img = grid * 8
-        img = np.require(img.data, np.uint8, 'C')
-        qimg = QImage(img, width, height, width, QImage.Format_Indexed8)
-        qimg.setColorTable(self.COLORTABLE)
-        qpix = QPixmap.fromImage(qimg)
-        qpix = qpix.scaled(100, 100, Qt.KeepAspectRatio)
-        qicon = QIcon(qpix)
-
-        # Replace frame
-        item.setIcon(qicon)
-        self.frame_sequence[frame_idx]["frame_grid"] = grid
-
-
-    # clear sequence
-    def clearSequence(self):
-
-        # clear frame sequence
-        self.frame_sequence = []
-
-        # clear widget list
-        self.widget_list.clear()
-
-        # clear frame name
-        self.landmark_line_edit.setText("")
-
-        # Update display info
-        self.info.setText("Selected Frame: \n Landmark 0 of 0")
-
-
-    # set sequence
-    def setSequence(self, frame_sequence, frame_sequence_name):
-
-        # clear sequence
-        self.clearSequence()
-
-        # save frame sequence
-        self.frame_sequence = frame_sequence
-
-        # for each frame
-        for i in range(len(frame_sequence)):
-
-            # update grid
-            grid = frame_sequence[i]["frame_grid"]
-
-            # update icon
-            height, width = grid.shape[:2]
-            img = grid * 8
-            img = np.require(img.data, np.uint8, 'C')
-            qimg = QImage(img, width, height, width, QImage.Format_Indexed8)
-            qimg.setColorTable(self.COLORTABLE)
-            qpix = QPixmap.fromImage(qimg)
-            qpix = qpix.scaled(100, 100, Qt.KeepAspectRatio)
-            qicon = QIcon(qpix)
-
-            # add to widget list
-            item = QListWidgetItem(qicon, str(i+1) + ": " + frame_sequence[i]["frame_name"])
-            self.widget_list.addItem(item)
-
-        # update sequence name
-        self.sequence_name_line_edit.setText(frame_sequence_name)
-
-
-    # Get frame sequence and sequence name
-    def getSequence(self):
-        return self.frame_sequence, self.sequence_name_line_edit.text()
+        
+        
+   
