@@ -151,6 +151,7 @@ class LandmarkSelectorWindow(QGroupBox):
         return selectedLandmarks
 
     def update_landmarks(self):
+        print("UPDATE")
         try:
             query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
             resp1 = query_service(LandmarksQueryRequest(False, 20.0))

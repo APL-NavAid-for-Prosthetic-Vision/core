@@ -24,7 +24,7 @@ from rtabmap_ros.msg import Landmark
 
 # Custom Imports
 sys.path.insert(0, os.path.dirname(__file__) + "/..")
-from driver_gui import CoreGUI, CoreWindow
+from driver_window import CoreWindow
 
 
 ################################################################################
@@ -50,8 +50,9 @@ class GUI:
 
         
         # create the instance of our Window 
-        #self.window = CoreWindow() 
-        self.core_gui = CoreGUI()
+        self.window = CoreWindow()
+
+        #self.core_gui = CoreGUI()
         self.curr_img = np.ones((6, 10)) * 248
 
         # ROS subscribers
@@ -91,8 +92,9 @@ class GUI:
             # Get grid from gui
             #grid = self.core_gui.getGrid()
             
-            if self.core_gui.stim_cont.getOverride():
-                grid = self.core_gui.getGrid() 
+           
+            if self.window.experiment_tab.stim_cont.getOverride():
+                grid = self.window.experiment_tab.getGrid() 
                 grid = np.copy(grid * 8)   
             else:
                 grid = self.curr_img
@@ -100,17 +102,17 @@ class GUI:
 
             if time.time() - self.current_time > self.landmarks_update_period:
                 self.current_time = time.time()
-                self.core_gui.landmark_win.update_landmarks()
+                self.window.experiment_tab.landmark_win.update_landmarks()
             
             
-            # Set grid in gui visualizer
-            # self.window.gui.stim_vis.setImg(grid)
+            # Set grid in experiment_tab visualizer
+            # self.window.experiment_tab.stim_vis.setImg(grid)
 
-            self.core_gui.stim_vis.setImg(grid)
+            self.window.experiment_tab.stim_vis.setImg(grid)
 
             # Confirm grid was received
-            # self.window.gui.confirmGotGrid()
-            #self.gui.confirmGotGrid()
+            # self.window.experiment_tab.confirmGotGrid()
+            #self.experiment_tab.confirmGotGrid()
 
             # Sleep
             time.sleep(r)
@@ -121,7 +123,7 @@ class GUI:
     
     def handle_selected_landmarks_request(self, req):
         landmarks_res = SelectedLandmarksResponse()
-        landmarks_res.landmarks = self.core_gui.landmark_win.get_selected_landmarks()
+        landmarks_res.landmarks = self.window.experiment_tab.landmark_win.get_selected_landmarks()
         return landmarks_res
 
     def vis_callback(self, msg):

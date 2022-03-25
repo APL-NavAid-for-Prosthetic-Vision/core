@@ -10,6 +10,7 @@ import numpy as np
 
 # custom modules
 sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, '../' + os.path.dirname(__file__))
 from widgets.button_grid import ButtonGrid
 from widgets.rotate_widget import RotateWidget
 from groups.image_grid import ImageGrid
@@ -24,28 +25,11 @@ from groups.landmark_selector_win import LandmarkSelectorWindow
 # Main Core GUI
 ################################################################################
 
-class CoreWindow(QMainWindow):
-    
-    def __init__(self):
-
-        super().__init__()
-        self.title = 'PyQt5 tabs'
-
-        self.tabs = QTabWidget()
-        self.gui = CoreGUI()
-        self.tab2 = QWidget()
-        self.tabs.addTab(self.gui, "tab 1")
-        self.tabs.addTab(self.tab2, "tab 2")
-
-        self.setCentralWidget(self.tabs)
-        self.show()
-
-
-
-class CoreGUI(QWidget): 
-    def __init__(self): 
+class DriverExperimentTab(QWidget): 
+    def __init__(self, window): 
         super().__init__() 
 
+        self.gui_window = window
         # Image Grid
         self.img_grid = ImageGrid(self)
 
@@ -125,7 +109,7 @@ if __name__ == '__main__':
     App = QApplication(sys.argv) 
 
     # create the instance of our Window 
-    #gui = CoreGUI() 
-    gui = CoreWindow()
+    #gui = DriverExperimentsTab() 
+    gui = DriverExperimentTab()
     # start the app 
     sys.exit(App.exec()) 
