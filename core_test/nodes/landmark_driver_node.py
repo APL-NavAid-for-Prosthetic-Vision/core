@@ -31,6 +31,10 @@ from nav_msgs.msg import Path as NavPath
 from nav_msgs.msg import Odometry
 from cv_bridge import CvBridge
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../'))
+from core_test.srv import *
+
+
 import atexit
 
 #Custom Imports

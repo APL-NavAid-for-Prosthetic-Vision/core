@@ -1,0 +1,27 @@
+bool override_feedback
+bool haptics
+bool argus
+bool audio
+int32 haptics_update_rate
+int32 haptics_horiz_fov
+int32 haptics_vert_fov
+int32 argus_horiz_fov
+int32 argus_vert_fov
+int32 visual_intensity
+int32 visual_background
+string visual_size
+
+---
+
+bool override_feedback
+bool haptics
+bool argus
+bool audio
+int32 haptics_update_rate
+int32 haptics_horiz_fov
+int32 haptics_vert_fov
+int32 argus_horiz_fov
+int32 argus_vert_fov
+int32 visual_intensity
+int32 visual_background
+string visual_size

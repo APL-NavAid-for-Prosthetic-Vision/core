@@ -9,7 +9,8 @@ import math
 
 
 class ArgusLandmark:
-    def __init__(self, implant_crop, horizontal_fov=20, vertical_fov=12):
+    def __init__(self, implant_crop, horizontal_fov=20, vertical_fov=12, background_scaler=13):
+        self.background_scaler = background_scaler
         self.horiz_fov = horizontal_fov
         self.vert_fov = vertical_fov
         self.implant_crop = implant_crop
@@ -78,9 +79,9 @@ class ArgusLandmark:
             # landmark_pixel_y = max(landmark_pixel_y, 0)            
             # pixel_locations.append((landmark_pixel_y, landmark_pixel_x))
         
-        
+        #generating blank image with background scaler value 
         image = np.ones((self.implant_crop.implant_h, 
-                          self.implant_crop.implant_w), dtype=np.uint8) * 13
+                          self.implant_crop.implant_w), dtype=np.uint8) * self.background_scaler
         
         
         for pixel_loc in pixel_locations:
