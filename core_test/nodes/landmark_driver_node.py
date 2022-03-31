@@ -57,12 +57,34 @@ class LandmarkDriver:
         cfg = implant_crop_cfg()
         self.implant_crop = ImplantCrop(cfg) 
 
-        self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=20, vertical_fov=12)
-        self.haptics = HapticLandmark(update_frequency=6)
+        # dynamically updating settings
+        self.override_feedback = False
+        self.haptics_enabled = False
+        self.argus_enabled = True
+        self.audio_enabled = False
+        self.haptics_update_rate = 6
+        self.argus_horiz_fov = 12
+        self.argus_vert_fov = 20
+        self.visual_intensity = self.visual_intensity = 255
+        self.visual_background = 13
+        self.visual_size = "1x1"
+        self.visual_blink_rate = 0
+
+        # dynamically updating experiment parameters
+        self.landmark_visibility = 'all'
+        self.haptic_path = False
+        self.haptics_invert_y = False
+
+        self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=self.argus_horiz_fov, 
+                                    vertical_fov=self.argus_vert_fov, background_scaler=self.visual_background,
+                                    visual_intensity=self.visual_intensity, visual_size='1x1', blink_rate=self.visual_blink_rate)
+        self.haptics = HapticLandmark(update_frequency=self.haptics_update_rate)
         #self.audio = AudioLandmark()
 
         self.landmarks = []
+        self.haptics_landmarks = []
         self.landmark_locations = []    # list of landmark locations in map coordinates
+        self.haptics_landmark_locations = []
         self.num_mapping_callback = 0
         self.odom_update_rate = 20
         self.mapping_updated = False
@@ -80,29 +102,47 @@ class LandmarkDriver:
         self.mapping_lock = Lock()
         self.odom_queue = deque(maxlen=1000)
 
+        rospy.logwarn("REACHED SERVICE")
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
-        #rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback)
+        
+        rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback)
         
         # ROS publishers
         self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
 
+        # RoS services
+        self.update_settings_service = rospy.Service('/core_test/update_settings', UpdateSettings, self.handle_update_settings_request)
+
+        
         rospy.spin()
 
 
     def update_landmarks(self):
         try:
-            #query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
-            query_service = rospy.ServiceProxy('/rtabmap/selected_landmarks', SelectedLandmarks)
-            #resp1 = query_service(LandmarksQueryRequest(False, 20.0))
-            resp1 = query_service(SelectedLandmarksRequest(True))
+            if self.landmark_visibility == 'all':
+                query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
+                resp1 = query_service(LandmarksQueryRequest(False, 20.0))           
+            elif self.landmark_visibility == 'selected':
+                query_service = rospy.ServiceProxy('/rtabmap/selected_landmarks', SelectedLandmarks)
+                resp1 = query_service(SelectedLandmarksRequest(True))
+            else:
+                self.landmarks = []
+                return
+            
+            haptic_query_service = rospy.ServiceProxy('/rtabmap/selected_landmarks', SelectedLandmarks)
+            haptics_resp = haptic_query_service(SelectedLandmarksRequest(True))
+
+            
             
         except rospy.ServiceException as e:
             print("Service call failed: %s"%e)
             return
 
+
         self.landmarks = resp1.landmarks
+        self.haptics_landmarks = haptics_resp.landmarks
         self.update_landmark_locations()
         #print(landmark_locations)  
         return
@@ -130,6 +170,26 @@ class LandmarkDriver:
 
             self.landmark_locations.append(landmark_location_map)
 
+        self.haptics_landmark_locations = []
+        for landmark in self.haptics_landmarks:
+            R_map2landmark_quat = [
+                landmark.landmarkPose_WorldCoords.rotation.x,
+                landmark.landmarkPose_WorldCoords.rotation.y,
+                landmark.landmarkPose_WorldCoords.rotation.z,
+                landmark.landmarkPose_WorldCoords.rotation.w
+            ]
+            R_map2landmark = tf.transformations.quaternion_matrix(R_map2landmark_quat)
+            R_map2landmark = R_map2landmark[:3,:3]
+            t_map2landmark = [
+                landmark.landmarkPose_WorldCoords.translation.x,
+                landmark.landmarkPose_WorldCoords.translation.y,
+                landmark.landmarkPose_WorldCoords.translation.z
+            ]
+            T_map2landmark = BuildXfm3D(R_map2landmark[:3,:3], t_map2landmark)
+            landmark_location_map = T_map2landmark[:3,3]
+
+            self.haptics_landmark_locations.append(landmark_location_map)
+
 
     def get_body_location(self, Tnew2body):
         """
@@ -145,6 +205,10 @@ class LandmarkDriver:
 
 
     def path_callback(self, msg):
+        
+        #if path setting is off:
+        if not self.haptic_path:
+            return
 
         # Get TF tranform from world to cameras
         try:
@@ -169,7 +233,8 @@ class LandmarkDriver:
         
 
     def mapping_callback(self, msg):
-        
+       
+
         #rospy.logdebug("mapping_callback()")
 
         # Map pose
@@ -203,7 +268,7 @@ class LandmarkDriver:
 
         # Landmarks
         self.num_mapping_callback += 1
-        if self.num_mapping_callback % 6 == 0:
+        if self.num_mapping_callback % 6 == 0:                        
             # update landmark postions and selected landmark
             self.update_landmarks()
             self.num_mapping_callback = self.num_mapping_callback % 6
@@ -295,7 +360,6 @@ class LandmarkDriver:
         if odom_time - self.last_feedback_update_time >= 1/self.odom_update_rate:
 
             #rospy.logdebug("odom_callback: update map pose")
-
             t_odom2body = [
                 msg.pose.pose.position.x,
                 msg.pose.pose.position.y,
@@ -346,6 +410,11 @@ class LandmarkDriver:
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             landmark_offsets_map.append(landmark_offset)
 
+        haptics_landmark_offsets_map = []
+        for landmark_location in self.haptics_landmark_locations:
+            landmark_offset = np.subtract(landmark_location, body_pos_map)
+            haptics_landmark_offsets_map.append(landmark_offset)
+
         # # debug
         # # compute landmark offsets in body frame
         # #  specified as (horiz_angle, vert_angle, distance)
@@ -354,13 +423,20 @@ class LandmarkDriver:
         #     rospy.logdebug(f"user feedback landmark: {self.landmarks[0].landmarkId}  landmark_offset{landmark_offsets_body[0]}")
         # else:
         #     rospy.logdebug(f"user feedback landmark: none")
-        
-        self.haptics.process(body_look_dir_map, landmark_offsets_map)
-        #self.audio.process(body_pos_map, body_look_dir_map, self.landmark_locations)
 
-        image = self.argus.process(body_look_dir_map, landmark_offsets_map)
-        visual_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
-        self.visual_publisher.publish(visual_msg)
+        #if path is enabled don't do:
+        if self.haptics_enabled and not self.haptic_path:
+            self.haptics.process(body_look_dir_map, haptics_landmark_offsets_map)
+        
+        if self.audio_enabled:
+            #self.audio.process(body_pos_map, body_look_dir_map, self.landmark_locations)
+            pass
+
+        if self.argus_enabled and not self.override_feedback:
+            
+            image = self.argus.process(body_look_dir_map, landmark_offsets_map)
+            visual_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
+            self.visual_publisher.publish(visual_msg)
 
 
     def compute_body_look_dir_offsets(self, body_look_dir_map, landmark_offsets_map):
@@ -386,10 +462,82 @@ class LandmarkDriver:
             landmark_offsets_body.append((horiz_angle, vert_angle, distance))
         return landmark_offsets_body
 
+    # handling service call to change settings
+    def handle_update_settings_request(self, req):
+    
+        if req.request_settings:
+            
+            quick_response = UpdateSettingsResponse(
+                self.override_feedback,
+                self.haptics_enabled,
+                self.argus_enabled,
+                self.audio_enabled,
+                self.haptics_update_rate,
+                self.argus_horiz_fov,
+                self.argus_vert_fov,
+                self.visual_intensity,
+                self.visual_background,
+                self.visual_size,
+                self.visual_blink_rate,
+                self.landmark_visibility,
+                self.haptic_path,
+                self.haptics_invert_y
+            )
 
+            return quick_response
+        
+        self.override_feedback = req.override_feedback
+        self.haptics_enabled = req.haptics
+        self.argus_enabled = req.argus
+        self.audio_enabled = req.audio
+        self.haptics_update_rate = req.haptics_update_rate
+        self.argus_horiz_fov = req.argus_horiz_fov
+        self.argus_vert_fov = req.argus_vert_fov
+        self.visual_intensity = req.visual_intensity
+        self.visual_background = req.visual_background
+        self.visual_size = req.visual_size
+        self.visual_blink_rate = req.visual_blink_rate
+        self.landmark_visibility = req.landmark_visibility
+        self.haptic_path = req.haptic_path
+        self.haptics_invert_y = req.haptics_invert_y
+        
+        self.update_settings()
+
+        update_settings_response = UpdateSettingsResponse(
+        
+            self.override_feedback,
+            self.haptics_enabled,
+            self.argus_enabled,
+            self.audio_enabled,
+            self.haptics_update_rate,
+            self.argus_horiz_fov,
+            self.argus_vert_fov,
+            self.visual_intensity,
+            self.visual_background,
+            self.visual_size,
+            self.visual_blink_rate,
+            self.landmark_visibility,
+            self.haptic_path,
+            self.haptics_invert_y
+
+        )
+
+        return update_settings_response
+
+    def update_settings(self):
+
+        #self.haptics.frequency = self.haptics_update_rate
+        self.argus.visual_intensity = self.visual_intensity
+        self.argus.horiz_fov = self.argus_horiz_fov
+        self.argus.vert_fov = self.argus_vert_fov
+        self.argus.background_scaler = self.visual_background
+        self.argus.visual_size = self.visual_size
+        self.argus.blink_rate = self.visual_blink_rate
+        #self.haptics.invert_y = self.haptics_invert_y
+        
 
 if __name__ == '__main__':
-    rospy.wait_for_service('/rtabmap/selected_landmarks')
+    # rospy.wait_for_service('/rtabmap/selected_landmarks')
     #rospy.wait_for_service('/rtabmap/landmarks_available')
     print("Landmarks are now available!")
     driver = LandmarkDriver()
