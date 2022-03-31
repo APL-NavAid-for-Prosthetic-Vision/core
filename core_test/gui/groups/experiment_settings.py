@@ -20,55 +20,64 @@ from PyQt5.QtWidgets import *
 
 
 class ExperimentSettingsGroup(QGroupBox):
-    def __init__(self, gui):
+    def __init__(self, tab):
         super().__init__("Experiment Settings")
 
-        self.gui = gui
+        self.settings_tab = tab
         experiment_settings_layout = QGridLayout()
         
         #haptics settings
         haptics_group = QGroupBox("Haptics")
         haptics_layout = QGridLayout()
         
+        haptics_enable_group = QGroupBox()
+        haptics_enable_group_layout = QGridLayout()
         enable_haptics_label = QLabel("Haptics: ")
         self.enable_haptics_radio = QRadioButton("Enable")
         self.enable_haptics_radio.setChecked(True)
         self.disable_haptics_radio = QRadioButton("Disable")
-        
+        haptics_enable_group_layout.addWidget(enable_haptics_label, 0, 0, 1, 1)
+        haptics_enable_group_layout.addWidget(self.enable_haptics_radio, 0, 1, 1, 1)
+        haptics_enable_group_layout.addWidget(self.disable_haptics_radio, 0, 2, 1, 1)
+        haptics_enable_group.setLayout(haptics_enable_group_layout)
+
         haptics_update_label = QLabel("Update Rate:")
-        self.haptics_update_line_edit = QLineEdit("5")
+        self.haptics_update_line_edit = QLineEdit("6")
 
-        haptics_horiz_fov_label = QLabel("Horizontal fov")
-        self.haptics_horiz_fov_line_edit = QLineEdit()
+        haptics_invert_y_label = QLabel("Invert Y:")
+        self.haptics_invert_y_enable_radio = QRadioButton("Enable")
+        self.haptics_invert_y_disable_radio = QRadioButton("Disable")
+        self.haptics_invert_y_disable_radio.setChecked(True)
 
-        haptics_vert_fov_label = QLabel("Vertical fov")
-        self.haptics_vert_fov_line_edit = QLineEdit()
+        
 
-        haptics_layout.addWidget(enable_haptics_label, 0, 0, 1, 1)
-        haptics_layout.addWidget(self.enable_haptics_radio, 0, 1, 1, 1)
-        haptics_layout.addWidget(self.disable_haptics_radio, 0, 2, 1, 1)
-        haptics_layout.addWidget(haptics_update_label, 1, 0, 1, 1)
-        haptics_layout.addWidget(self.haptics_update_line_edit, 1, 1, 1, 2)
-        haptics_layout.addWidget(haptics_horiz_fov_label, 2, 0, 1, 1)
-        haptics_layout.addWidget(self.haptics_horiz_fov_line_edit, 2, 1, 1, 2)
-        haptics_layout.addWidget(haptics_vert_fov_label, 3, 0, 1, 1)
-        haptics_layout.addWidget(self.haptics_vert_fov_line_edit, 3, 1, 1, 2)
+        # haptics_layout.addWidget(enable_haptics_label, 0, 0, 1, 1)
+        # haptics_layout.addWidget(self.enable_haptics_radio, 0, 1, 1, 1)
+        # haptics_layout.addWidget(self.disable_haptics_radio, 0, 2, 1, 1)
+        haptics_layout.addWidget(haptics_invert_y_label, 1, 0, 1, 1)
+        haptics_layout.addWidget(self.haptics_invert_y_enable_radio, 1, 1, 1, 1)
+        haptics_layout.addWidget(self.haptics_invert_y_disable_radio, 1, 2, 1, 1)
+        haptics_layout.addWidget(haptics_enable_group, 0, 0, 1, 3)
+        haptics_layout.addWidget(haptics_update_label, 2, 0, 1, 1)
+        haptics_layout.addWidget(self.haptics_update_line_edit, 2, 1, 1, 2)
+        
+        
         haptics_group.setLayout(haptics_layout)
 
         #argus settings
-        argus_group = QGroupBox("Argus")
+        argus_group = QGroupBox("Visual")
         argus_layout = QGridLayout()
 
-        enable_argus_label = QLabel("Argus: ")
+        enable_argus_label = QLabel("Visual: ")
         self.enable_argus_radio = QRadioButton("Enable")
         self.enable_argus_radio.setChecked(True)
         self.disable_argus_radio = QRadioButton("Disable")
 
         argus_horiz_fov_label = QLabel("Horizontal fov")
-        self.argus_horiz_fov_line_edit = QLineEdit()
+        self.argus_horiz_fov_line_edit = QLineEdit("20")
 
         argus_vert_fov_label = QLabel("Vertical fov")
-        self.argus_vert_fov_line_edit = QLineEdit()
+        self.argus_vert_fov_line_edit = QLineEdit("12")
 
         argus_layout.addWidget(enable_argus_label, 0, 0, 1, 1)
         argus_layout.addWidget(self.enable_argus_radio, 0, 1, 1, 1)
@@ -98,4 +107,38 @@ class ExperimentSettingsGroup(QGroupBox):
         experiment_settings_layout.addWidget(argus_group, 1, 0, 1, 1)
         experiment_settings_layout.addWidget(audio_group, 2, 0, 1, 1)
         self.setLayout(experiment_settings_layout)
+    
+    #update settings from response from service call
+    def handle_update_settings(self):
         
+        if self.settings_tab.haptics == True:
+            self.enable_haptics_radio.setChecked(True)
+            self.disable_haptics_radio.setChecked(False)
+        else:
+            self.enable_haptics_radio.setChecked(False)
+            self.disable_haptics_radio.setChecked(True)
+
+        if self.settings_tab.argus == True:
+            self.enable_argus_radio.setChecked(True)
+            self.disable_argus_radio.setChecked(False)
+        else:
+            self.enable_argus_radio.setChecked(False)
+            self.disable_argus_radio.setChecked(True)
+        
+        if self.settings_tab.audio == True:
+            self.enable_audio_radio.setChecked(True)
+            self.disable_audio_radio.setChecked(False)
+        else:
+            self.enable_audio_radio.setChecked(False)
+            self.disable_audio_radio.setChecked(True)
+        
+        self.haptics_update_line_edit.setText(str(self.settings_tab.haptics_update_rate))
+        self.argus_horiz_fov_line_edit.setText(str(self.settings_tab.argus_horiz_fov))
+        self.argus_vert_fov_line_edit.setText(str(self.settings_tab.argus_vert_fov))
+
+        if self.settings_tab.haptics_invert_y == True:
+            self.haptics_invert_y_enable_radio.setChecked(True)
+            self.haptics_invert_y_disable_radio.setChecked(False)
+        else:
+            self.haptics_invert_y_enable_radio.setChecked(False)
+            self.haptics_invert_y_disable_radio.setChecked(True)

@@ -26,7 +26,7 @@ class ImageGrid(QGroupBox):
         self.gui = gui
 
         # Grid Diagonal Size
-        self.grid_size = 583
+        self.grid_size = 450
 
         # Rotating Button Grid
         self.grid = ButtonGrid(self.grid_size, 10, 6)

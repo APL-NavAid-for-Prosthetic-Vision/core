@@ -21,7 +21,7 @@ class DriverSettingsTab(QWidget):
     def __init__(self, window):
         super().__init__()
         self.gui_window = window
-
+        
         layout = QGridLayout()
         self.experiment_settings_group = ExperimentSettingsGroup(self)
         self.feedback_settings_group = FeedbackSettingsGroup(self)
@@ -34,16 +34,24 @@ class DriverSettingsTab(QWidget):
         layout.addWidget(self.stim_vis, 0, 1, 1, 1)
         self.setLayout(layout)
 
-    def updateSettings(self):
+        if self.gui_window.gui_node != None:
+            self.init_settings()
+        
+
+    def request_settings(self):
+        settings_response = self.gui_window.request_settings_service_call()
+        self.handle_settings_response(settings_response)
+        self.gui_window.experiment_tab.handle_settings_response(settings_response)
+
+    #initializing settings
+    def init_settings(self):
         self.override_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
         self.haptics = self.experiment_settings_group.enable_haptics_radio.isChecked()
         self.argus = self.experiment_settings_group.enable_argus_radio.isChecked()
         self.audio = self.experiment_settings_group.enable_audio_radio.isChecked()
-        self.haptics_update_rate = int(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.haptics_horiz_fov = int(self.experiment_settings_group.haptics_horiz_fov_line_edit.text())
-        self.haptics_vert_fov = int(self.experiment_settings_group.haptics_vert_fov_line_edit.text())
-        self.argus_horiz_fov = int(self.experiment_settings_group.argus_horiz_fov_line_edit.text())
-        self.argus_vert_fov = int(self.experiment_settings_group.argus_vert_fov_line_edit.text()) 
+        self.haptics_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
+        self.argus_horiz_fov = float(self.experiment_settings_group.argus_horiz_fov_line_edit.text())
+        self.argus_vert_fov = float(self.experiment_settings_group.argus_vert_fov_line_edit.text()) 
         self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
         self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
         if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
@@ -52,8 +60,55 @@ class DriverSettingsTab(QWidget):
             self.visual_size = '2x2'
         else:
             self.visual_size = '3x3'
+        self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
+        self.landmark_visibility = 'all'
+        self.haptic_path = False
+        self.haptics_invert_y = False
 
+        self.request_settings()
+    
+    #get data from gui input and update settings, then call service call
+    def updateSettings(self):
+        
+        self.override_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
+        self.haptics = self.experiment_settings_group.enable_haptics_radio.isChecked()
+        self.argus = self.experiment_settings_group.enable_argus_radio.isChecked()
+        self.audio = self.experiment_settings_group.enable_audio_radio.isChecked()
+        self.haptics_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
+        self.argus_horiz_fov = float(self.experiment_settings_group.argus_horiz_fov_line_edit.text())
+        self.argus_vert_fov = float(self.experiment_settings_group.argus_vert_fov_line_edit.text()) 
+        self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
+        self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
+        if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
+            self.visual_size = '1x1'
+        elif self.feedback_settings_group.feedback_visual_2x2_radio.isChecked():
+            self.visual_size = '2x2'
+        else:
+            self.visual_size = '3x3'
+        self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
+        self.haptics_invert_y = self.experiment_settings_group.haptics_invert_y_enable_radio.isChecked()
         self.gui_window.update_settings_service_call()
+        
+    #update settings from response from service call
+    def handle_settings_response(self, settings_response):
+        
+        self.override_feedback = settings_response.override_feedback
+        self.haptics = settings_response.haptics
+        self.argus = settings_response.argus
+        self.audio = settings_response.audio
+        self.haptics_update_rate = settings_response.haptics_update_rate
+        self.argus_horiz_fov = settings_response.argus_horiz_fov
+        self.argus_vert_fov = settings_response.argus_vert_fov
+        self.visual_intensity = settings_response.visual_intensity
+        self.visual_background = settings_response.visual_background
+        self.visual_size = settings_response.visual_size
+        self.visual_blink_rate = settings_response.visual_blink_rate
+        self.landmark_visibility = settings_response.landmark_visibility
+        self.haptic_path = settings_response.haptic_path
+        self.haptics_invert_y = settings_response.haptics_invert_y
+
+        self.experiment_settings_group.handle_update_settings()
+        self.feedback_settings_group.handle_update_settings()
         
 
 

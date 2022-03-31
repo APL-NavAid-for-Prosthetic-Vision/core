@@ -21,11 +21,11 @@ import rospy
 # Group for frame sequence window
 ################################################################################
 class LandmarkSelectorWindow(QGroupBox):
-    def __init__(self, gui):
+    def __init__(self, tab):
         super().__init__("Landmark Selector Window")
 
         # Access to entire gui
-        self.gui = gui
+        self.experiment_tab = tab
 
         # Color table for list icons
         self.COLORTABLE=[]
@@ -46,9 +46,11 @@ class LandmarkSelectorWindow(QGroupBox):
         # Landmark Selector Group
         landmark_selector_group = QGroupBox("Landmark Selector")
         self.widget_list = QListWidget()
-        self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
+        #self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
         self.widget_list.setIconSize(QSize(100, 100))
-        self.widget_list.currentItemChanged.connect(self.currentItemChanged)
+        self.widget_list.itemClicked.connect(self.item_clicked)
+        self.widget_list.itemDoubleClicked.connect(self.deselect)
+        #self.widget_list.currentItemChanged.connect(self.currentItemChanged)
         self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
         self.widget_list.model().rowsMoved.connect(self.rowsMoved)
         landmark_selector_layout = QVBoxLayout()
@@ -78,8 +80,14 @@ class LandmarkSelectorWindow(QGroupBox):
             item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])    
 
         
+    def item_clicked(self, item):
+        
+        if self.experiment_tab.goal_settings.goal_landmark_radio.isChecked():
+            self.experiment_tab.goal_settings.set_goal(item)
 
-
+    def deselect(self, item):
+        item.setSelected(False)
+        
     # Current Item Changed (due to selecting new item, adding/deleting items)
     def currentItemChanged(self, curr_item, prev_item):
 
@@ -87,7 +95,8 @@ class LandmarkSelectorWindow(QGroupBox):
         row = self.widget_list.row(curr_item)
         if row == -1: return
 
-        
+        if self.experiment_tab.goal_settings.goal_landmark_radio.isChecked():
+            self.experiment_tab.goal_settings.set_goal()
         
         #TODO edit name of landmark that shows up in landmark name edit area
         #self.landmark_line_edit.setText(self.frame_sequence[row]["frame_name"])
@@ -147,7 +156,6 @@ class LandmarkSelectorWindow(QGroupBox):
         return selectedLandmarks
 
     def update_landmarks(self):
-        print("UPDATE")
         try:
             query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
             resp1 = query_service(LandmarksQueryRequest(False, 20.0))
