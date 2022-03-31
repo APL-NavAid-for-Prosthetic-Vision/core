@@ -1,15 +1,18 @@
+bool request_settings
 bool override_feedback
 bool haptics
 bool argus
 bool audio
-int32 haptics_update_rate
-int32 haptics_horiz_fov
-int32 haptics_vert_fov
-int32 argus_horiz_fov
-int32 argus_vert_fov
+float32 haptics_update_rate
+float32 argus_horiz_fov
+float32 argus_vert_fov
 int32 visual_intensity
 int32 visual_background
 string visual_size
+float32 visual_blink_rate
+string landmark_visibility
+bool haptic_path
+bool haptics_invert_y
 
 ---
 
@@ -17,11 +20,13 @@ bool override_feedback
 bool haptics
 bool argus
 bool audio
-int32 haptics_update_rate
-int32 haptics_horiz_fov
-int32 haptics_vert_fov
-int32 argus_horiz_fov
-int32 argus_vert_fov
+float32 haptics_update_rate
+float32 argus_horiz_fov
+float32 argus_vert_fov
 int32 visual_intensity
 int32 visual_background
 string visual_size
+float32 visual_blink_rate
+string landmark_visibility
+bool haptic_path
+bool haptics_invert_y

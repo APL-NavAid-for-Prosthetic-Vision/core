@@ -22,6 +22,7 @@ class HapticLandmark:
         self.device = HapticDevice()
         print("HAPTIC DEVICE LAUNCHED")
 
+        self.initialized = False
         self.invert_y = False
         self.actuation_duration = 0.02
         lr_factor = 0.75
@@ -96,12 +97,21 @@ class HapticLandmark:
 
 
     def process_path(self, path):
-        angle = -self.path_angle(path[0:2, :])
-        self.play_pattern(angle, 0)
+        if not self.device.initialized:
+            self.device.connect_device()
+            
+        if self.device.initialized:
+            angle = -self.path_angle(path[0:2, :])
+            self.play_pattern(angle, 0)
 
 
     def process(self, body_look_dir, dirs_towards_landmarks):
-        
+        if not self.device.initialized:
+            self.device.connect_device()
+
+        if not self.device.initialized:
+            return
+
         curr_time = time()
         if curr_time - self.prev_time < 1/self.frequency:
             return

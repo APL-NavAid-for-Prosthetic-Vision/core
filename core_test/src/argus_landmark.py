@@ -6,17 +6,30 @@ import os
 import sys
 import numpy as np
 import math
-
+import time
 
 class ArgusLandmark:
-    def __init__(self, implant_crop, horizontal_fov=20, vertical_fov=12, background_scaler=13):
+    def __init__(self, implant_crop, horizontal_fov=20, vertical_fov=12, background_scaler=13, visual_intensity=255, visual_size='1x1', blink_rate = 0):
         self.background_scaler = background_scaler
         self.horiz_fov = horizontal_fov
         self.vert_fov = vertical_fov
+        self.visual_intensity = visual_intensity
         self.implant_crop = implant_crop
+        self.visual_size = visual_size
+        self.blink_rate = blink_rate
+        self.blink_on = True
+
+        self.current_time = time.time()
 
 
     def process(self, body_look_dir, dirs_towards_landmarks):
+
+        if self.blink_rate > 0:
+            if time.time() - self.current_time > 1/self.blink_rate:
+                self.blink_on = not self.blink_on
+                self.current_time = time.time()
+        else:
+            self.blink_on = True
 
         def angle_deg_horiz(u, v):
             # convert to spherical coordinates for x,y plane (azimuth) and subtract
@@ -83,9 +96,20 @@ class ArgusLandmark:
         image = np.ones((self.implant_crop.implant_h, 
                           self.implant_crop.implant_w), dtype=np.uint8) * self.background_scaler
         
-        
-        for pixel_loc in pixel_locations:
-            image[pixel_loc[0], pixel_loc[1]] = 255
+        if self.blink_on:
+            for pixel_loc in pixel_locations:
+                if self.visual_size == '1x1':
+                    image[pixel_loc[0], pixel_loc[1]] = self.visual_intensity
+                elif self.visual_size == '2x2':
+                    for i in range(pixel_loc[0], pixel_loc[0] + 2):
+                        for j in range(pixel_loc[1], pixel_loc[1] + 2):
+                            if i < image.shape[0] and i >= 0 and j < image.shape[1] and j >= 0:
+                                image[i, j] = self.visual_intensity
+                elif self.visual_size == '3x3':
+                    for i in range(pixel_loc[0] - 1, pixel_loc[0] + 2):
+                        for j in range(pixel_loc[1] - 1, pixel_loc[1] + 2):
+                            if i < image.shape[0] and i >= 0 and j < image.shape[1] and j >= 0:
+                                image[i, j] = self.visual_intensity
         
 
         return image
