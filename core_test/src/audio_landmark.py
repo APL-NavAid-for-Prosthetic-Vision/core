@@ -12,6 +12,11 @@ from openal import audio, al, loaders
 
 class AudioLandmark:
     def __init__(self) -> None:
+        #create a mapping of landmark id to objects
+        #create a list of landmarks within a threshold
+        #have the ability for user to query location/announcements of all objects
+        #update the sound position while its talking
+        #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
 
         self.wavsound = loaders.load_wav_file("beep.wav")
         self.sink = audio.SoundSink()
@@ -27,6 +32,7 @@ class AudioLandmark:
             body_look_dir_map[1], # ''
             body_look_dir_map[2], # ''
             0, 0, 1]
+
         self.sink.listener.velocity = [0, 0, 0]
         self.sink.process_listener()
         self.play_sounds(landmark_locations)
