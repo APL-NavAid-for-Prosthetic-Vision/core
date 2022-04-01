@@ -19,6 +19,8 @@ from groups.frame_seq_cont import FrameSeqCont
 
 from groups.stim_vis import StimVis
 from groups.landmark_selector_win import LandmarkSelectorWindow
+from groups.goal_settings import GoalSettings
+from groups.camera_view import CameraView
 
 
 ################################################################################
@@ -33,11 +35,17 @@ class DriverExperimentTab(QWidget):
         # Image Grid
         self.img_grid = ImageGrid(self)
 
+        # Camera View
+        self.camera_view = CameraView(self)
+
         # Stimulation Visualization
         self.stim_vis = StimVis(self)
 
         # Stimulation Control
         self.stim_cont = StimCont(self)
+
+        # Goal Settings
+        self.goal_settings = GoalSettings(self)
 
         # # Frame Sequence Control
         # self.seq_cont = FrameSeqCont(self)
@@ -47,13 +55,16 @@ class DriverExperimentTab(QWidget):
 
         # set layout
         main_layout = QGridLayout()
-        main_layout.addWidget(self.img_grid, 0, 0, 3, 1)
+        main_layout.addWidget(self.camera_view, 0, 0, 1, 1)
+        main_layout.addWidget(self.img_grid, 1, 0, 2, 1)
         main_layout.addWidget(self.stim_vis, 0, 1, 1, 1)
         main_layout.addWidget(self.stim_cont, 1, 1, 1, 1)
+        main_layout.addWidget(self.goal_settings, 2, 1, 1, 1)
         # main_layout.addWidget(self.seq_cont, 2, 1, 1, 1)
         main_layout.addWidget(self.landmark_win, 0, 2, 3, 1)
         self.setLayout(main_layout)
 
+        self.img_grid.resize(10, 10)
         # show all the widgets 
         self.update() 
         self.show() 
@@ -99,7 +110,8 @@ class DriverExperimentTab(QWidget):
     #             count = 1
     #             self.seq_cont.play_button.click()
     #         self.seq_cont.setPlaybackCount(count)
-
+    def handle_settings_response(self, settings_response):
+        pass
 
 
 # create pyqt5 app 

@@ -23,23 +23,26 @@ from PyQt5.QtWidgets import *
 
 
 class FeedbackSettingsGroup(QGroupBox):
-    def __init__(self, gui):
-        super().__init__("Feedback Settings")
+    def __init__(self, tab):
+        super().__init__("Visual Feedback Settings")
 
-        self.gui = gui
+        self.settings_tab = tab
         feedback_settings_layout = QGridLayout()
 
-        feedback_visual_size_label = QLabel("Visual Size:")
+        feedback_visual_size_label = QLabel("Target Size:")
         self.feedback_visual_1x1_radio = QRadioButton("1x1")
         self.feedback_visual_1x1_radio.setChecked(True)
         self.feedback_visual_2x2_radio = QRadioButton("2x2")
         self.feedback_visual_3x3_radio = QRadioButton("3x3")
 
-        feedback_visual_intensity_label = QLabel("Visual Intensity:")
-        self.feedback_visual_intensity_line_edit = QLineEdit()
+        feedback_visual_intensity_label = QLabel("Target Intensity:")
+        self.feedback_visual_intensity_line_edit = QLineEdit("255")
 
-        feedback_visual_background_label = QLabel("Visual Background:")
-        self.feedback_visual_background_line_edit = QLineEdit()
+        feedback_visual_background_label = QLabel("Background Intensity:")
+        self.feedback_visual_background_line_edit = QLineEdit("13")
+
+        feedback_visual_blink_rate_label = QLabel("Target Blink Rate:")
+        self.feedback_visual_blink_rate_line_edit = QLineEdit("0")
 
         feedback_settings_layout.addWidget(feedback_visual_size_label, 0, 0, 1, 1)
         feedback_settings_layout.addWidget(self.feedback_visual_1x1_radio, 0, 1, 1, 1)
@@ -49,7 +52,29 @@ class FeedbackSettingsGroup(QGroupBox):
         feedback_settings_layout.addWidget(self.feedback_visual_intensity_line_edit, 1, 1, 1, 2)
         feedback_settings_layout.addWidget(feedback_visual_background_label, 2, 0, 1, 1)
         feedback_settings_layout.addWidget(self.feedback_visual_background_line_edit, 2, 1, 1, 2)
+        feedback_settings_layout.addWidget(feedback_visual_blink_rate_label, 3, 0, 1, 1)
+        feedback_settings_layout.addWidget(self.feedback_visual_blink_rate_line_edit, 3, 1, 1, 2)
 
         self.setLayout(feedback_settings_layout)
 
+
+    def handle_update_settings(self):
+        self.feedback_visual_intensity_line_edit.setText(str(self.settings_tab.visual_intensity))
+        self.feedback_visual_blink_rate_line_edit.setText(str(self.settings_tab.visual_blink_rate))
+        self.feedback_visual_background_line_edit.setText(str(self.settings_tab.visual_background))
+
+        if self.settings_tab.visual_size == "1x1":
+            self.feedback_visual_1x1_radio.setChecked(True)
+            self.feedback_visual_2x2_radio.setChecked(False)
+            self.feedback_visual_3x3_radio.setChecked(False)
+        elif self.settings_tab.visual_size == "2x2":
+            self.feedback_visual_1x1_radio.setChecked(False)
+            self.feedback_visual_2x2_radio.setChecked(True)
+            self.feedback_visual_3x3_radio.setChecked(False)
+        else:
+            self.feedback_visual_1x1_radio.setChecked(False)
+            self.feedback_visual_2x2_radio.setChecked(False)
+            self.feedback_visual_3x3_radio.setChecked(True)
+        
+        
 
