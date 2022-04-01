@@ -59,7 +59,7 @@ class LandmarkDriver:
 
         # dynamically updating settings
         self.override_feedback = False
-        self.haptics_enabled = False
+        self.haptics_enabled = True
         self.argus_enabled = True
         self.audio_enabled = False
         self.haptics_update_rate = 6
@@ -81,11 +81,12 @@ class LandmarkDriver:
         self.haptics = HapticLandmark(update_frequency=self.haptics_update_rate)
         #self.audio = AudioLandmark()
 
+        self.landmark_update_rate = 0.8
+        self.landmark_update_time = time.time()
         self.landmarks = []
         self.haptics_landmarks = []
         self.landmark_locations = []    # list of landmark locations in map coordinates
         self.haptics_landmark_locations = []
-        self.num_mapping_callback = 0
         self.odom_update_rate = 20
         self.mapping_updated = False
         self.mapping_msg = None
@@ -128,8 +129,9 @@ class LandmarkDriver:
                 query_service = rospy.ServiceProxy('/rtabmap/selected_landmarks', SelectedLandmarks)
                 resp1 = query_service(SelectedLandmarksRequest(True))
             else:
-                self.landmarks = []
-                return
+                resp1 = SelectedLandmarksResponse()
+                resp1.landmarks = []
+                
             
             haptic_query_service = rospy.ServiceProxy('/rtabmap/selected_landmarks', SelectedLandmarks)
             haptics_resp = haptic_query_service(SelectedLandmarksRequest(True))
@@ -267,11 +269,10 @@ class LandmarkDriver:
         self.mapping_lock.release()
 
         # Landmarks
-        self.num_mapping_callback += 1
-        if self.num_mapping_callback % 6 == 0:                        
+        if time.time() - self.landmark_update_time > 1/self.landmark_update_rate:                        
             # update landmark postions and selected landmark
             self.update_landmarks()
-            self.num_mapping_callback = self.num_mapping_callback % 6
+            self.landmark_update_time = time.time()
 
     
     def odom_callback(self, msg):
@@ -526,14 +527,14 @@ class LandmarkDriver:
 
     def update_settings(self):
 
-        #self.haptics.frequency = self.haptics_update_rate
+        self.haptics.frequency = self.haptics_update_rate
         self.argus.visual_intensity = self.visual_intensity
         self.argus.horiz_fov = self.argus_horiz_fov
         self.argus.vert_fov = self.argus_vert_fov
         self.argus.background_scaler = self.visual_background
         self.argus.visual_size = self.visual_size
         self.argus.blink_rate = self.visual_blink_rate
-        #self.haptics.invert_y = self.haptics_invert_y
+        self.haptics.invert_y = self.haptics_invert_y
         
 
 if __name__ == '__main__':
