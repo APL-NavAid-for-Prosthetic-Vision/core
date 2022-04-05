@@ -63,8 +63,8 @@ class LandmarkDriver:
         self.argus_enabled = True
         self.audio_enabled = False
         self.haptics_update_rate = 6
-        self.argus_horiz_fov = 12
-        self.argus_vert_fov = 20
+        self.argus_horiz_fov = 20
+        self.argus_vert_fov = 12
         self.visual_intensity = self.visual_intensity = 255
         self.visual_background = 13
         self.visual_size = "1x1"
