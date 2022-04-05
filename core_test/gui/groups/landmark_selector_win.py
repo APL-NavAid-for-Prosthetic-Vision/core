@@ -124,7 +124,7 @@ class LandmarkSelectorWindow(QGroupBox):
         # Get current row
         row = self.widget_list.currentRow()
 
-        #TODO Create icon from aruco tag
+        #Create icon from aruco tag
         with open(f'aruco_tags/aruco-{str(id)}.jpg', 'rb') as f:
             img = f.read()
         qimg = QImage()
@@ -134,6 +134,7 @@ class LandmarkSelectorWindow(QGroupBox):
         qicon = QIcon(qpix)
 
         # Add new item to widget list
+        #item = QListWidgetItem(str(row+2) + ": " + aruco_name)
         item = QListWidgetItem(qicon, str(row+2) + ": " + aruco_name)
         item.landmarkId = id
         self.widget_list.insertItem(row+1, item)

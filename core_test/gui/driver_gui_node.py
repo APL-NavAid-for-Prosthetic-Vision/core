@@ -44,11 +44,10 @@ class GUI:
         #update period in seconds
         self.current_time = time.time()
         self.landmarks_update_period = 0.5 
-        
-        #ROS Servers
-        self.selected_landarks_service = rospy.Service('/rtabmap/selected_landmarks', SelectedLandmarks, self.handle_selected_landmarks_request)
-        
+
+         
         rospy.wait_for_service('/core_test/update_settings')
+        
         
         # Q Application
         App = QApplication(sys.argv) 
@@ -65,29 +64,37 @@ class GUI:
         rospy.Subscriber("/user_feedback_node/visual", Image, self.vis_callback)
         rospy.Subscriber("/d400/color/image_rect", Image, self.image_rect_callback)
         # ROS Publishers
-        self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
+        self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image, queue_size=1)
 
+        #ROS Servers
+        self.selected_landarks_service = rospy.Service('/rtabmap/selected_landmarks', SelectedLandmarks, self.handle_selected_landmarks_request)
+        
+        
         
         # Launch thread
         stop_thread = False
         t = threading.Thread(target=self.thread, args =(lambda : stop_thread, ))
         t.daemon = True
+        print("Start Thread")
         t.start()
 
         # start the app 
-        App.exec()
-
+        print("Start App")
+        try:
+            App.exec()
+        except Exception:
+            print("APP BROKE")
        
         
         # End thread
+        print("End Thread")
         stop_thread = True
         t.join()
+        print("Done")
 
-
-    
 
     def thread(self, stop):
-
+        print("Thread Running")
         # Set initial rate
         r = 1.0 / 10.0
 
@@ -102,19 +109,19 @@ class GUI:
             #grid = self.core_gui.getGrid()
             
            
-            # if self.window.experiment_tab.stim_cont.getOverride():
-
-            #     grid = self.window.experiment_tab.getGrid() 
+            if self.window.experiment_tab.stim_cont.getOverride():
                 
-            #     grid = np.copy(grid * int(8))  
+                grid = self.window.experiment_tab.getGrid() 
                 
-            #     visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
-            #     self.visual_publisher.publish(visual_msg)
+                grid = np.copy(grid * int(8))  
+
+                self.window.experiment_tab.stim_vis.setImg(grid)
+                self.window.settings_tab.stim_vis.setImg(grid)
                 
+                visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
+                self.visual_publisher.publish(visual_msg)
 
-
-            # else:
-            #     grid = self.curr_img
+                
 
 
             if time.time() - self.current_time > self.landmarks_update_period:
@@ -137,7 +144,9 @@ class GUI:
 
             # End loop if stop function is called
             if stop(): 
+                print("STOP FUNCTION CALLED!")
                 break
+        print("Exiting Thread")
     
     def handle_selected_landmarks_request(self, req):
         
@@ -151,27 +160,58 @@ class GUI:
             self.curr_img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
             self.window.experiment_tab.stim_vis.setImg(self.curr_img)
             self.window.settings_tab.stim_vis.setImg(self.curr_img)
-        else: 
-            grid = self.window.experiment_tab.getGrid() 
-            grid = np.copy(grid * int(8))  
+        # else: 
+        #     grid = self.window.experiment_tab.getGrid() 
+        #     grid = np.copy(grid * int(8))  
             
-            visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
-            self.visual_publisher.publish(visual_msg)
-            self.window.experiment_tab.stim_vis.setImg(grid)
-            self.window.settings_tab.stim_vis.setImg(grid)
+        #     visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
+        #     self.visual_publisher.publish(visual_msg)
+            
         
         
     def image_rect_callback(self, msg):
         img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
-        dim = (int(img.shape[1] / 2), int(img.shape[0] / 2))
-        resize = cv2.resize(img, dim, interpolation=cv2.INTER_NEAREST)
+        argus_horiz_fov = self.window.settings_tab.argus_horiz_fov
+        argus_vert_fov = self.window.settings_tab.argus_vert_fov
         
-        qImage = QImage(resize.data, resize.shape[1], resize.shape[0], QImage.Format_RGB888)
+        
+
+        dim = (int(img.shape[1] / 2), int(img.shape[0] / 2))
+        img = cv2.resize(img, dim, interpolation=cv2.INTER_NEAREST)
+        
+        img_width = img.shape[1]
+        img_height = img.shape[0]
+
+        aspect_ratio = img_width/img_height
+        img_horiz_fov = 90.0
+        img_vert_fov = img_horiz_fov/aspect_ratio
+
+        rect_horiz_scaler = argus_horiz_fov/img_horiz_fov
+        rect_vert_scaler = argus_vert_fov/img_vert_fov
+
+        rect_width = rect_horiz_scaler * img_width
+        rect_height = rect_vert_scaler * img_height
+
+        xmin = int((img_width - rect_width) / 2)
+        xmax = int(xmin + rect_width)
+        ymin = int((img_height - rect_height) / 2)
+        ymax = int(ymin + rect_height)
+
+        img = cv2.rectangle(img, (xmin, ymin), (xmax, ymax), (255, 30, 0), 1)
+        qImage = QImage(img.data, img.shape[1], img.shape[0], QImage.Format_RGB888)
         qpixmap = QPixmap.fromImage(qImage)
         self.window.experiment_tab.camera_view.image_label.setPixmap(qpixmap)
 
 
 # Main function
 if __name__ == '__main__':
+    
+    sys._excepthook = sys.excepthook 
+    def exception_hook(exctype, value, traceback):
+            print(exctype, value, traceback)
+            sys._excepthook(exctype, value, traceback) 
+            sys.exit(1) 
+    sys.excepthook = exception_hook
+
     gui = GUI()
     
