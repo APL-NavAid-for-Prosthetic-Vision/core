@@ -18,7 +18,9 @@ class AudioLandmark:
         #update the sound position while its talking
         #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
 
-        self.wavsound = loaders.load_wav_file("beep.wav")
+        self.frequency = 1
+        self.curr_time = time.time()
+        self.wavsound = loaders.load_wav_file("bloop_x.wav")
         self.sink = audio.SoundSink()
         self.sink.activate()
         self.source = audio.SoundSource()
@@ -26,11 +28,17 @@ class AudioLandmark:
 
     def process(self, body_pos_map, body_look_dir_map, landmark_locations):
         
-        self.sink.listener.position = list(body_pos_map)
+
+        if time.time() - self.curr_time < 1/self.frequency:
+            return
+
+        self.curr_time = time.time()
+        print(f"WE ARE AT POSITION {body_pos_map}")
+        self.sink.listener.position = body_pos_map
         self.sink.listener.orientation = [
             body_look_dir_map[0], # listener look direction
             body_look_dir_map[1], # ''
-            body_look_dir_map[2], # ''
+            0, # ''
             0, 0, 1]
 
         self.sink.listener.velocity = [0, 0, 0]
@@ -42,22 +50,33 @@ class AudioLandmark:
 
     def play_sounds(self, locations):
 
-        sources = []
-        for location in locations:
-            source = audio.SoundSource()
-            source.position = list(location)
-            source.bufferqueue.clear()
-            source.queue(self.wavsound)
-            sources.append(source)
+        # sources = []
+        # for location in locations:
+        #     source = audio.SoundSource()
+        #     source.position = list(location)
+        #     source.bufferqueue.clear()
+        #     source.queue(self.wavsound)
+        #     sources.append(source)
         
-        print("sources: ", sources[0])
+        # print("sources: ", sources[0])
         
-        self.source = audio.SoundSource()
-        self.source.position = list(location)
+        # self.source = audio.SoundSource()
+        # self.source.position = list(location)
+        # self.source.bufferqueue.clear()
+        # self.source.queue(self.wavsound)
+        
+        # self.sink.update()
+        # self.sink.play(self.source)
+        # self.sink.update()
+        if len(locations) == 0:
+            return
+
+        self.source.position = locations[0]
+        print(f"Playing sound at position {locations[0]}")
         self.source.bufferqueue.clear()
         self.source.queue(self.wavsound)
-        
         self.sink.update()
+
         self.sink.play(self.source)
         self.sink.update()
 
@@ -65,4 +84,6 @@ class AudioLandmark:
         al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
         while(state.value == al.AL_PLAYING):
             al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
-            time.sleep(0.1)
+            time.sleep(0.01)
+
+        

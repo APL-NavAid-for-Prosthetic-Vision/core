@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # Python Imports
+from lib2to3.pgen2.driver import Driver
 import os
 import sys
 import numpy as np
@@ -33,6 +34,7 @@ from cv_bridge import CvBridge
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../'))
 from core_test.srv import *
+from core_test.msg import DriverData
 
 
 import atexit
@@ -61,7 +63,7 @@ class LandmarkDriver:
         self.override_feedback = False
         self.haptics_enabled = True
         self.argus_enabled = True
-        self.audio_enabled = False
+        self.audio_enabled = True
         self.haptics_update_rate = 6
         self.argus_horiz_fov = 20
         self.argus_vert_fov = 12
@@ -79,7 +81,7 @@ class LandmarkDriver:
                                     vertical_fov=self.argus_vert_fov, background_scaler=self.visual_background,
                                     visual_intensity=self.visual_intensity, visual_size='1x1', blink_rate=self.visual_blink_rate)
         self.haptics = HapticLandmark(update_frequency=self.haptics_update_rate)
-        #self.audio = AudioLandmark()
+        self.audio = AudioLandmark()
 
         self.landmark_update_rate = 0.8
         self.landmark_update_time = time.time()
@@ -112,7 +114,7 @@ class LandmarkDriver:
         
         # ROS publishers
         self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
-
+        self.driver_data_publisher = rospy.Publisher("/landmark_driver_node/driver_data", DriverData)
         # RoS services
         self.update_settings_service = rospy.Service('/core_test/update_settings', UpdateSettings, self.handle_update_settings_request)
 
@@ -429,7 +431,12 @@ class LandmarkDriver:
         if self.haptics_enabled and not self.haptic_path:
             self.haptics.process(body_look_dir_map, haptics_landmark_offsets_map)
         
-        if self.audio_enabled:
+        if self.audio_enabled and len(self.haptics_landmark_locations) > 0:
+            driver_msg = DriverData()
+            driver_msg.body_pos_map = list(body_pos_map)
+            driver_msg.body_look_dir_map = list(body_look_dir_map)
+            driver_msg.landmark_location =  list(self.haptics_landmark_locations[0])
+            self.driver_data_publisher.publish(driver_msg)
             #self.audio.process(body_pos_map, body_look_dir_map, self.landmark_locations)
             pass
 
