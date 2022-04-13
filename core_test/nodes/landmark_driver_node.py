@@ -34,7 +34,8 @@ from cv_bridge import CvBridge
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../'))
 from core_test.srv import *
-from core_test.msg import DriverData
+from core_test.msg import *
+
 
 
 import atexit
@@ -67,7 +68,7 @@ class LandmarkDriver:
         self.haptics_update_rate = 6
         self.argus_horiz_fov = 20
         self.argus_vert_fov = 12
-        self.visual_intensity = self.visual_intensity = 255
+        self.visual_intensity = 255
         self.visual_background = 13
         self.visual_size = "1x1"
         self.visual_blink_rate = 0
@@ -77,11 +78,11 @@ class LandmarkDriver:
         self.haptic_path = False
         self.haptics_invert_y = False
 
-        self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=self.argus_horiz_fov, 
-                                    vertical_fov=self.argus_vert_fov, background_scaler=self.visual_background,
-                                    visual_intensity=self.visual_intensity, visual_size='1x1', blink_rate=self.visual_blink_rate)
-        self.haptics = HapticLandmark(update_frequency=self.haptics_update_rate)
-        self.audio = AudioLandmark()
+        # self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=self.argus_horiz_fov, 
+        #                             vertical_fov=self.argus_vert_fov, background_scaler=self.visual_background,
+        #                             visual_intensity=self.visual_intensity, visual_size='1x1', blink_rate=self.visual_blink_rate)
+        #self.haptics = HapticLandmark(update_frequency=self.haptics_update_rate)
+        # self.audio = AudioLandmark()
 
         self.landmark_update_rate = 0.8
         self.landmark_update_time = time.time()
@@ -115,6 +116,13 @@ class LandmarkDriver:
         # ROS publishers
         self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
         self.driver_data_publisher = rospy.Publisher("/landmark_driver_node/driver_data", DriverData)
+        self.argus_data_publisher = rospy.Publisher("/landmark_driver_node/argus_driver_data", ArgusDriverData)
+        self.haptic_data_publisher = rospy.Publisher("/landmark_driver_node/haptic_driver_data", HapticDriverData)
+        # Settings publishers
+        self.visual_settings_publisher = rospy.Publisher("/landmark_driver_node/argus_settings", ArgusSettings)
+        self.haptic_settings_publisher = rospy.Publisher("/landmark_driver_node/haptic_settings", HapticSettings)
+        self.audio_settings_publisher = rospy.Publisher("/landmark_driver_node/audio_settings", AudioSettings)
+
         # RoS services
         self.update_settings_service = rospy.Service('/core_test/update_settings', UpdateSettings, self.handle_update_settings_request)
 
@@ -428,23 +436,29 @@ class LandmarkDriver:
         #     rospy.logdebug(f"user feedback landmark: none")
 
         #if path is enabled don't do:
-        if self.haptics_enabled and not self.haptic_path:
-            self.haptics.process(body_look_dir_map, haptics_landmark_offsets_map)
+        if self.haptics_enabled and not self.haptic_path and len(haptics_landmark_offsets_map) > 0:
+            
+            msg = HapticDriverData(body_look_dir_map, list(np.concatenate(haptics_landmark_offsets_map).flat))
+            self.haptic_data_publisher.publish(msg)
+            # self.haptics.process(body_look_dir_map, haptics_landmark_offsets_map)
         
         if self.audio_enabled and len(self.haptics_landmark_locations) > 0:
             driver_msg = DriverData()
             driver_msg.body_pos_map = list(body_pos_map)
             driver_msg.body_look_dir_map = list(body_look_dir_map)
-            driver_msg.landmark_location =  list(self.haptics_landmark_locations[0])
             self.driver_data_publisher.publish(driver_msg)
             #self.audio.process(body_pos_map, body_look_dir_map, self.landmark_locations)
             pass
 
-        if self.argus_enabled and not self.override_feedback:
+        if self.argus_enabled and len(landmark_offsets_map) > 0 and not self.override_feedback:
             
-            image = self.argus.process(body_look_dir_map, landmark_offsets_map)
-            visual_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
-            self.visual_publisher.publish(visual_msg)
+            
+            msg = ArgusDriverData(body_look_dir_map, list(np.concatenate(landmark_offsets_map).flat))
+            self.argus_data_publisher.publish(msg)
+
+            # image = self.argus.process(body_look_dir_map, landmark_offsets_map)
+            # visual_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
+            # self.visual_publisher.publish(visual_msg)
 
 
     def compute_body_look_dir_offsets(self, body_look_dir_map, landmark_offsets_map):
@@ -534,14 +548,26 @@ class LandmarkDriver:
 
     def update_settings(self):
 
-        self.haptics.frequency = self.haptics_update_rate
-        self.argus.visual_intensity = self.visual_intensity
-        self.argus.horiz_fov = self.argus_horiz_fov
-        self.argus.vert_fov = self.argus_vert_fov
-        self.argus.background_scaler = self.visual_background
-        self.argus.visual_size = self.visual_size
-        self.argus.blink_rate = self.visual_blink_rate
-        self.haptics.invert_y = self.haptics_invert_y
+        argus_settings_msg = ArgusSettings()
+        argus_settings_msg.status = self.argus_enabled
+        argus_settings_msg.horiz_fov = self.argus_horiz_fov
+        argus_settings_msg.vert_fov = self.argus_vert_fov
+        argus_settings_msg.visual_background = self.visual_background
+        argus_settings_msg.visual_intensity = self.visual_intensity
+        argus_settings_msg.visual_size = self.visual_size
+        argus_settings_msg.blink_rate = self.visual_blink_rate
+
+        haptics_settings_msg = HapticSettings()
+        haptics_settings_msg.status = self.haptics_enabled
+        haptics_settings_msg.invert_y = self.haptics_invert_y
+        haptics_settings_msg.frequency = self.haptics_update_rate
+
+        audio_settings_msg = AudioSettings()
+        audio_settings_msg.status = self.audio_enabled
+
+        self.visual_settings_publisher.publish(argus_settings_msg)
+        self.haptic_settings_publisher.publish(haptics_settings_msg)
+        self.audio_settings_publisher.publish(audio_settings_msg)
         
 
 if __name__ == '__main__':

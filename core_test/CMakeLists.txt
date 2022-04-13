@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(core_test)
-
-
+SET(RTABMAP_ROS_PATH "${PROJECT_SOURCE_DIR}/third_party/rtabmap_ros")
 ## Compile as C++11, supported in ROS Kinetic and newer
 # add_compile_options(-std=c++11)
 
@@ -62,11 +61,18 @@ find_package(OpenAL REQUIRED)
 ##   * uncomment the generate_messages entry below
 ##   * add every package in MSG_DEP_SET to generate_messages(DEPENDENCIES ...)
 
+
+
 # Generate messages in the 'msg' folder
 add_message_files(
   DIRECTORY msg 
   FILES
   DriverData.msg
+  ArgusDriverData.msg
+  AudioSettings.msg
+  HapticSettings.msg
+  ArgusSettings.msg
+  HapticDriverData.msg
 )
 # add_message_files(
 #  FILES
@@ -93,8 +99,10 @@ generate_messages(
   DEPENDENCIES
   sensor_msgs
   std_msgs
- 
+  rtabmap_ros
 )
+
+
 
 ################################################
 ## Declare ROS dynamic reconfigure parameters ##
@@ -130,8 +138,9 @@ catkin_package(
 #  LIBRARIES object_geo_locator
 #  CATKIN_DEPENDS rospy std_msgs
 #  DEPENDS system_lib
-  CATKIN_DEPENDS message_runtime
-
+  CATKIN_DEPENDS 
+  message_runtime 
+  rtabmap_ros
 )
 
 ###########

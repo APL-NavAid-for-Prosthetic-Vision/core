@@ -10,7 +10,8 @@ import time
 import rospy
 
 from openal import audio, al, loaders
-from core_test.msg import DriverData
+from core_test.msg import *
+from rtabmap_ros.srv import *
 
 class AudioLandmark:
     
@@ -20,26 +21,48 @@ class AudioLandmark:
         #have the ability for user to query location/announcements of all objects
         #update the sound position while its talking
         #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
+        
+
+        
         rospy.init_node('audio_driver_node', anonymous=False)
-        self.frequency = 1
+        self.process_frequency = 1
+        self.landmarks = []
+        
+        self.status = True
         self.curr_time = time.time()
-        self.wavsound = loaders.load_wav_file("beep-11.wav")
+        self.curr_landmark_time = time.time()
+        self.landmark_update_period = 1
+        self.wavsound = loaders.load_wav_file("beep.wav")
         self.sink = audio.SoundSink()
         self.sink.activate()
         self.source = audio.SoundSource()
 
-        rospy.Subscriber('landmark_driver_node/driver_data', DriverData, self.process)
+        #mapping of landmarkID to object wav file
+        self.landmark_object_map = {
+            0 : "chair.wav",
+            1 : "computer.wav",
+            2 : "table.wav"
+        }
 
+        rospy.Subscriber('landmark_driver_node/driver_data', DriverData, self.process)
+        rospy.Subscriber('landmark_driver_node/audio_settings', AudioSettings, self.update_settings)
         rospy.spin()
         
 
     def process(self, msg):
         
+        if not self.status:
+            return
+
         body_pos_map = msg.body_pos_map
         body_look_dir_map = msg.body_look_dir_map
-        landmark_location = msg.landmark_location
+        landmark_location = [0, 1, 0]
 
-        if time.time() - self.curr_time < 1/self.frequency:
+        if time.time() - self.curr_landmark_time > self.landmark_update_period:
+            self.update_landmarks()
+            self.curr_landmark_time = time.time()
+            
+        if time.time() - self.curr_time < 1/self.process_frequency:
             return
 
         self.curr_time = time.time()
@@ -56,7 +79,16 @@ class AudioLandmark:
         self.play_sounds(landmark_location)
 
 
-
+    def update_landmarks(self):
+        try:
+            
+            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
+            resp1 = query_service(LandmarksQueryRequest(False, 20.0))  
+            self.landmarks = resp1.landmarks          
+            
+        except rospy.ServiceException as e:
+            print("Service call failed: %s"%e)
+            return
 
     def play_sounds(self, location):
 
@@ -94,6 +126,9 @@ class AudioLandmark:
         while(state.value == al.AL_PLAYING):
             al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
             time.sleep(0.01)
+
+    def update_settings(self, msg):
+        self.status = msg.status
 
 if __name__ == "__main__":
     audio_node = AudioLandmark()    

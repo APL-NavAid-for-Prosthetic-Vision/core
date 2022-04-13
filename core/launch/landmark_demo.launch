@@ -78,9 +78,14 @@
         <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
     </node>
     
-    <node pkg="core_test" type="audio_driver_node"
-        name="audio_driver_node" output="screen" launch-prefix="xterm -e"/>
+    <node pkg="core_test" type="audio_landmark_node.py"
+        name="audio_landmark_node" output="screen" launch-prefix="xterm -e"/>
 
+    <node pkg="core_test" type="argus_landmark_node.py"
+        name="argus_landmark_node" output="screen"/>
+
+    <node pkg="core_test" type="haptic_landmark_node.py"
+        name="haptic_landmark_node" output="screen" launch-prefix="xterm -e"/>
     
     
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
