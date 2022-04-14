@@ -5,6 +5,6 @@
 
     <!-- Rviz -->
     <node type="rviz" name="rviz" pkg="rviz" 
-          args="-d $(find core_test)/rviz/realsense.rviz"/>
+          args="-d $(find core)/launch/include/rviz/realsense.rviz"/>
 
 </launch>

@@ -2,7 +2,7 @@
 
     <!-- Arguments -->
     <arg name="use_rviz"                 default="false"/>
-    <arg name="rviz_config"              default="$(find core)/rviz/rtk_rs_perception.rviz"/>
+    <arg name="rviz_config"              default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <arg name="use_haptics"              default="false"/>
     <arg name="use_landmarks"            default="false"/>
     <arg name="database_path"            default="~/user_workspace/rtabmap.db"/>
@@ -12,12 +12,12 @@
     <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
     <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
     <arg name="vision_mode"           default="vr"/>
-    <arg name="crop_cfg"              default="$(find core_feedback_ros)/cfg/implant.yaml"/>
-    <arg name="vis_proc_cfg"          default="$(find core_feedback_ros)/cfg/visual_processing_cfg.yaml"/>
+    <arg name="user_cfg"              default="$(find core)/cfg/user_cfg.yaml"/>
+    <arg name="vis_proc_cfg"          default="$(find core)/cfg/visual_processing_cfg.yaml"/>
     <arg name="semantic_seg_yaml"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
     <arg name="tts_engine"            default="google"/>
     <arg name="oculus_ip_address"     default="192.168.3.3"/>
-    <arg name="feedback_cfg"     default="$(find core_feedback_ros)/cfg/feedback_cfg.yaml"/>
+    <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
     <!-- Rosbag -->
     <arg name="rosbag_file_path"         default="/home/slamr01/user_workspace/rosbags/test.bag"/>
@@ -75,20 +75,20 @@
    
 
     <!-- User Input -->
-    <!-- <node pkg="core_input_ros" name="speech_interface_node" type="speech_interface_node.py" output="screen"
+    <!-- <node pkg="core" name="speech_interface_node" type="speech_interface_node.py" output="screen"
              launch-prefix="xterm -e"/>  -->
-    <!-- <node pkg="core_input_ros" name="mycroft_node" type="mycroft_node.py" output="screen"/>-->
+    <!-- <node pkg="core" name="mycroft_node" type="mycroft_node.py" output="screen"/>-->
 
     <!-- User Feedback -->
     <remap from="/user_feedback_node/path"  to="/republish/0_rrt_pre_smooth"/>
-    <include file="$(find core_feedback_ros)/launch/user_feedback.launch">
+    <include file="$(find core)/launch/user_feedback.launch">
         <arg name="visual_mode"         value="$(arg vision_mode)"/>
-        <arg name="crop_cfg"            value="$(arg crop_cfg)"/>
+        <arg name="user_cfg"            value="$(arg user_cfg)"/>
         <arg name="vis_proc_cfg"        value="$(arg vis_proc_cfg)"/>
         <arg name="semantic_seg_yaml"   value="$(arg semantic_seg_yaml)"/>
         <arg name="tts_engine"          value="$(arg tts_engine)"/>
         <arg name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
-        <arg name="feedback_cfg"   value="$(arg feedback_cfg)"/>
+        <arg name="user_feedback_cfg"   value="$(arg user_feedback_cfg)"/>
         <arg name="use_haptics"         value="$(arg use_haptics)"/>
     </include>
    

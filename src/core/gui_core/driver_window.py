@@ -10,7 +10,7 @@ import os
 import numpy as np
 
 import rospy
-from core_test.srv import *
+from core.srv import *
 # custom modules
 sys.path.insert(0, os.path.dirname(__file__))
 from widgets.button_grid import ButtonGrid
@@ -47,7 +47,7 @@ class CoreWindow(QMainWindow):
         try:
             
             
-            query_service = rospy.ServiceProxy('/core_test/update_settings', UpdateSettings)
+            query_service = rospy.ServiceProxy('/core/update_settings', UpdateSettings)
             
             settings_request = UpdateSettingsRequest(
                 False,
@@ -79,7 +79,7 @@ class CoreWindow(QMainWindow):
     
     def request_settings_service_call(self):
         try:
-            query_service = rospy.ServiceProxy('/core_test/update_settings', UpdateSettings)
+            query_service = rospy.ServiceProxy('/core/update_settings', UpdateSettings)
             settings_request = UpdateSettingsRequest(request_settings=True)
             # settings_request.request_settings = True
             # settings_request = UpdateSettingsRequest(

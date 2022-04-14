@@ -5,6 +5,7 @@ project(core)
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 17)
 endif()
+
 ## Compile as C++11, supported in ROS Kinetic and newer
 # add_compile_options(-std=c++11)
 
@@ -31,6 +32,8 @@ find_package(catkin REQUIRED COMPONENTS
   objectrecognition  
 )
 
+find_package(OpenAL REQUIRED)
+# message(STATUS ${OpenAL_LIBRARIES})
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
 
@@ -64,14 +67,28 @@ catkin_python_setup()
 ##   * uncomment the generate_messages entry below
 ##   * add every package in MSG_DEP_SET to generate_messages(DEPENDENCIES ...)
 
+
+
 # Generate messages in the 'msg' folder
 add_message_files(
-  FILES
+  DIRECTORY msg
+  FILES 
   Object.msg
   Objects.msg
   TactorsMskVal.msg
   Audio.msg
+  DriverData.msg
+  ArgusDriverData.msg
+  AudioSettings.msg
+  HapticSettings.msg
+  ArgusSettings.msg
+  HapticDriverData.msg
 )
+# add_message_files(
+#  FILES
+#  DetectionInfo.msg
+#  Detections.msg
+# )
 
 ## Generate services in the 'srv' folder
 add_service_files(
@@ -93,7 +110,10 @@ generate_messages(
   std_msgs
   sensor_msgs
   geometry_msgs
+  rtabmap_ros
 )
+
+
 
 ################################################
 ## Declare ROS dynamic reconfigure parameters ##
@@ -131,7 +151,8 @@ catkin_package(
     rospy 
     std_msgs
     geometry_msgs
-    message_runtime
+    message_runtime 
+    rtabmap_ros
 )
 
 ###########
@@ -141,8 +162,9 @@ catkin_package(
 ## Specify additional locations of header files
 ## Your package locations should be listed before other locations
 include_directories(
-# include
+  include
   ${catkin_INCLUDE_DIRS}
+  ${OPENAL_INCLUDE_DIRS}
 )
 
 ## Declare a C++ library
@@ -175,6 +197,12 @@ include_directories(
 #   ${catkin_LIBRARIES}
 # )
 
+
+add_executable(audio_driver_node 
+  src/AudioDriver.cpp
+)
+add_dependencies(audio_driver_node ${catkin_EXPORTED_TARGETS} ${PROJECT_NAME}_generate_messages_cpp)
+target_link_libraries(audio_driver_node ${catkin_LIBRARIES} ${OPENAL_LIBRARIES} ${OPENAL_LIBRARY})
 #############
 ## Install ##
 #############

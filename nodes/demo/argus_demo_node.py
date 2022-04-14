@@ -31,7 +31,7 @@ import atexit
 #Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core_feedback/src'))
 from processing.Implant import Implant
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core_feedback_ros/cfg/load'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core/cfg/load'))
 from implant_crop_cfg import implant_crop_cfg
 
 class ArgusDemo:

@@ -46,7 +46,7 @@ class GUI:
         self.landmarks_update_period = 0.5 
 
          
-        rospy.wait_for_service('/core_test/update_settings')
+        rospy.wait_for_service('/core/update_settings')
         
         
         # Q Application

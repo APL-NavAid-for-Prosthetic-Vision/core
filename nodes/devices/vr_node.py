@@ -48,7 +48,7 @@ class VR:
             self.json_data = json.load(json_file)        
 
         self.user_cfg = get_user_cfg()
-        self.json_output_file = os.path.join(os.path.dirname(self.json_cfg_file), 'vr_cfg_output.json')
+        self.json_output_file = os.path.join(os.path.dirname(self.json_cfg_file), 'vr_cfg_last_run_output.json')
 
         # GridSender
         self.grid_sender = GridSender(self.oculus_ip_address , self.tcp_port, self.udp_port, self.json_output_file)

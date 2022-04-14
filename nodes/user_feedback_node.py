@@ -6,10 +6,10 @@ import sys, os
 
 # ROS Imports
 import rospy
-from core_feedback_msgs.msg import Objects, TactorsMskVal, Audio
+from core.msg import Objects, TactorsMskVal, Audio
 from rtk_msgs.msg import RTKSignal
 from dynamic_reconfigure.server import Server
-from core_feedback_ros.cfg import UserFeedbackConfig
+from core.cfg import UserFeedbackConfig
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Pose
 from cv_bridge import CvBridge

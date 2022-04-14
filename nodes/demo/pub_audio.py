@@ -9,7 +9,7 @@ import math
 # ROS Imports
 import rospy
 from geometry_msgs.msg import Pose
-from core_feedback_msgs.msg import Audio
+from core.msg import Audio
 
 
 def talker():

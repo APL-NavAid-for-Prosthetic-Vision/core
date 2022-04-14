@@ -1,24 +1,24 @@
 <launch>
 
 <!-- set logging level -->
-<env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/rosconsole_warn.conf"/>
+<env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/>
 
 <!-- Arguments -->
     <arg name="use_rviz"    default="false"/>
-    <arg name="rviz_config" default="$(find core)/rviz/rtk_rs_perception.rviz"/>
+    <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <!-- vr or argus -->
-    <arg name="visual_mode"    default="vr"/>
+    <arg name="visual_mode"    default="none"/>
     
     
     <!-- Configuration -->
     <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
     <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
-    <arg name="crop_cfg"              default="$(find core_feedback_ros)/cfg/implant.yaml"/>
-    <arg name="vis_proc_cfg"          default="$(find core_feedback_ros)/cfg/visual_processing_cfg.yaml"/>
+    <arg name="user_cfg"              default="$(find core)/cfg/user_cfg.yaml"/>
+    <arg name="vis_proc_cfg"          default="$(find core)/cfg/visual_processing_cfg.yaml"/>
     <arg name="semantic_seg_yaml"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
     <arg name="tts_engine"            default="google"/>
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
-    <arg name="feedback_cfg"     default="$(find core_feedback_ros)/cfg/feedback_cfg.yaml"/>
+    <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
     <!-- Launch rtabmap -->
     <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
@@ -54,7 +54,7 @@
     <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">
         <remap from="/camera_info"          to="/d400/color/camera_info"/>
         <param name="image_is_rectified"    value="true"/>
-        <param name="marker_size"           value="0.914"/> <!-- "0.2159" --> 
+        <param name="marker_size"           value="0.2195"/> <!-- "0.914" --> 
         <param name="marker_id"             value="0 1 2 3 4 5 6 7 8 9"/>
         <param name="reference_frame"       value="base_link"/>
         <param name="camera_frame"          value="d400_color_optical_frame"/>
@@ -62,22 +62,30 @@
         <param name="auto_export_landmarks" value="true"/>
     </node>
 
-    <node pkg="core_test" name="landmark_driver_node" type="landmark_driver_node.py"
+    <node pkg="core" name="landmark_node" type="landmark_node.py"
         output="screen" /> <!--launch-prefix="xterm -e"/>-->
 
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py" output="screen" launch-prefix="xterm -e"/> -->
-    <node pkg="core_feedback_ros" type="vr_node.py"
+    <node pkg="core" type="vr_node.py"
           name="vr_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')" launch-prefix="xterm -e">
         <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>
-    <node pkg="core_feedback_ros" type="argus_node.py"
+    <node pkg="core" type="argus_node.py"
           name="argus_node" output="screen" 
           if="$(eval arg('visual_mode') == 'argus')">
         <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
     </node>
+    
+    <node pkg="core" type="audio_landmark_node.py"
+        name="audio_landmark_node" output="screen" launch-prefix="xterm -e"/>
 
+    <node pkg="core" type="argus_landmark_node.py"
+        name="argus_landmark_node" output="screen"/>
+
+    <node pkg="core" type="haptic_landmark_node.py"
+        name="haptic_landmark_node" output="screen" launch-prefix="xterm -e"/>
     
     
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"

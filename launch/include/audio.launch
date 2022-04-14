@@ -1,11 +1,11 @@
 <launch>
 
     <!-- Pub Audio -->
-    <node pkg="core_test" name="pub_audio" type="pub_audio.py">
+    <node pkg="core" name="pub_audio" type="pub_audio.py">
         <remap from="/pub_audio" to="/audio_node/audio_input"/>
     </node>
 
     <!-- Publish -->
-    <node pkg="core_feedback_ros" name="audio_node" type="audio_node.py" />
+    <node pkg="core" name="audio_node" type="audio_node.py" />
 
 </launch>

@@ -49,6 +49,7 @@ class SoundDemo:
         self.source.queue(self.wavsound)
         self.sink.update()
 
+        print(f"playing sound at location: {location}")
         self.sink.play(self.source)
         self.sink.update()
 
@@ -135,6 +136,7 @@ class SoundDemo:
         self.sink.listener.velocity = [0, 0, 0]
         self.sink.process_listener()
         
+        print(f"we are at position: {body_pos_map}")
         # process source
         for landmark_location in landmark_locations:
             self.play_sound(location=landmark_location)
