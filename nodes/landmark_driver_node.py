@@ -9,7 +9,7 @@ from genpy import Time
 from threading import Lock
 from collections import deque
 
-from utils import *
+from core.utility import *
 
 import time
 
@@ -31,21 +31,15 @@ from nav_msgs.msg import Path as NavPath
 from nav_msgs.msg import Odometry
 from cv_bridge import CvBridge
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../'))
-from core_test.srv import *
-
-
 import atexit
 
 #Custom Imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core_feedback/src'))
-from processing.ImplantCrop import ImplantCrop
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core_feedback_ros/cfg/load'))
-from implant_crop_cfg import implant_crop_cfg
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../src'))
-from argus_landmark import ArgusLandmark
-from haptic_landmark import HapticLandmark
-from audio_landmark import AudioLandmark
+from core.srv import *
+from core.get_cfg import *
+from core.Implant import Implant
+from core.landmarks.argus_landmark import ArgusLandmark
+from core.landmarks.haptic_landmark import HapticLandmark
+from core.landmarks.audio_landmark import AudioLandmark
 
 class LandmarkDriver:
     def __init__(self):
@@ -54,8 +48,9 @@ class LandmarkDriver:
         self.cv_bridge = CvBridge()
         self.listener = tf.TransformListener()
         
-        cfg = implant_crop_cfg()
-        self.implant_crop = ImplantCrop(cfg) 
+        user_cfg = get_user_cfg()
+        caminfo = get_caminfo()
+        self.implant = Implant(user_cfg, caminfo) 
 
         # dynamically updating settings
         self.override_feedback = False
@@ -75,7 +70,7 @@ class LandmarkDriver:
         self.haptic_path = False
         self.haptics_invert_y = False
 
-        self.argus = ArgusLandmark(self.implant_crop, horizontal_fov=self.argus_horiz_fov, 
+        self.argus = ArgusLandmark(self.implant, horizontal_fov=self.argus_horiz_fov, 
                                     vertical_fov=self.argus_vert_fov, background_scaler=self.visual_background,
                                     visual_intensity=self.visual_intensity, visual_size='1x1', blink_rate=self.visual_blink_rate)
         self.haptics = HapticLandmark(update_frequency=self.haptics_update_rate)

@@ -19,10 +19,10 @@ from core_feedback_msgs.msg import Object, Objects
 
 # Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../core_feedback/src'))
-from processing.VisualProcessing import VisualProcessing
-from processing.ImplantCrop import ImplantCrop
+from core import VisualProcessing
+from core import Implant
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../cfg/load'))
-from implant_crop_cfg import implant_crop_cfg, cfg_to_caminfo
+from core.get_cfg import get_caminfo, get_user_cfg
 
 ################################################################################
 # 1) Processes image data for visual feedback
@@ -47,9 +47,9 @@ class VisualProcessingNode:
         kernel = rospy.get_param('~kernel', 20) # Camera info topic
         semantic_seg_yaml = rospy.get_param('~semantic_seg_yaml', "semantic_seg_yaml") # Camera info topic
 
-        # ImplantCrop
+        # Implant
         cfg = implant_crop_cfg()
-        implant_crop = ImplantCrop(cfg)
+        implant = Implant(cfg)
 
         # Get camera info, construct camera model, save camera frame
         caminfo = cfg_to_caminfo(cfg)
@@ -59,7 +59,7 @@ class VisualProcessingNode:
 
         # Visual Processing Class
         self.visual_processing = VisualProcessing(projMat=projMat, 
-                                 implant_crop=implant_crop, 
+                                 implant=implant, 
                                  thresh=thresh, kernel=kernel, 
                                  output_type=output_type, 
                                  semantic_seg_yaml=semantic_seg_yaml)

@@ -22,7 +22,7 @@ from tf.transformations import quaternion_matrix
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/src'))
 from UserFeedback import UserFeedback
 from feedback import *
-from processing.ImplantCrop import ImplantCrop
+from processing.Implant import Implant
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../cfg/load'))
 from implant_crop_cfg import implant_crop_cfg
 
@@ -38,14 +38,14 @@ class UserFeedbackNode:
         # Initialize node
         rospy.init_node('user_feedback_node', anonymous=True)
 
-        # ImplantCrop
+        # Implant
         cfg = implant_crop_cfg()
-        implant_crop = ImplantCrop(cfg)
+        implant = Implant(cfg)
 
         # User feedback
         # TODO: ADD DIST THRESH AS A ROS PARAMETER, ADD TO YAML FILE
         dist_thresh = 1.0
-        self.user_feedback = UserFeedback(implant_crop, dist_thresh)
+        self.user_feedback = UserFeedback(implant, dist_thresh)
 
         # Subscribers
         rospy.Subscriber("/user_feedback_node/objects", Objects, self.objects_callback)

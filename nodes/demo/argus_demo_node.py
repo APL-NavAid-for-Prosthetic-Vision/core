@@ -7,7 +7,7 @@ import sys
 import numpy as np
 import math
 
-from utils import *
+from core.utility import *
 
 import time
 
@@ -30,7 +30,7 @@ import atexit
 
 #Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core_feedback/src'))
-from processing.ImplantCrop import ImplantCrop
+from processing.Implant import Implant
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core_feedback_ros/cfg/load'))
 from implant_crop_cfg import implant_crop_cfg
 
@@ -46,7 +46,7 @@ class ArgusDemo:
         self.num = 0
         self.cv_bridge = CvBridge()
         cfg = implant_crop_cfg()
-        self.implant_crop = ImplantCrop(cfg)
+        self.implant = Implant(cfg)
         rospy.spin()
 
 
@@ -136,11 +136,11 @@ class ArgusDemo:
         angle_norm_vert = angle_vert / vert_fov
         angle_norm_vert = min(angle_norm_vert, 1) if angle_norm_vert > 0 else max(angle_norm_vert, -1)
         
-        landmark_pixel_x = math.floor(self.implant_crop.implant_w // 2 + (self.implant_crop.implant_w//2 * angle_norm_horiz))
-        landmark_pixel_y = math.floor(self.implant_crop.implant_h // 2 - (self.implant_crop.implant_h//2 * angle_norm_vert))
+        landmark_pixel_x = math.floor(self.implant.implant_w // 2 + (self.implant.implant_w//2 * angle_norm_horiz))
+        landmark_pixel_y = math.floor(self.implant.implant_h // 2 - (self.implant.implant_h//2 * angle_norm_vert))
 
-        image = np.zeros((self.implant_crop.implant_h, 
-                          self.implant_crop.implant_w), dtype=np.uint8)
+        image = np.zeros((self.implant.implant_h, 
+                          self.implant.implant_w), dtype=np.uint8)
 
         #y = image.shape[0] //2
         

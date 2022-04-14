@@ -2,11 +2,11 @@
 
 <!-- Unused Arguments -->
     <!-- Configuration -->
-    <arg name="crop_cfg"              default="$(find core_feedback_ros)/cfg/implant_crop.yaml"/>
-    <arg name="vis_proc_cfg"          default="$(find core_feedback_ros)/cfg/visual_processing.yaml"/>
+    <arg name="crop_cfg"              default="$(find core_feedback_ros)/cfg/implant.yaml"/>
+    <arg name="vis_proc_cfg"          default="$(find core_feedback_ros)/cfg/visual_processing_cfg.yaml"/>
     <arg name="semantic_seg_yaml"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
     <arg name="tts_engine"            default="google"/>
-    <arg name="user_feedback_cfg"     default="$(find core_feedback_ros)/cfg/user_feedback.yaml"/>
+    <arg name="feedback_cfg"     default="$(find core_feedback_ros)/cfg/feedback_cfg.yaml"/>
 
 
 <!-- Arguments -->

@@ -1,0 +1,5 @@
+numpy
+screeninfo
+scikit_image
+json
+yaml

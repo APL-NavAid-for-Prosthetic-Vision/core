@@ -1,16 +1,16 @@
 <launch>
 
     <!-- Output topic (to VR or Argus node) -->
-    <arg name="xoff_topic"          default="window_xoff"/>
-    <arg name="yoff_topic"          default="window_yoff"/>
+    <arg name="fov_offset_x_topic"          default="window_offset_x"/>
+    <arg name="fov_offset_y_topic"          default="window_offset_y"/>
     <arg name="width_topic"         default="window_width"/>
     <arg name="height_topic"        default="window_height"/>
 
 
     <!-- Launch GUI node -->
     <node pkg="core_input_ros" type="system_gui.py" name="system_gui" output="screen" required="true">
-        <param name="xoff_topic"    value="$(arg xoff_topic)"/>
-        <param name="yoff_topic"    value="$(arg yoff_topic)"/>
+        <param name="fov_offset_x_topic"    value="$(arg fov_offset_x_topic)"/>
+        <param name="fov_offset_y_topic"    value="$(arg fov_offset_y_topic)"/>
         <param name="width_topic"   value="$(arg width_topic)"/>
         <param name="height_topic"  value="$(arg height_topic)"/>
     </node>

@@ -12,12 +12,12 @@
     <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
     <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
     <arg name="vision_mode"           default="vr"/>
-    <arg name="crop_cfg"              default="$(find core_feedback_ros)/cfg/implant_crop.yaml"/>
-    <arg name="vis_proc_cfg"          default="$(find core_feedback_ros)/cfg/visual_processing.yaml"/>
+    <arg name="crop_cfg"              default="$(find core_feedback_ros)/cfg/implant.yaml"/>
+    <arg name="vis_proc_cfg"          default="$(find core_feedback_ros)/cfg/visual_processing_cfg.yaml"/>
     <arg name="semantic_seg_yaml"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
     <arg name="tts_engine"            default="google"/>
     <arg name="oculus_ip_address"     default="192.168.3.3"/>
-    <arg name="user_feedback_cfg"     default="$(find core_feedback_ros)/cfg/user_feedback.yaml"/>
+    <arg name="feedback_cfg"     default="$(find core_feedback_ros)/cfg/feedback_cfg.yaml"/>
 
     <!-- Rosbag -->
     <arg name="rosbag_file_path"         default="/home/slamr01/user_workspace/rosbags/test.bag"/>
@@ -88,7 +88,7 @@
         <arg name="semantic_seg_yaml"   value="$(arg semantic_seg_yaml)"/>
         <arg name="tts_engine"          value="$(arg tts_engine)"/>
         <arg name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
-        <arg name="user_feedback_cfg"   value="$(arg user_feedback_cfg)"/>
+        <arg name="feedback_cfg"   value="$(arg feedback_cfg)"/>
         <arg name="use_haptics"         value="$(arg use_haptics)"/>
     </include>
    

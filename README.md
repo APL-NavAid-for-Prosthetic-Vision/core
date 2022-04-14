@@ -74,7 +74,7 @@ Contains main launch files
     * This class provides logic for combining input modalities 
 * FeedbackCommand, FeedbackGoal, FeedbackObjects
     * Each specifies how to map the input to a feedback signal
-* ImplantCrop
+* Implant
     * Provides functions for cropping images given implant parameters
     * Provides functions for converting between 3d points and pixel poses
 * VisualProcessing

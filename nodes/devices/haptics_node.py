@@ -9,11 +9,9 @@ import numpy as np
 import rospy
 from std_msgs.msg import UInt8
 from std_msgs.msg import Bool
-from core_feedback_msgs.msg import TactorsMskVal
+from core.msg import TactorsMskVal
 
 # Custom Imports
-src_dir = os.path.join(os.path.dirname(__file__), '../../../../..')
-sys.path.insert(0, src_dir)
 from haptic.HapticDevice import HapticDevice
 from haptic.HapticPattern import HapticPattern
 

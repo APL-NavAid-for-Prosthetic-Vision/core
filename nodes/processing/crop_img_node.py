@@ -19,7 +19,7 @@ from tf import TransformListener
 # Custom Imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../core_feedback/src'))
 from processing.VisualProcessing import VisualProcessing
-from processing.ImplantCrop import ImplantCrop
+from processing.Implant import Implant
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../cfg/load'))
 from implant_crop_cfg import implant_crop_cfg, cfg_to_caminfo
 
@@ -35,9 +35,9 @@ class CropImgNode:
         # Initialize node
         rospy.init_node('crop_img_node', anonymous=True)
 
-        # ImplantCrop
+        # Implant
         cfg = implant_crop_cfg()
-        implant_crop = ImplantCrop(cfg)
+        implant = Implant(cfg)
 
         # Get camera info, construct camera model, save camera frame
         caminfo = cfg_to_caminfo(cfg)
@@ -48,7 +48,7 @@ class CropImgNode:
 
         # Visual Processing Class
         self.visual_processing = VisualProcessing(projMat=projMat, 
-                                                  implant_crop=implant_crop, 
+                                                  implant=implant, 
                                                   thresh=None, kernel=None, 
                                                   output_type=None, 
                                                   semantic_seg_yaml=None)
@@ -108,11 +108,11 @@ class CropImgNode:
             xyz = np.array([pose.pose.position.x, pose.pose.position.y, pose.pose.position.z])
             uv = self.visual_processing.project3dToPixel(xyz)
 
-            if (self.visual_processing.implant_crop.in_img(uv[0], uv[1]) and
-               not self.visual_processing.implant_crop.in_crop(uv[0], uv[1])):
+            if (self.visual_processing.implant.in_img(uv[0], uv[1]) and
+               not self.visual_processing.implant.in_crop(uv[0], uv[1])):
 
                 # Get closest pixel on crop rectangle
-                closest = self.visual_processing.implant_crop.closest_on_crop(uv)
+                closest = self.visual_processing.implant.closest_on_crop(uv)
 
                 if blink:
                     image[closest[0], closest[1]] = 255

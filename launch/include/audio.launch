@@ -2,7 +2,7 @@
 
     <!-- Pub Audio -->
     <node pkg="core_test" name="pub_audio" type="pub_audio.py">
-        <remap from="/pub_audio" to="/audio_node/audio"/>
+        <remap from="/pub_audio" to="/audio_node/audio_input"/>
     </node>
 
     <!-- Publish -->

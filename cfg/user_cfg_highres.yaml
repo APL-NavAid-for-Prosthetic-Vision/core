@@ -1,0 +1,15 @@
+# 
+# user-based settings that may vary from one user to the next
+#
+user_cfg:
+
+  implant:
+    width: 100      # (pixels) width of output visual feedback image
+    height: 60       # (pixels) height of output visual feedback image
+    fov_w: 17.9       # (degrees) width of FOV mapped to output visual feedback image 
+    fov_h: 10.8       # (degrees) height of FOV mapped to output visual feedback image
+    fov_rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
+    fov_offset_x: 0   # (pixels) horizontal offset of output FOV relative to the center of input image from the camera
+                      #          (measured relative to the x-axis of the input image)
+    fov_offset_y: 0   # (pixels) vertical offset of output FOV relative to the center of input image from the camera
+                      #          (measured relative to the y-axis of the input image)
