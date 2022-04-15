@@ -32,7 +32,7 @@ find_package(catkin REQUIRED COMPONENTS
   objectrecognition  
 )
 
-find_package(OpenAL REQUIRED)
+# find_package(OpenAL REQUIRED)
 # message(STATUS ${OpenAL_LIBRARIES})
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -161,11 +161,11 @@ catkin_package(
 
 ## Specify additional locations of header files
 ## Your package locations should be listed before other locations
-include_directories(
-  include
-  ${catkin_INCLUDE_DIRS}
-  ${OPENAL_INCLUDE_DIRS}
-)
+# include_directories(
+#   include
+#   ${catkin_INCLUDE_DIRS}
+#   ${OPENAL_INCLUDE_DIRS}
+# )
 
 ## Declare a C++ library
 # add_library(${PROJECT_NAME}
@@ -198,11 +198,11 @@ include_directories(
 # )
 
 
-add_executable(audio_driver_node 
-  src/_old/AudioDriver.cpp
-)
-add_dependencies(audio_driver_node ${catkin_EXPORTED_TARGETS} ${PROJECT_NAME}_generate_messages_cpp)
-target_link_libraries(audio_driver_node ${catkin_LIBRARIES} ${OPENAL_LIBRARIES} ${OPENAL_LIBRARY})
+# add_executable(audio_driver_node 
+#   src/_old/AudioDriver.cpp
+# )
+# add_dependencies(audio_driver_node ${catkin_EXPORTED_TARGETS} ${PROJECT_NAME}_generate_messages_cpp)
+# target_link_libraries(audio_driver_node ${catkin_LIBRARIES} ${OPENAL_LIBRARIES} ${OPENAL_LIBRARY})
 #############
 ## Install ##
 #############
