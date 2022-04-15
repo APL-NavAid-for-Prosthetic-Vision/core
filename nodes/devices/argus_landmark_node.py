@@ -11,18 +11,18 @@ import rospy
 from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
 from core.msg import ArgusDriverData, ArgusSettings
+from core.get_cfg import *
+from core.Implant import Implant
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core_feedback/src'))
-from processing.ImplantCrop import ImplantCrop
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../core_feedback/core/cfg/load'))
-from implant_crop_cfg import implant_crop_cfg
 
 
 #TODO: move this into 
 class ArgusLandmark:
     def __init__(self, horizontal_fov=20, vertical_fov=12, background_scaler=13, visual_intensity=255, visual_size='1x1', blink_rate = 0):
         
-        cfg = implant_crop_cfg()
+        user_cfg = get_user_cfg()
+        caminfo = get_caminfo()
+        self.implant = Implant(user_cfg, caminfo) 
         
 
         rospy.init_node("argus_landmark_node", anonymous=False)
@@ -31,7 +31,7 @@ class ArgusLandmark:
         self.horiz_fov = horizontal_fov
         self.vert_fov = vertical_fov
         self.visual_intensity = visual_intensity
-        self.implant_crop = ImplantCrop(cfg) 
+        
         self.visual_size = visual_size
         self.blink_rate = blink_rate
         self.blink_on = True
@@ -99,12 +99,12 @@ class ArgusLandmark:
             angle_norm_vert = angle_vert / half_vert_fov
 
             if angle_norm_horiz > -1 and angle_norm_horiz < 1 and angle_norm_vert > -1 and angle_norm_vert < 1:          
-                landmark_pixel_x = math.floor(self.implant_crop.implant_w/2 + (self.implant_crop.implant_w/2 * angle_norm_horiz))
-                landmark_pixel_y = math.floor(self.implant_crop.implant_h/2 - (self.implant_crop.implant_h/2 * angle_norm_vert))
+                landmark_pixel_x = math.floor(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
+                landmark_pixel_y = math.floor(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
 
-                landmark_pixel_x = min(landmark_pixel_x, self.implant_crop.implant_w - 1)
+                landmark_pixel_x = min(landmark_pixel_x, self.implant.implant_w - 1)
                 landmark_pixel_x = max(landmark_pixel_x, 0)
-                landmark_pixel_y = min(landmark_pixel_y, self.implant_crop.implant_h - 1)
+                landmark_pixel_y = min(landmark_pixel_y, self.implant.implant_h - 1)
                 landmark_pixel_y = max(landmark_pixel_y, 0)            
                 pixel_locations.append((landmark_pixel_y, landmark_pixel_x))
 
@@ -116,17 +116,17 @@ class ArgusLandmark:
             # angle_norm_horiz = min(angle_norm_horiz, 1) if angle_norm_horiz > 0 else max(angle_norm_horiz, -1)
             # angle_norm_vert = angle_vert / half_vert_fov
             # angle_norm_vert = min(angle_norm_vert, 1) if angle_norm_vert > 0 else max(angle_norm_vert, -1)
-            # landmark_pixel_x = math.floor(self.implant_crop.implant_w/2 + (self.implant_crop.implant_w/2 * angle_norm_horiz))
-            # landmark_pixel_y = math.floor(self.implant_crop.implant_h/2 - (self.implant_crop.implant_h/2 * angle_norm_vert))            
-            # landmark_pixel_x = min(landmark_pixel_x, self.implant_crop.implant_w - 1)
+            # landmark_pixel_x = math.floor(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
+            # landmark_pixel_y = math.floor(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))            
+            # landmark_pixel_x = min(landmark_pixel_x, self.implant.implant_w - 1)
             # landmark_pixel_x = max(landmark_pixel_x, 0)
-            # landmark_pixel_y = min(landmark_pixel_y, self.implant_crop.implant_h - 1)
+            # landmark_pixel_y = min(landmark_pixel_y, self.implant.implant_h - 1)
             # landmark_pixel_y = max(landmark_pixel_y, 0)            
             # pixel_locations.append((landmark_pixel_y, landmark_pixel_x))
         
         #generating blank image with background scaler value 
-        image = np.ones((self.implant_crop.implant_h, 
-                          self.implant_crop.implant_w), dtype=np.uint8) * self.background_scaler
+        image = np.ones((self.implant.implant_h, 
+                          self.implant.implant_w), dtype=np.uint8) * self.background_scaler
         
         if self.blink_on:
             for pixel_loc in pixel_locations:

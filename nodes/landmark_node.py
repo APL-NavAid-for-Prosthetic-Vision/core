@@ -40,7 +40,7 @@ from core.msg import *
 from core.get_cfg import *
 from core.Implant import Implant
 from core.landmarks.argus_landmark import ArgusLandmark
-from core.landmarks.haptic_landmark import HapticLandmark
+# from core.landmarks.haptic_landmark import HapticLandmark
 from core.landmarks.audio_landmark import AudioLandmark
 
 class LandmarkDriver:

@@ -199,7 +199,7 @@ include_directories(
 
 
 add_executable(audio_driver_node 
-  src/AudioDriver.cpp
+  src/_old/AudioDriver.cpp
 )
 add_dependencies(audio_driver_node ${catkin_EXPORTED_TARGETS} ${PROJECT_NAME}_generate_messages_cpp)
 target_link_libraries(audio_driver_node ${catkin_LIBRARIES} ${OPENAL_LIBRARIES} ${OPENAL_LIBRARY})
