@@ -1,3 +1,4 @@
+import rospy
 # pyqt modules
 from PyQt5.QtCore import *
 from PyQt5.QtGui import *
@@ -36,7 +37,9 @@ class DriverSettingsTab(QWidget):
 
         if self.gui_window.gui_node != None:
             self.init_settings()
-        
+    
+    
+
 
     def request_settings(self):
         settings_response = self.gui_window.request_settings_service_call()

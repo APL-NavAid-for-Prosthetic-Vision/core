@@ -49,6 +49,16 @@ class TTSEngine(ABC):
             al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
             time.sleep(0.1)
 
+    def create_source(self, text):
+        source = audio.SoundSource()
+        # Convert text to speech
+        (data, channels, bitrate, size, frequency) = self.convert(text)
+        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+        source.bufferqueue.clear()
+        source.queue(sounddata)
+
+        return source, sounddata
+
 
     # Converts text to speech, must be implemented by sub classes
     @abstractmethod
