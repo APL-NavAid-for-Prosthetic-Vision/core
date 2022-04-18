@@ -59,7 +59,7 @@ class LandmarkDriver:
         self.haptics_enabled = True
         self.argus_enabled = True
         self.audio_enabled = True
-        self.haptics_update_rate = 6
+        self.haptics_update_rate = 3
         self.argus_horiz_fov = 20
         self.argus_vert_fov = 12
         self.visual_intensity = 255
@@ -116,6 +116,8 @@ class LandmarkDriver:
         self.visual_settings_publisher = rospy.Publisher("/landmark_node/argus_settings", ArgusSettings)
         self.haptic_settings_publisher = rospy.Publisher("/landmark_node/haptic_settings", HapticSettings)
         self.audio_settings_publisher = rospy.Publisher("/landmark_node/audio_settings", AudioSettings)
+
+        self.update_settings()
 
         # RoS services
         self.update_settings_service = rospy.Service('/core/update_settings', UpdateSettings, self.handle_update_settings_request)

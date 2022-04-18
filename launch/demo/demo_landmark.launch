@@ -79,7 +79,7 @@
     </node>
     
     <node pkg="core" type="audio_landmark_node.py"
-        name="audio_landmark_node" output="screen" launch-prefix="xterm -e"/>
+        name="audio_landmark_node" output="screen" />
 
     <node pkg="core" type="argus_landmark_node.py"
         name="argus_landmark_node" output="screen"/>

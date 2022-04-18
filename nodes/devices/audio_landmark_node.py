@@ -2,16 +2,20 @@
 
 # Python Imports
 
+
 import os
 import sys
 import numpy as np
 import math
 import time
 import rospy
+from threading import Lock
 
 from openal import audio, al, loaders
 from core.msg import *
 from rtabmap_ros.srv import *
+from rtabmap_ros.msg import Landmark
+from core.tts.TTSGoogle import TTSGoogle
 
 class AudioLandmark:
     
@@ -25,9 +29,12 @@ class AudioLandmark:
 
         
         rospy.init_node('audio_driver_node', anonymous=False)
-        self.process_frequency = 1
+        self.process_period = 3
         self.landmarks = []
         
+        self.listing = False
+        self.listing_lock = Lock()
+
         self.status = True
         self.curr_time = time.time()
         self.curr_landmark_time = time.time()
@@ -35,48 +42,129 @@ class AudioLandmark:
         self.wavsound = loaders.load_wav_file("beep.wav")
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.source = audio.SoundSource()
+        #self.source = audio.SoundSource()
+
+        self.engine = TTSGoogle()        
 
         #mapping of landmarkID to object wav file
-        self.landmark_object_map = {
-            0 : "chair.wav",
-            1 : "computer.wav",
-            2 : "table.wav"
+        self.object_text_map = {
+            7 : "chair",
+            8 : "monitor",
+            9 : "table",
+            6 : "laptop"
         }
+        self.landmark_sources_map = self.create_sources_map(self.object_text_map)
+
+
+        self.i = 0
 
         rospy.Subscriber('landmark_node/driver_data', DriverData, self.process)
         rospy.Subscriber('landmark_node/audio_settings', AudioSettings, self.update_settings)
+        rospy.Subscriber('landmark_node/list_landmarks', ListLandmarks, self.list_landmarks)
         rospy.spin()
         
+    def create_sources_map(self, objects_text_map):
+        
+        landmark_sources_map = {} 
 
+        for k, v in objects_text_map.items():
+            landmark_sources_map[k] = self.engine.create_source(v)
+            print(f"Created {v}")
+
+        return landmark_sources_map
+
+    def list_landmarks(self, msg):
+        
+        if self.listing:
+            return
+            
+        self.listing = True
+        
+        sources = []
+        for landmark in self.landmarks:
+            
+            
+            if landmark.landmarkId not in self.landmark_sources_map.keys():
+                continue
+
+            location = np.array([
+                landmark.landmarkPose_WorldCoords.translation.x,
+                landmark.landmarkPose_WorldCoords.translation.y,
+                landmark.landmarkPose_WorldCoords.translation.z
+            ])
+
+            dist = np.linalg.norm(self.curr_body_pos_map - location)
+            print(f"landmark {landmark.landmarkId} distance: {dist} meters")
+            dist_text = f"{dist:.1f} meters"
+            source, sounddata = self.engine.append_new_source(self.object_text_map[landmark.landmarkId], dist_text)
+            source.queue(sounddata)
+            source.position = location
+            sources.append(source)
+        
+        for source in sources:
+            self.sink.update()
+            self.sink.play(source)
+            self.sink.update()
+            state = al.ALint(0)
+            al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+            while(state.value == al.AL_PLAYING):
+                al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+                time.sleep(0.1)
+            time.sleep(1)
+
+        
+        self.listing = False
+        
+    
     def process(self, msg):
         
-        if not self.status:
-            return
+        
+        self.curr_body_pos_map = np.array(msg.body_pos_map)
+        self.curr_body_look_dir_map = msg.body_look_dir_map
+        
+        
 
-        body_pos_map = msg.body_pos_map
-        body_look_dir_map = msg.body_look_dir_map
-        landmark_location = [0, 1, 0]
+        self.sink.listener.position = self.curr_body_pos_map
+        self.sink.listener.velocity = [0, 0, 0]
+        self.sink.listener.orientation = [
+            self.curr_body_look_dir_map[0], # listener look direction
+            self.curr_body_look_dir_map[1], # ''
+            self.curr_body_look_dir_map[2], # ''
+            0, 0, 1
+        ]
+
+        if not self.status or self.listing:
+            return
 
         if time.time() - self.curr_landmark_time > self.landmark_update_period:
             self.update_landmarks()
             self.curr_landmark_time = time.time()
             
-        if time.time() - self.curr_time < 1/self.process_frequency:
+        if time.time() - self.curr_time < self.process_period:
             return
 
-        self.curr_time = time.time()
-        print(f"WE ARE AT POSITION {body_pos_map}")
-        self.sink.listener.position = body_pos_map
-        self.sink.listener.orientation = [
-            body_look_dir_map[0], # listener look direction
-            body_look_dir_map[1], # ''
-            0, # ''
-            0, 0, 1]
 
-        self.sink.listener.velocity = [0, 0, 0]
-        self.sink.process_listener()
-        self.play_sounds(landmark_location)
+        landmark_dist_thresh = 5
+        close_landmarks = {}
+        for landmark in self.landmarks:
+            location = np.array([
+                landmark.landmarkPose_WorldCoords.translation.x,
+                landmark.landmarkPose_WorldCoords.translation.y,
+                landmark.landmarkPose_WorldCoords.translation.z
+            ])
+
+            dist = np.linalg.norm(self.curr_body_pos_map - location)
+            print(f"landmark {landmark.landmarkId} distance: {dist} meters")
+
+            if dist < landmark_dist_thresh:
+                close_landmarks[landmark.landmarkId] = location
+
+        self.curr_time = time.time()
+
+        
+        
+        #self.sink.process_listener()
+        self.play_sounds(close_landmarks)
 
 
     def update_landmarks(self):
@@ -90,37 +178,23 @@ class AudioLandmark:
             print("Service call failed: %s"%e)
             return
 
-    def play_sounds(self, location):
+    def queue_source(self, source, sounddata):
+        source.bufferqueue.clear()
+        source.queue(sounddata)
 
-        # sources = []
-        # for location in locations:
-        #     source = audio.SoundSource()
-        #     source.position = list(location)
-        #     source.bufferqueue.clear()
-        #     source.queue(self.wavsound)
-        #     sources.append(source)
+    def play_sounds(self, close_landmarks: dict):
+        sources = []
+        for id, location in close_landmarks.items():
+            if id not in self.landmark_sources_map.keys():
+                continue
+            source, sounddata = self.landmark_sources_map[id]
+            source.position = location
+            self.queue_source(source, sounddata)
+            sources.append(source)
         
-        # print("sources: ", sources[0])
-        
-        # self.source = audio.SoundSource()
-        # self.source.position = list(location)
-        # self.source.bufferqueue.clear()
-        # self.source.queue(self.wavsound)
-        
-        # self.sink.update()
-        # self.sink.play(self.source)
-        # self.sink.update()
-        
-
-        self.source.position = location
-        print(f"Playing sound at position {location}")
-        self.source.bufferqueue.clear()
-        self.source.queue(self.wavsound)
         self.sink.update()
-
-        self.sink.play(self.source)
+        self.sink.play(sources)
         self.sink.update()
-
         state = al.ALint(0)
         al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
         while(state.value == al.AL_PLAYING):
