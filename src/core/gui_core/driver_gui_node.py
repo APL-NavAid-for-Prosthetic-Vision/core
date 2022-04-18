@@ -23,6 +23,7 @@ sys.path.insert(0, "../../../")
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark
 
+from core.msg import ListLandmarks
 # Custom Imports
 sys.path.insert(0, os.path.dirname(__file__) + "/..")
 from driver_window import CoreWindow
@@ -65,6 +66,7 @@ class GUI:
         rospy.Subscriber("/d400/color/image_rect", Image, self.image_rect_callback)
         # ROS Publishers
         self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image, queue_size=1)
+        self.list_landmarks_publisher = rospy.Publisher("/landmark_node/list_landmarks", ListLandmarks, queue_size=1)
 
         #ROS Servers
         self.selected_landarks_service = rospy.Service('/rtabmap/selected_landmarks', SelectedLandmarks, self.handle_selected_landmarks_request)
@@ -167,7 +169,8 @@ class GUI:
         #     visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
         #     self.visual_publisher.publish(visual_msg)
             
-        
+    def list_landmarks(self):
+        self.list_landmarks_publisher.publish(ListLandmarks())
         
     def image_rect_callback(self, msg):
         img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")

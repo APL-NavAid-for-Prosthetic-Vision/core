@@ -97,10 +97,14 @@ class ExperimentSettingsGroup(QGroupBox):
         self.enable_audio_radio = QRadioButton("Enable")
         self.enable_audio_radio.setChecked(True)
         self.disable_audio_radio = QRadioButton("Disable")
+        self.list_landmarks_button = QPushButton("List Landmarks")
+        self.list_landmarks_button.clicked.connect(self.settings_tab.gui_window.gui_node.list_landmarks)
+
 
         audio_layout.addWidget(enable_audio_label, 0, 0, 1, 1)
         audio_layout.addWidget(self.enable_audio_radio, 0, 1, 1, 1)
         audio_layout.addWidget(self.disable_audio_radio, 0, 2, 1, 1)
+        audio_layout.addWidget(self.list_landmarks_button, 1, 0, 1, 3)
         audio_group.setLayout(audio_layout)
 
         experiment_settings_layout.addWidget(haptics_group, 0, 0, 1, 1)
