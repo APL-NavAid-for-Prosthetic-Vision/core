@@ -66,7 +66,9 @@ class DriverSettingsTab(QWidget):
         self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
         self.landmark_visibility = 'all'
         self.haptic_path = False
-        self.haptics_invert_y = False
+        self.haptics_invert_y = self.experiment_settings_group.haptics_invert_y_enable_radio.isChecked()
+        self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
+        self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
 
         self.request_settings()
     
@@ -90,6 +92,8 @@ class DriverSettingsTab(QWidget):
             self.visual_size = '3x3'
         self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
         self.haptics_invert_y = self.experiment_settings_group.haptics_invert_y_enable_radio.isChecked()
+        self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
+        self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
         self.gui_window.update_settings_service_call()
         
     #update settings from response from service call
@@ -109,6 +113,8 @@ class DriverSettingsTab(QWidget):
         self.landmark_visibility = settings_response.landmark_visibility
         self.haptic_path = settings_response.haptic_path
         self.haptics_invert_y = settings_response.haptics_invert_y
+        self.landmark_dist_thresh = settings_response.landmark_dist_thresh
+        self.speech_period = settings_response.speech_period
 
         self.experiment_settings_group.handle_update_settings()
         self.feedback_settings_group.handle_update_settings()

@@ -1,1 +1,3 @@
 bool status
+float32 landmark_dist_thresh
+float32 speech_period
