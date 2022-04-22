@@ -66,6 +66,8 @@ class LandmarkDriver:
         self.visual_background = 13
         self.visual_size = "1x1"
         self.visual_blink_rate = 0
+        self.landmark_dist_thresh = 1.0
+        self.speech_period = 1.0
 
         # dynamically updating experiment parameters
         self.landmark_visibility = 'all'
@@ -438,7 +440,7 @@ class LandmarkDriver:
             self.haptic_data_publisher.publish(msg)
             # self.haptics.process(body_look_dir_map, haptics_landmark_offsets_map)
         
-        if self.audio_enabled and len(self.haptics_landmark_locations) > 0:
+        if self.audio_enabled and len(self.landmark_locations) > 0:
             driver_msg = DriverData()
             driver_msg.body_pos_map = list(body_pos_map)
             driver_msg.body_look_dir_map = list(body_look_dir_map)
@@ -499,7 +501,9 @@ class LandmarkDriver:
                 self.visual_blink_rate,
                 self.landmark_visibility,
                 self.haptic_path,
-                self.haptics_invert_y
+                self.haptics_invert_y,
+                self.landmark_dist_thresh,
+                self.speech_period
             )
 
             return quick_response
@@ -518,7 +522,8 @@ class LandmarkDriver:
         self.landmark_visibility = req.landmark_visibility
         self.haptic_path = req.haptic_path
         self.haptics_invert_y = req.haptics_invert_y
-        
+        self.landmark_dist_thresh = req.landmark_dist_thresh
+        self.speech_period = req.speech_period        
         self.update_settings()
 
         update_settings_response = UpdateSettingsResponse(
@@ -536,7 +541,9 @@ class LandmarkDriver:
             self.visual_blink_rate,
             self.landmark_visibility,
             self.haptic_path,
-            self.haptics_invert_y
+            self.haptics_invert_y,
+            self.landmark_dist_thresh,
+            self.speech_period
 
         )
 
@@ -560,6 +567,8 @@ class LandmarkDriver:
 
         audio_settings_msg = AudioSettings()
         audio_settings_msg.status = self.audio_enabled
+        audio_settings_msg.landmark_dist_thresh = self.landmark_dist_thresh
+        audio_settings_msg.speech_period = self.speech_period
 
         self.visual_settings_publisher.publish(argus_settings_msg)
         self.haptic_settings_publisher.publish(haptics_settings_msg)
