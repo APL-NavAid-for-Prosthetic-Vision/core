@@ -62,20 +62,19 @@
         <param name="auto_export_landmarks" value="true"/>
     </node>
 
-    <node pkg="core" name="landmark_node" type="landmark_node.py"
+    <node pkg="core" name="core_node" type="core_node.py"
         output="screen" /> <!--launch-prefix="xterm -e"/>-->
 
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py" output="screen" launch-prefix="xterm -e"/> -->
-    <node pkg="core" type="vr_node.py"
-          name="vr_node" output="screen" 
+    <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')" launch-prefix="xterm -e">
-        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+        <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>
     <node pkg="core" type="argus_node.py"
           name="argus_node" output="screen" 
           if="$(eval arg('visual_mode') == 'argus')">
-        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+        <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
     </node>
     
     <node pkg="core" type="audio_landmark_node.py"

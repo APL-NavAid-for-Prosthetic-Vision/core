@@ -8,7 +8,7 @@ import numpy as np
 import math
 import time
 
-from openal import audio, al, loaders
+from openal import enable_audio_feedback, al, loaders
 
 class AudioLandmark:
     def __init__(self) -> None:

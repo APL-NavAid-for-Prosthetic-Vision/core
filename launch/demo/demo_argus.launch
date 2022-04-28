@@ -64,16 +64,15 @@
     <node pkg="core" name="argus_demo_node" type="argus_demo_node.py"
         output="screen" launch-prefix="xterm -e"/>
 
-    <node pkg="core" type="vr_node.py"
-          name="vr_node" output="screen" 
+    <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')" launch-prefix="xterm -e">
-        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+        <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>
     <node pkg="core" type="argus_node.py"
           name="argus_node" output="screen" 
           if="$(eval arg('visual_mode') == 'argus')">
-        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+        <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
     </node>
 
     

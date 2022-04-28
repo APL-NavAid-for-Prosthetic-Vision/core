@@ -290,6 +290,7 @@ def rect_contains_point_offset(R, V):
     return abs(np.dot(R.axis[0], V)) <= R.extent[0] and \
            abs(np.dot(R.axis[1], V)) <= R.extent[1]
 
+
 def opencv_img_to_qimage(cv_im):
     if cv_im.size == 0:
         print('WARNING: OpenCV image size is 0, returning empty image')

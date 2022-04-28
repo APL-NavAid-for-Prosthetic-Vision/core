@@ -12,10 +12,9 @@
 
 
 <!-- Visual Feedback -->
-    <node pkg="core" type="vr_node.py"
-          name="visual_node" output="screen" 
+    <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')">
-        <remap from="/visual_node/visual" to="/user_feedback_node/visual"/>
+        <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>
 

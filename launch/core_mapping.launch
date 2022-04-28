@@ -81,7 +81,7 @@
 
     <!-- User Feedback -->
     <remap from="/user_feedback_node/path"  to="/republish/0_rrt_pre_smooth"/>
-    <include file="$(find core)/launch/user_feedback.launch">
+    <include file="$(find core)/launch/include/user_feedback.launch">
         <arg name="visual_mode"         value="$(arg vision_mode)"/>
         <arg name="user_cfg"            value="$(arg user_cfg)"/>
         <arg name="vis_proc_cfg"        value="$(arg vis_proc_cfg)"/>

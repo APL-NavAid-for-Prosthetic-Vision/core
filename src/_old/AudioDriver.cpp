@@ -149,7 +149,7 @@ AudioDriver::AudioDriver()
         ROS_WARN("Failed to make context current!");
     }
     
-    nh.subscribe("/landmark_node/driver_data", 1,
+    nh.subscribe("/core_node/driver_data", 1,
                         &AudioDriver::driverDataCallback,
                         this);
     

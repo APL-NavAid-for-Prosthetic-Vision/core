@@ -4,6 +4,6 @@
     <rosparam file="$(find core)/cfg/user_cfg.yaml" />
 
     <!-- Argus Node -->
-    <node pkg="core" type="argus_node.py" name="visual_node"/>
+    <node pkg="core" type="argus_node.py" name="argus_node"/>
 
 </launch>

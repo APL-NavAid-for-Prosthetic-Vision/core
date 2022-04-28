@@ -63,11 +63,11 @@ class FeedbackSettingsGroup(QGroupBox):
         self.feedback_visual_blink_rate_line_edit.setText(str(self.settings_tab.visual_blink_rate))
         self.feedback_visual_background_line_edit.setText(str(self.settings_tab.visual_background))
 
-        if self.settings_tab.visual_size == "1x1":
+        if self.settings_tab.visual_landmark_size == 1:
             self.feedback_visual_1x1_radio.setChecked(True)
             self.feedback_visual_2x2_radio.setChecked(False)
             self.feedback_visual_3x3_radio.setChecked(False)
-        elif self.settings_tab.visual_size == "2x2":
+        elif self.settings_tab.visual_landmark_size == 2:
             self.feedback_visual_1x1_radio.setChecked(False)
             self.feedback_visual_2x2_radio.setChecked(True)
             self.feedback_visual_3x3_radio.setChecked(False)

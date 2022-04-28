@@ -26,7 +26,7 @@ class ArgusLandmark:
         
 
         rospy.init_node("argus_landmark_node", anonymous=False)
-        self.status = True
+
         self.background_scaler = background_scaler
         self.horiz_fov = horizontal_fov
         self.vert_fov = vertical_fov
@@ -40,8 +40,8 @@ class ArgusLandmark:
         
         self.cv_bridge = CvBridge()
 
-        rospy.Subscriber("landmark_node/argus_driver_data", ArgusDriverData, self.process)
-        rospy.Subscriber("landmark_node/argus_settings", ArgusSettings, self.update_settings)
+        rospy.Subscriber("core_node/argus_driver_data", ArgusDriverData, self.process)
+        rospy.Subscriber("core_node/argus_settings", ArgusSettings, self.update_settings)
         
         self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
         rospy.spin()
@@ -147,7 +147,7 @@ class ArgusLandmark:
         self.visual_publisher.publish(visual_msg)
 
     def update_settings(self, msg):
-        self.status = msg.status
+
         self.horiz_fov = msg.horiz_fov
         self.vert_fov = msg.vert_fov
         self.visual_intensity = msg.visual_intensity
