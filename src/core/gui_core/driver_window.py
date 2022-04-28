@@ -64,7 +64,9 @@ class CoreWindow(QMainWindow):
                 self.settings_tab.visual_blink_rate,
                 self.settings_tab.landmark_visibility,
                 self.settings_tab.haptic_path,
-                self.settings_tab.haptics_invert_y
+                self.settings_tab.haptics_invert_y,
+                self.settings_tab.landmark_dist_thresh,
+                self.settings_tab.speech_period
             )
             
             settings_response = query_service(settings_request)

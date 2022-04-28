@@ -83,6 +83,7 @@ add_message_files(
   HapticSettings.msg
   ArgusSettings.msg
   HapticDriverData.msg
+  ListLandmarks.msg
 )
 # add_message_files(
 #  FILES

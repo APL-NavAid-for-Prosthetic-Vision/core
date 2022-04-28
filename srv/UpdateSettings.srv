@@ -13,6 +13,8 @@ float32 visual_blink_rate
 float32 haptic_update_rate
 bool haptic_path
 bool haptics_invert_y
+float32 landmark_dist_thresh
+float32 speech_period
 
 ---
 
@@ -30,3 +32,5 @@ float32 visual_blink_rate
 float32 haptic_update_rate
 bool haptic_path
 bool haptics_invert_y
+float32 landmark_dist_thresh
+float32 speech_period

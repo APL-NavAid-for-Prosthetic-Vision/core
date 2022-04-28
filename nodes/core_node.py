@@ -1,43 +1,28 @@
 #!/usr/bin/env python
 
 # Python Imports
-from lib2to3.pgen2.driver import Driver
-import os
-import sys
 import numpy as np
-import math
-from genpy import Time
 from threading import Lock
 from collections import deque
-
-from core.utility import *
-
 import time
 
 # ROS Imports
 import rospy
-import tf
-import tf_conversions
-from tf.transformations import quaternion_matrix
-
-from rospy.core import rospyinfo
-from std_msgs.msg import UInt8
-from std_msgs.msg import Bool
-from rtabmap_ros.srv import *
-from rtabmap_ros.msg import Landmark
-from geometry_msgs.msg import PoseWithCovarianceStamped
-from geometry_msgs.msg import Transform
-from sensor_msgs.msg import Image
-from nav_msgs.msg import Path as NavPath
-from nav_msgs.msg import Odometry
 from cv_bridge import CvBridge
+import tf
+from tf.transformations import quaternion_matrix
+from geometry_msgs.msg import PoseWithCovarianceStamped
+from nav_msgs.msg import Odometry
+from nav_msgs.msg import Path as NavPath
 
-from core.utility import *
+from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
+from rtabmap_ros.msg import Landmark
 
 #Custom Imports
 from core.srv import UpdateSettings, UpdateSettingsResponse
-from core.Implant import Implant
 from core import VisualFeedback, HapticFeedback, AudioFeedback
+from core.utility import *
+from core.Implant import Implant
 
 
 class CoreNode:
@@ -61,11 +46,14 @@ class CoreNode:
         # self.visual_horiz_fov = user_cfg["implant"]["fov_w"]
         # self.visual_vert_fov = user_cfg["implant"]["fov_h"]
         self.landmark_visibility = 'all'    # one of: {'all', 'selected'}
+        self.landmark_dist_thresh = 1.0
+        self.speech_period = 1.0
+                
         self.visual_intensity = 255
         self.visual_background = 13
         self.visual_landmark_size = 1
         self.visual_blink_rate = 0
-        
+
         self.haptic_update_rate = 6
         self.haptic_path = False
         self.haptics_invert_y = False
@@ -121,6 +109,8 @@ class CoreNode:
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback)
 
+        self.update_settings()
+        
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
         rospy.spin()

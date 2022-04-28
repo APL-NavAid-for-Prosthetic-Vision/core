@@ -1,3 +1,4 @@
+import rospy
 # pyqt modules
 from PyQt5.QtCore import *
 from PyQt5.QtGui import *
@@ -36,7 +37,9 @@ class DriverSettingsTab(QWidget):
 
         if self.gui_window.gui_node != None:
             self.init_settings()
-        
+    
+    
+
 
     def request_settings(self):
         settings_response = self.gui_window.request_settings_service_call()
@@ -50,8 +53,8 @@ class DriverSettingsTab(QWidget):
         self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
         self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
         self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_horiz_fov = float(self.experiment_settings_group.argus_horiz_fov_line_edit.text())
-        self.visual_vert_fov = float(self.experiment_settings_group.argus_vert_fov_line_edit.text()) 
+        self.visual_horiz_fov = float(self.experiment_settings_group.visual_horiz_fov_line_edit.text())
+        self.visual_vert_fov = float(self.experiment_settings_group.visual_vert_fov_line_edit.text()) 
         self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
         self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
         if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
@@ -63,7 +66,9 @@ class DriverSettingsTab(QWidget):
         self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
         self.landmark_visibility = 'all'
         self.haptic_path = False
-        self.haptics_invert_y = False
+        self.haptics_invert_y = self.experiment_settings_group.haptics_invert_y_enable_radio.isChecked()
+        self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
+        self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
 
         self.request_settings()
     
@@ -75,8 +80,8 @@ class DriverSettingsTab(QWidget):
         self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
         self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
         self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_horiz_fov = float(self.experiment_settings_group.argus_horiz_fov_line_edit.text())
-        self.visual_vert_fov = float(self.experiment_settings_group.argus_vert_fov_line_edit.text()) 
+        self.visual_horiz_fov = float(self.experiment_settings_group.visual_horiz_fov_line_edit.text())
+        self.visual_vert_fov = float(self.experiment_settings_group.visual_vert_fov_line_edit.text()) 
         self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
         self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
         if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
@@ -87,6 +92,8 @@ class DriverSettingsTab(QWidget):
             self.visual_landmark_size = 3
         self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
         self.haptics_invert_y = self.experiment_settings_group.haptics_invert_y_enable_radio.isChecked()
+        self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
+        self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
         self.gui_window.update_settings_service_call()
         
     #update settings from response from service call
@@ -106,6 +113,8 @@ class DriverSettingsTab(QWidget):
         self.landmark_visibility = settings_response.landmark_visibility
         self.haptic_path = settings_response.haptic_path
         self.haptics_invert_y = settings_response.haptics_invert_y
+        self.landmark_dist_thresh = settings_response.landmark_dist_thresh
+        self.speech_period = settings_response.speech_period
 
         self.experiment_settings_group.handle_update_settings()
         self.feedback_settings_group.handle_update_settings()
