@@ -26,8 +26,6 @@ class AudioLandmark:
         #update the sound position while its talking
         #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
         
-
-        
         rospy.init_node('audio_driver_node', anonymous=False)
         self.speech_period = 3
         self.landmarks = []

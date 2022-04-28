@@ -205,7 +205,7 @@ class CoreNode:
         for (i, pose_stamped) in enumerate(msg.poses):
             path[0, i] = pose_stamped.pose.position.x
             path[1, i] = pose_stamped.pose.position.y
-       
+        
         # lock: acquire
         self.path_lock.acquire()
 
@@ -258,7 +258,7 @@ class CoreNode:
         # Landmarks
         if time.time() - self.landmark_update_time > 1.0/self.landmark_update_rate:                        
             # update landmark postions and selected landmark
-            self.update_landmarks()
+            self.update_landmark_locations()
             self.landmark_update_time = time.time()
 
     
@@ -381,7 +381,9 @@ class CoreNode:
             self.update_user_feedback()
 
 
-    def update_landmarks(self):
+    def update_landmark_locations(self):
+
+        # query landmarks from mapping
         try:
             # all landmarks
             query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
@@ -397,12 +399,7 @@ class CoreNode:
             rospy.ERROR("Service call failed: %s"%e)
             return
 
-        self.update_landmark_locations()
-        return
-
-
-    def update_landmark_locations(self):
-        
+        # update map locations for all landmarks
         self.landmark_map_locations = []
         for landmark in self.landmarks:
             R_map2landmark_quat = [
@@ -423,6 +420,7 @@ class CoreNode:
 
             self.landmark_map_locations.append(landmark_location_map)
 
+        # update map locations for selected landmarks
         self.selected_landmark_map_locations = []
         for landmark in self.selected_landmarks:
             R_map2landmark_quat = [
@@ -442,6 +440,7 @@ class CoreNode:
             landmark_location_map = T_map2landmark[:3,3]
 
             self.selected_landmark_map_locations.append(landmark_location_map)
+        return
 
 
     def update_user_feedback(self):
@@ -449,8 +448,8 @@ class CoreNode:
         Update user feedback for visual, haptics, and audio
         """
         self.cur_time = rospy.get_time()
-        self.update_landmark_feedback()
         self.update_path_feedback()
+        self.update_landmark_feedback()
 
 
     def update_path_feedback(self):

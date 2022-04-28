@@ -4,7 +4,7 @@
 import rospy
 
 from openal import audio, al, loaders
-from core.msg import Audio3D, AudioSink, AudioSource
+from core.msg import Audio3D, AudioListener, AudioSource
 from rtabmap_ros.srv import *
 
 class AudioFeedback:
@@ -39,18 +39,18 @@ class AudioFeedback:
         landmark_location = landmark_locations[0]
         #landmark_location = [0, 1, 0]
 
-        sink = AudioSink
-        sink.position.x = body_pos_map[0]
-        sink.position.y = body_pos_map[1]
-        sink.position.z = body_pos_map[2]
-        sink.orientation = [
+        listener = AudioListener
+        listener.position.x = body_pos_map[0]
+        listener.position.y = body_pos_map[1]
+        listener.position.z = body_pos_map[2]
+        listener.orientation = [
             body_look_dir_map[0], # listener look direction
             body_look_dir_map[1], # ''
             0,                    # ''
-            0, 0, 1]
-        sink.velocity.x = 0
-        sink.velocity.y = 0
-        sink.velocity.z = 0
+            0, 0, 1]              # up direction
+        listener.velocity.x = 0
+        listener.velocity.y = 0
+        listener.velocity.z = 0
 
         source = AudioSource
         source.position.x = landmark_location[0]
@@ -59,7 +59,7 @@ class AudioFeedback:
         source.wavfile = self.wavfile
 
         msg = Audio3D
-        msg.sink = sink
+        msg.listener = listener
         msg.source = source
 
         self.pubFeedbackAudio3D(msg)
