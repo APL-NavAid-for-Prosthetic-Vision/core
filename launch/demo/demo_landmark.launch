@@ -15,7 +15,7 @@
     <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
     <arg name="user_cfg"              default="$(find core)/cfg/user_cfg.yaml"/>
     <arg name="vis_proc_cfg"          default="$(find core)/cfg/visual_processing_cfg.yaml"/>
-    <arg name="semantic_seg_yaml"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
+    <arg name="semantic_seg_labels_file"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
     <arg name="tts_engine"            default="google"/>
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
     <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>

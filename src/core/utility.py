@@ -11,9 +11,6 @@ import sys
 from PyQt5 import QtGui
 
 
-def print_error(msg):
-    sys.stderr.write(msg + '\n')
-
 class LineSegment:
 
     def __init__(self):

@@ -45,7 +45,7 @@ class VisualProcessingNode:
             output_type = "none"
         thresh = rospy.get_param('~thresh', 1) # Camera info topic
         kernel = rospy.get_param('~kernel', 20) # Camera info topic
-        semantic_seg_yaml = rospy.get_param('~semantic_seg_yaml', "semantic_seg_yaml") # Camera info topic
+        semantic_seg_labels_file = rospy.get_param('~semantic_seg_labels_file', "semantic_seg_labels_file") # Camera info topic
 
         # Implant
         cfg = implant_crop_cfg()
@@ -62,7 +62,7 @@ class VisualProcessingNode:
                                  implant=implant, 
                                  thresh=thresh, kernel=kernel, 
                                  output_type=output_type, 
-                                 semantic_seg_yaml=semantic_seg_yaml)
+                                 semantic_seg_labels_file=semantic_seg_labels_file)
 
         # Subscribers
         if (img_type == "depth"):
@@ -103,18 +103,6 @@ class VisualProcessingNode:
 
     # Callback for RGB Depth Semantic images
     def rgbds_callback(self, msg):
-
-        # Get depth image
-        image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-        
-        # Process image
-        image, objects = self.visual_processing.process(image)
-
-        # Publish objects
-        self.publish(msg.header, image, objects)
-
-
-
 
         # Get depth image
         image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")

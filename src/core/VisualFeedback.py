@@ -18,10 +18,9 @@ class VisualFeedback:
     def __init__(self):
         
         self.cv_bridge = CvBridge()
+        self.implant = Implant()
 
         user_cfg = get_user_cfg()
-        caminfo = get_caminfo()
-        self.implant = Implant(user_cfg, caminfo) 
 
         self.horiz_fov = user_cfg.fov_w
         self.vert_fov = user_cfg.fov_h

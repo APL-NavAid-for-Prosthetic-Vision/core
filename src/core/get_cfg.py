@@ -3,6 +3,9 @@ from sensor_msgs.msg import CameraInfo
 
 
 def get_caminfo():
+    """
+    Return camera info using the ROS CameraInfo message type
+    """
     caminfo = CameraInfo()
     caminfo.D = rospy.get_param('camera_cfg/D', [-0.0556810162961483, 0.06488396972417831, -0.00011719269241439179, 0.0005798974307253957, -0.02030332386493683])
     caminfo.K = rospy.get_param('camera_cfg/K', [417.6982421875, 0.0, 423.0746154785156, 0.0, 417.4208984375, 250.03692626953125, 0.0, 0.0, 1.0])
@@ -22,6 +25,9 @@ def get_caminfo():
     
 
 def get_user_cfg():
+    """
+    Return user configuration as a dictionary
+    """
     cfg = {'implant':{}}
     cfg['implant']['fov_w'] = rospy.get_param('user_cfg/implant/fov_w', 17.9)
     cfg['implant']['fov_h'] = rospy.get_param('user_cfg/implant/fov_h', 10.8)

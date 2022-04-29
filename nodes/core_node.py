@@ -16,7 +16,7 @@ from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path as NavPath
 
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
-from rtabmap_ros.msg import Landmark
+from rtabmap_ros.msg import Landmark, RGBDSemanticDetection
 
 #Custom Imports
 from core.srv import UpdateSettings, UpdateSettingsResponse
@@ -108,6 +108,7 @@ class CoreNode:
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback)
+        rospy.Subscriber("/visual_processing_node/img_in", RGBDSemanticDetection, self.rgbds_callback)
 
         self.update_settings()
         
@@ -183,6 +184,38 @@ class CoreNode:
             resp.haptics_invert_y = self.haptics_invert_y
             return resp
 
+
+    # Callback for RGB Depth Semantic images
+    def rgbds_callback(self, msg):
+
+        # Get depth image
+        image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+        
+        # Process image
+        image, objects = self.visual_processing.process(image)
+
+        # Publish objects
+        self.publish(msg.header, image, objects)
+
+        # Get depth image
+        image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+
+        # Get rgb image
+        rgb_image = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+        gray_image = cv2.cvtColor(rgb_image, cv2.COLOR_BGR2GRAY)
+
+        # TODO: replace this with service call (Nico to implement)
+        # Get semantic mask
+        # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+        # semanticMap = (msg.occupancyMapkeys, msg.occupancyMapObjectValue)
+        semanticImg = None
+        semanticMap = None
+
+        # Process image
+        image, objects = self.visual_processing.process(image, gray_image, semanticImg, semanticMap)
+
+        # Publish objects
+        self.publish(msg.header, image, objects)        
 
     def path_callback(self, msg):
         """
