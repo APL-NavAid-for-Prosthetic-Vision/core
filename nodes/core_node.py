@@ -22,7 +22,6 @@ from rtabmap_ros.msg import Landmark, RGBDSemanticDetection
 from core.srv import UpdateSettings, UpdateSettingsResponse
 from core import VisualFeedback, HapticFeedback, AudioFeedback
 from core.utility import *
-from core.Implant import Implant
 
 
 class CoreNode:
@@ -31,10 +30,6 @@ class CoreNode:
         rospy.init_node('core_node', anonymous=False)
         self.cv_bridge = CvBridge()
         self.listener = tf.TransformListener()
-        
-        # user_cfg = get_user_cfg()
-        # caminfo = get_caminfo()
-        # self.implant = Implant(user_cfg, caminfo) 
 
         #------------------------------
         # dynamically updated settings
