@@ -69,23 +69,23 @@ class ExperimentSettingsGroup(QGroupBox):
         argus_layout = QGridLayout()
 
         enable_argus_label = QLabel("Visual: ")
-        self.enable_argus_radio = QRadioButton("Enable")
-        self.enable_argus_radio.setChecked(True)
-        self.disable_argus_radio = QRadioButton("Disable")
+        self.enable_visual_radio = QRadioButton("Enable")
+        self.enable_visual_radio.setChecked(True)
+        self.disable_visual_radio = QRadioButton("Disable")
 
         argus_horiz_fov_label = QLabel("Horizontal fov")
-        self.argus_horiz_fov_line_edit = QLineEdit("20")
+        self.visual_horiz_fov_line_edit = QLineEdit("20")
 
         argus_vert_fov_label = QLabel("Vertical fov")
-        self.argus_vert_fov_line_edit = QLineEdit("12")
+        self.visual_vert_fov_line_edit = QLineEdit("12")
 
         argus_layout.addWidget(enable_argus_label, 0, 0, 1, 1)
-        argus_layout.addWidget(self.enable_argus_radio, 0, 1, 1, 1)
-        argus_layout.addWidget(self.disable_argus_radio, 0, 2, 1, 1)
+        argus_layout.addWidget(self.enable_visual_radio, 0, 1, 1, 1)
+        argus_layout.addWidget(self.disable_visual_radio, 0, 2, 1, 1)
         argus_layout.addWidget(argus_horiz_fov_label, 2, 0, 1, 1)
-        argus_layout.addWidget(self.argus_horiz_fov_line_edit, 2, 1, 1, 2)
+        argus_layout.addWidget(self.visual_horiz_fov_line_edit, 2, 1, 1, 2)
         argus_layout.addWidget(argus_vert_fov_label, 3, 0, 1, 1)
-        argus_layout.addWidget(self.argus_vert_fov_line_edit, 3, 1, 1, 2)
+        argus_layout.addWidget(self.visual_vert_fov_line_edit, 3, 1, 1, 2)
         argus_group.setLayout(argus_layout)
 
 
@@ -131,11 +131,11 @@ class ExperimentSettingsGroup(QGroupBox):
             self.disable_haptics_radio.setChecked(True)
 
         if self.settings_tab.enable_visual_feedback == True:
-            self.enable_argus_radio.setChecked(True)
-            self.disable_argus_radio.setChecked(False)
+            self.enable_visual_radio.setChecked(True)
+            self.disable_visual_radio.setChecked(False)
         else:
-            self.enable_argus_radio.setChecked(False)
-            self.disable_argus_radio.setChecked(True)
+            self.enable_visual_radio.setChecked(False)
+            self.disable_visual_radio.setChecked(True)
         
         if self.settings_tab.enable_audio_feedback == True:
             self.enable_audio_radio.setChecked(True)
@@ -145,10 +145,10 @@ class ExperimentSettingsGroup(QGroupBox):
             self.disable_audio_radio.setChecked(True)
         
         self.haptics_update_line_edit.setText(str(self.settings_tab.haptic_update_rate))
-        self.argus_horiz_fov_line_edit.setText(str(self.settings_tab.visual_horiz_fov))
-        self.argus_vert_fov_line_edit.setText(str(self.settings_tab.visual_vert_fov))
+        self.visual_horiz_fov_line_edit.setText(str(self.settings_tab.visual_horiz_fov))
+        self.visual_vert_fov_line_edit.setText(str(self.settings_tab.visual_vert_fov))
         self.distance_threshold_line_edit.setText(str(self.settings_tab.landmark_dist_thresh))
-        self.speech_period_line_edit.setText(str(self.settings_tab.speech_period))
+        self.speech_period_line_edit.setText(str(self.settings_tab.speech_period))        
 
         if self.settings_tab.haptics_invert_y == True:
             self.haptics_invert_y_enable_radio.setChecked(True)

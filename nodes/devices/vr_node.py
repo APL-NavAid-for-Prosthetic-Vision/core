@@ -20,20 +20,20 @@ from core.get_cfg import *
 
 
 ################################################################################
-# Receives image from ROS
-# Downsamples an rotates image
-# Sends image to VR headset
+# 1. receives visual feedback images on ROS topic "/feedback/visual"
+# 2. resizes image to match implant parameters
+# 3. sends image to VR headset
 ################################################################################
-class VR:
+class VRNode:
 
     # Initializer
     def __init__(self):
 
         # Start Node
-        rospy.init_node('vr_node', anonymous=True)
+        rospy.init_node('vr_node', anonymous=True)        
 
         default_json_cfg_file = os.path.join(os.path.dirname(__file__), '../../cfg/vr_cfg.json')
-
+        
         # ROS Paramters
         self.json_cfg_file = rospy.get_param('~json_cfg_file', default_json_cfg_file) # path to json file containing the configurations for the vr app
         self.oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
@@ -57,26 +57,25 @@ class VR:
         # CV Bridge
         self.cv_bridge = CvBridge()
 
-        # Publisher
-        self.pub = rospy.Publisher("/visual_node/img_debug", Image, queue_size=1)
+        # Publishers
+        self.pubVisualDebug = rospy.Publisher("/vr_node/visual_debug", Image, queue_size=1)
 
-        # Subscriber
-        rospy.Subscriber("/visual_node/visual", Image, self.callback)
+        # Subscribers
+        rospy.Subscriber("/feedback/visual", Image, self.visual_callback)
 
-        rospy.Subscriber("/visual_node/width", Int32, self.width_callback)
-        rospy.Subscriber("/visual_node/height", Int32, self.height_callback)
-        rospy.Subscriber("/visual_node/rotation", Int32, self.rotation_callback)
+        rospy.Subscriber("/vr_node/width", Int32, self.width_callback)
+        rospy.Subscriber("/vr_node/height", Int32, self.height_callback)
+        rospy.Subscriber("/vr_node/rotation", Int32, self.rotation_callback)
 
         # spin() simply keeps python from exiting until this node is stopped
         rospy.spin()
 
 
-    # Generate output json file with current parameters for updating
-    # settings on VR device
+    # Generate output json file for sending current cfg parameters to the VR device
     def write_output_json(self):
         data = self.json_data
         data['resolution'] = [self.user_cfg["implant"]["height"], self.user_cfg["implant"]["width"]]
-        data['grid_rotation'] = self.user_cfg["implant"]["fov_rotation"]
+        data['grid_rotation'] = self.user_cfg["implant"]["patient_rotation"]
         with open(self.json_output_file, 'w') as outfile:
             json.dump(data, outfile)
 
@@ -85,6 +84,31 @@ class VR:
         self.write_output_json()
         # Send modified json file to device
         self.grid_sender.send_config()
+
+
+    # Receive image to display
+    def visual_callback(self, msg):
+
+        # Convert message to CV image
+        image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+
+        # Resize Image
+        image = cv2.resize(image, (self.cfg["implant"]["width"], self.cfg["implant"]["height"]), interpolation=cv2.INTER_AREA)
+        image_uint8 = image.astype(np.uint8)
+
+        # Publish image for debug visualization
+        if self.pubVisualDebug.get_num_connections() > 0:            
+            #msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
+            msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
+            self.pubVisualDebug.publish(msg)
+
+        # Convert image to byte array
+        image_uint8 = np.flip(image_uint8, axis=0)
+        image_uint8 = np.flip(image_uint8, axis=1)
+        array = image_uint8.flatten()
+
+        # Send array to VR headset
+        self.grid_sender.send_grid(array)
 
 
     def width_callback(self, msg):
@@ -101,52 +125,12 @@ class VR:
 
     def rotation_callback(self, msg):
         # Set new rotation
-        self.cfg["implant"]["fov_rotation"] = msg.data
+        self.cfg["implant"]["patient_rotation"] = msg.data
         # Update VR device settings
         self.update_cfg()
 
 
-    # Receive image to display
-    def callback(self, msg):
-        
-        # # Grab implant cfg
-        # new_cfg = implant_crop_cfg()
-        # if (new_cfg != self.cfg):
-        #     self.cfg = new_cfg
-        #     self.update_cfg()
-
-        # Convert message to CV image
-        image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
-
-        # Resize Image
-        image = cv2.resize(image, (self.cfg["implant"]["width"], self.cfg["implant"]["height"]), interpolation=cv2.INTER_AREA)
-        image = image.astype(np.uint8)
-
-        # Rotate Image
-        # image = self.rotate_image(image, self.cfg["implant"]["fov_rotation"])
-
-        # Convert image to byte array
-        image = np.flip(image, axis=0)
-        image = np.flip(image, axis=1)
-        array = image.flatten()
-
-        # Send array to VR headset
-        self.grid_sender.send_grid(array)
-
-        # Publish image for debug visualization
-        if self.pub.get_num_connections() > 0:
-            msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="mono8")
-            self.pub.publish(msg)
-
-
-    # Rotates an image (angle in degrees) and expands image to avoid cropping
-    def rotate_image(self, img, angle):
-        img = cv2.warpAffine(img, self.rotation_mat, (self.bound_w, self.bound_h))
-        return img        
-
-
 # main function
 if __name__ == '__main__':
-    # TODO: why waiting for this service?
-    rospy.wait_for_service('/rtabmap/selected_landmarks')
-    vr = VR()
+
+    vr = VRNode()

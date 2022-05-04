@@ -1,11 +1,9 @@
 import numpy as np
 import cv2
 import math
-from math import log10
-import os, sys
 
+from core.get_cfg import *
 from core.utility import *
-from sensor_msgs.msg import CameraInfo
 
 
 ################################################################################
@@ -36,11 +34,16 @@ class Implant:
     '''
 
     # Initializer
-    def __init__(self, user_cfg, caminfo: CameraInfo):
-        self.set_cfg(user_cfg, caminfo)
+    def __init__(self):
+
+        self.load_cfg()
 
 
-    def set_cfg(self, user_cfg, caminfo):
+    def load_cfg(self):
+
+        # get configurations from ROS parameters
+        user_cfg = get_user_cfg()
+        caminfo = get_caminfo()
 
         # physical implant parameters
         self.implant_w = user_cfg['implant']['width']
@@ -193,7 +196,7 @@ class Implant:
 
 
     # Crop image according to patient parameters
-    def get_implant_roi(self, input_frame):
+    def crop_to_implant_roi(self, input_frame):
         # Extract the rectangular implant ROI
         #  1. extract a square ROI
         #  2. rotate square ROI
@@ -202,7 +205,7 @@ class Implant:
         # Verify image size
         rows, cols = input_frame.shape[0:2]
         if cols != self.image_w or rows != self.image_h:
-            utility.print_error("WARNING: ImplantInterface::get_implant_roi() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
+            rospy.logwarn("Implant::crop_to_implant_roi() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
                 cols, rows, self.image_w, self.image_h))
 
         # if max offset allows FOV to leave the image boundary, then add black border padding
@@ -212,7 +215,7 @@ class Implant:
         if self.padding > 0:
             input_frame = cv2.copyMakeBorder(input_frame, self.padding, self.padding, self.padding, self.padding, cv2.BORDER_CONSTANT, value=0)
         elif self.padding < 0:
-            utility.print_error("WARNING: ImplantInterface::get_implant_roi: invalid padding value, setting no padding")
+            rospy.logwarn("Implant::crop_to_implant_roi: invalid padding value, setting no padding")
             padding = 0
 
         # Extract square ROI

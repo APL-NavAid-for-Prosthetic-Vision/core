@@ -9,7 +9,6 @@ import os
 import numpy as np
 
 # custom modules
-sys.path.insert(0, "../" + os.path.dirname(__file__))
 from widgets.button_grid import ButtonGrid
 from widgets.rotate_widget import RotateWidget
 
@@ -28,13 +27,13 @@ class StimCont(QGroupBox):
         output_widget = QGroupBox()
         output_layout = QHBoxLayout()
         self.output_label = QLabel("Visaual Feedback Override: ")
-        self.override_enable_radio = QRadioButton("Enable")  
-        self.override_enable_radio.toggled.connect(self.enable_override)  
-        self.override_disable_radio = QRadioButton("Disable")
-        self.override_disable_radio.setChecked(True)
+        self.visual_override_enable_radio = QRadioButton("Enable")  
+        self.visual_override_enable_radio.toggled.connect(self.enable_visual_override)  
+        self.visual_override_disable_radio = QRadioButton("Disable")
+        self.visual_override_disable_radio.setChecked(True)
         output_layout.addWidget(self.output_label)
-        output_layout.addWidget(self.override_enable_radio)
-        output_layout.addWidget(self.override_disable_radio)
+        output_layout.addWidget(self.visual_override_enable_radio)
+        output_layout.addWidget(self.visual_override_disable_radio)
         output_widget.setLayout(output_layout)
         # output_widget.setMaximumHeight(45)
 
@@ -69,19 +68,19 @@ class StimCont(QGroupBox):
         self.setLayout(layout)
 
 
-    def enable_override(self):
-        if self.override_enable_radio.isChecked():
-            self.experiments_tab.gui_window.settings_tab.override_feedback = True
+    def enable_visual_override(self):
+        if self.visual_override_enable_radio.isChecked():
+            self.experiments_tab.gui_window.settings_tab.override_visual_feedback = True
         else:
-            self.experiments_tab.gui_window.settings_tab.override_feedback = False
+            self.experiments_tab.gui_window.settings_tab.override_visual_feedback = False
         
         self.experiments_tab.gui_window.update_settings_service_call()
 
     def disable_override(self):
-        if self.override_disable_radio.isChecked():
-            self.experiments_tab.gui_window.settings_tab.override_feedback = False
+        if self.visual_override_disable_radio.isChecked():
+            self.experiments_tab.gui_window.settings_tab.override_visual_feedback = False
         else:
-            self.experiments_tab.gui_window.settings_tab.override_feedback = True
+            self.experiments_tab.gui_window.settings_tab.override_visual_feedback = True
 
     # update button
     def updateClicked(self):
@@ -95,7 +94,7 @@ class StimCont(QGroupBox):
 
     # Simulation Enabled
     def getOverride(self): 
-        if self.override_enable_radio.isChecked(): return True
+        if self.visual_override_enable_radio.isChecked(): return True
         else: return False
 
     # Frequency

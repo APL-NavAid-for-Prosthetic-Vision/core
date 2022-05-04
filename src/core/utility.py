@@ -11,9 +11,6 @@ import sys
 from PyQt5 import QtGui
 
 
-def print_error(msg):
-    sys.stderr.write(msg + '\n')
-
 class LineSegment:
 
     def __init__(self):
@@ -289,6 +286,7 @@ def line_segment_intersection(LS1, LS2):
 def rect_contains_point_offset(R, V):
     return abs(np.dot(R.axis[0], V)) <= R.extent[0] and \
            abs(np.dot(R.axis[1], V)) <= R.extent[1]
+
 
 def opencv_img_to_qimage(cv_im):
     if cv_im.size == 0:

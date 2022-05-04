@@ -50,11 +50,11 @@ class DriverSettingsTab(QWidget):
     def init_settings(self):
         self.override_visual_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
         self.enable_haptic_feedback = self.experiment_settings_group.enable_haptics_radio.isChecked()
-        self.enable_visual_feedback = self.experiment_settings_group.enable_argus_radio.isChecked()
+        self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
         self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
         self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_horiz_fov = float(self.experiment_settings_group.argus_horiz_fov_line_edit.text())
-        self.visual_vert_fov = float(self.experiment_settings_group.argus_vert_fov_line_edit.text()) 
+        self.visual_horiz_fov = float(self.experiment_settings_group.visual_horiz_fov_line_edit.text())
+        self.visual_vert_fov = float(self.experiment_settings_group.visual_vert_fov_line_edit.text()) 
         self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
         self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
         if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
@@ -77,11 +77,11 @@ class DriverSettingsTab(QWidget):
         
         self.override_visual_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
         self.enable_haptic_feedback = self.experiment_settings_group.enable_haptics_radio.isChecked()
-        self.enable_visual_feedback = self.experiment_settings_group.enable_argus_radio.isChecked()
+        self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
         self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
         self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_horiz_fov = float(self.experiment_settings_group.argus_horiz_fov_line_edit.text())
-        self.visual_vert_fov = float(self.experiment_settings_group.argus_vert_fov_line_edit.text()) 
+        self.visual_horiz_fov = float(self.experiment_settings_group.visual_horiz_fov_line_edit.text())
+        self.visual_vert_fov = float(self.experiment_settings_group.visual_vert_fov_line_edit.text()) 
         self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
         self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
         if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():

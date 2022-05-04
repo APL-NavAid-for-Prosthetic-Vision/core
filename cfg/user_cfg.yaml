@@ -4,12 +4,22 @@
 user_cfg:
 
   implant:
-    width: 10       # (pixels) width of visual feedback image
-    height: 6        # (pixels) height of visual feedback image
-    fov_w: 17.9       # (degrees) FOV width mapped to visual feedback
-    fov_h: 10.8       # (degrees) FOV height mapped to visual feedback
-    fov_rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
-    fov_offset_x: 0   # (pixels) horizontal offset of output FOV relative to the center of input image from the camera
-                      #          (measured relative to the x-axis of the input image)
-    fov_offset_y: 0   # (pixels) vertical offset of output FOV relative to the center of input image from the camera
-                      #          (measured relative to the y-axis of the input image)
+    width: 10     # (pixels) width of visual feedback image
+    height: 6     # (pixels) height of visual feedback image
+    fov_w: 17.9   # (degrees) FOV width mapped to visual feedback
+    fov_h: 10.8   # (degrees) FOV height mapped to visual feedback
+    patient_rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
+    patient_offset_x: 0   # (pixels) horizontal offset of output FOV relative to the center of input image from the camera
+                          #          (measured relative to the x-axis of the input image)
+    patient_offset_y: 0   # (pixels) vertical offset of output FOV relative to the center of input image from the camera
+                          #          (measured relative to the y-axis of the input image)
+
+  argus_filters:
+
+    DoG:  # difference of gaussian filter
+      weight_center: 8    # weight of center Gaussian kernel (fixed spread of 0.7)
+      weight_surround: -4 # weight of surround Gaussian kernel (fixed spread of 2.1)
+
+    contrast_enhancement:
+      contrast_gain: 2    # (valid range [2,10]) contrast gain, set to 2 for min contrast (cannot turn off)
+      invariant_pixel_count: 100  # (valid range [1,240]) pixel count (ordered by brightness) at which to set the invariant brightness level (set in CFS - clinical fitting system)

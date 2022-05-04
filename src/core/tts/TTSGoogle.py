@@ -38,7 +38,7 @@ class TTSGoogle(TTSEngine):
     def convert(self, text: str, return_segment=False, directory="objects") -> Tuple[bytes, int, int, int, int]:
         dir_path: str = os.path.join(os.path.dirname(os.path.realpath(__file__)), directory)
 
-        text_path = os.path.join(dir_path, f"{text.replace(' ', '_')}_ggts.mp3")
+        text_path = os.path.join(dir_path, f"{text.replace(' ', '_')}_gtts.mp3")
         if not os.path.exists(text_path):
 
             # Save text to speech to file

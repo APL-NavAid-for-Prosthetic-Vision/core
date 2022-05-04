@@ -51,7 +51,7 @@ class CropImgNode:
                                                   implant=implant, 
                                                   thresh=None, kernel=None, 
                                                   output_type=None, 
-                                                  semantic_seg_yaml=None)
+                                                  semantic_seg_labels_file=None)
 
         # Poses
         self.poses = []

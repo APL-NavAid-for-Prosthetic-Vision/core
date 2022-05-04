@@ -52,7 +52,7 @@ Contains main launch files
         * Subscribes to visual feedback signal
     * audio_node: Performs text to speech with spatial sound
         * Subscribes to audio feedback signal
-    * haptics_node: drives haptic devices
+    * haptic_node: drives haptic devices
         * Subscribes to haptic feedback signal
 
 

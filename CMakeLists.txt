@@ -72,24 +72,14 @@ catkin_python_setup()
 # Generate messages in the 'msg' folder
 add_message_files(
   DIRECTORY msg
-  FILES 
-  Object.msg
-  Objects.msg
-  TactorsMskVal.msg
-  Audio.msg
-  DriverData.msg
-  ArgusDriverData.msg
-  AudioSettings.msg
-  HapticSettings.msg
-  ArgusSettings.msg
-  HapticDriverData.msg
+  FILES
+  Audio3D.msg
+  AudioListener.msg
+  AudioSource.msg
+  HapticActuation.msg
+  HapticPattern.msg
   ListLandmarks.msg
 )
-# add_message_files(
-#  FILES
-#  DetectionInfo.msg
-#  Detections.msg
-# )
 
 ## Generate services in the 'srv' folder
 add_service_files(
