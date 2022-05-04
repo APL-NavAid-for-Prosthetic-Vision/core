@@ -67,6 +67,37 @@ class AudioNode:
             time.sleep(0.01)
 
 
+    #makes a source ready to be played
+    def queue_source(self, source, sounddata):
+        source.bufferqueue.clear()
+        source.queue(sounddata)
+
+    def play_sounds(self, close_landmarks: dict):
+        sources = []
+        source_state_map = {}
+        for id, location in close_landmarks.items():
+            if id not in self.landmark_sources_map.keys():
+                continue
+            source, sounddata = self.landmark_sources_map[id]
+            source.position = location
+            self.queue_source(source, sounddata)
+            sources.append(source)
+            source_state_map[source] = al.ALint(0)
+
+
+        
+        self.sink.update()
+        self.sink.play(sources)
+        self.sink.update()
+
+        for source, state in source_state_map.items():
+            self.update_source_state(source, state)
+
+        while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
+            for source, state in source_state_map.items():
+                self.update_source_state(source, state)
+            time.sleep(0.02)
+
 # main function
 if __name__ == '__main__':
     

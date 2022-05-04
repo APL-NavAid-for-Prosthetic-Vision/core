@@ -2,7 +2,7 @@ bool request_settings
 bool override_visual_feedback
 bool enable_visual_feedback
 bool enable_haptic_feedback
-bool enable_audio
+bool enable_audio_feedback
 float32 visual_horiz_fov
 float32 visual_vert_fov
 string landmark_visibility

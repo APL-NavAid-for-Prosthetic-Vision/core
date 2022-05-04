@@ -1,2 +1,2 @@
-geometry_msgs/Point position
-string wavfile
+geometry_msgs/Point[] position
+string[] text

@@ -20,10 +20,13 @@ from rtabmap_ros.msg import Landmark, RGBDSemanticDetection
 
 #Custom Imports
 from core.srv import UpdateSettings, UpdateSettingsResponse
-from core import VisualFeedback, HapticFeedback, AudioFeedback
-from core.utility import *
-from core.Implant import Implant
+from core.VisualFeedback import VisualFeedback
+from core.HapticFeedback import HapticFeedback
+from core.AudioFeedback import AudioFeedback
 
+from core.utility import *
+from core.get_cfg import *
+from core.Implant import Implant
 
 class CoreNode:
     def __init__(self):
@@ -34,17 +37,17 @@ class CoreNode:
         
         # user_cfg = get_user_cfg()
         # caminfo = get_caminfo()
-        # self.implant = Implant(user_cfg, caminfo) 
+        self.implant = Implant() 
 
         #------------------------------
         # dynamically updated settings
         self.override_visual_feedback = False
-        self.enable_visual_feedback = True
+        self.enable_visual_feedback = False
         self.enable_haptic_feedback = True
-        self.enable_audio_feedback = True
+        self.enable_audio_feedback = False
 
-        # self.visual_horiz_fov = user_cfg["implant"]["fov_w"]
-        # self.visual_vert_fov = user_cfg["implant"]["fov_h"]
+        self.visual_horiz_fov = self.implant.implant_fov_w
+        self.visual_vert_fov = self.implant.implant_fov_h
         self.landmark_visibility = 'all'    # one of: {'all', 'selected'}
         self.landmark_dist_thresh = 1.0
         self.speech_period = 1.0
@@ -66,9 +69,9 @@ class CoreNode:
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
 
-        self.visual_feedback = VisualFeedback
-        self.haptic_feedback = HapticFeedback
-        self.audio_feedback = AudioFeedback
+        self.visual_feedback = VisualFeedback()
+        self.haptic_feedback = HapticFeedback()
+        self.audio_feedback = AudioFeedback()
 
 
         self.landmark_update_rate = 1.0
@@ -101,9 +104,10 @@ class CoreNode:
         self.T_map2body_mapping_for_odom = None  # copy of map pose for odometry callback so we don't need to lock as frequently
         self.T_body2odom_last_mapping_update = None   # odometry pose from last mapping update
 
+        
         # ROS services
         self.update_settings_service = rospy.Service('/core/update_settings', UpdateSettings, self.update_settings_request_callback)
-
+        rospy.logwarn("REACHED UPDATE SERVICE")
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
@@ -167,13 +171,13 @@ class CoreNode:
 
 
     def get_update_settings_response(self):
-            resp = UpdateSettingsResponse
+            resp = UpdateSettingsResponse()
             resp.override_visual_feedback = self.override_visual_feedback
             resp.enable_visual_feedback = self.enable_visual_feedback
             resp.enable_haptic_feedback = self.enable_haptic_feedback
             resp.enable_audio_feedback = self.enable_audio_feedback
-            # resp.visual_horiz_fov = self.visual_horiz_fov
-            # resp.visual_vert_fov = self.visual_vert_fov
+            resp.visual_horiz_fov = self.visual_horiz_fov
+            resp.visual_vert_fov = self.visual_vert_fov
             resp.visual_intensity = self.visual_intensity
             resp.visual_background = self.visual_background
             resp.visual_landmark_size = self.visual_landmark_size
@@ -486,7 +490,8 @@ class CoreNode:
 
 
     def update_path_feedback(self):
-
+        if not self.haptic_path:
+            return
         # lock: acquire
         self.path_lock.acquire()
 
@@ -540,21 +545,25 @@ class CoreNode:
                 # limit update rate to the audio update period
                 if self.cur_time - self.audio_last_update_time > 1.0/self.audio_update_rate:
                     self.audio_last_update_time = self.cur_time      
-                    self.audio_feedback.process_landmarks(body_pos_map, body_look_dir_map, self.landmark_map_locations)
+                    self.audio_feedback.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
         # visual
         if self.enable_visual_feedback and not self.override_visual_feedback:
             
             if self.landmark_visibility == 'all':
-                tmp_landmark_offsets_map = self.landmark_offsets_map
+                tmp_landmark_offsets_map = landmark_offsets_map
             elif self.landmark_visibility == 'selected':
-                tmp_landmark_offsets_map = self.selected_landmark_offsets_map
+                tmp_landmark_offsets_map = selected_landmark_offsets_map
+            elif self.landmark_visibility == 'none':
+                return
             else:
                 rospy.logerr('CoreNode: invalid landmark visibility setting')
                 return
 
+
             if len(tmp_landmark_offsets_map) > 0:
                 # limit update rate to the audio update period
+                
                 if self.cur_time - self.visual_last_update_time > 1.0/self.visual_update_rate:
                     self.visual_last_update_time = self.cur_time      
                     self.visual_feedback.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)

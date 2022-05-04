@@ -11,39 +11,45 @@ import rospy
 from core.msg import HapticPattern as HapticPatternMsg
 from core.msg import HapticActuation as HapticActuationMsg
 from core.get_cfg import *
+from core.Implant import Implant
 
 class HapticFeedback:
 
     def __init__(self):
 
-        user_cfg = get_user_cfg()
+        #user_cfg = get_user_cfg()
 
-        self.horiz_fov = user_cfg.fov_w
-        self.vert_fov = user_cfg.fov_h
+        self.implant = Implant()
+        self.horiz_fov = self.implant.implant_fov_w
+        self.vert_fov = self.implant.implant_fov_h
 
         self.invert_y = False
         self.actuation_duration = 0.02
-
+        
         # define actuation indexes
         #tactor indexes 0:ll 1:l 2:r 3:rr 4:u 5:reserved 6:d 7:reserved
-        tactor_indexes = {}
-        tactor_indexes['ll'] = 0
-        tactor_indexes['l'] = 1
-        tactor_indexes['r'] = 2
-        tactor_indexes['rr'] = 3
-        tactor_indexes['u'] = 4
-        tactor_indexes['d'] = 6
+        self.tactor_indexes = {}
+        self.tactor_indexes['ll'] = 0
+        self.tactor_indexes['l'] = 1
+        self.tactor_indexes['r'] = 2
+        self.tactor_indexes['rr'] = 3
+        self.tactor_indexes['u'] = 4
+        self.tactor_indexes['d'] = 6
         # configure actuation intensities
         base_intensity = 127
         lr_factor = 0.75
         u_factor = 1.0
         d_factor = 0.9
+
+        self.actuation_intensities = []
+
         for i in range(0,8):
-            self.actuation_intensities = int(base_intensity)
+            self.actuation_intensities.append(int(base_intensity))
+
         for str in ['ll','l','r','rr']:
-            self.actuation_intensity[tactor_indexes[str]] = int(lr_factor * base_intensity)
-        self.actuation_intensity[tactor_indexes['u']] = int(u_factor * base_intensity)
-        self.actuation_intensity[tactor_indexes['d']] = int(d_factor * base_intensity)
+            self.actuation_intensities[self.tactor_indexes[str]] = int(lr_factor * base_intensity)
+        self.actuation_intensities[self.tactor_indexes['u']] = int(u_factor * base_intensity)
+        self.actuation_intensities[self.tactor_indexes['d']] = int(d_factor * base_intensity)
         
         self.prev_time = time()
 
@@ -68,7 +74,7 @@ class HapticFeedback:
 
     def play_directional_pattern(self, horiz_angle, vert_angle):
 
-        patternMsg = HapticPatternMsg
+        patternMsg = HapticPatternMsg()
             
         if horiz_angle <= -45 and horiz_angle > -180:
             tactor_idx = self.tactor_indexes['ll']
@@ -104,7 +110,7 @@ class HapticFeedback:
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern down")
 
-        self.pubHapticFeedback(patternMsg)
+        self.pubHapticFeedback.publish(patternMsg)
 
 
     def get_horiz_path_angle(self, path):
@@ -150,7 +156,7 @@ class HapticFeedback:
 
 
     def HapticPatternMsg_AppendActuation(self, msg: HapticPatternMsg, tactorIndex, startTime, endTime, intensity):
-        actuation = HapticActuationMsg
+        actuation = HapticActuationMsg()
         actuation.tactorIndex = tactorIndex
         actuation.startTime = startTime
         actuation.endTime = endTime

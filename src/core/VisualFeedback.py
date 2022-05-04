@@ -20,10 +20,10 @@ class VisualFeedback:
         self.cv_bridge = CvBridge()
         self.implant = Implant()
 
-        user_cfg = get_user_cfg()
+        # user_cfg = get_user_cfg()
 
-        self.horiz_fov = user_cfg.fov_w
-        self.vert_fov = user_cfg.fov_h
+        self.horiz_fov = self.implant.implant_fov_w
+        self.vert_fov = self.implant.implant_fov_h
 
         self.background_intensity = 13
         self.visual_intensity = 255

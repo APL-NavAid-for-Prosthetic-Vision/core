@@ -63,7 +63,7 @@
     </node>
 
     <node pkg="core" name="core_node" type="core_node.py"
-        output="screen" /> <!--launch-prefix="xterm -e"/>-->
+        output="screen"/> <!--launch-prefix="xterm -e"/>-->
 
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py" output="screen" launch-prefix="xterm -e"/> -->
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
@@ -77,14 +77,16 @@
         <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
     </node>
     
-    <node pkg="core" type="audio_landmark_node.py"
+
+    <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
+    <!-- <node pkg="core" type="audio_landmark_node.py"
         name="audio_landmark_node" output="screen" launch-prefix="xterm -e"/>
 
     <node pkg="core" type="argus_landmark_node.py"
         name="argus_landmark_node" output="screen"/>
 
     <node pkg="core" type="haptic_landmark_node.py"
-        name="haptic_landmark_node" output="screen" launch-prefix="xterm -e"/>
+        name="haptic_landmark_node" output="screen" launch-prefix="xterm -e"/> -->
     
     
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
