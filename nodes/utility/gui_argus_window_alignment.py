@@ -68,8 +68,8 @@ class SystemGUIROS:
     def publish(self, stop):
 
         # Set initial width, height, rotation, and rate
-        fov_offset_x = self.gui.getfov_offset_x()
-        fov_offset_y = self.gui.getfov_offset_y()
+        patient_offset_x = self.gui.getfov_offset_x()
+        patient_offset_y = self.gui.getfov_offset_y()
         width = self.gui.getWidth()
         height = self.gui.getHeight()
         r = rospy.Rate(20)
@@ -84,11 +84,11 @@ class SystemGUIROS:
             new_width = self.gui.getWidth()
             new_height = self.gui.getHeight()
             if new_fov_offset_x != width:
-                fov_offset_x = new_fov_offset_x
-                self.pub_fov_offset_x.publish(Int32(fov_offset_x))
+                patient_offset_x = new_fov_offset_x
+                self.pub_fov_offset_x.publish(Int32(patient_offset_x))
             if new_fov_offset_y != width:
-                fov_offset_y = new_fov_offset_y
-                self.pub_fov_offset_y.publish(Int32(fov_offset_y))
+                patient_offset_y = new_fov_offset_y
+                self.pub_fov_offset_y.publish(Int32(patient_offset_y))
             if new_width != width:
                 width = new_width
                 self.pub_width.publish(Int32(width))

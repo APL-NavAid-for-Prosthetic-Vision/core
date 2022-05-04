@@ -149,7 +149,7 @@ class Implant:
 
         rotated_roi = utility.cv2_rotate(roi_square, -self.patient_rotation)
         # this converts the image to floating point format [0,1]
-        #rotated_roi = skimage.transform.rotate(roi_square, -self.fov_rotation)
+        #rotated_roi = skimage.transform.rotate(roi_square, -self.patient_rotation)
 
         crop_tl_x = (self.square_crop_size - self.implant_roi_w) / 2
         crop_tl_y = (self.square_crop_size - self.implant_roi_h) / 2

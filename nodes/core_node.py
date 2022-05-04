@@ -25,8 +25,11 @@ from core.HapticFeedback import HapticFeedback
 from core.AudioFeedback import AudioFeedback
 
 from core.utility import *
+<<<<<<< HEAD
 from core.get_cfg import *
 from core.Implant import Implant
+=======
+>>>>>>> b40cc5a1315a3d6f55e41660e02de5ce62f43f13
 
 class CoreNode:
     def __init__(self):
@@ -34,10 +37,13 @@ class CoreNode:
         rospy.init_node('core_node', anonymous=False)
         self.cv_bridge = CvBridge()
         self.listener = tf.TransformListener()
+<<<<<<< HEAD
         
         # user_cfg = get_user_cfg()
         # caminfo = get_caminfo()
         self.implant = Implant() 
+=======
+>>>>>>> b40cc5a1315a3d6f55e41660e02de5ce62f43f13
 
         #------------------------------
         # dynamically updated settings
