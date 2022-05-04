@@ -1,16 +1,16 @@
 bool request_settings
-bool override_feedback
-bool haptics
-bool argus
-bool audio
-float32 haptics_update_rate
-float32 argus_horiz_fov
-float32 argus_vert_fov
+bool override_visual_feedback
+bool enable_visual_feedback
+bool enable_haptic_feedback
+bool enable_audio_feedback
+float32 visual_horiz_fov
+float32 visual_vert_fov
+string landmark_visibility
 int32 visual_intensity
 int32 visual_background
-string visual_size
+int32 visual_landmark_size
 float32 visual_blink_rate
-string landmark_visibility
+float32 haptic_update_rate
 bool haptic_path
 bool haptics_invert_y
 float32 landmark_dist_thresh
@@ -18,18 +18,18 @@ float32 speech_period
 
 ---
 
-bool override_feedback
-bool haptics
-bool argus
-bool audio
-float32 haptics_update_rate
-float32 argus_horiz_fov
-float32 argus_vert_fov
+bool override_visual_feedback
+bool enable_visual_feedback
+bool enable_haptic_feedback
+bool enable_audio_feedback
+float32 visual_horiz_fov
+float32 visual_vert_fov
+string landmark_visibility
 int32 visual_intensity
 int32 visual_background
-string visual_size
+int32 visual_landmark_size
 float32 visual_blink_rate
-string landmark_visibility
+float32 haptic_update_rate
 bool haptic_path
 bool haptics_invert_y
 float32 landmark_dist_thresh

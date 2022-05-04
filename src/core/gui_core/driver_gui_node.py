@@ -62,10 +62,10 @@ class GUI:
 
         # ROS subscribers
         print("FEEDBACK SUBSCRIBER LAUNCHED")
-        rospy.Subscriber("/user_feedback_node/visual", Image, self.vis_callback)
+        rospy.Subscriber("/feedback/visual", Image, self.vis_callback)
         rospy.Subscriber("/d400/color/image_rect", Image, self.image_rect_callback)
         # ROS Publishers
-        self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image, queue_size=1)
+        self.visual_publisher = rospy.Publisher("/feedback/visual", Image, queue_size=1)
         self.list_landmarks_publisher = rospy.Publisher("/landmark_node/list_landmarks", ListLandmarks, queue_size=1)
 
         #ROS Servers
@@ -174,8 +174,8 @@ class GUI:
         
     def image_rect_callback(self, msg):
         img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
-        argus_horiz_fov = self.window.settings_tab.argus_horiz_fov
-        argus_vert_fov = self.window.settings_tab.argus_vert_fov
+        visual_horiz_fov = self.window.settings_tab.visual_horiz_fov
+        visual_vert_fov = self.window.settings_tab.visual_vert_fov
         
         
 
@@ -189,8 +189,8 @@ class GUI:
         img_horiz_fov = 90.0
         img_vert_fov = img_horiz_fov/aspect_ratio
 
-        rect_horiz_scaler = argus_horiz_fov/img_horiz_fov
-        rect_vert_scaler = argus_vert_fov/img_vert_fov
+        rect_horiz_scaler = visual_horiz_fov/img_horiz_fov
+        rect_vert_scaler = visual_vert_fov/img_vert_fov
 
         rect_width = rect_horiz_scaler * img_width
         rect_height = rect_vert_scaler * img_height

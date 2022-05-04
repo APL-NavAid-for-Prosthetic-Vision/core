@@ -123,30 +123,30 @@ class ExperimentSettingsGroup(QGroupBox):
     #update settings from response from service call
     def handle_update_settings(self):
         
-        if self.settings_tab.haptics == True:
+        if self.settings_tab.enable_haptic_feedback == True:
             self.enable_haptics_radio.setChecked(True)
             self.disable_haptics_radio.setChecked(False)
         else:
             self.enable_haptics_radio.setChecked(False)
             self.disable_haptics_radio.setChecked(True)
 
-        if self.settings_tab.argus == True:
+        if self.settings_tab.enable_visual_feedback == True:
             self.enable_argus_radio.setChecked(True)
             self.disable_argus_radio.setChecked(False)
         else:
             self.enable_argus_radio.setChecked(False)
             self.disable_argus_radio.setChecked(True)
         
-        if self.settings_tab.audio == True:
+        if self.settings_tab.enable_audio_feedback == True:
             self.enable_audio_radio.setChecked(True)
             self.disable_audio_radio.setChecked(False)
         else:
             self.enable_audio_radio.setChecked(False)
             self.disable_audio_radio.setChecked(True)
         
-        self.haptics_update_line_edit.setText(str(self.settings_tab.haptics_update_rate))
-        self.argus_horiz_fov_line_edit.setText(str(self.settings_tab.argus_horiz_fov))
-        self.argus_vert_fov_line_edit.setText(str(self.settings_tab.argus_vert_fov))
+        self.haptics_update_line_edit.setText(str(self.settings_tab.haptic_update_rate))
+        self.argus_horiz_fov_line_edit.setText(str(self.settings_tab.visual_horiz_fov))
+        self.argus_vert_fov_line_edit.setText(str(self.settings_tab.visual_vert_fov))
         self.distance_threshold_line_edit.setText(str(self.settings_tab.landmark_dist_thresh))
         self.speech_period_line_edit.setText(str(self.settings_tab.speech_period))
 
