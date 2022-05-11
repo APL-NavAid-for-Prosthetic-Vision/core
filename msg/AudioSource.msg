@@ -1,2 +1,2 @@
-geometry_msgs/Point[] position
-string[] text
+geometry_msgs/Point position
+string text

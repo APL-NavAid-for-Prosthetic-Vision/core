@@ -59,6 +59,7 @@ class HapticFeedback:
 
     def process_path(self, path):
 
+        print(path)
         angle = -self.get_horiz_path_angle(path)
         self.play_directional_pattern(angle, 0)
 

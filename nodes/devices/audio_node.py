@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # Python Imports
+from turtle import position
 import numpy as np
 import time
 from openal import audio, al, loaders
@@ -10,7 +11,8 @@ from openal import audio, al, loaders
 import rospy
 
 # Custom Imports
-from core.msg import Audio3D
+from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio
+from core.tts.TTSGoogle import TTSGoogle
 
 
 ################################################################################
@@ -24,18 +26,95 @@ class AudioNode:
 
         # Start Node
         rospy.init_node('audio_node', anonymous=True)
+        self.engine = TTSGoogle()
 
-        self.wavsound = loaders.load_wav_file("beep.wav")
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.source = audio.SoundSource()
+        self.text_source_map = {}
 
+        self.playing = False
+        
         # Subscribers
-        rospy.Subscriber("/feeback/audio3d", Audio3D, self.audio3d_callback, queue_size = 1)
-
+        rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size = 1)
+        rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
+        rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
+        rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=1)
         # Keep python alive
         rospy.spin()
 
+        #dictionary of text to source that is either created or searched
+    
+    def audio_source_callback(self, msg):
+        if msg.text in self.text_source_map.keys():
+            source, soundata = self.text_source_map[text]
+            position = [msg.position.x, msg.position.y, msg.position.z]
+
+
+    def create_source_from_text(self, text, directory="objects"):
+        self.text_source_map[text] = self.engine.create_source(text, directory=directory)
+        return self.text_source_map[text]
+
+    def create_audio_source(self, text, position):
+        if text not in self.text_source_map.keys():
+            source, sounddata = self.create_source_from_text(text, "landmarks")
+            source.position = position
+        else:
+            source, sounddata = self.text_source_map[text]
+            source.position = position
+
+    def audio_listener_callback(self, msg):
+        self.sink.listener.position = msg.position
+        self.sink.listener.orientation = msg.orientation
+        self.sink.listener.velocity = msg.velocity
+        self.sink.process_listener()
+
+    def play_audio_callback(self, msg):
+        
+        
+        if self.playing:
+            return
+
+        self.playing = True
+        rospy.logerr(f"{msg.words}")
+        positions = np.array(msg.positions).reshape(-1, 3)
+        sources = []
+        source_state_map = {}
+        for i, text in enumerate(msg.words):
+            rospy.logerr(f"{text}")
+            if text not in self.text_source_map.keys():
+                self.create_audio_source(text, positions[i])
+
+            source, sounddata = self.text_source_map[text]
+            self.queue_source(source, sounddata)
+            sources.append(source)
+            source_state_map[source] = al.ALint(0)
+
+
+        if not msg.sequential:
+            self.sink.update()
+            self.sink.play(sources)
+            self.sink.update()
+
+            while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
+                for source, state in source_state_map.items():
+                    self.update_source_state(source, state)
+                time.sleep(0.02)
+        
+        else:
+
+            for source in sources:
+
+                self.sink.update()
+                self.sink.play(source)
+                self.sink.update()
+                state = al.ALint(0)
+                
+                self.update_source_state(source, state)
+                while(state.value == al.AL_PLAYING):
+                    self.update_source_state(source, state)
+                    time.sleep(0.01)
+    
+        self.playing = False
 
     # Audio Callback
     def audio3d_callback(self, msg: Audio3D):
@@ -45,7 +124,7 @@ class AudioNode:
             return
 
         # setup sink
-        self.sink.listener.position = [msg.sink.position.x, msg.sink.position.y, msg.sink.position.z]
+        self.sink.listener.position = msg.position
         self.sink.listener.orientation = msg.sink.orientation
         self.sink.listener.velocity = [msg.sink.velocity.x, msg.sink.velocity.y, msg.sink.velocity.z]
         self.sink.process_listener()
@@ -72,31 +151,21 @@ class AudioNode:
         source.bufferqueue.clear()
         source.queue(sounddata)
 
-    def play_sounds(self, close_landmarks: dict):
-        sources = []
-        source_state_map = {}
-        for id, location in close_landmarks.items():
-            if id not in self.landmark_sources_map.keys():
-                continue
-            source, sounddata = self.landmark_sources_map[id]
-            source.position = location
-            self.queue_source(source, sounddata)
-            sources.append(source)
-            source_state_map[source] = al.ALint(0)
+    #gets the corresponding source and sets the state flag passed in
+    #if the source doesn't exist, set state value to stopped
+    def update_source_state(self, source, state):
+        if source in self.sink._sources:
+            sid = self.sink._sources[source]
+            al.alGetSourcei(sid, al.AL_SOURCE_STATE, state)
+            return
+        state.value = al.AL_STOPPED
 
+    #makes a source ready to be played
+    def queue_source(self, source, sounddata):
+        source.bufferqueue.clear()
+        source.queue(sounddata)
 
-        
-        self.sink.update()
-        self.sink.play(sources)
-        self.sink.update()
-
-        for source, state in source_state_map.items():
-            self.update_source_state(source, state)
-
-        while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
-            for source, state in source_state_map.items():
-                self.update_source_state(source, state)
-            time.sleep(0.02)
+    
 
 # main function
 if __name__ == '__main__':

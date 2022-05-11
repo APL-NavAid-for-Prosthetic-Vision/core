@@ -66,10 +66,10 @@ class TTSEngine(ABC):
             new_source.bufferqueue.clear()
             return (new_source, sounddata)
 
-    def create_source(self, text):
+    def create_source(self, text, directory="objects"):
         source = audio.SoundSource()
         # Convert text to speech
-        (data, channels, bitrate, size, frequency) = self.convert(text)
+        (data, channels, bitrate, size, frequency) = self.convert(text, directory=directory)
         sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
         source.bufferqueue.clear()
         

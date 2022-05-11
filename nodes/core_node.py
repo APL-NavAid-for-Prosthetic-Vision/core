@@ -145,6 +145,8 @@ class CoreNode:
         self.haptic_path = req.haptic_path
         self.haptics_invert_y = req.haptics_invert_y
         
+        self.landmark_dist_thresh = req.landmark_dist_thresh
+        self.speech_period = req.speech_period
         self.update_settings()
 
         resp = self.get_update_settings_response()
@@ -169,6 +171,9 @@ class CoreNode:
         self.haptic_feedback.invert_y = self.haptics_invert_y
         self.haptic_feedback.update_frequency = self.haptic_update_rate
 
+        self.audio_feedback.dist_thresh = self.landmark_dist_thresh
+        self.audio_feedback.speech_period = self.speech_period
+
 
     def get_update_settings_response(self):
             resp = UpdateSettingsResponse()
@@ -186,6 +191,8 @@ class CoreNode:
             resp.haptic_update_rate = self.haptic_update_rate
             resp.haptic_path = self.haptic_path
             resp.haptics_invert_y = self.haptics_invert_y
+            resp.landmark_dist_thresh = self.landmark_dist_thresh
+            resp.speech_period = self.speech_period
             return resp
 
 
@@ -490,7 +497,7 @@ class CoreNode:
 
 
     def update_path_feedback(self):
-        if not self.haptic_path:
+        if not self.enable_haptic_feedback or not self.haptic_path:
             return
         # lock: acquire
         self.path_lock.acquire()
@@ -543,9 +550,9 @@ class CoreNode:
         if self.enable_audio_feedback:
             if len(self.landmark_map_locations) > 0:
                 # limit update rate to the audio update period
-                if self.cur_time - self.audio_last_update_time > 1.0/self.audio_update_rate:
-                    self.audio_last_update_time = self.cur_time      
-                    self.audio_feedback.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
+                
+                self.audio_last_update_time = self.cur_time      
+                self.audio_feedback.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
         # visual
         if self.enable_visual_feedback and not self.override_visual_feedback:
@@ -564,9 +571,9 @@ class CoreNode:
             if len(tmp_landmark_offsets_map) > 0:
                 # limit update rate to the audio update period
                 
-                if self.cur_time - self.visual_last_update_time > 1.0/self.visual_update_rate:
-                    self.visual_last_update_time = self.cur_time      
-                    self.visual_feedback.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
+                
+                self.visual_last_update_time = self.cur_time      
+                self.visual_feedback.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
 
 
     def get_body_position_look_direction(self, Tnew2body):
