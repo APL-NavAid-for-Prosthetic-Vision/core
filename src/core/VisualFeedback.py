@@ -4,6 +4,7 @@
 import numpy as np
 import math
 import time
+from enum import Enum
 
 import rospy
 from cv_bridge import CvBridge
@@ -11,26 +12,41 @@ from sensor_msgs.msg import Image
 
 from core.get_cfg import *
 from core.Implant import Implant
+from core.utility import *
 
+
+class VisualMode(Enum):
+    TARGET_LANDMARK = 1
 
 class VisualFeedback:
+    """
+    The class contains state information and processing routines used
+    by CoreNode for visual feedback.
+    """
 
     def __init__(self):
         
         self.cv_bridge = CvBridge()
         self.implant = Implant()
 
-        # user_cfg = get_user_cfg()
+        # ROS parameters
+        user_cfg = get_user_cfg()
+        self.horiz_fov = user_cfg.fov_w
+        self.vert_fov = user_cfg.fov_h
 
-        self.horiz_fov = self.implant.implant_fov_w
-        self.vert_fov = self.implant.implant_fov_h
-
-        self.background_intensity = 13
-        self.visual_intensity = 255
-        self.landmark_size = 1
+        # Application parameters
+        self.mode = VisualMode.TARGET_LANDMARK
+        self.enable_feedback = True
+        self.override_feedback = False
         self.blink_enabled = False
-        self.blink_rate = 1.0
 
+        self.feedback_update_rate = 12
+        self.foreground_intensity = 255
+        self.background_intensity = 13
+        self.landmark_size = 1
+        self.blink_rate = 1.0
+        
+        # Application state
         self.blink_state = True
         self.blink_time = time.time()
         
@@ -53,8 +69,8 @@ class VisualFeedback:
         half_vert_fov = self.vert_fov / 2.0        
         for landmark_direction in dirs_towards_landmarks:
 
-            angle_horiz = self.unit_vector_diff_horiz_deg(body_look_dir, landmark_direction)
-            angle_vert = self.unit_vector_diff_vert_deg(body_look_dir, landmark_direction)
+            angle_horiz = unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
+            angle_vert = unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
             angle_norm_horiz = angle_horiz / half_horiz_fov
             angle_norm_vert = angle_vert / half_vert_fov
 
@@ -75,17 +91,17 @@ class VisualFeedback:
         if self.blink_state:
             for pixel_loc in pixel_locations:
                 if self.landmark_size == 1:
-                    image[pixel_loc[0], pixel_loc[1]] = self.visual_intensity
+                    image[pixel_loc[0], pixel_loc[1]] = self.foreground_intensity
                 elif self.landmark_size == 2:
                     for i in range(pixel_loc[0], pixel_loc[0] + 2):
                         for j in range(pixel_loc[1], pixel_loc[1] + 2):
                             if i < image.shape[0] and i >= 0 and j < image.shape[1] and j >= 0:
-                                image[i, j] = self.visual_intensity
+                                image[i, j] = self.foreground_intensity
                 elif self.landmark_size == 3:
                     for i in range(pixel_loc[0] - 1, pixel_loc[0] + 2):
                         for j in range(pixel_loc[1] - 1, pixel_loc[1] + 2):
                             if i < image.shape[0] and i >= 0 and j < image.shape[1] and j >= 0:
-                                image[i, j] = self.visual_intensity
+                                image[i, j] = self.foreground_intensity
                 else:
                     rospy.logerr(f"VisualFeedback: unsupported landmark size {self.landmark_size}")
                     return
@@ -93,36 +109,3 @@ class VisualFeedback:
         # publish image
         image_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
         self.pubVisualFeedback.publish(image_msg)
-
-
-    def unit_vector_diff_horiz_deg(self, u, v):
-        """
-        Return the horizontal component of the angle between two unit vectors
-        u and v where a positive difference means that v is located counter-clockwise of u.
-
-            return      horizontal angle [-180, +180] (degrees)
-        """        
-        # convert to spherical coordinates for x,y plane (azimuth) and subtract
-        horiz_angle = np.degrees(np.arctan2(u[1], u[0]) - np.arctan2(v[1], v[0]))
-        if horiz_angle > 180:
-            horiz_angle -= 360
-        elif horiz_angle < -180:
-            horiz_angle += 360
-        return horiz_angle
-
-
-    def unit_vector_diff_vert_deg(self, u, v):
-        """
-        Return the vertical component of the angle between two unit vectors
-        u and v where a positive difference means that v is above u.
-
-            return      vertical angle [-180, +180] (degrees)
-        """
-        # compute the polar (vertical) angle of each vector in spherical coordinates
-        # and subtract
-        #  Note: the polar angle increases moving downward from the north pole
-        u_theta = np.arccos(u[2] / math.sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]))
-        v_theta = np.arccos(v[2] / math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]))
-        vert_angle = np.degrees(u_theta - v_theta)
-        #print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
-        return vert_angle        

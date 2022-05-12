@@ -61,7 +61,7 @@ class VisualProcessing_Argus:
         # difference of gaussian
         procImg = self.Argus_DoGFilter(procImg, self.weightCenter, self.weightSurround)
 
-        # resize 10x6
+        # resize to the implant resolution (10x6)
         procImg = cv2.resize(procImg, dsize=(self.implant_w, self.implant_h), interpolation=cv2.INTER_NEAREST)
 
         return procImg

@@ -7,8 +7,8 @@ from core.utility import *
 
 
 ################################################################################
-# Stores patient parameters
-# Crops image efficiently to region of interest
+# Routines for working with the region of interest
+# that is mapped to the Argus implant from the camera input images
 ################################################################################
 class Implant:
     '''
@@ -36,118 +36,170 @@ class Implant:
     # Initializer
     def __init__(self):
 
-        self.load_cfg()
+        self.set_cfg()
 
 
-    def load_cfg(self):
+    def set_cfg(self):
+        """
+        Load configuration from ROS parameters and compute
+        derived configuration values
+        """
 
         # get configurations from ROS parameters
         user_cfg = get_user_cfg()
         caminfo = get_caminfo()
 
-        # physical implant parameters
+        # Argus implant parameters
         self.implant_w = user_cfg['implant']['width']
         self.implant_h = user_cfg['implant']['height']
-        # field of view mapped to the physical implant in degrees
         self.implant_fov_w = user_cfg['implant']['fov_w']
         self.implant_fov_h = user_cfg['implant']['fov_h']
+        # patient-specific offsets
+        #  x/y offset:  (pixels)  offset of FOV from the center of an Argus camera frame
+        #                         (offset applied AFTER rotation)
+        #                         
+        #                   Note: The Argus II system works by physically rotating the camera
+        #                         by the specified rotation and then applying the offset
+        #                         parameters in the image frame. This corresponds to the standard
+        #                         transformation order of "rotate first, translate second"
+        #
+        #  rotation:    (degrees) rotation of FOV, applied at the image center
+        #                         positive rotation: counter-clockwise rotation of image / 
+        #                                            clockwise rotation of camera
+        #
+        argus_offset_x = user_cfg['implant']['argus_offset_x']
+        argus_offset_y = user_cfg['implant']['argus_offset_y']
+        argus_rotation = user_cfg['implant']['argus_rotation']
 
-        # patient-specific FOV offset parameters
-        #  x/y offset:  FOV offset from center of input image (pixels)
-        #  rotation:    FOV rotation (degrees, positive direction = counter-clockwise)
-        self.patient_fov_offset_x = user_cfg['implant']['patient_offset_x']
-        self.patient_fov_offset_y = user_cfg['implant']['patient_offset_y']
-        self.patient_rotation = user_cfg['implant']['patient_rotation']
-
-        # camera input image parameters
+        # camera parameters
         self.image_w = caminfo.width
         self.image_h = caminfo.height
-    
-        # computed parameters
-        
-        # FOV of input image
         self.image_fov_w = np.rad2deg(2 * np.arctan2(caminfo.width, 2 * caminfo.P[0]))
         self.image_fov_h = np.rad2deg(2 * np.arctan2(caminfo.height, 2 * caminfo.P[5]))
+        self.image_pix_per_deg_x = self.image_w / self.image_fov_w
+        self.image_pix_per_deg_y = self.image_h / self.image_fov_h
 
-        # Crop width / height
-        self.implant_roi_w = int((self.implant_fov_w / self.image_fov_w) * self.image_w)
-        self.implant_roi_h = int((self.implant_fov_h / self.image_fov_h) * self.image_h)
+        # image/roi rotation
+        rot_ctr = (self.image_w/2, self.image_h/2)
+        self.roi_rotation = argus_rotation
+        self.image_rotMat = cv2.getRotationMatrix2D(rot_ctr, self.roi_rotation, 1)
 
-        # Minimum square crop to contain crop region (despite rotation angle)
-        self.square_crop_size = int(math.ceil(math.sqrt(self.implant_roi_w ** 2 + self.implant_roi_h ** 2)))
+        # roi offset wrt input image
+        self.roi_w = int(self.implant_fov_w * self.image_pix_per_deg_x)
+        self.roi_h = int(self.implant_fov_h * self.image_pix_per_deg_y)
+        # Argus offsets are specified in units of pixels for the Argus camera;
+        # use the camera settings to convert to units of pixels for our camera
+        argus_w = 640   # pixels
+        argus_h = 480
+        argus_fov_w = 66.4  # degrees
+        argus_fov_h = 49.4
+        argus_offset_deg_x = (argus_fov_w / argus_w) * argus_offset_x
+        argus_offset_deg_y = (argus_fov_h / argus_h) * argus_offset_y
+        self.roi_offset_x = int(argus_offset_deg_x * self.image_pix_per_deg_x)
+        self.roi_offset_y = int(argus_offset_deg_y * self.image_pix_per_deg_y)
+
+        # square crop parameters
+        # compute a square crop size that fully contains the roi following any rotation angle
+        self.square_crop_size = int(math.ceil(math.sqrt(self.roi_w ** 2 + self.roi_h ** 2)))
         self.square_crop_size += self.square_crop_size % 2  # round up to an even number
+        
+        # roi offset limits
+        # compute min / max offsets to keep the ROI fully within the input image for any rotation angle
+        min_side = min(self.image_h, self.image_w)
+        self.roi_max_offset = int(math.floor((min_side - self.square_crop_size) / 2))
+        # apply offset limits to roi parameters
+        self.roi_offset_x = max(min(self.roi_offset_x, self.roi_max_offset), -self.roi_max_offset)
+        self.roi_offset_y = max(min(self.roi_offset_y, self.roi_max_offset), -self.roi_max_offset)         
 
-        # set max / min offsets to keep entire implant ROI within the input image
-        self.max_offset_x = int(math.floor((self.image_w - self.square_crop_size) / 2))
-        self.min_offset_x = -self.max_offset_x
-        self.max_offset_y = int(math.floor((self.image_h - self.square_crop_size) / 2))
-        self.min_offset_y = -self.max_offset_y
+        # compute the roi center point w/in the input image
+        image_ctr = np.array([self.image_w/2, self.image_h/2])
+        # roi offset is specified as a post-rotation offset, therefore convert
+        # the roi offset to pre-rotation coordinates of the input image
+        invR = getRot2D(-self.roi_rotation)
+        roi_offset = np.array([self.roi_offset_x, self.roi_offset_y])
+        roi_offset_preRot = np.dot(invR, roi_offset)
+        # apply roi offset in input image
+        image_roi_ctr = image_ctr + roi_offset_preRot
+        self.image_roi_ctr_x = image_roi_ctr[0]
+        self.image_roi_ctr_y = image_roi_ctr[1]        
 
-        # padding
-        self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
+        # square crop parameters (cont)
+        self.square_crop_tl_x = int(self.image_roi_ctr_x - self.square_crop_size/2)
+        self.square_crop_tl_y = int(self.image_roi_ctr_y - self.square_crop_size/2)
+        self.square_crop_br_x = int(self.square_crop_tl_x + self.square_crop_size)
+        self.square_crop_br_y = int(self.square_crop_tl_y + self.square_crop_size)
+        # roi within square crop (post-rotation)
+        self.rotated_square_crop_roi_tl_x = int((self.square_crop_size - self.roi_w) / 2)
+        self.rotated_square_crop_roi_tl_y = int((self.square_crop_size - self.roi_h) / 2)
+        self.rotated_square_crop_roi_br_x = int(self.rotated_square_crop_roi_tl_x + self.roi_w)
+        self.rotated_square_crop_roi_br_y = int(self.rotated_square_crop_roi_tl_y + self.roi_h)
 
-        # center
-        self.patient_offset_x = self.patient_fov_offset_x * (self.image_w / self.image_fov_w)
-        self.patient_offset_y = self.patient_fov_offset_y * (self.image_h / self.image_fov_h)
-        self.u_center = int(self.image_w/2 + self.patient_offset_x + self.padding)
-        self.v_center = int(self.image_h/2 + self.patient_offset_y + self.padding)
+        # roi within input image
+        # (not axis-aligned if roi rotation is non-zero, therefore use a Rectangle instance)
+        self.image_roi_rect = self.get_image_roi_rectangle()
+        self.image_roi_vertices = self.image_roi_rect.vertices()
 
-        # rotation matrix
-        self.rotMat = cv2.getRotationMatrix2D((self.u_center, self.v_center), -self.patient_rotation, 1)
+        # roi within rotated input image
+        # (always axis-aligned, therefore just compute tl / br corners)
+        self.rotated_image_roi_tl_x = int((self.image_w - self.roi_w) / 2) + self.roi_offset_x
+        self.rotated_image_roi_tl_y = int((self.image_h - self.roi_h) / 2) + self.roi_offset_y
+        self.rotated_image_roi_br_x = int(self.rotated_image_roi_tl_x + self.roi_w - 1)
+        self.rotated_image_roi_br_y = int(self.rotated_image_roi_tl_y + self.roi_h - 1)
 
-        # square region of interest in image
-        self.roi_tl_x = int(self.u_center - self.square_crop_size/2)
-        self.roi_tl_y = int(self.v_center - self.square_crop_size/2)
-        self.roi_br_x = int(self.roi_tl_x + self.square_crop_size)
-        self.roi_br_y = int(self.roi_tl_y + self.square_crop_size)
-
-        # crop in rotated image
-        self.crop_rot_img_tl_x = int((self.image_w - self.implant_roi_w) / 2)
-        self.crop_rot_img_tl_y = int((self.image_h - self.implant_roi_h) / 2)
-        self.crop_rot_img_br_x = int(self.crop_rot_img_tl_x + self.implant_roi_w - 1)
-        self.crop_rot_img_br_y = int(self.crop_rot_img_tl_y + self.implant_roi_h - 1)
-
-        # crop in rotated square region of interest
-        self.crop_rot_roi_tl_x = int((self.square_crop_size - self.implant_roi_w) / 2)
-        self.crop_rot_roi_tl_y = int((self.square_crop_size - self.implant_roi_h) / 2)
-        self.crop_rot_roi_br_x = int(self.crop_rot_roi_tl_x + self.implant_roi_w)
-        self.crop_rot_roi_br_y = int(self.crop_rot_roi_tl_y + self.implant_roi_h)
-
-
-    # Return square region of interest bounds
-    def get_roi_bounds(self):
-        return [self.roi_tl_x, self.roi_tl_y, self.roi_br_x, self.roi_br_y]
+        # # padding
+        # self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
+        # # center
+        # self.argus_offset_x = self.patient_fov_offset_x * (self.image_w / self.image_fov_w)
+        # self.argus_offset_y = self.patient_fov_offset_y * (self.image_h / self.image_fov_h)
+        # self.u_center = int(self.image_w/2 + self.argus_offset_x + self.padding)
+        # self.v_center = int(self.image_h/2 + self.argus_offset_y + self.padding)
 
 
-    # Check if pixel is inside image
+    # Return region of interest bounds for initial square crop containing the
+    # rectangular roi; this square roi is used to pre-crop the image before
+    # applying the roi rotation in order to reduce computational load of applying the rotation
+    # (since image rotation is computationally expensive)
+    def get_square_crop_bounds(self):
+        return [self.square_crop_tl_x, self.square_crop_tl_y, self.square_crop_br_x, self.square_crop_br_y]
+
+
     def in_img(self, u, v):
+        """
+        Check if pixel is inside image
+        """
 
-        # If outside crop region
+        # if outside image
         if (u < 0 or u > self.image_w or
             v < 0 or v > self.image_h):
             return False
-        # If inside crop region
+        # if inside image
         else:
             return True
 
 
-    # Check if pixel is inside crop
-    def in_crop(self, u, v):
+    def in_roi(self, u, v):
+        """
+        Check if a pixel location in the input image falls within the roi for the implant
+        """
 
+        # first compute the rotated pixel location
         pixel = np.array([u, v, 1])
         pixel = np.dot(self.rotMat, pixel)
 
+        # compare rotated pixel location to the rotated image roi
         # If outside crop region
-        if (pixel[0] < self.crop_rot_img_tl_x or pixel[0] > self.crop_rot_img_br_x or
-            pixel[1] < self.crop_rot_img_tl_y or pixel[1] > self.crop_rot_img_br_y):
+        if (pixel[0] < self.rotated_image_roi_tl_x or pixel[0] > self.rotated_image_roi_br_x or
+            pixel[1] < self.rotated_image_roi_tl_y or pixel[1] > self.rotated_image_roi_br_y):
             return False
         # If inside crop region
         else:
             return True
 
 
-    # Find closest point on line segement [A,B] to point P
     def closest_on_line_seg(self, P, A, B):
+        """
+        Find closest point on line segement [A,B] to point P
+        """
         v = B[0] - A[0], B[1] - A[1]
         u = A[0] - P[0], A[1] - P[1]
         vu = v[0] * u[0] + v[1] * u[1]
@@ -165,6 +217,10 @@ class Implant:
 
 
     def closest_on_rect(self, P, TL, TR, BR, BL):
+        """
+        Find closest point on rectangle to point P where 4 corners of rectangle
+        is defined by (x,y) coordinates TL, TR, BR, BL
+        """
 
         # find closest point on each side of the rectangle
         points = np.zeros((2, 4))
@@ -180,116 +236,164 @@ class Implant:
         return points[:, np.argmin(dists)].astype(int)
 
 
-    def closest_on_crop(self, P):
-        TL = np.array([self.crop_rot_img_tl_x, self.crop_rot_img_tl_y])
-        TR = np.array([self.crop_rot_img_br_x, self.crop_rot_img_tl_y])
-        BR = np.array([self.crop_rot_img_br_x, self.crop_rot_img_br_y])
-        BL = np.array([self.crop_rot_img_tl_x, self.crop_rot_img_br_y])
+    def closest_on_roi_rect(self, P):
+
+        # transform point to rotated image space
         P = np.array([P[0], P[1], 1])
         P = np.dot(self.rotMat, P)
         P = P[:2]
+
+        # form bounding rectangle for the roi
+        TL = np.array([self.rotated_image_roi_tl_x, self.rotated_image_roi_tl_y])
+        TR = np.array([self.rotated_image_roi_br_x, self.rotated_image_roi_tl_y])
+        BR = np.array([self.rotated_image_roi_br_x, self.rotated_image_roi_br_y])
+        BL = np.array([self.rotated_image_roi_tl_x, self.rotated_image_roi_br_y])
+
+        # find closest point on bounding rectangle
         point = self.closest_on_rect(P, TL, TR, BR, BL)
         final_point = [0, 0]
-        final_point[1] = int((point[0] - self.crop_rot_img_tl_x)/(self.crop_rot_img_br_x - self.crop_rot_img_tl_x) * (self.implant_w-1))
-        final_point[0] = int((point[1] - self.crop_rot_img_tl_y)/(self.crop_rot_img_br_y - self.crop_rot_img_tl_y) * (self.implant_h-1))
+        final_point[1] = int((point[0] - self.rotated_image_roi_tl_x)/(self.rotated_image_roi_br_x - self.rotated_image_roi_tl_x) * (self.implant_w-1))
+        final_point[0] = int((point[1] - self.rotated_image_roi_tl_y)/(self.rotated_image_roi_br_y - self.rotated_image_roi_tl_y) * (self.implant_h-1))
         return final_point
 
 
-    # Crop image according to patient parameters
-    def crop_to_implant_roi(self, input_frame):
-        # Extract the rectangular implant ROI
-        #  1. extract a square ROI
+    def crop_to_roi(self, img):
+        """
+        Crop the input image to the roi defined by the implant parameters and
+        return the full-res roi (do not down-size to the implant resultion)
+        """
+
+        #  1. extract square ROI larger than the implant ROI
+        #     (for more effecient computation compared to rotating the entire image)
         #  2. rotate square ROI
-        #  3. crop final rectangular ROI from rotated ROI
+        #  3. extract rectangular implant ROI from rotated square ROI
 
         # Verify image size
-        rows, cols = input_frame.shape[0:2]
+        rows, cols = img.shape[0:2]
         if cols != self.image_w or rows != self.image_h:
-            rospy.logwarn("Implant::crop_to_implant_roi() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
+            rospy.logwarn("Implant::crop_to_roi() - size of input image ({}x{}) doesn't match preconfigured input image size ({}x{})".format(
                 cols, rows, self.image_w, self.image_h))
 
-        # if max offset allows FOV to leave the image boundary, then add black border padding
-        # to the input image equal to the amount of potential FOV overhang
-        #  NOTE: if min/max offset is defined to keep the entire implant ROI within the input image,
-        #        then padding should compute to zero
-        if self.padding > 0:
-            input_frame = cv2.copyMakeBorder(input_frame, self.padding, self.padding, self.padding, self.padding, cv2.BORDER_CONSTANT, value=0)
-        elif self.padding < 0:
-            rospy.logwarn("Implant::crop_to_implant_roi: invalid padding value, setting no padding")
-            padding = 0
+        # # if max offset allows FOV to leave the image boundary, then add black border padding
+        # # to the input image equal to the amount of potential FOV overhang
+        # #  NOTE: if min/max offset is defined to keep the entire implant ROI within the input image,
+        # #        then padding should compute to zero
+        # if self.padding > 0:
+        #     img = cv2.copyMakeBorder(img, self.padding, self.padding, self.padding, self.padding, cv2.BORDER_CONSTANT, value=0)
+        # elif self.padding < 0:
+        #     rospy.logwarn("Implant::crop_to_roi: invalid padding value, setting no padding")
+        #     padding = 0
 
-        # Extract square ROI
-        roi_square = input_frame[self.roi_tl_y:self.roi_br_y, 
-                                 self.roi_tl_x:self.roi_br_x]
+        # extract square crop of input image centered on roi
+        square_crop = img[self.square_crop_tl_y:self.square_crop_br_y, 
+                          self.square_crop_tl_x:self.square_crop_br_x]
 
-        # Rotate square ROI
-        rotated_roi = utility.cv2_rotate(roi_square, -self.patient_rotation)
+        # rotate square crop
+        rotated_square_crop = rotateImage_angle(square_crop, self.roi_rotation)
 
-        # Crop final rectangular ROI from rotated ROI
-        implant_roi = rotated_roi[self.crop_rot_roi_tl_y:self.crop_rot_roi_br_y, 
-                                  self.crop_rot_roi_tl_x:self.crop_rot_roi_br_x]
+        # extract final roi from rotated square crop
+        image_roi = rotated_square_crop[self.rotated_square_crop_roi_tl_y:self.rotated_square_crop_roi_br_y, 
+                                        self.rotated_square_crop_roi_tl_x:self.rotated_square_crop_roi_br_x]
 
-        # Downsample crop to implant resolution
-        implant_roi = cv2.resize(implant_roi, (self.implant_w, self.implant_h), interpolation=cv2.INTER_AREA)
+        # # Downsample to implant resolution
+        # implant_roi = cv2.resize(implant_roi, (self.implant_w, self.implant_h), interpolation=cv2.INTER_AREA)
 
-        return implant_roi
+        return image_roi
 
 
-    # Get pixel location in implant roi
-    def get_pixel_location_in_roi(self, uv):
+    def get_implant_coordinate(self, img_uv):
+        """
+        Converts an input image pixel location to implant coordinates relative to the implant ROI
 
-        pixel = np.array([uv[0], uv[1], 1])
-        pixel = np.dot(self.rotMat, pixel)
-        u = int((pixel[0] - self.crop_rot_img_tl_y) / (self.crop_rot_img_br_y - self.crop_rot_img_tl_y) * self.implant_h)
-        v = int((pixel[1] - self.crop_rot_img_tl_x) / (self.crop_rot_img_br_x - self.crop_rot_img_tl_x) * self.implant_w)
+        Parameters
+            img_uv  (pixels) (x,y) pixel location in input image coordinates
+        Returns
+            tuple:
+                implant_uv  (pixels) (x,y) pixel location in implant coordinates
+                is_in_roi   (boolean) whether the implant pixel location (implant_uv)
+                            lies within bounds of the implant roi
+        """
 
-        if (u >= 0 and u < self.implant_h and v >= 0 and v < self.implant_w):
-            return (u,v), True
+        # transform image pixel to rotated image space
+        pixel = np.array([img_uv[0], img_uv[1], 1])
+        rotated_pixel = np.dot(self.rotMat, pixel)
+        
+        # compute pixel location in implant coordinates        
+        implant_u = int((rotated_pixel[0] - self.rotated_image_roi_tl_x) / self.roi_w * self.implant_w)
+        implant_v = int((rotated_pixel[1] - self.rotated_image_roi_tl_y) / self.roi_h * self.implant_h)
+
+        if (implant_u >= 0 and implant_u < self.implant_w and implant_v >= 0 and implant_v < self.implant_h):
+            return (implant_u, implant_v), True
         else:
-            return (u,v), False
+            return (implant_u, implant_v), False
 
 
-    # returns a rectangle defining the FOV window in pixel coordinates
-    #  frame_size       (num_rows, num_cols)
-    #  border_shrink    shrinks the fov by the specified number of pixels [units: implant pixels]
-    #                   Note: a negative value will grow the FOV border
-    def get_implant_roi_rect(self, frame_size, border_shrink=0.):
-        rows, cols = frame_size
+    def get_image_roi_rectangle(self, border_shrink=0):
+        """
+        Returns the coordinates for the implant ROI/FOV within the input image
 
-        if cols != self.image_w or rows != self.image_h:
-            print("Implant::get_implant_roi_rect(): WARNING: size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
-                cols, rows, self.image_w, self.image_h))
+        Parameters:
+            frame_size       (num_rows, num_cols)
+            border_shrink    shrinks the fov by the specified number of pixels [units: implant pixels]
+                            Note: a negative value will grow the FOV border
+        Returns:
+            utility.Rectangle    rectangle outlining the implant ROI within the input image
+        """
 
         # fov rotation
-        T = skimage.transform.SimilarityTransform(rotation=self.patient_rotation*math.pi/180.)
-        rot = T.params[0:2, 0:2]
+        # the roi rotation specifies what direction the image is being rotated,
+        # here we are not moving the image but rather the image window, which
+        # goes in the opposite direction from the image => negate the rotation angle
+        rot = cv2.getRot2D(-self.roi_rotation)
+        # scikit produces a clockwise (backwards) rotation even though its documentation says otherwise
+        #T = skimage.transform.SimilarityTransform(rotation=self.argus_rotation*math.pi/180.)
+        #rot = T.params[0:2,0:2]
 
-        R = utility.Rectangle()
-        R.ctr[0] = cols/2. + self.patient_offset_x
-        R.ctr[1] = rows/2. + self.patient_offset_y
-        R.axis[0] = np.dot(rot, [1., 0.])
-        R.axis[1] = np.dot(rot, [0., 1.])
-        # scale the high-res fov extent by the same ratio that the 10x6 fov was scaled
-        R.extent[0] = (self.implant_roi_w / 2.) * (10. - 2. * border_shrink) / 10.
-        R.extent[1] = (self.implant_roi_h / 2.) * (6. - 2. * border_shrink) / 6.
-        return R
+        rect = Rectangle()
+        rect.ctr[0] = self.image_roi_ctr_x
+        rect.ctr[1] = self.image_roi_ctr_y
+        rect.axis[0] = np.dot(rot, [1., 0.])
+        rect.axis[1] = np.dot(rot, [0., 1.])
+
+        if border_shrink != 0:
+            # scale the high-res fov extent by the same ratio that the 10x6 fov is scaled
+            rect.extent[0] = (self.roi_w / 2.) * (10. - 2. * border_shrink) / 10.
+            rect.extent[1] = (self.roi_h / 2.) * (6. - 2. * border_shrink) / 6.
+        else:
+            rect.extent[0] = (self.roi_w / 2.)
+            rect.extent[1] = (self.roi_h / 2.)
+
+        return rect
 
 
-    # Draw ROI on image, used for debugging purposes
-    def outline_implant_roi_on_image(self, image):
+    def draw_roi_on_image(self, img, color_BGR=(0, 0, 200), line_thickness=2):
+        """
+        Given an image frame (assumed to contain the full input image), 
+        draw the rectangular border of the implant ROI on the image
 
-        roi_rect = self.get_implant_roi_rect(image.shape[0:2])
+        Note: if the provided image does not match the preconfigured input image size, then
+              the ROI coordinates for the preconfigured input image size are scaled to
+              match the provided image
+        """
 
-        v1 = roi_rect.ctr + roi_rect.axis[0] * roi_rect.extent[0] \
-            + roi_rect.axis[1] * roi_rect.extent[1]
-        v2 = roi_rect.ctr + roi_rect.axis[0] * roi_rect.extent[0] \
-            - roi_rect.axis[1] * roi_rect.extent[1]
-        v3 = roi_rect.ctr - roi_rect.axis[0] * roi_rect.extent[0] \
-            - roi_rect.axis[1] * roi_rect.extent[1]
-        v4 = roi_rect.ctr - roi_rect.axis[0] * roi_rect.extent[0] \
-            + roi_rect.axis[1] * roi_rect.extent[1]
-        vertices = np.array([v1, v2, v3, v4], dtype=np.int32)
-        vertices = vertices.reshape((-1, 1, 2))
+        # compute roi scale factors if input image is different than the preconfigured size
+        rows, cols = img.shape[0:2]
+        scale_x = 1
+        scale_y = 1
+        if cols != self.image_w:
+            scale_x = cols/self.image_w
+        if rows != self.image_h:
+            scale_y = rows/self.image_h
+        scale = np.array([scale_x, scale_y])
 
-        cv2.polylines(image, [vertices], True, (0, 255, 255), 2)
-        return image
+        # get the coordinates of the implant roi for the preconfigured input image size
+        vertices = self.image_roi_vertices
+        # scale the vertex coordinates 
+        # apply element-wise multiplication by scale for each row of vertices
+        vertices = vertices * scale
+        vertices.astype(np.int32)
+
+        # draw the roi rectangle on the input image
+        cv2.polylines(img, [vertices], True, color_BGR, line_thickness)
+
+        return img

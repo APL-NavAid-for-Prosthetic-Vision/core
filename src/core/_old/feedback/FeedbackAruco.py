@@ -86,12 +86,12 @@ class FeedbackAruco():
         # print("-"*50)
         for obj in self.objects:
             # print(obj["objectPixel"])
-            uv, in_crop = self.implant.get_pixel_location_in_roi(obj["objectPixel"])
+            uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
             # print(uv)
-            if in_crop:
+            if in_roi:
                 #image[uv[0], uv[1]] = 255
                 # expand object to match object size setting
                 for i in range(self.obj_expand_size_minus, self.obj_expand_size_plus+1):
                     for j in range(self.obj_expand_size_minus, self.obj_expand_size_plus+1):                
-                        image[uv[0]+i, uv[1]+j] = 255
+                        image[uv[1]+i, uv[0]+j] = 255
         return image

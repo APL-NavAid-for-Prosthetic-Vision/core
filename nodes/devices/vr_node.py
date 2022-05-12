@@ -75,7 +75,7 @@ class VRNode:
     def write_output_json(self):
         data = self.json_data
         data['resolution'] = [self.user_cfg["implant"]["height"], self.user_cfg["implant"]["width"]]
-        data['grid_rotation'] = self.user_cfg["implant"]["patient_rotation"]
+        data['grid_rotation'] = self.user_cfg["implant"]["argus_rotation"]
         with open(self.json_output_file, 'w') as outfile:
             json.dump(data, outfile)
 
@@ -125,7 +125,7 @@ class VRNode:
 
     def rotation_callback(self, msg):
         # Set new rotation
-        self.cfg["implant"]["patient_rotation"] = msg.data
+        self.cfg["implant"]["argus_rotation"] = msg.data
         # Update VR device settings
         self.update_cfg()
 

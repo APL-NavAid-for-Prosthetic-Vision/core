@@ -48,9 +48,9 @@ class Implant:
         # patient-specific offset parameters
         #  x/y offset:  input image pixels
         #  rotation:    degrees counter-clockwise rotation of patient ROI box
-        #self.patient_offset_x = cfg.IMPLANT.PATIENT_OFFSET_X
-        #self.patient_offset_y = cfg.IMPLANT.PATIENT_OFFSET_Y
-        self.patient_rotation = cfg.IMPLANT.PATIENT_ROTATION
+        #self.argus_offset_x = cfg.IMPLANT.PATIENT_OFFSET_X
+        #self.argus_offset_y = cfg.IMPLANT.PATIENT_OFFSET_Y
+        self.argus_rotation = cfg.IMPLANT.PATIENT_ROTATION
 
         # # specifying change in fov per patient offset value enables
         # # automatically rescaling for different combinations of input image
@@ -88,8 +88,8 @@ class Implant:
         self.min_offset_y = None
         self.obj_fixed_size_image_units_x = None
         self.obj_fixed_size_image_units_y = None
-        self.patient_offset_x = None
-        self.patient_offset_y = None
+        self.argus_offset_x = None
+        self.argus_offset_y = None
 
     def set_input_image_size(self, w, h):
 
@@ -115,8 +115,8 @@ class Implant:
         self.pixels_per_patient_offset_w = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_w
         self.pixels_per_patient_offset_h = (self.image_w / self.image_fov_w) * self.fov_per_patient_offset_h
 
-        self.patient_offset_x = self.cfg.IMPLANT.PATIENT_OFFSET_X * self.pixels_per_patient_offset_w
-        self.patient_offset_y = self.cfg.IMPLANT.PATIENT_OFFSET_Y * self.pixels_per_patient_offset_h
+        self.argus_offset_x = self.cfg.IMPLANT.PATIENT_OFFSET_X * self.pixels_per_patient_offset_w
+        self.argus_offset_y = self.cfg.IMPLANT.PATIENT_OFFSET_Y * self.pixels_per_patient_offset_h
 
     def get_implant_roi(self, input_frame):
 
@@ -141,15 +141,15 @@ class Implant:
             utility.print_error("WARNING: ImplantInterface::get_implant_roi: invalid padding value, setting no padding")
             padding = 0
 
-        roi_tl_x = int((cols - self.square_crop_size)/2 + self.patient_offset_x + padding)
-        roi_tl_y = int((rows - self.square_crop_size)/2 + self.patient_offset_y + padding)
+        roi_tl_x = int((cols - self.square_crop_size)/2 + self.argus_offset_x + padding)
+        roi_tl_y = int((rows - self.square_crop_size)/2 + self.argus_offset_y + padding)
         roi_br_x = int(roi_tl_x + self.square_crop_size)
         roi_br_y = int(roi_tl_y + self.square_crop_size)
         roi_square = input_frame[roi_tl_y:roi_br_y, roi_tl_x:roi_br_x]
 
-        rotated_roi = utility.cv2_rotate(roi_square, -self.patient_rotation)
+        rotated_roi = utility.rotateImage_angle(roi_square, -self.argus_rotation)
         # this converts the image to floating point format [0,1]
-        #rotated_roi = skimage.transform.rotate(roi_square, -self.patient_rotation)
+        #rotated_roi = skimage.transform.rotate(roi_square, -self.argus_rotation)
 
         crop_tl_x = (self.square_crop_size - self.implant_roi_w) / 2
         crop_tl_y = (self.square_crop_size - self.implant_roi_h) / 2
@@ -163,20 +163,20 @@ class Implant:
     #  frame_size       (num_rows, num_cols)
     #  border_shrink    shrinks the fov by the specified number of pixels [units: implant pixels]
     #                   Note: a negative value will grow the FOV border
-    def get_implant_roi_rect(self, frame_size, border_shrink=0.):
+    def get_image_roi_rectangle(self, frame_size, border_shrink=0.):
         rows, cols = frame_size
 
         if cols != self.image_w or rows != self.image_h:
-            utility.print_error("WARNING: ImplantInterface::get_implant_roi_rect() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
+            utility.print_error("WARNING: ImplantInterface::get_image_roi_rectangle() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
                 cols, rows, self.image_w, self.image_h))
 
         # fov rotation
-        T = skimage.transform.SimilarityTransform(rotation=self.patient_rotation*math.pi/180.)
+        T = skimage.transform.SimilarityTransform(rotation=self.argus_rotation*math.pi/180.)
         rot = T.params[0:2, 0:2]
 
         R = utility.Rectangle()
-        R.ctr[0] = cols/2. + self.patient_offset_x
-        R.ctr[1] = rows/2. + self.patient_offset_y
+        R.ctr[0] = cols/2. + self.argus_offset_x
+        R.ctr[1] = rows/2. + self.argus_offset_y
         R.axis[0] = np.dot(rot, [1., 0.])
         R.axis[1] = np.dot(rot, [0., 1.])
         # scale the high-res fov extent by the same ratio that the 10x6 fov was scaled
@@ -184,9 +184,9 @@ class Implant:
         R.extent[1] = (self.implant_roi_h / 2.) * (6. - 2. * border_shrink) / 6.
         return R
 
-    def outline_implant_roi_on_image(self, image):
+    def draw_roi_on_image(self, image):
 
-        roi_rect = self.get_implant_roi_rect(image.shape[0:2])
+        roi_rect = self.get_image_roi_rectangle(image.shape[0:2])
 
         v1 = roi_rect.ctr + roi_rect.axis[0] * roi_rect.extent[0] \
             + roi_rect.axis[1] * roi_rect.extent[1]
