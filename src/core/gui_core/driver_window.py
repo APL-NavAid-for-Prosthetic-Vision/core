@@ -62,7 +62,7 @@ class CoreWindow(QMainWindow):
                 self.settings_tab.visual_background,
                 self.settings_tab.visual_landmark_size,
                 self.settings_tab.visual_blink_rate,
-                self.settings_tab.landmark_visibility,
+                self.settings_tab.haptic_update_rate,
                 self.settings_tab.haptic_path,
                 self.settings_tab.haptics_invert_y,
                 self.settings_tab.landmark_dist_thresh,

@@ -62,10 +62,10 @@ class GUI:
 
         # ROS subscribers
         print("FEEDBACK SUBSCRIBER LAUNCHED")
-        rospy.Subscriber("/user_feedback_node/visual", Image, self.vis_callback)
+        rospy.Subscriber("/feedback/visual", Image, self.vis_callback)
         rospy.Subscriber("/d400/color/image_rect", Image, self.image_rect_callback)
         # ROS Publishers
-        self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image, queue_size=1)
+        self.visual_publisher = rospy.Publisher("/feedback/visual", Image, queue_size=1)
         self.list_landmarks_publisher = rospy.Publisher("/landmark_node/list_landmarks", ListLandmarks, queue_size=1)
 
         #ROS Servers
