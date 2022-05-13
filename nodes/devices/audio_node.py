@@ -1,9 +1,12 @@
 #!/usr/bin/env python
 
+
+
 # Python Imports
 from turtle import position
 import numpy as np
 import time
+import os, sys
 from openal import audio, al, loaders
 
 
@@ -27,10 +30,12 @@ class AudioNode:
         # Start Node
         rospy.init_node('audio_node', anonymous=True)
         self.engine = TTSGoogle()
+        
 
         self.sink = audio.SoundSink()
         self.sink.activate()
         self.text_source_map = {}
+        self.init_sources()
 
         self.playing = False
         
@@ -44,9 +49,19 @@ class AudioNode:
 
         #dictionary of text to source that is either created or searched
     
+    def init_sources(self):
+        
+        dir_path: str = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../src/core/tts/landmarks"))
+        for filename in os.listdir(dir_path):
+            text = filename.replace('_gtts.mp3', '').replace('_', ' ')
+            file = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), f"../../src/core/tts/landmarks/{filename}"))
+            source, sounddata = self.engine.create_source_from_file(file)
+            self.text_source_map[text] = (source, sounddata)
+        
+            
     def audio_source_callback(self, msg):
         if msg.text in self.text_source_map.keys():
-            source, soundata = self.text_source_map[text]
+            source, soundata = self.text_source_map[msg.text]
             position = [msg.position.x, msg.position.y, msg.position.z]
 
 

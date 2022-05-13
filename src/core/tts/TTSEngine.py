@@ -76,8 +76,22 @@ class TTSEngine(ABC):
 
         return (source, sounddata)
 
+    def create_source_from_file(self, filename):
+        source = audio.SoundSource()
+        (data, channels, bitrate, size, frequency) = self.load_from_file(filename)
+        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+        source.bufferqueue.clear()
+
+        return (source, sounddata)
+
+
     # Converts text to speech, must be implemented by sub classes
     @abstractmethod
     def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
+
+        pass
+
+    @abstractmethod
+    def load_from_file(self, filename: str) -> Tuple[bytes, int, int, int, int]:
 
         pass
