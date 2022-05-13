@@ -50,9 +50,9 @@ class CoreNode:
         #------------------------------
 
         # state information and processing routines for user feedback
-        self.visual = VisualFeedback
-        self.haptic = HapticFeedback
-        self.audio = AudioFeedback
+        self.visual = VisualFeedback()
+        self.haptic = HapticFeedback()
+        self.audio = AudioFeedback()
 
         # Application parameters
         self.landmark_visibility = 'all'    # one of: {'all', 'selected'}

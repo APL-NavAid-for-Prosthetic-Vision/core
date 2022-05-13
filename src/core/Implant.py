@@ -136,7 +136,7 @@ class Implant:
 
         # roi within input image
         # (not axis-aligned if roi rotation is non-zero, therefore use a Rectangle instance)
-        self.image_roi_rect = self.get_image_roi_rectangle()
+        self.image_roi_rect = self.get_roi_rectangle()
         self.image_roi_vertices = self.image_roi_rect.vertices()
 
         # roi within rotated input image
@@ -251,6 +251,8 @@ class Implant:
 
         # find closest point on bounding rectangle
         point = self.closest_on_rect(P, TL, TR, BR, BL)
+
+        # convert point from rotated image to implant coordinates
         final_point = [0, 0]
         final_point[1] = int((point[0] - self.rotated_image_roi_tl_x)/(self.rotated_image_roi_br_x - self.rotated_image_roi_tl_x) * (self.implant_w-1))
         final_point[0] = int((point[1] - self.rotated_image_roi_tl_y)/(self.rotated_image_roi_br_y - self.rotated_image_roi_tl_y) * (self.implant_h-1))
@@ -328,7 +330,7 @@ class Implant:
             return (implant_u, implant_v), False
 
 
-    def get_image_roi_rectangle(self, border_shrink=0):
+    def get_roi_rectangle(self, border_shrink=0):
         """
         Returns the coordinates for the implant ROI/FOV within the input image
 

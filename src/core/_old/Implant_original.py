@@ -163,11 +163,11 @@ class Implant:
     #  frame_size       (num_rows, num_cols)
     #  border_shrink    shrinks the fov by the specified number of pixels [units: implant pixels]
     #                   Note: a negative value will grow the FOV border
-    def get_image_roi_rectangle(self, frame_size, border_shrink=0.):
+    def get_roi_rectangle(self, frame_size, border_shrink=0.):
         rows, cols = frame_size
 
         if cols != self.image_w or rows != self.image_h:
-            utility.print_error("WARNING: ImplantInterface::get_image_roi_rectangle() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
+            utility.print_error("WARNING: ImplantInterface::get_roi_rectangle() - size of input frame ({}x{}) doesn't match configured input image size ({}x{})".format(
                 cols, rows, self.image_w, self.image_h))
 
         # fov rotation
@@ -186,7 +186,7 @@ class Implant:
 
     def draw_roi_on_image(self, image):
 
-        roi_rect = self.get_image_roi_rectangle(image.shape[0:2])
+        roi_rect = self.get_roi_rectangle(image.shape[0:2])
 
         v1 = roi_rect.ctr + roi_rect.axis[0] * roi_rect.extent[0] \
             + roi_rect.axis[1] * roi_rect.extent[1]
