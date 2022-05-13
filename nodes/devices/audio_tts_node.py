@@ -32,7 +32,7 @@ class AudioTTSNode:
             sys.exit("Invalid tts_engine")
 
         # Subscribers
-        rospy.Subscriber("/feeback/audio_tts", AudioTTSLocation, self.audio_callback, queue_size = 1)
+        rospy.Subscriber("/feeback/audio_tts", AudioTTSLocation, self.audio_callback, queue_size=1)
 
         # Keep python alive
         rospy.spin()

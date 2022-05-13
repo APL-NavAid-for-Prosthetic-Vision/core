@@ -61,7 +61,7 @@ class VRNode:
         self.pubVisualDebug = rospy.Publisher("/vr_node/visual_debug", Image, queue_size=1)
 
         # Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_callback)
+        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1, buff_size=8*1024*1024)
 
         rospy.Subscriber("/vr_node/width", Int32, self.width_callback)
         rospy.Subscriber("/vr_node/height", Int32, self.height_callback)
@@ -75,7 +75,7 @@ class VRNode:
     def write_output_json(self):
         data = self.json_data
         data['resolution'] = [self.user_cfg["implant"]["height"], self.user_cfg["implant"]["width"]]
-        data['grid_rotation'] = self.user_cfg["implant"]["patient_rotation"]
+        data['grid_rotation'] = self.user_cfg["implant"]["argus_rotation"]
         with open(self.json_output_file, 'w') as outfile:
             json.dump(data, outfile)
 
@@ -125,7 +125,7 @@ class VRNode:
 
     def rotation_callback(self, msg):
         # Set new rotation
-        self.cfg["implant"]["patient_rotation"] = msg.data
+        self.cfg["implant"]["argus_rotation"] = msg.data
         # Update VR device settings
         self.update_cfg()
 

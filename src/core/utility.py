@@ -3,10 +3,9 @@
 # I DIDN'T DELETE IT IN CASE IT's NEEDED
 
 import copy
-from math import *
+import math
 import numpy as np
 import cv2
-import sys
 
 from PyQt5 import QtGui
 
@@ -49,8 +48,24 @@ class Rectangle:
         LS.v1 = self.ctr + self.extent[0] * self.axis[0] - self.extent[1] * self.axis[1]
         return LS
 
+    def vertices(self):
+        """
+        Compute and return the coordinates of the rectangle vertices
+
+        Return:
+            (4x2) int32 numpy.array   four vertex coordinates of the rectangle
+        """
+        v1 = self.ctr + self.axis[0] * self.extent[0] + self.axis[1] * self.extent[1]
+        v2 = self.ctr + self.axis[0] * self.extent[0] - self.axis[1] * self.extent[1]
+        v3 = self.ctr - self.axis[0] * self.extent[0] - self.axis[1] * self.extent[1]
+        v4 = self.ctr - self.axis[0] * self.extent[0] + self.axis[1] * self.extent[1]
+        vertices = np.array([v1, v2, v3, v4], dtype=np.int32)
+        vertices = vertices.reshape((-1, 1, 2))
+        return vertices
+
     def copy(self):
         return copy.deepcopy(self)
+
 
 class Ellipse:
     def __init__(self):
@@ -79,10 +94,6 @@ class Ellipse:
             #return V * D2 * np.transpose(V)
             return np.matmul(np.matmul(V,D2), np.transpose(V))
 
-def cv2_rotate(img, angle, scale=1):
-    (rows, cols) = img.shape[:2]
-    rotMat = cv2.getRotationMatrix2D((cols/2, rows/2), angle, scale)
-    return cv2.warpAffine(img, rotMat, (cols, rows))
 
 def project_point_to_rect(pt, rect):
     """
@@ -157,6 +168,7 @@ def project_point_to_rect(pt, rect):
             # compute the unrotated, un-skewed point of projection
             proj_pt = np.array([intersection[0] / x_skew, intersection[1]])
             return np.matmul(np.transpose(R), proj_pt)
+
 
 def compute_angle(v):
     return math.degrees(math.atan2(v[1], v[0]))
@@ -309,7 +321,7 @@ def opencv_img_to_qimage(cv_im):
         return qimage
 
 
-def BuildXfm3D(R, t):
+def buildXfm3D(R, t):
     """
     Builds 3D homogeneous transform from 3x3 rotation and translation
     Params:
@@ -325,7 +337,7 @@ def BuildXfm3D(R, t):
     return T
 
 
-def ApplyXfm3D(T, v):
+def applyXfm3D(T, v):
     """
     Applies 3D homogeneous transform to a 3D non-homogeneous vector
     Params:
@@ -339,7 +351,7 @@ def ApplyXfm3D(T, v):
     return T[:3,:3].dot(v) + T[:3,3]
 
 
-def InverseXfm3D(T):
+def invertXfm3D(T):
     """
     Compute the inverse of a 3D homogeneous transform
     Params:
@@ -372,9 +384,9 @@ def RPY2Rot(rpy):
     roll = rpy[0]
     pitch = rpy[1]
     yaw = rpy[2]
-    cos_r, sin_r = cos(roll), sin(roll)
-    cos_p, sin_p = cos(pitch), sin(pitch)
-    cos_y, sin_y = cos(yaw), sin(yaw)
+    cos_r, sin_r = math.cos(roll), math.sin(roll)
+    cos_p, sin_p = math.cos(pitch), math.sin(pitch)
+    cos_y, sin_y = math.cos(yaw), math.sin(yaw)
     # rotation matrix
     rot = np.array([
         [cos_y * cos_p, cos_y * sin_p * sin_r - sin_y * cos_r, cos_y * sin_p * cos_r + sin_y * sin_r],
@@ -384,27 +396,52 @@ def RPY2Rot(rpy):
     return rot
 
 
-def Quat2Rot(quat):
-    """
-    This function converts from Quaternion (x,y,z,w) notation to a 3x3 rotation matrix
-    """
-    # precompute
-    roll = rpy[0]
-    pitch = rpy[1]
-    yaw = rpy[2]
-    cos_r, sin_r = cos(roll), sin(roll)
-    cos_p, sin_p = cos(pitch), sin(pitch)
-    cos_y, sin_y = cos(yaw), sin(yaw)
-    # rotation matrix
-    rot = np.array([
-        [cos_y * cos_p, cos_y * sin_p * sin_r - sin_y * cos_r, cos_y * sin_p * cos_r + sin_y * sin_r],
-        [sin_y * cos_p, sin_y * sin_p * sin_r + cos_y * cos_r, sin_y * sin_p * cos_r - cos_y * sin_r],
-        [-sin_p, cos_p * sin_r, cos_p * cos_r]
-    ])
-    return rot
+# def Quat2Rot(quat):
+#     """
+#     This function converts from Quaternion (x,y,z,w) notation to a 3x3 rotation matrix
+#     """
+#     print("ERROR: not implemented")
+#     assert(False)
 
 
-def DirfmQuat(R):
+def getRot2D(theta):
+    """
+    Parameters:
+        theta   (radians) angle of rotation
+    Returns:
+        (np.array 2x2) 2D rotation matrix
+    """
+    c, s = math.cos(theta), math.sin(theta)
+    return np.array(((c, -s), (s, c)))
+
+
+def rotateImage_angle(img, angle, rot_ctr=None):
+    """
+    Parameters
+        img     input image to rotate
+        angle   (radians) angle of 2D rotation
+        rot_ctr ((x,y) pixels) center of image rotation
+    """
+    if rot_ctr is None:
+        (rows, cols) = img.shape[:2]
+        rot_ctr = (cols/2, rows/2)
+    scale = 1
+    rotMat = cv2.getRotationMatrix2D(rot_ctr, angle, scale)
+    return cv2.warpAffine(img, rotMat, (cols, rows))
+
+
+def rotateImage_rotMat(img, rotMat):
+    """
+    Parameters
+        img     input image to rotate
+        rotMat  (np.array 2x3) a transformation matrix obtained from
+                               cv2.getRotationMatrix2D() to apply to image
+    """
+    (rows, cols) = img.shape[:2]
+    return cv2.warpAffine(img, rotMat, (cols, rows))
+
+
+def dirFromQuat(R):
   x = R[0]
   y = R[1]
   z = R[2]
@@ -414,3 +451,42 @@ def DirfmQuat(R):
   V.append(2 * (y * z + w * x))
   V.append(1 - 2 * (x * x + y * y))
   return V
+
+
+def unit_vector_horiz_diff_deg(u, v):
+    """
+    Return the horizontal component of the angle between two unit vectors
+    u and v where a positive difference means that v is located counter-clockwise of u.
+    
+    Parameters:
+        u,v         unit vectors (may be 2D or 3D)
+    Returns:
+        return      horizontal angle [-180, +180] (degrees)
+    """        
+    # convert to spherical coordinates for x,y plane (azimuth) and subtract
+    horiz_angle = np.degrees(np.arctan2(u[1], u[0]) - np.arctan2(v[1], v[0]))
+    if horiz_angle > 180:
+        horiz_angle -= 360
+    elif horiz_angle < -180:
+        horiz_angle += 360
+    return horiz_angle
+
+
+def unit_vector_vert_diff_deg(u, v):
+    """
+    Return the vertical component of the angle between two unit vectors
+    u and v where a positive difference means that v is above u.
+
+    Parameters:
+        u,v         unit vectors (must be 3D)
+    Returns:        
+        return      vertical angle [-180, +180] (degrees)
+    """
+    # compute the polar (vertical) angle of each vector in spherical coordinates
+    # and subtract
+    #  Note: the polar angle increases moving downward from the north pole
+    u_theta = np.arccos(u[2] / math.sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]))
+    v_theta = np.arccos(v[2] / math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]))
+    vert_angle = np.degrees(u_theta - v_theta)
+    #print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
+    return vert_angle

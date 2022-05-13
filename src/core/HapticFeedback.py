@@ -4,26 +4,39 @@
 from time import time
 import numpy as np
 import math
-from math import atan2
+from enum import Enum
 
 import rospy
 
 from core.msg import HapticPattern as HapticPatternMsg
 from core.msg import HapticActuation as HapticActuationMsg
 from core.get_cfg import *
-from core.Implant import Implant
+from core.utility import *
+
+
+class HapticMode(Enum):
+    TARGET_LANDMARK = 1
+    PATH_FOLLOWING = 2
 
 class HapticFeedback:
+    """
+    The class contains state information and processing routines used
+    by CoreNode for haptic feedback.
+    """    
 
     def __init__(self):
 
-        #user_cfg = get_user_cfg()
+        # ROS parameters
+        user_cfg = get_user_cfg()
+        self.horiz_fov = user_cfg['implant']["fov_w"]
+        self.vert_fov = user_cfg['implant']["fov_h"]
 
-        self.implant = Implant()
-        self.horiz_fov = self.implant.implant_fov_w
-        self.vert_fov = self.implant.implant_fov_h
-
+        # Application parameters
+        self.mode = HapticMode.TARGET_LANDMARK
+        self.enable_feedback = True
         self.invert_y = False
+
+        self.feedback_update_rate = 6
         self.actuation_duration = 0.02
         
         # define actuation indexes
@@ -51,14 +64,16 @@ class HapticFeedback:
         self.actuation_intensities[self.tactor_indexes['u']] = int(u_factor * base_intensity)
         self.actuation_intensities[self.tactor_indexes['d']] = int(d_factor * base_intensity)
         
+        # Application state
         self.prev_time = time()
 
         # ROS publishers
-        self.pubHapticFeedback = rospy.Publisher("/feedback/haptic", HapticPatternMsg)
+        self.pubHapticFeedback = rospy.Publisher("/feedback/haptic", HapticPatternMsg, queue_size=1)
 
 
     def process_path(self, path):
 
+        print(path)
         angle = -self.get_horiz_path_angle(path)
         self.play_directional_pattern(angle, 0)
 
@@ -67,8 +82,8 @@ class HapticFeedback:
 
         if len(dirs_towards_landmarks) > 0:
             dir_towards_landmark = dirs_towards_landmarks[0]
-            horiz_angle = self.unit_vector_diff_horiz_deg(body_look_dir, dir_towards_landmark)
-            vert_angle = self.unit_vector_diff_vert_deg(body_look_dir, dir_towards_landmark)
+            horiz_angle = unit_vector_horiz_diff_deg(body_look_dir, dir_towards_landmark)
+            vert_angle = unit_vector_vert_diff_deg(body_look_dir, dir_towards_landmark)
             self.play_directional_pattern(horiz_angle, vert_angle)
 
 
@@ -118,41 +133,8 @@ class HapticFeedback:
         # Get angle of path
         dx = path[0, 1] - path[0, 0]
         dy = path[1, 1] - path[1, 0]
-        angle = int(atan2(dy, dx)/np.pi*180)
+        angle = int(math.atan2(dy, dx)/np.pi*180)
         return angle
-
-
-    def unit_vector_diff_horiz_deg(self, u, v):
-        """
-        Return the horizontal component of the angle between two unit vectors
-        u and v where a positive difference means that v is located counter-clockwise of u.
-
-            return      horizontal angle [-180, +180] (degrees)
-        """        
-        # convert to spherical coordinates for x,y plane (azimuth) and subtract
-        horiz_angle = np.degrees(np.arctan2(u[1], u[0]) - np.arctan2(v[1], v[0]))
-        if horiz_angle > 180:
-            horiz_angle -= 360
-        elif horiz_angle < -180:
-            horiz_angle += 360
-        return horiz_angle
-
-
-    def unit_vector_diff_vert_deg(self, u, v):
-        """
-        Return the vertical component of the angle between two unit vectors
-        u and v where a positive difference means that v is above u.
-
-            return      vertical angle [-180, +180] (degrees)
-        """
-        # compute the polar (vertical) angle of each vector in spherical coordinates
-        # and subtract
-        #  Note: the polar angle increases moving downward from the north pole
-        u_theta = np.arccos(u[2] / math.sqrt(u[0]*u[0] + u[1]*u[1] + u[2]*u[2]))
-        v_theta = np.arccos(v[2] / math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]))
-        vert_angle = np.degrees(u_theta - v_theta)
-        #print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
-        return vert_angle
 
 
     def HapticPatternMsg_AppendActuation(self, msg: HapticPatternMsg, tactorIndex, startTime, endTime, intensity):

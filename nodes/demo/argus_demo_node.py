@@ -88,7 +88,7 @@ class ArgusDemo:
                 self.landmarks[0].landmarkPose_WorldCoords.translation.y,
                 self.landmarks[0].landmarkPose_WorldCoords.translation.z
             ]
-        T_map2landmark = BuildXfm3D(R_map2landmark, t_map2landmark)
+        T_map2landmark = buildXfm3D(R_map2landmark, t_map2landmark)
         landmark_location_map = T_map2landmark[:3,3]
 
         t_map2body = [
@@ -104,7 +104,7 @@ class ArgusDemo:
         ]
         R_map2body = tf.transformations.quaternion_matrix(R_map2body_quat)
         R_map2body = R_map2body[:3,:3]
-        T_map2body = BuildXfm3D(R_map2body, t_map2body)
+        T_map2body = buildXfm3D(R_map2body, t_map2body)
 
         body_pos_map = T_map2body[:3,3]
         body_look_dir_map = R_map2body.dot(np.array((1,0,0)))

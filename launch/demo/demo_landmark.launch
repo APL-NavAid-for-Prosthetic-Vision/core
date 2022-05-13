@@ -6,6 +6,7 @@
 <!-- Arguments -->
     <arg name="use_rviz"    default="false"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
+    <arg name="launch_prefix_str" default=""/>
     <!-- vr or argus -->
     <arg name="visual_mode"    default="none"/>
     
@@ -54,7 +55,7 @@
     <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">
         <remap from="/camera_info"          to="/d400/color/camera_info"/>
         <param name="image_is_rectified"    value="true"/>
-        <param name="marker_size"           value="0.2195"/> <!-- "0.914" --> 
+        <param name="marker_size"           value="0.914"/> <!-- "0.2195" --> 
         <param name="marker_id"             value="0 1 2 3 4 5 6 7 8 9"/>
         <param name="reference_frame"       value="base_link"/>
         <param name="camera_frame"          value="d400_color_optical_frame"/>
@@ -63,7 +64,7 @@
     </node>
 
     <node pkg="core" name="core_node" type="core_node.py"
-        output="screen"/> <!--launch-prefix="xterm -e"/>-->
+        output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
 
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py" output="screen" launch-prefix="xterm -e"/> -->
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
@@ -79,6 +80,7 @@
     
 
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
+    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" />
     <!-- <node pkg="core" type="audio_landmark_node.py"
         name="audio_landmark_node" output="screen" launch-prefix="xterm -e"/>
 

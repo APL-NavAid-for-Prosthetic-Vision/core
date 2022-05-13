@@ -5,6 +5,7 @@ import numpy as np
 from threading import Lock
 from collections import deque
 import time
+import cv2
 
 # ROS Imports
 import rospy
@@ -12,23 +13,25 @@ from cv_bridge import CvBridge
 import tf
 from tf.transformations import quaternion_matrix
 from geometry_msgs.msg import PoseWithCovarianceStamped
+from std_msgs.msg import Int32
+
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path as NavPath
-
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
-from rtabmap_ros.msg import Landmark, RGBDSemanticDetection
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 
 #Custom Imports
 from core.srv import UpdateSettings, UpdateSettingsResponse
-from core.VisualFeedback import VisualFeedback
-from core.HapticFeedback import HapticFeedback
-from core.AudioFeedback import AudioFeedback
+from core.VisualFeedback import VisualMode, VisualFeedback
+from core.HapticFeedback import HapticMode, HapticFeedback
+from core.AudioFeedback import AudioMode, AudioFeedback
 
 from core.utility import *
 from core.get_cfg import *
 from core.Implant import Implant
 
 class CoreNode:
+
     def __init__(self):
         
         rospy.init_node('core_node', anonymous=False)
@@ -40,63 +43,50 @@ class CoreNode:
         self.implant = Implant() 
 
         #------------------------------
-        # dynamically updated settings
-        self.override_visual_feedback = False
-        self.enable_visual_feedback = False
-        self.enable_haptic_feedback = True
-        self.enable_audio_feedback = False
-
-        self.visual_horiz_fov = self.implant.implant_fov_w
-        self.visual_vert_fov = self.implant.implant_fov_h
-        self.landmark_visibility = 'all'    # one of: {'all', 'selected'}
-        self.landmark_dist_thresh = 1.0
-        self.speech_period = 1.0
-                
-        self.visual_intensity = 255
-        self.visual_background = 13
-        self.visual_landmark_size = 1
-        self.visual_blink_rate = 0
-
-        self.haptic_update_rate = 6
-        self.haptic_path = False
-        self.haptics_invert_y = False
+        # removed settings
+        # self.visual_horiz_fov = user_cfg["implant"]["fov_w"]
+        # self.visual_vert_fov = user_cfg["implant"]["fov_h"]
+        # self.landmark_dist_thresh = 1.0
+        # self.speech_period = 1.0        
         #------------------------------
-        
-        self.visual_update_rate = 12
-        self.audio_update_rate = 6
-        
+
+        # state information and processing routines for user feedback
+        self.visual = VisualFeedback()
+        self.haptic = HapticFeedback()
+        self.audio = AudioFeedback()
+
+        # Application parameters
+        self.landmark_visibility = 'all'    # one of: {'all', 'selected'}
+        self.landmark_update_rate = 1.0
+        self.odom_update_rate = 20
+        self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
+        self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
+
+        # Application state
         self.visual_last_update_time = 0.0
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
 
-        self.visual_feedback = VisualFeedback()
-        self.haptic_feedback = HapticFeedback()
-        self.audio_feedback = AudioFeedback()
-
-
-        self.landmark_update_rate = 1.0
         self.landmark_update_time = time.time()
         self.landmarks = []
         self.landmark_map_locations = []    # landmark locations in map coordinates
         
-        self.selected_landmarks = []
-        self.selected_landmark_map_locations = []
+        self.selected_landmark_id = None
+        self.selected_landmarks = []                # elements: 3D np.array
+        self.selected_landmark_map_locations = []   # implementation holds only one element for now
 
         self.path_lock = Lock()
         self.path = None
         self.path_last_update_time = 0.0
-        self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
         
         self.mapping_lock = Lock()
         self.mapping_msg = None
         self.mapping_time = 0
         self.mapping_updated = False
 
-        self.odom_update_rate = 20
         self.odom_queue = deque(maxlen=1000)
         self.last_odom_mapping_time = 0     # time of the odometry message matched to last mapping message
         self.last_odom_update_time = 0  # time of last user feedback update from odometry
-        self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
 
         # matrices for pose tracking
         self.T_map2body = None            # current map pose estimate (including updates from odometry)
@@ -111,95 +101,96 @@ class CoreNode:
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
-        rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback)
-        rospy.Subscriber("/visual_processing_node/img_in", RGBDSemanticDetection, self.rgbds_callback)
-
-        self.update_settings()
+        rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback, queue_size=1)
+        rospy.Subscriber("/visual_processing_node/img_in", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
+        rospy.Subscriber("/core/set_selected_landmark", Int32, self.callback_set_selected_landmark, queue_size=1)
         
+        self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
         rospy.spin()
 
 
     # handling service call to change settings
-    def update_settings_request_callback(self, req):
+    def update_settings_request_callback(self, req: UpdateSettings):
+        """
+        Callback for ROS service to modify dynamic application settings
+        (may be called by GUI, etc.)
+        """
     
         if req.request_settings:
-            quick_resp = self.get_update_settings_response()
+            quick_resp = self.build_update_settings_response()
             return quick_resp
         
-        self.override_visual_feedback = req.override_visual_feedback
-        self.enable_visual_feedback = req.enable_visual_feedback
-        self.enable_haptic_feedback = req.enable_haptic_feedback
-        self.enable_audio_feedback = req.enable_audio_feedback
-        
-        # self.visual_horiz_fov = req.visual_horiz_fov
-        # self.visual_vert_fov = req.visual_vert_fov
-        self.visual_intensity = req.visual_intensity
-        self.visual_background = req.visual_background
-        self.visual_landmark_size = req.visual_landmark_size
-        self.visual_blink_rate = req.visual_blink_rate
+        # core settings
         self.landmark_visibility = req.landmark_visibility
 
-        self.haptic_update_rate = req.haptic_update_rate
-        self.haptic_path = req.haptic_path
-        self.haptics_invert_y = req.haptics_invert_y
-        
-        self.update_settings()
-
-        resp = self.get_update_settings_response()
-        return resp
-
-
-    def update_settings(self):
-
-        # Visual Settings
-        # self.visual_feedback.horiz_fov = self.visual_horiz_fov
-        # self.visual_feedback.vert_fov = self.visual_vert_fov
-        self.visual_feedback.background_intensity = self.visual_background
-        self.visual_feedback.visual_intensity = self.visual_intensity
-        self.visual_feedback.landmark_size = self.visual_landmark_size
-        self.visual_feedback.blink_rate = self.visual_blink_rate
-        if self.visual_blink_rate == 0:
-            self.visual_feedback.blink_enabled = False
+        # visual settings
+        self.visual.enable_feedback = req.enable_visual_feedback
+        self.visual.override_feedback = req.override_visual_feedback
+        self.visual.foreground_intensity = req.visual_intensity
+        self.visual.background_intensity = req.visual_background
+        self.visual.landmark_size = req.visual_landmark_size
+        self.visual.blink_rate = req.visual_blink_rate
+        if self.visual.blink_rate == 0:
+            self.visual.blink_enabled = False
         else:
-            self.visual_feedback.blink_enabled = True
+            self.visual.blink_enabled = True
 
-        # Haptic Settings
-        self.haptic_feedback.invert_y = self.haptics_invert_y
-        self.haptic_feedback.update_frequency = self.haptic_update_rate
+        # haptic settings
+        self.haptic.enable_feedback = req.enable_haptic_feedback
+        self.haptic.invert_y = req.haptics_invert_y
+        self.haptic.feedback_update_rate = req.haptic_update_rate
+        if req.haptic_path:
+            self.haptic.mode = HapticMode.PATH_FOLLOWING
+        else:
+            self.haptic.mode = HapticMode.TARGET_LANDMARK        
+
+        # audio settings
+        self.audio.enable_feedback = req.enable_audio_feedback
+
+        # unused
+        # self.visual_horiz_fov = req.visual_horiz_fov
+        # self.visual_vert_fov = req.visual_vert_fov
+
+        return self.build_update_settings_response()
 
 
-    def get_update_settings_response(self):
-            resp = UpdateSettingsResponse()
-            resp.override_visual_feedback = self.override_visual_feedback
-            resp.enable_visual_feedback = self.enable_visual_feedback
-            resp.enable_haptic_feedback = self.enable_haptic_feedback
-            resp.enable_audio_feedback = self.enable_audio_feedback
-            resp.visual_horiz_fov = self.visual_horiz_fov
-            resp.visual_vert_fov = self.visual_vert_fov
-            resp.visual_intensity = self.visual_intensity
-            resp.visual_background = self.visual_background
-            resp.visual_landmark_size = self.visual_landmark_size
-            resp.visual_blink_rate = self.visual_blink_rate
-            resp.landmark_visibility = self.landmark_visibility
-            resp.haptic_update_rate = self.haptic_update_rate
-            resp.haptic_path = self.haptic_path
-            resp.haptics_invert_y = self.haptics_invert_y
-            return resp
+    def build_update_settings_response(self):
+        resp = UpdateSettingsResponse()
+        
+        # core settings
+        resp.landmark_visibility = self.landmark_visibility
+
+        # visual settings
+        resp.enable_visual_feedback = self.visual.enable_feedback
+        resp.override_visual_feedback = self.visual.override_feedback
+        resp.visual_intensity = self.visual.foreground_intensity
+        resp.visual_background = self.visual.background_intensity
+        resp.visual_landmark_size = self.visual.landmark_size
+        resp.visual_blink_rate = self.visual.blink_rate            
+
+        # haptic settings
+        resp.enable_haptic_feedback = self.haptic.enable_feedback
+        resp.haptics_invert_y = self.haptic.invert_y
+        resp.haptic_update_rate = self.haptic.feedback_update_rate
+        if self.haptic.mode == HapticMode.PATH_FOLLOWING:
+            resp.haptic_path = True
+        else:
+            resp.haptic_path = False
+                    
+        # audio settings
+        resp.enable_audio_feedback = self.audio.enable_feedback
+
+        # unused
+        # resp.visual_horiz_fov = self.visual_horiz_fov
+        # resp.visual_vert_fov = self.visual_vert_fov
+
+        return resp
 
 
     # Callback for RGB Depth Semantic images
     def rgbds_callback(self, msg):
-
-        # Get depth image
-        image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-        
-        # Process image
-        image, objects = self.visual_processing.process(image)
-
-        # Publish objects
-        self.publish(msg.header, image, objects)
 
         # Get depth image
         image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
@@ -221,6 +212,7 @@ class CoreNode:
         # Publish objects
         self.publish(msg.header, image, objects)        
 
+
     def path_callback(self, msg):
         """
         Updates path from path planner
@@ -232,11 +224,10 @@ class CoreNode:
         except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
             rospy.ERROR("CoreNode: TF lookup failed")
             return
-
         F = quaternion_matrix(rot)
         F[0:3, 3] = np.array(trans)
 
-        # Convert ros message to python
+        # extract path from message
         path = np.zeros((4, len(msg.poses)))
         path[3, :] = np.ones(len(msg.poses))
         for (i, pose_stamped) in enumerate(msg.poses):
@@ -281,7 +272,7 @@ class CoreNode:
         # lock: acquire
         self.mapping_lock.acquire(True)
         
-        self.T_map2body_mapping = BuildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
+        self.T_map2body_mapping = buildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
         self.mapping_msg = msg
         self.mapping_updated = True
 
@@ -293,9 +284,9 @@ class CoreNode:
         self.mapping_lock.release()
 
         # Landmarks
-        if time.time() - self.landmark_update_time > 1.0/self.landmark_update_rate:                        
+        if time.time() - self.landmark_update_time > 1./self.landmark_update_rate:                        
             # update landmark postions and selected landmark
-            self.update_landmark_locations()
+            self.update_landmark_map_locations()
             self.landmark_update_time = time.time()
 
     
@@ -309,13 +300,13 @@ class CoreNode:
         # save odom data to queue for matching to next mapping update time
         self.odom_queue.appendleft((msg.header.stamp.to_sec(), msg.pose.pose))
 
-        # wait for mapping initialized
+        # wait for mapping to initialize
         # (don't run odom until after first mapping message rx'd)
         if self.mapping_msg is None:
             #rospy.logdebug("odom_callback: mapping not initialized")
             return
 
-        # make local copies of data from last mapping update
+        # copy data from last mapping update
         if self.mapping_updated:
 
             # lock: acquire
@@ -330,7 +321,7 @@ class CoreNode:
             self.mapping_lock.release()
             #rospy.logdebug(f"odom_callback: mapping updated (time: {self.mapping_time})")
 
-        # find odom message corresponding to new mapping time
+        # find odom message corresponding to the last mapping update
         if self.last_odom_mapping_time < self.mapping_time:
 
             #rospy.logdebug("odom_callback: find odom for mapping update")
@@ -352,12 +343,12 @@ class CoreNode:
                 # no odom match found
                 # this can happen if an odom message is available but still in the ros queue
                 # if this callback isn't being called frequent enough; so return without warning
-                # to engage the callback again so the odom queue can refill
+                # to engage the callback again and read the next message held in queue
                 #rospy.logwarn(f"no odom msg matches mapping update time {self.mapping_time}, closest odom time {q_time}, difference {q_time - self.mapping_time} seconds")
                 return
             #rospy.logdebug(f"found odom msg {q_time} matching mapping update time {self.mapping_time}")
 
-            # save odom pose corresponding to the last mapping update
+            # store odom pose corresponding to the last mapping update
             t_odom2body_mapping = [
                 q_pose.position.x,
                 q_pose.position.y,
@@ -370,8 +361,8 @@ class CoreNode:
                 q_pose.orientation.w
             ]
             R_odom2body_mapping = tf.transformations.quaternion_matrix(q_odom2body_mapping)
-            self.T_odom2body_last_mapping_update = BuildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
-            self.T_body2odom_last_mapping_update = InverseXfm3D(self.T_odom2body_last_mapping_update)
+            self.T_odom2body_last_mapping_update = buildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
+            self.T_body2odom_last_mapping_update = invertXfm3D(self.T_odom2body_last_mapping_update)
 
             # rospy.logwarn(f"=========  odom mapping update  (time: {q_time})")
             # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
@@ -381,7 +372,8 @@ class CoreNode:
             self.last_odom_mapping_time = self.mapping_time
 
 
-        # update pose from odometry at the set odometry rate
+        # apply incremental pose update from odometry and proprogate the new pose 
+        # to user feedback routines at the odometry update rate
         odom_time = msg.header.stamp.to_sec()
         if odom_time - self.last_odom_update_time >= 1.0/self.odom_update_rate:
 
@@ -400,7 +392,7 @@ class CoreNode:
                 msg.pose.pose.orientation.w
             ]
             R_odom2body = tf.transformations.quaternion_matrix(q_odom2body)
-            T_odom2body = BuildXfm3D(R_odom2body[:3,:3], t_odom2body)        
+            T_odom2body = buildXfm3D(R_odom2body[:3,:3], t_odom2body)        
 
             # use odometry to compute change in pose since the last mapping update
             # and apply the change in pose to update the current map pose estimate
@@ -418,66 +410,73 @@ class CoreNode:
             self.update_user_feedback()
 
 
-    def update_landmark_locations(self):
+    def update_landmark_map_locations(self):
+        """
+        Query the map for all landmarks and update the map location stored
+        for each landmark
+        """
 
         # query landmarks from mapping
         try:
             # all landmarks
-            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
+            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)           
             resp1 = query_service(LandmarksQueryRequest(False, 20.0))
             self.landmarks = resp1.landmarks
 
-            # selected landmarks
-            query_service = rospy.ServiceProxy('/rtabmap/selected_landmarks', SelectedLandmarks)
-            resp2 = query_service(SelectedLandmarksRequest(True))
-            self.selected_landmarks = resp2.landmarks
+            landmarks_msg = Landmarks()
+            landmarks_msg.landmarks = self.landmarks
+            self.pub_gui_landmarks.publish(landmarks_msg)
 
         except rospy.ServiceException as e:
-            rospy.ERROR("Service call failed: %s"%e)
+            rospy.logerr("Service call failed: %s"%e)
             return
 
         # update map locations for all landmarks
         self.landmark_map_locations = []
         for landmark in self.landmarks:
-            R_map2landmark_quat = [
-                landmark.landmarkPose_WorldCoords.rotation.x,
-                landmark.landmarkPose_WorldCoords.rotation.y,
-                landmark.landmarkPose_WorldCoords.rotation.z,
-                landmark.landmarkPose_WorldCoords.rotation.w
-            ]
-            R_map2landmark = tf.transformations.quaternion_matrix(R_map2landmark_quat)
-            R_map2landmark = R_map2landmark[:3,:3]
-            t_map2landmark = [
+            t_map2landmark = np.array([
                 landmark.landmarkPose_WorldCoords.translation.x,
                 landmark.landmarkPose_WorldCoords.translation.y,
                 landmark.landmarkPose_WorldCoords.translation.z
-            ]
-            T_map2landmark = BuildXfm3D(R_map2landmark[:3,:3], t_map2landmark)
-            landmark_location_map = T_map2landmark[:3,3]
+            ])
+            self.landmark_map_locations.append(t_map2landmark)
 
-            self.landmark_map_locations.append(landmark_location_map)
-
-        # update map locations for selected landmarks
-        self.selected_landmark_map_locations = []
-        for landmark in self.selected_landmarks:
-            R_map2landmark_quat = [
-                landmark.landmarkPose_WorldCoords.rotation.x,
-                landmark.landmarkPose_WorldCoords.rotation.y,
-                landmark.landmarkPose_WorldCoords.rotation.z,
-                landmark.landmarkPose_WorldCoords.rotation.w
-            ]
-            R_map2landmark = tf.transformations.quaternion_matrix(R_map2landmark_quat)
-            R_map2landmark = R_map2landmark[:3,:3]
-            t_map2landmark = [
-                landmark.landmarkPose_WorldCoords.translation.x,
-                landmark.landmarkPose_WorldCoords.translation.y,
-                landmark.landmarkPose_WorldCoords.translation.z
-            ]
-            T_map2landmark = BuildXfm3D(R_map2landmark[:3,:3], t_map2landmark)
-            landmark_location_map = T_map2landmark[:3,3]
-
-            self.selected_landmark_map_locations.append(landmark_location_map)
+        self.update_selected_landmark()
         return
+
+
+    def update_selected_landmark(self):
+        
+        if self.selected_landmark_id is None:
+            return
+
+        # handle deselect landmark condition
+        if self.selected_landmark_id == -1:
+            self.selected_landmark_id = None
+            self.selected_landmarks = []
+            self.selected_landmark_map_locations = []
+            return
+
+        # update selected landmark from landmark list
+        self.selected_landmarks = []
+        self.selected_landmark_map_locations = []
+        for i, landmark in enumerate(self.landmarks):
+            if landmark.landmarkId == self.selected_landmark_id:
+                self.selected_landmarks.append(landmark)
+                self.selected_landmark_map_locations.append(self.landmark_map_locations[i])
+
+        # handle selected landmark not found condition
+        if len(self.selected_landmarks) == 0:
+            rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
+            self.selected_landmark_id = None
+
+
+    def callback_set_selected_landmark(self, msg):
+
+        rospy.logerr(f"CoreNode.callback_set_selected_landmark() -- msg.data {msg.data}")
+
+        self.selected_landmark_id = msg.data
+        self.update_selected_landmark()
 
 
     def update_user_feedback(self):
@@ -490,29 +489,29 @@ class CoreNode:
 
 
     def update_path_feedback(self):
-        if not self.haptic_path:
+        if not self.haptic.enable_feedback or self.haptic.mode is not HapticMode.PATH_FOLLOWING:
             return
         # lock: acquire
         self.path_lock.acquire()
 
-        # copy dynamic path variables
+        # copy path values asynchronously modified by other routines
         path = self.path
         path_last_update_time = self.path_last_update_time
 
         # lock: release
         self.path_lock.release()
 
-        # check that path is being actively updated
+        # check that path was recently updated
         if self.cur_time - path_last_update_time > self.path_max_update_interval:
-            rospy.logwarn(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback")
+            rospy.logwarn(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
         # haptics
-        if self.enable_haptic_feedback and self.haptic_path:
+        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH_FOLLOWING:
             # limit update rate to the haptic update period
-            if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic_update_rate:
+            if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                 self.haptic_last_update_time = self.cur_time
-                self.haptic_feedback.process_path(path)
+                self.haptic.process_path(path)
 
 
     def update_landmark_feedback(self):
@@ -526,29 +525,30 @@ class CoreNode:
         for landmark_location in self.landmark_map_locations:
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             landmark_offsets_map.append(landmark_offset)
+            
         selected_landmark_offsets_map = []
         for landmark_location in self.selected_landmark_map_locations:
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             selected_landmark_offsets_map.append(landmark_offset)
 
         # haptics
-        if self.enable_haptic_feedback and not self.haptic_path:
+        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.TARGET_LANDMARK:
             if len(selected_landmark_offsets_map) > 0:
                 # limit update rate to the haptic update period
-                if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic_update_rate:
+                if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                     self.haptic_last_update_time = self.cur_time                
-                    self.haptic_feedback.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
+                    self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
         
         # audio
-        if self.enable_audio_feedback:
+        if self.audio.enable_feedback:
             if len(self.landmark_map_locations) > 0:
                 # limit update rate to the audio update period
-                if self.cur_time - self.audio_last_update_time > 1.0/self.audio_update_rate:
+                if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
                     self.audio_last_update_time = self.cur_time      
-                    self.audio_feedback.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
+                    self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
         # visual
-        if self.enable_visual_feedback and not self.override_visual_feedback:
+        if self.visual.enable_feedback and not self.visual.override_feedback:
             
             if self.landmark_visibility == 'all':
                 tmp_landmark_offsets_map = landmark_offsets_map
@@ -563,10 +563,9 @@ class CoreNode:
 
             if len(tmp_landmark_offsets_map) > 0:
                 # limit update rate to the audio update period
-                
-                if self.cur_time - self.visual_last_update_time > 1.0/self.visual_update_rate:
+                if self.cur_time - self.visual_last_update_time > 1.0/self.visual.feedback_update_rate:
                     self.visual_last_update_time = self.cur_time      
-                    self.visual_feedback.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
+                    self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
 
 
     def get_body_position_look_direction(self, Tnew2body):

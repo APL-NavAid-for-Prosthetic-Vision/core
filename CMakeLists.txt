@@ -23,13 +23,8 @@ find_package(catkin REQUIRED COMPONENTS
   cv_bridge
   tf
   image_geometry
-  dynamic_reconfigure
   rviz
-  aruco_ros
-  rtabmap_ros
   navmap_core
-  navmap_sensors
-  objectrecognition  
 )
 
 # find_package(OpenAL REQUIRED)
@@ -73,19 +68,20 @@ catkin_python_setup()
 add_message_files(
   DIRECTORY msg
   FILES
-  Audio3D.msg
-  AudioListener.msg
-  AudioSource.msg
-  HapticActuation.msg
-  HapticPattern.msg
-  ListLandmarks.msg
+    Audio3D.msg
+    AudioListener.msg
+    AudioSource.msg
+    HapticActuation.msg
+    HapticPattern.msg
+    ListLandmarks.msg
+    PlayAudio.msg
 )
 
 ## Generate services in the 'srv' folder
 add_service_files(
   DIRECTORY srv
   FILES
-  UpdateSettings.srv
+    UpdateSettings.srv
 )
 
 ## Generate actions in the 'action' folder
@@ -98,10 +94,9 @@ add_service_files(
 # Generate added messages and services with any dependencies listed here
 generate_messages(
   DEPENDENCIES
-  std_msgs
-  sensor_msgs
-  geometry_msgs
-  rtabmap_ros
+    std_msgs
+    sensor_msgs
+    geometry_msgs
 )
 
 
@@ -121,9 +116,9 @@ generate_messages(
 ##     and list every .cfg file to be processed
 
 # Generate dynamic reconfigure parameters in the 'cfg' folder
-generate_dynamic_reconfigure_options(
-  cfg/UserFeedback.cfg
-)
+#generate_dynamic_reconfigure_options(
+#  cfg/UserFeedback.cfg
+#)
 
 ###################################
 ## catkin specific configuration ##
@@ -143,7 +138,6 @@ catkin_package(
     std_msgs
     geometry_msgs
     message_runtime 
-    rtabmap_ros
 )
 
 ###########
