@@ -158,7 +158,7 @@ class VisualProcessing:
     
     # # return the image crop
     # def cropImg(self, img):
-    #     img = self.implant.crop_to_implant_roi(img)
+    #     img = self.implant.crop_to_roi(img)
     #     return img
 
 
@@ -188,9 +188,9 @@ class VisualProcessing:
     #     elif self.output_type == "objects":
     #         image = np.zeros((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8)
     #         for obj in objects:
-    #             uv, in_crop = self.implant.get_pixel_location_in_roi(obj["objectPixel"])
-    #             if in_crop:
-    #                 image[uv[0], uv[1]] = 255
+    #             uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
+    #             if in_roi:
+    #                 image[uv[1], uv[0]] = 255
     #     # Draw objects on full image (instead of crop)            
     #     elif self.output_type == "objects_full":
     #         image = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)

@@ -34,9 +34,9 @@ def get_user_cfg():
     cfg['implant']['height'] = rospy.get_param('user_cfg/implant/height', 6)
     cfg['implant']['fov_w'] = rospy.get_param('user_cfg/implant/fov_w', 17.9)
     cfg['implant']['fov_h'] = rospy.get_param('user_cfg/implant/fov_h', 10.8)    
-    cfg['implant']['patient_rotation'] = rospy.get_param('user_cfg/implant/patient_rotation', 0)
-    cfg['implant']['patient_offset_x'] = rospy.get_param('user_cfg/implant/patient_offset_x', 0)
-    cfg['implant']['patient_offset_y'] = rospy.get_param('user_cfg/implant/patient_offset_y', 0)
+    cfg['implant']['argus_rotation'] = rospy.get_param('user_cfg/implant/argus_rotation', 0)
+    cfg['implant']['argus_offset_x'] = rospy.get_param('user_cfg/implant/argus_offset_x', 0)
+    cfg['implant']['argus_offset_y'] = rospy.get_param('user_cfg/implant/argus_offset_y', 0)
     
     cfg['argus_filters'] = {'DoG':{}, 'contrast_enhancement':{}}
     cfg['argus_filters']['DoG']['weight_center'] = rospy.get_param('user_cfg/argus_filters/DoG/weight_center', 8)

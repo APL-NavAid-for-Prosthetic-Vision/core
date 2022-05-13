@@ -1,18 +1,27 @@
 #!/usr/bin/env python
 
 # Python Imports
-import queue
+from enum import Enum
+from openal import audio, al, loaders
+
 import rospy
 import time
 
 import numpy as np
 
-from openal import audio, al, loaders
 from core.msg import Audio3D, AudioListener, AudioSource, PlayAudio
 from rtabmap_ros.srv import *
 from geometry_msgs.msg import Point
 
+
+class AudioMode(Enum):
+    TARGET_LANDMARK = 1
+
 class AudioFeedback:
+    """
+    The class contains state information and processing routines used
+    by CoreNode for audio feedback.
+    """    
     
     def __init__(self):
         #create a mapping of landmark id to objects
@@ -21,16 +30,14 @@ class AudioFeedback:
         #update the sound position while its talking
         #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
 
-        # self.wavsound = loaders.load_wav_file("beep.wav")
-        # self.sink = audio.SoundSink()
-        # self.sink.activate()
-        # self.source = audio.SoundSource()
-
+        # Application parameters
+        self.mode = AudioMode.TARGET_LANDMARK
+        self.enable_feedback = True
+        self.feedback_update_rate = 6
+        self.wavfile = "beep.wav"
         self.dist_threshold = 1.0
         self.speech_period = 1.0
-        self.curr_time = time.time()
     
-
         #mapping of landmarkID to object wav file
         self.object_text_map = {
             0 : "chair",
@@ -45,14 +52,15 @@ class AudioFeedback:
         }
         #self.landmark_sources_map = self.create_sources_map(self.object_text_map)
 
+        # Application state
+        self.curr_time = time.time()
         self.landmarks = []
+
         # ROS publishers
         self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
         self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
         self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
-
-        
 
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
@@ -111,8 +119,6 @@ class AudioFeedback:
         play_audio_msg.positions = positions
         self.pubPlayAudio.publish(play_audio_msg)
         
-    
-
     
 
         # state = al.ALint(0)

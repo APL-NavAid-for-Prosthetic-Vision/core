@@ -109,10 +109,10 @@ class CropImgNode:
             uv = self.visual_processing.project3dToPixel(xyz)
 
             if (self.visual_processing.implant.in_img(uv[0], uv[1]) and
-               not self.visual_processing.implant.in_crop(uv[0], uv[1])):
+               not self.visual_processing.implant.in_roi(uv[0], uv[1])):
 
                 # Get closest pixel on crop rectangle
-                closest = self.visual_processing.implant.closest_on_crop(uv)
+                closest = self.visual_processing.implant.closest_on_roi_rect(uv)
 
                 if blink:
                     image[closest[0], closest[1]] = 255
