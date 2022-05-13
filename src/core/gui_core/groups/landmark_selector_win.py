@@ -7,12 +7,14 @@ from PyQt5.QtWidgets import *
 import sys 
 import os
 import numpy as np
+from std_msgs.msg import Int32
 
 # custom modules
 sys.path.insert(0, "../" + os.path.dirname(__file__))
 sys.path.insert(0, "../../../../")
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark
+
 
 import rospy
 
@@ -57,6 +59,8 @@ class LandmarkSelectorWindow(QGroupBox):
         landmark_selector_layout.addWidget(self.widget_list)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
+        self.prior_selection = None
+
         # Overall Layout
         layout = QVBoxLayout()
         layout.addWidget(info_group, 1)
@@ -64,6 +68,11 @@ class LandmarkSelectorWindow(QGroupBox):
         self.setLayout(layout)
 
         self.landmarks = {}
+
+        # ROS publishers 
+        self.pub_selected_landmark = rospy.Publisher("/core/set_selected_landmark", Int32, queue_size=1)
+
+        
 
 
 
@@ -80,14 +89,31 @@ class LandmarkSelectorWindow(QGroupBox):
             item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])    
 
         
-    def item_clicked(self, item):
+    def item_clicked(self, item: QListWidgetItem):
         
         if self.experiment_tab.goal_settings.goal_landmark_radio.isChecked():
             self.experiment_tab.goal_settings.set_goal(item)
+        
+        # select item
+        if self.prior_selection is None or self.prior_selection != item.landmarkId:
+            self.pub_selected_landmark.publish(Int32(item.landmarkId))
+            self.prior_selection = item.landmarkId
+        # deselect item
+        else:
+            item.setSelected(False)
+            self.pub_selected_landmark.publish(Int32(-1))
+            self.prior_selection = None
+        
 
     def deselect(self, item):
+
+        rospy.logerr(f"CALLED:  GUI.deselect()")
         item.setSelected(False)
-        
+
+        msg = Int32(-1)
+        self.pub_selected_landmark.publish(msg)
+
+
     # Current Item Changed (due to selecting new item, adding/deleting items)
     def currentItemChanged(self, curr_item, prev_item):
 
@@ -156,24 +182,18 @@ class LandmarkSelectorWindow(QGroupBox):
             selectedLandmarks.append(self.landmarks[item.landmarkId])
         return selectedLandmarks
 
-    def update_landmarks(self):
-        try:
-            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)
-            resp1 = query_service(LandmarksQueryRequest(False, 20.0))
-            
-        except rospy.ServiceException as e:
-            print("Service call failed: %s"%e)
-           
-            return
+
+    def callback_landmarks(self, msg):
+        """
+        ROS callback to update list of landmarks
+        """
         
-        
-        landmarks = resp1.landmarks
-        for landmark in landmarks:
+        for landmark in msg.landmarks:
             if landmark.landmarkId not in self.landmarks.keys():
                 self.addAruco(f"Aruco {str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
 
-        
+       
             
 
         

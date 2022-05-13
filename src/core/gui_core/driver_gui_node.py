@@ -17,11 +17,13 @@ import rospy
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
 import cv2
+from std_msgs.msg import Int32
+
 # custom modules
 sys.path.insert(0, "../" + os.path.dirname(__file__))
 sys.path.insert(0, "../../../")
 from rtabmap_ros.srv import *
-from rtabmap_ros.msg import Landmark
+from rtabmap_ros.msg import Landmark, Landmarks
 
 from core.msg import ListLandmarks
 # Custom Imports
@@ -71,6 +73,7 @@ class GUI:
         #ROS Servers
         self.selected_landarks_service = rospy.Service('/rtabmap/selected_landmarks', SelectedLandmarks, self.handle_selected_landmarks_request)
         
+        self.sub_gui_landmarks = rospy.Subscriber('/core/gui_landmarks', Landmarks, self.window.experiment_tab.landmark_win.callback_landmarks, queue_size=1)
         
         
         # Launch thread
@@ -123,13 +126,6 @@ class GUI:
                 visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
                 self.visual_publisher.publish(visual_msg)
 
-                
-
-
-            if time.time() - self.current_time > self.landmarks_update_period:
-                self.current_time = time.time()
-                self.window.experiment_tab.landmark_win.update_landmarks()
-            
             
             # Set grid in experiment_tab visualizer
             # self.window.experiment_tab.stim_vis.setImg(grid)
