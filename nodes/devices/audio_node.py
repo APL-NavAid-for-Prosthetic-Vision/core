@@ -40,7 +40,7 @@ class AudioNode:
         self.playing = False
         
         # Subscribers
-        rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size = 1)
+        rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
         rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
         rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
         rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=1)

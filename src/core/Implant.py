@@ -346,7 +346,7 @@ class Implant:
         # the roi rotation specifies what direction the image is being rotated,
         # here we are not moving the image but rather the image window, which
         # goes in the opposite direction from the image => negate the rotation angle
-        rot = cv2.getRot2D(-self.roi_rotation)
+        rot = getRot2D(-self.roi_rotation)
         # scikit produces a clockwise (backwards) rotation even though its documentation says otherwise
         #T = skimage.transform.SimilarityTransform(rotation=self.argus_rotation*math.pi/180.)
         #rot = T.params[0:2,0:2]

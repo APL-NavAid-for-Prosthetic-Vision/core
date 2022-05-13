@@ -68,13 +68,9 @@
   <build_export_depend>cv_bridge</build_export_depend>
   <build_export_depend>tf</build_export_depend>
   <build_export_depend>image_geometry</build_export_depend>
-  <build_export_depend>navmap_sensors</build_export_depend>
-  <build_export_depend>navmap_landmark</build_export_depend>
   <build_export_depend>rviz</build_export_depend>
-  <build_export_depend>aruco_ros</build_export_depend>
-  <build_export_depend>rtabmap_ros</build_export_depend>
-  <build_export_depend>message_runtime</build_export_depend>
 
+  <exec_depend>roscpp</exec_depend>
   <exec_depend>rospy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
@@ -92,25 +88,11 @@
   <build_export_depend>message_runtime</build_export_depend>
   <exec_depend>message_runtime</exec_depend>
 
-  <build_depend>dynamic_reconfigure</build_depend>
-  <build_export_depend>dynamic_reconfigure</build_export_depend>
-  <exec_depend>dynamic_reconfigure</exec_depend>
-
-  <build_depend>aruco_ros</build_depend>
-  <build_export_depend>aruco_ros</build_export_depend>
-  <exec_depend>aruco_ros</exec_depend>
-
-  <build_depend>rtabmap_ros</build_depend>
-  <build_export_depend>rtabmap_ros</build_export_depend>
-  <exec_depend>rtabmap_ros</exec_depend>
-
   <build_depend>navmap_core</build_depend>
   <build_export_depend>navmap_core</build_export_depend>
   <exec_depend>navmap_core</exec_depend>
 
-  <build_depend>objectrecognition</build_depend>
-  <build_export_depend>objectrecognition</build_export_depend>
-  <exec_depend>objectrecognition</exec_depend>
+  <build_export_depend>navmap_landmark</build_export_depend>  
 
 
   <!-- The export tag contains other, unspecified, tags -->

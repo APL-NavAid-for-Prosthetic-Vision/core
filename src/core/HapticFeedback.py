@@ -28,8 +28,8 @@ class HapticFeedback:
 
         # ROS parameters
         user_cfg = get_user_cfg()
-        self.horiz_fov = user_cfg.fov_w
-        self.vert_fov = user_cfg.fov_h
+        self.horiz_fov = user_cfg['implant']["fov_w"]
+        self.vert_fov = user_cfg['implant']["fov_h"]
 
         # Application parameters
         self.mode = HapticMode.TARGET_LANDMARK
@@ -68,7 +68,7 @@ class HapticFeedback:
         self.prev_time = time()
 
         # ROS publishers
-        self.pubHapticFeedback = rospy.Publisher("/feedback/haptic", HapticPatternMsg)
+        self.pubHapticFeedback = rospy.Publisher("/feedback/haptic", HapticPatternMsg, queue_size=1)
 
 
     def process_path(self, path):

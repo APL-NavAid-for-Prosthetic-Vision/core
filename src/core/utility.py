@@ -453,7 +453,7 @@ def dirFromQuat(R):
   return V
 
 
-def unit_vector_horiz_diff_deg(self, u, v):
+def unit_vector_horiz_diff_deg(u, v):
     """
     Return the horizontal component of the angle between two unit vectors
     u and v where a positive difference means that v is located counter-clockwise of u.
@@ -472,7 +472,7 @@ def unit_vector_horiz_diff_deg(self, u, v):
     return horiz_angle
 
 
-def unit_vector_vert_diff_deg(self, u, v):
+def unit_vector_vert_diff_deg(u, v):
     """
     Return the vertical component of the angle between two unit vectors
     u and v where a positive difference means that v is above u.

@@ -34,7 +34,6 @@ class AudioFeedback:
         self.mode = AudioMode.TARGET_LANDMARK
         self.enable_feedback = True
         self.feedback_update_rate = 6
-        self.wavfile = "beep.wav"
         self.dist_threshold = 1.0
         self.speech_period = 1.0
     
@@ -64,20 +63,17 @@ class AudioFeedback:
 
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
-
-        self.curr_body_pos_map = np.array(body_pos_map)
-        self.curr_body_look_dir_map = np.array(body_look_dir_map)
-        self.landmarks = np.array(landmarks)
         
         listener_msg = AudioListener()
-        position = self.curr_body_pos_map
+        position = body_pos_map
         
         orientation = [
-            self.curr_body_look_dir_map[0],
-            self.curr_body_look_dir_map[1],
-            self.curr_body_look_dir_map[2],
+            body_pos_map[0],
+            body_pos_map[1],
+            body_pos_map[2],
             0,1,0
         ]
+
         velocity= [0,0,0]
         listener_msg.position = position
         listener_msg.orientation = orientation
@@ -105,7 +101,7 @@ class AudioFeedback:
 
             text = self.object_text_map[landmark.landmarkId]
 
-            distance = np.linalg.norm(location - self.curr_body_pos_map)
+            distance = np.linalg.norm(location - body_pos_map)
 
             if distance < self.dist_threshold:
                 positions.append(location)

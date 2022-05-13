@@ -31,8 +31,8 @@ class VisualFeedback:
 
         # ROS parameters
         user_cfg = get_user_cfg()
-        self.horiz_fov = user_cfg.fov_w
-        self.vert_fov = user_cfg.fov_h
+        self.horiz_fov = user_cfg['implant']["fov_w"]
+        self.vert_fov = user_cfg['implant']["fov_h"]
 
         # Application parameters
         self.mode = VisualMode.TARGET_LANDMARK
@@ -51,7 +51,7 @@ class VisualFeedback:
         self.blink_time = time.time()
         
         # ROS Publishers
-        self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image)
+        self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image, queue_size=1)
 
 
     def process_landmarks(self, body_look_dir, dirs_towards_landmarks):

@@ -61,7 +61,7 @@ class VRNode:
         self.pubVisualDebug = rospy.Publisher("/vr_node/visual_debug", Image, queue_size=1)
 
         # Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_callback)
+        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1, buff_size=8*1024*1024)
 
         rospy.Subscriber("/vr_node/width", Int32, self.width_callback)
         rospy.Subscriber("/vr_node/height", Int32, self.height_callback)

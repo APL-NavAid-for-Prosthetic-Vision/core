@@ -65,12 +65,12 @@ class ArgusNode:
         self.pubVisualDebug = rospy.Publisher("/argus_node/visual_debug", Image, queue_size=1)
 
         # Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_callback)
+        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1, buff_size=8*1024*1024)
 
-        rospy.Subscriber("/argus_node/window_offset_x", Int32, self.window_offset_x_callback)
-        rospy.Subscriber("/argus_node/window_offset_y", Int32, self.window_offset_y_callback)
-        rospy.Subscriber("/argus_node/window_width", Int32, self.window_width_callback)
-        rospy.Subscriber("/argus_node/window_height", Int32, self.window_height_callback)
+        rospy.Subscriber("/argus_node/window_offset_x", Int32, self.window_offset_x_callback, queue_size=1)
+        rospy.Subscriber("/argus_node/window_offset_y", Int32, self.window_offset_y_callback, queue_size=1)
+        rospy.Subscriber("/argus_node/window_width", Int32, self.window_width_callback, queue_size=1)
+        rospy.Subscriber("/argus_node/window_height", Int32, self.window_height_callback, queue_size=1)
 
         # keep python alive
         rospy.spin()
