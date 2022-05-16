@@ -57,7 +57,7 @@ class FeedbackSettingsGroup(QGroupBox):
 
         self.setLayout(feedback_settings_layout)
 
-
+    #update gui to reflect service call
     def handle_update_settings(self):
         self.feedback_visual_intensity_line_edit.setText(str(self.settings_tab.visual_intensity))
         self.feedback_visual_blink_rate_line_edit.setText(str(self.settings_tab.visual_blink_rate))

@@ -14,12 +14,12 @@ sys.path.insert(0, '../' + os.path.dirname(__file__))
 from widgets.button_grid import ButtonGrid
 from widgets.rotate_widget import RotateWidget
 from groups.image_grid import ImageGrid
-from groups.stim_cont import StimCont
+from core.src.core.gui_core.groups.stimulation_control import StimCont
 from groups.frame_seq_cont import FrameSeqCont
 
 from groups.stim_vis import StimVis
 from groups.landmark_selector_win import LandmarkSelectorWindow
-from groups.goal_settings import GoalSettings
+from core.src.core.gui_core.groups.nav_control import GoalSettings
 from groups.camera_view import CameraView
 
 
@@ -27,7 +27,7 @@ from groups.camera_view import CameraView
 # Main Core GUI
 ################################################################################
 
-class DriverExperimentTab(QWidget): 
+class ExperimentTab(QWidget): 
     def __init__(self, window): 
         super().__init__() 
 
@@ -47,10 +47,8 @@ class DriverExperimentTab(QWidget):
         # Goal Settings
         self.goal_settings = GoalSettings(self)
 
-        # # Frame Sequence Control
-        # self.seq_cont = FrameSeqCont(self)
 
-        # Frame Sequence Window
+        # Landmark Selector Window
         self.landmark_win = LandmarkSelectorWindow(self)
 
         # set layout
@@ -60,7 +58,6 @@ class DriverExperimentTab(QWidget):
         main_layout.addWidget(self.stim_vis, 0, 1, 1, 1)
         main_layout.addWidget(self.stim_cont, 1, 1, 1, 1)
         main_layout.addWidget(self.goal_settings, 2, 1, 1, 1)
-        # main_layout.addWidget(self.seq_cont, 2, 1, 1, 1)
         main_layout.addWidget(self.landmark_win, 0, 2, 3, 1)
         self.setLayout(main_layout)
 
@@ -101,15 +98,6 @@ class DriverExperimentTab(QWidget):
 
         return grid
 
-    # Once app is done playing sequence, call this function in app
-    # def confirmGotGrid(self):
-    #     if self.seq_cont.playbackPlaying():
-    #         count = self.seq_cont.getPlaybackCount()
-    #         count += 1
-    #         if count > len(self.seq_win.frame_sequence):
-    #             count = 1
-    #             self.seq_cont.play_button.click()
-    #         self.seq_cont.setPlaybackCount(count)
     def handle_settings_response(self, settings_response):
         pass
 
@@ -122,6 +110,6 @@ if __name__ == '__main__':
 
     # create the instance of our Window 
     #gui = DriverExperimentsTab() 
-    gui = DriverExperimentTab()
+    gui = ExperimentTab()
     # start the app 
     sys.exit(App.exec()) 

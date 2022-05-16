@@ -1,18 +1,23 @@
+import time
+
 # pyqt modules
 from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
-from ugv_msgs.msg import Goal, Goals
+
 import rospy
+from ugv_msgs.msg import Goal, Goals
 from std_msgs.msg import Bool
-import time
-from rtabmap_ros.msg import Landmark
+
+from core.srv import UpdateSettingsRequest
+
 
 class GoalSettings(QGroupBox):
-    def __init__(self, tab):
+    def __init__(self, parent):
 
-        super().__init__("Feedback Settings")
-        self.experiment_tab = tab
+        super().__init__("Nav Control")
+        self.widget_parent = parent
+        self.experiment_tab = parent
 
         self.launched = False
         self.cnt = 0 
@@ -23,8 +28,7 @@ class GoalSettings(QGroupBox):
         self.launch_publisher = rospy.Publisher("/ugv/launch", Bool, queue_size=1)
 
 
-        goal_settings_layout = QGridLayout()
-
+        # landmark visibility mode
         landmark_visibility_group = QGroupBox()
         landmark_visibility_group_layout = QGridLayout()
         landmark_visibility_label = QLabel("Landmark Visibility: ")
@@ -41,6 +45,7 @@ class GoalSettings(QGroupBox):
         landmark_visibility_group_layout.addWidget(self.visibility_none_radio, 0, 3, 1, 1)
         landmark_visibility_group.setLayout(landmark_visibility_group_layout)
         
+        # path goal mode
         goal_select_group = QGroupBox()
         goal_select_group_layout = QGridLayout()
         goal_select_label = QLabel("Goal: ")
@@ -55,19 +60,7 @@ class GoalSettings(QGroupBox):
         goal_select_group_layout.addWidget(self.goal_none_radio, 1, 3, 1, 1)
         goal_select_group.setLayout(goal_select_group_layout)
 
-        haptics_mode_group = QGroupBox()
-        haptics_mode_group_layout = QGridLayout()
-        self.haptics_mode_label = QLabel("Haptics Mode: ")
-        self.haptics_mode_target_radio = QRadioButton("Target")
-        self.haptics_mode_target_radio.setChecked(True)
-        self.haptics_mode_target_radio.toggled.connect(self.haptics_target_toggled)
-        self.haptics_mode_path_radio = QRadioButton("Path")
-        self.haptics_mode_path_radio.toggled.connect(self.haptics_path_toggled)
-        haptics_mode_group_layout.addWidget(self.haptics_mode_label, 0, 0, 1, 1)
-        haptics_mode_group_layout.addWidget(self.haptics_mode_target_radio, 0, 1, 1, 1)
-        haptics_mode_group_layout.addWidget(self.haptics_mode_path_radio, 0, 2, 1, 1)
-        haptics_mode_group.setLayout(haptics_mode_group_layout)
-
+        # path goal coordinate
         self.coordinateX_label = QLabel("X Coordinate: ")
         self.coordinateY_label = QLabel("Y Coordinate: ")
         self.coordinateX_line_edit = QLineEdit("0")
@@ -75,33 +68,114 @@ class GoalSettings(QGroupBox):
         self.update_coordinates = QPushButton("Update Coordinates")
         self.update_coordinates.clicked.connect(self.update_goal_coordinates)
 
-        goal_settings_layout.addWidget(landmark_visibility_group, 0, 0, 1, 4)
-        goal_settings_layout.addWidget(goal_select_group, 1, 0, 1, 4)
-        goal_settings_layout.addWidget(haptics_mode_group, 2, 0, 1, 4)
-        goal_settings_layout.addWidget(self.coordinateX_label, 3, 0, 1, 1)
-        goal_settings_layout.addWidget(self.coordinateX_line_edit, 3, 1, 1, 1)
-        goal_settings_layout.addWidget(self.coordinateY_label, 4, 0, 1, 1)
-        goal_settings_layout.addWidget(self.coordinateY_line_edit, 4, 1, 1, 1)
-        goal_settings_layout.addWidget(self.update_coordinates, 5, 0, 1, 4)
-        self.setLayout(goal_settings_layout)
+        # overall layout
+        nav_control_layout = QGridLayout()
+        nav_control_layout.addWidget(landmark_visibility_group, 0, 0, 1, 4)
+        nav_control_layout.addWidget(goal_select_group, 1, 0, 1, 4)
+        nav_control_layout.addWidget(self.coordinateX_label, 2, 0, 1, 1)
+        nav_control_layout.addWidget(self.coordinateX_line_edit, 2, 1, 1, 1)
+        nav_control_layout.addWidget(self.coordinateY_label, 3, 0, 1, 1)
+        nav_control_layout.addWidget(self.coordinateY_line_edit, 3, 1, 1, 1)
+        nav_control_layout.addWidget(self.update_coordinates, 4, 0, 1, 4)
+        self.setLayout(nav_control_layout)
 
 
-    def update_goal_coordinates(self):
-         # Convert to a goal message
+    def state_changed(self):
+        """
+        Inform parent widget that a GUI value has been changed by the GUI user
+        """
+        self.widget_parent.state_changed()
 
-        if not self.goal_coordinate_radio.isChecked():
-            return
+
+    def get_state(self, settings: UpdateSettingsRequest):
+        """
+        Update the settings argument with the state info of this widget
+        """
+
+        # landmark visibility mode
+        if self.visibility_all_radio.isChecked():
+            settings.landmark_visibility = "All"
+        elif self.visibility_target_radio.isChecked():
+            settings.landmark_visibility = "Selected"
+        elif self.visibility_none_radio.isChecked():
+            settings.landmark_visibility = "None"
+
+        return settings
+
+
+    def set_state(self, settings: UpdateSettingsRequest):
+        """
+        Set widget values to the argument settings
+        Returns
+            True:   settings changed
+            False:  no settings changed
+        """
+
+        state_changed = False
         
+        # landmark visibility
+        if settings.landmark_visibility == "All" and not self.visibility_all_radio.isChecked():
+            self.visibility_all_radio.setChecked(True)
+            self.visibility_target_radio.setChecked(False)
+            self.visibility_none_radio.setChecked(False)
+            state_changed = True
+        elif settings.landmark_visibility == "Selected" and not self.visibility_target_radio.isChecked():
+            self.visibility_all_radio.setChecked(False)
+            self.visibility_target_radio.setChecked(True)
+            self.visibility_none_radio.setChecked(False)
+            state_changed = True
+        elif settings.landmark_visibility == "None" and not self.visibility_none_radio.isChecked():
+            self.visibility_all_radio.setChecked(False)
+            self.visibility_target_radio.setChecked(False)
+            self.visibility_none_radio.setChecked(True)
+            state_changed = True
+        else:
+            assert(False)
+
+        return state_changed
+
+
+    #visibility toggled callback functions
+    #sets the settings and calls the update settings service
+    def visibility_all_toggled(self):
+        if self.visibility_all_radio.isChecked():
+            self.state_changed()
+
+    def visibility_target_toggled(self):
+        if self.visibility_target_radio.isChecked():
+            self.state_changed()
+    
+    def visibility_none_toggled(self):
+        if self.visibility_none_radio.isChecked():
+            self.state_changed()
+
+
+    #goal settings toggled callback functions
+    def goal_landmark_toggled(self):
+        if self.goal_landmark_radio.isChecked():
+            self.set_goal()
+
+
+    def set_goal(self, item=None):
+        
+        if len(self.experiment_tab.landmark_win.widget_list.selectedItems()) == 0:
+            return
+        if item is None:
+            item = self.experiment_tab.landmark_win.widget_list.currentItem()
+        
+        print(f"curr item {item}")
+        landmark = self.experiment_tab.landmark_win.landmarks[item.landmarkId]
+
         goal = Goal()
-        goal.target_id = "navmap" + str(self.cnt)
+        goal.target_id = "aruco" + str(landmark.landmarkId)
         self.cnt = self.cnt + 1
-        goal.pose.pose.position.x = float(self.coordinateX_line_edit.text())
-        goal.pose.pose.position.y = float(self.coordinateY_line_edit.text())
-        goal.pose.pose.position.z = 0
-        goal.pose.pose.orientation.x = 0
-        goal.pose.pose.orientation.y = 0
-        goal.pose.pose.orientation.z = 0
-        goal.pose.pose.orientation.w = 1.0
+        goal.pose.pose.position.x = float(landmark.landmarkPose_WorldCoords.translation.x)
+        goal.pose.pose.position.y = float(landmark.landmarkPose_WorldCoords.translation.y)
+        goal.pose.pose.position.z = float(landmark.landmarkPose_WorldCoords.translation.z)
+        goal.pose.pose.orientation.x = float(landmark.landmarkPose_WorldCoords.rotation.x)
+        goal.pose.pose.orientation.y = float(landmark.landmarkPose_WorldCoords.rotation.y)
+        goal.pose.pose.orientation.z = float(landmark.landmarkPose_WorldCoords.rotation.z)
+        goal.pose.pose.orientation.w = float(landmark.landmarkPose_WorldCoords.rotation.w)
         goal.velocity = 0.0
         goal.pause_time = 1.0
 
@@ -125,60 +199,24 @@ class GoalSettings(QGroupBox):
             self.launch_publisher.publish(launch)
             self.launched = True
 
-    #visibility toggled callback functions
-    #sets the settings and calls the update settings service
-    def visibility_all_toggled(self):
-        if self.visibility_all_radio.isChecked():
-            self.experiment_tab.gui_window.settings_tab.landmark_visibility = 'all'
-            self.experiment_tab.gui_window.settings_tab.updateSettings()
-
-    def visibility_target_toggled(self):
-        if self.visibility_target_radio.isChecked():
-            self.experiment_tab.gui_window.settings_tab.landmark_visibility = 'selected'
-            self.experiment_tab.gui_window.settings_tab.updateSettings()
-    
-    def visibility_none_toggled(self):
-        if self.visibility_none_radio.isChecked():
-            self.experiment_tab.gui_window.settings_tab.landmark_visibility = 'none'
-            self.experiment_tab.gui_window.settings_tab.updateSettings()
 
 
-    #goal settings toggled callback functions
-    def goal_landmark_toggled(self):
-        if self.goal_landmark_radio.isChecked():
-            self.set_goal()
+    def update_goal_coordinates(self):
+         # Convert to a goal message
 
-    #haptics settings toggled callback functions
-    def haptics_target_toggled(self):
-        if self.haptics_mode_target_radio.isChecked():
-            self.experiment_tab.gui_window.settings_tab.haptic_path = False
-            self.experiment_tab.gui_window.settings_tab.updateSettings()
-
-    def haptics_path_toggled(self):
-        if self.haptics_mode_path_radio.isChecked():
-            self.experiment_tab.gui_window.settings_tab.haptic_path = True
-            self.experiment_tab.gui_window.settings_tab.updateSettings()
-
-    def set_goal(self, item=None):
-        
-        if len(self.experiment_tab.landmark_win.widget_list.selectedItems()) == 0:
+        if not self.goal_coordinate_radio.isChecked():
             return
-        if item is None:
-            item = self.experiment_tab.landmark_win.widget_list.currentItem()
         
-        print(f"curr item {item}")
-        landmark = self.experiment_tab.landmark_win.landmarks[item.landmarkId]
-
         goal = Goal()
-        goal.target_id = "aruco" + str(landmark.landmarkId)
+        goal.target_id = "navmap" + str(self.cnt)
         self.cnt = self.cnt + 1
-        goal.pose.pose.position.x = float(landmark.landmarkPose_WorldCoords.translation.x)
-        goal.pose.pose.position.y = float(landmark.landmarkPose_WorldCoords.translation.y)
-        goal.pose.pose.position.z = float(landmark.landmarkPose_WorldCoords.translation.z)
-        goal.pose.pose.orientation.x = float(landmark.landmarkPose_WorldCoords.rotation.x)
-        goal.pose.pose.orientation.y = float(landmark.landmarkPose_WorldCoords.rotation.y)
-        goal.pose.pose.orientation.z = float(landmark.landmarkPose_WorldCoords.rotation.z)
-        goal.pose.pose.orientation.w = float(landmark.landmarkPose_WorldCoords.rotation.w)
+        goal.pose.pose.position.x = float(self.coordinateX_line_edit.text())
+        goal.pose.pose.position.y = float(self.coordinateY_line_edit.text())
+        goal.pose.pose.position.z = 0
+        goal.pose.pose.orientation.x = 0
+        goal.pose.pose.orientation.y = 0
+        goal.pose.pose.orientation.z = 0
+        goal.pose.pose.orientation.w = 1.0
         goal.velocity = 0.0
         goal.pause_time = 1.0
 

@@ -42,14 +42,6 @@ class CoreNode:
         # caminfo = get_caminfo()
         self.implant = Implant() 
 
-        #------------------------------
-        # removed settings
-        # self.visual_horiz_fov = user_cfg["implant"]["fov_w"]
-        # self.visual_vert_fov = user_cfg["implant"]["fov_h"]
-        # self.landmark_dist_thresh = 1.0
-        # self.speech_period = 1.0        
-        #------------------------------
-
         # state information and processing routines for user feedback
         self.visual = VisualFeedback()
         self.haptic = HapticFeedback()
@@ -149,10 +141,6 @@ class CoreNode:
         # audio settings
         self.audio.enable_feedback = req.enable_audio_feedback
 
-        # unused
-        # self.visual_horiz_fov = req.visual_horiz_fov
-        # self.visual_vert_fov = req.visual_vert_fov
-
         return self.build_update_settings_response()
 
 
@@ -181,10 +169,6 @@ class CoreNode:
                     
         # audio settings
         resp.enable_audio_feedback = self.audio.enable_feedback
-
-        # unused
-        # resp.visual_horiz_fov = self.visual_horiz_fov
-        # resp.visual_vert_fov = self.visual_vert_fov
 
         return resp
 

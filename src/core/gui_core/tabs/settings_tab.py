@@ -9,17 +9,17 @@ import sys
 import os
 import numpy as np
 
-sys.path.insert(0, "../" + os.path.dirname(__file__))
-
 from groups.experiment_settings import ExperimentSettingsGroup
 from groups.feedback_settings import FeedbackSettingsGroup
 from groups.stim_vis import StimVis
 
+from core.srv import UpdateSettingsRequest
 
-class DriverSettingsTab(QWidget):
+
+class SettingsTab(QWidget):
 
 
-    def __init__(self, window):
+    def __init__(self, window, **kwa):
         super().__init__()
         self.gui_window = window
         
@@ -39,22 +39,15 @@ class DriverSettingsTab(QWidget):
             self.init_settings()
     
     
-
-
-    def request_settings(self):
-        settings_response = self.gui_window.request_settings_service_call()
-        self.handle_settings_response(settings_response)
-        self.gui_window.experiment_tab.handle_settings_response(settings_response)
-
-    #initializing settings
+    #initializing settings to the default positions of each widget (so as to not create any errors during settings updates)
     def init_settings(self):
+
+        # create settings variables and set to default values
         self.override_visual_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
         self.enable_haptic_feedback = self.experiment_settings_group.enable_haptics_radio.isChecked()
         self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
         self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
         self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_horiz_fov = float(self.experiment_settings_group.visual_horiz_fov_line_edit.text())
-        self.visual_vert_fov = float(self.experiment_settings_group.visual_vert_fov_line_edit.text()) 
         self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
         self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
         if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
@@ -70,18 +63,66 @@ class DriverSettingsTab(QWidget):
         self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
         self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
 
-        self.request_settings()
+        # # initialize values to current settings from core
+        # settings_response = self.gui_window.request_settings_service_call()
+        # self.handle_settings_response(settings_response)
+        # self.gui_window.experiment_tab.handle_settings_response(settings_response)
+
+
+    #update settings from response from service call
+    #TODO: maybe change name and reuse for config files
+    def handle_settings_response(self, settings_response):
+        
+        self.override_visual_feedback = settings_response.override_visual_feedback
+        self.enable_haptic_feedback = settings_response.enable_haptic_feedback
+        self.enable_visual_feedback = settings_response.enable_visual_feedback
+        self.enable_audio_feedback = settings_response.enable_audio_feedback
+        self.haptic_update_rate = settings_response.haptic_update_rate
+        self.visual_intensity = settings_response.visual_intensity
+        self.visual_background = settings_response.visual_background
+        self.visual_landmark_size = settings_response.visual_landmark_size
+        self.visual_blink_rate = settings_response.visual_blink_rate
+        self.landmark_visibility = settings_response.landmark_visibility
+        self.haptic_path = settings_response.haptic_path
+        self.haptics_invert_y = settings_response.haptics_invert_y
+        self.landmark_dist_thresh = settings_response.landmark_dist_thresh
+        self.speech_period = settings_response.speech_period
+
+        self.experiment_settings_group.handle_update_settings(settings_response)
+        self.feedback_settings_group.handle_update_settings(settings_response)
     
+
+    def get_settings(self, settings_request: UpdateSettingsRequest):
+
+        # visual
+        settings_request.override_visual_feedback =
+        settings_request.enable_visual_feedback =
+        settings_request.visual_intensity = 
+        settings_request.visual_background = 
+        settings_request.visual_landmark_size = 
+        settings_request.visual_blink_rate =
+
+        # haptic
+        settings_request.enable_haptic_feedback =
+        settings_request.haptic_update_rate = 
+        settings_request.haptic_path = 
+        settings_request.haptics_invert_y = 
+ 
+        # audio
+        settings_request.enable_audio_feedback = 
+        settings_request.landmark_dist_thresh = 
+        settings_request.speech_period =
+            
+
     #get data from gui input and update settings, then call service call
     def updateSettings(self):
         
         self.override_visual_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
+
         self.enable_haptic_feedback = self.experiment_settings_group.enable_haptics_radio.isChecked()
         self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
         self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
         self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_horiz_fov = float(self.experiment_settings_group.visual_horiz_fov_line_edit.text())
-        self.visual_vert_fov = float(self.experiment_settings_group.visual_vert_fov_line_edit.text()) 
         self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
         self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
         if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
@@ -95,29 +136,7 @@ class DriverSettingsTab(QWidget):
         self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
         self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
         self.gui_window.update_settings_service_call()
-        
-    #update settings from response from service call
-    def handle_settings_response(self, settings_response):
-        
-        self.override_visual_feedback = settings_response.override_visual_feedback
-        self.enable_haptic_feedback = settings_response.enable_haptic_feedback
-        self.enable_visual_feedback = settings_response.enable_visual_feedback
-        self.enable_audio_feedback = settings_response.enable_audio_feedback
-        self.haptic_update_rate = settings_response.haptic_update_rate
-        self.visual_horiz_fov = settings_response.visual_horiz_fov
-        self.visual_vert_fov = settings_response.visual_vert_fov
-        self.visual_intensity = settings_response.visual_intensity
-        self.visual_background = settings_response.visual_background
-        self.visual_landmark_size = settings_response.visual_landmark_size
-        self.visual_blink_rate = settings_response.visual_blink_rate
-        self.landmark_visibility = settings_response.landmark_visibility
-        self.haptic_path = settings_response.haptic_path
-        self.haptics_invert_y = settings_response.haptics_invert_y
-        self.landmark_dist_thresh = settings_response.landmark_dist_thresh
-        self.speech_period = settings_response.speech_period
-
-        self.experiment_settings_group.handle_update_settings()
-        self.feedback_settings_group.handle_update_settings()
+    
         
 
 
