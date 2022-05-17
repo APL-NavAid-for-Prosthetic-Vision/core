@@ -148,6 +148,8 @@ class CoreNode:
 
         # audio settings
         self.audio.enable_feedback = req.enable_audio_feedback
+        self.audio.distance_threshold = req.landmark_dist_thresh
+        self.audio.speech_period = req.speech_period
 
         # unused
         # self.visual_horiz_fov = req.visual_horiz_fov
@@ -181,6 +183,8 @@ class CoreNode:
                     
         # audio settings
         resp.enable_audio_feedback = self.audio.enable_feedback
+        resp.landmark_dist_thresh = self.audio.dist_threshold
+        resp.speech_period = self.audio.speech_period
 
         # unused
         # resp.visual_horiz_fov = self.visual_horiz_fov

@@ -73,7 +73,7 @@
     <!-- <node pkg="core" name="mycroft_node" type="mycroft_node.py" output="screen"/>-->
 
     <!-- User Feedback -->
-    <remap from="/user_feedback_node/path"  to="/republish/0_rrt_pre_smooth"/>
+    <!-- <remap from="/user_feedback_node/path"  to="/republish/0_rrt_pre_smooth"/>
     <include file="$(find core)/launch/include/user_feedback.launch">
         <arg name="visual_mode"         value="$(arg vision_mode)"/>
         <arg name="user_cfg"            value="$(arg user_cfg)"/>
@@ -83,7 +83,7 @@
         <arg name="oculus_ip_address"   value="$(arg oculus_ip_address)"/>
         <arg name="user_feedback_cfg"   value="$(arg user_feedback_cfg)"/>
         <arg name="use_haptics"         value="$(arg use_haptics)"/>
-    </include>
+    </include> -->
 
     <!-- Launch rviz -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>

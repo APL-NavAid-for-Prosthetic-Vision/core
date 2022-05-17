@@ -58,6 +58,8 @@ class AudioNode:
             source, sounddata = self.engine.create_source_from_file(file)
             self.text_source_map[text] = (source, sounddata)
         
+        rospy.logerr(f"SOURCES {self.text_source_map}")
+        
             
     def audio_source_callback(self, msg):
         if msg.text in self.text_source_map.keys():
@@ -82,6 +84,7 @@ class AudioNode:
         self.sink.listener.orientation = msg.orientation
         self.sink.listener.velocity = msg.velocity
         self.sink.process_listener()
+        rospy.logerr(f"LISTENER UPDATED \nnew position: {self.sink.listener.position} \nnew orientation: {self.sink.listener.orientation}")
 
     def play_audio_callback(self, msg):
         
@@ -108,7 +111,7 @@ class AudioNode:
         if not msg.sequential:
             self.sink.update()
             self.sink.play(sources)
-            self.sink.update()
+            
 
             while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
                 for source, state in source_state_map.items():

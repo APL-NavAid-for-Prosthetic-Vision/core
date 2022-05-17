@@ -7,6 +7,8 @@ from openal import audio, al, loaders
 import rospy
 import time
 
+import math
+
 import numpy as np
 
 from core.msg import Audio3D, AudioListener, AudioSource, PlayAudio
@@ -34,8 +36,10 @@ class AudioFeedback:
         self.mode = AudioMode.TARGET_LANDMARK
         self.enable_feedback = True
         self.feedback_update_rate = 6
-        self.dist_threshold = 1.0
-        self.speech_period = 1.0
+        self.dist_threshold = 0.5
+        self.speech_period = 2.0
+
+        self.announce_percent_change = 0.30
     
         #mapping of landmarkID to object wav file
         self.object_text_map = {
@@ -49,6 +53,10 @@ class AudioFeedback:
             2 : "wall"
 
         }
+
+        self.object_distance_saved_map = {}
+        
+
         #self.landmark_sources_map = self.create_sources_map(self.object_text_map)
 
         # Application state
@@ -68,13 +76,14 @@ class AudioFeedback:
         position = body_pos_map
         
         orientation = [
-            body_pos_map[0],
-            body_pos_map[1],
-            body_pos_map[2],
+            body_look_dir_map[0],
+            body_look_dir_map[1],
+            body_look_dir_map[2],
             0,1,0
         ]
 
-        velocity= [0,0,0]
+        velocity = [0,0,0]
+        
         listener_msg.position = position
         listener_msg.orientation = orientation
         listener_msg.velocity = velocity
@@ -88,8 +97,9 @@ class AudioFeedback:
         sequential = True
         positions = []
         words = []
-        for landmark in self.landmarks:
+        for landmark in landmarks:
             
+            announce_dist = False
             if landmark.landmarkId not in self.object_text_map:
                 continue
 
@@ -99,14 +109,28 @@ class AudioFeedback:
                 landmark.landmarkPose_WorldCoords.translation.z
             ])
 
-            text = self.object_text_map[landmark.landmarkId]
-
             distance = np.linalg.norm(location - body_pos_map)
+            
+            if landmark.landmarkId not in self.object_distance_saved_map.keys():
+                self.object_distance_saved_map[landmark.landmarkId] = distance
+            
+            saved_distance = self.object_distance_saved_map[landmark.landmarkId]
+            
+            if abs(saved_distance - distance) > saved_distance * self.announce_percent_change:
+                announce_dist = True
+                self.object_distance_saved_map[landmark.landmarkId] = distance
+            
+            
+            text = self.object_text_map[landmark.landmarkId]
+            
+            if announce_dist:
+                text = text + f" {distance:.1f} meters"
 
-            if distance < self.dist_threshold:
+            if distance < self.dist_threshold or announce_dist:
                 positions.append(location)
                 words.append(text)
-        
+
+        print(self.object_distance_saved_map)
         positions = np.array(positions).flatten()
 
         play_audio_msg = PlayAudio()
