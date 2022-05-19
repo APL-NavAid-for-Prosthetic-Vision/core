@@ -8,8 +8,8 @@ int32 visual_background
 int32 visual_landmark_size
 float32 visual_blink_rate
 bool enable_haptic_feedback
-float32 haptic_update_rate
 string haptic_mode
+float32 haptic_update_rate
 bool haptics_invert_y
 bool enable_audio_feedback
 string audio_mode
@@ -26,8 +26,8 @@ int32 visual_background
 int32 visual_landmark_size
 float32 visual_blink_rate
 bool enable_haptic_feedback
-float32 haptic_update_rate
 string haptic_mode
+float32 haptic_update_rate
 bool haptics_invert_y
 bool enable_audio_feedback
 string audio_mode

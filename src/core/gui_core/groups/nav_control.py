@@ -9,24 +9,30 @@ import rospy
 from ugv_msgs.msg import Goal, Goals
 from std_msgs.msg import Bool
 
-from core.srv import UpdateSettingsRequest
+from core.srv import GUISettingsRequest
+from widget_base import WidgetBase
 
 
-class GoalSettings(QGroupBox):
+class NavControl(QGroupBox, WidgetBase):
     def __init__(self, parent):
 
         super().__init__("Nav Control")
-        self.widget_parent = parent
+        WidgetBase.__init__(parent)
+
         self.experiment_tab = parent
 
         self.launched = False
-        self.cnt = 0 
+        self.cnt = 0
+        
+        self.build_widget()
 
         # ROS publishers
         self.goals_publisher = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
         self.plan_publisher = rospy.Publisher("/ugv/plan", Bool, queue_size=1)
         self.launch_publisher = rospy.Publisher("/ugv/launch", Bool, queue_size=1)
 
+
+    def build_widget(self):
 
         # landmark visibility mode
         landmark_visibility_group = QGroupBox()
@@ -80,17 +86,13 @@ class GoalSettings(QGroupBox):
         self.setLayout(nav_control_layout)
 
 
-    def state_changed(self):
-        """
-        Inform parent widget that a GUI value has been changed by the GUI user
-        """
-        self.widget_parent.state_changed()
-
-
-    def get_state(self, settings: UpdateSettingsRequest):
+    def get_state(self, settings: GUISettingsRequest):
         """
         Update the settings argument with the state info of this widget
         """
+
+        # propagate to widget children
+        settings = WidgetBase.get_state(settings)
 
         # landmark visibility mode
         if self.visibility_all_radio.isChecked():
@@ -103,7 +105,7 @@ class GoalSettings(QGroupBox):
         return settings
 
 
-    def set_state(self, settings: UpdateSettingsRequest):
+    def set_state(self, settings: GUISettingsRequest):
         """
         Set widget values to the argument settings
         Returns
@@ -111,28 +113,29 @@ class GoalSettings(QGroupBox):
             False:  no settings changed
         """
 
-        state_changed = False
+        # propagate to widget children
+        state_change = WidgetBase.set_state(settings)
         
         # landmark visibility
         if settings.landmark_visibility == "All" and not self.visibility_all_radio.isChecked():
             self.visibility_all_radio.setChecked(True)
             self.visibility_target_radio.setChecked(False)
             self.visibility_none_radio.setChecked(False)
-            state_changed = True
+            state_change = True
         elif settings.landmark_visibility == "Selected" and not self.visibility_target_radio.isChecked():
             self.visibility_all_radio.setChecked(False)
             self.visibility_target_radio.setChecked(True)
             self.visibility_none_radio.setChecked(False)
-            state_changed = True
+            state_change = True
         elif settings.landmark_visibility == "None" and not self.visibility_none_radio.isChecked():
             self.visibility_all_radio.setChecked(False)
             self.visibility_target_radio.setChecked(False)
             self.visibility_none_radio.setChecked(True)
-            state_changed = True
+            state_change = True
         else:
             assert(False)
 
-        return state_changed
+        return state_change
 
 
     #visibility toggled callback functions
@@ -158,13 +161,13 @@ class GoalSettings(QGroupBox):
 
     def set_goal(self, item=None):
         
-        if len(self.experiment_tab.landmark_win.widget_list.selectedItems()) == 0:
+        if len(self.experiment_tab.landmark_selector.widget_list.selectedItems()) == 0:
             return
         if item is None:
-            item = self.experiment_tab.landmark_win.widget_list.currentItem()
+            item = self.experiment_tab.landmark_selector.widget_list.currentItem()
         
         print(f"curr item {item}")
-        landmark = self.experiment_tab.landmark_win.landmarks[item.landmarkId]
+        landmark = self.experiment_tab.landmark_selector.landmarks[item.landmarkId]
 
         goal = Goal()
         goal.target_id = "aruco" + str(landmark.landmarkId)
@@ -198,7 +201,6 @@ class GoalSettings(QGroupBox):
             launch.data = True
             self.launch_publisher.publish(launch)
             self.launched = True
-
 
 
     def update_goal_coordinates(self):

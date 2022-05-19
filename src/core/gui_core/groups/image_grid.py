@@ -10,7 +10,7 @@ import numpy as np
 import sip
 
 # custom modules
-sys.path.insert(0, "../" + os.path.dirname(__file__))
+from widget_base import WidgetBase
 from widgets.button_grid import ButtonGrid
 from widgets.rotate_widget import RotateWidget
 
@@ -18,19 +18,31 @@ from widgets.rotate_widget import RotateWidget
 ################################################################################
 # Group for creating image frames
 ################################################################################
-class ImageGrid(QGroupBox):
-    def __init__(self, gui):
+class ImageGrid(QGroupBox, WidgetBase):
+    
+    def __init__(self, parent, grid_changed_callback=None):
+        
         super().__init__("Image Grid")
+        WidgetBase.__init__(parent)
 
         # Access to entire GUI
-        self.gui = gui
+        self.gui = parent
 
         # Grid Diagonal Size
-        self.grid_size = 450
+        self.grid_size = 300
+
+        # callback for grid changes by user
+        self.grid_changed_callback = grid_changed_callback
+
+        self.build_widget()
+
+
+    def build_widget(self):
 
         # Rotating Button Grid
-        self.grid = ButtonGrid(self.grid_size, 10, 6)
+        self.grid = ButtonGrid(self.grid_size, 10, 6, self.grid_changed_callback)
         self.rotated_grid = RotateWidget(self.grid)
+        self.grid.
 
         # Resolution (Width)
         resWLabel = QLabel("Resolution (Width):")
@@ -61,7 +73,7 @@ class ImageGrid(QGroupBox):
         input_layout.addWidget(self.intLineEdit, 3, 1, 1, 1)
         input_widget.setLayout(input_layout)
 
-        # Image Grid layout
+        # widget layout
         self.layout = QGridLayout()
         self.layout.addWidget(self.rotated_grid, 0, 0, 1, 1)
         self.layout.addWidget(input_widget, 1, 0, 1, 1)
@@ -118,7 +130,7 @@ class ImageGrid(QGroupBox):
         self.grid.setIntensity(int(self.intLineEdit.text()))
 
         # Hit update button in stimulation control
-        self.gui.stim_cont.updateClicked()
+        self.gui.visual_control.updateClicked()
             
 
     ### Text field callback
@@ -127,6 +139,7 @@ class ImageGrid(QGroupBox):
             self.grid.setIntensity(int(text))
         except ValueError:
             self.grid.setIntensity(0)      
+
 
     ### Getter functions
     def getWidth(self): 

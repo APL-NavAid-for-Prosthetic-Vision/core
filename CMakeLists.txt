@@ -81,7 +81,7 @@ add_message_files(
 add_service_files(
   DIRECTORY srv
   FILES
-    UpdateSettings.srv
+    GUISettings.srv
 )
 
 ## Generate actions in the 'action' folder

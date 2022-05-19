@@ -9,139 +9,70 @@ import sys
 import os
 import numpy as np
 
-from groups.experiment_settings import ExperimentSettingsGroup
+from core.gui_core.groups.feedback_settings import FeedbackSettingsGroup
 from groups.feedback_settings import FeedbackSettingsGroup
-from groups.stim_vis import StimVis
+from core.gui_core.groups.visual_visualization import VisualVisualization
 
-from core.srv import UpdateSettingsRequest
-
-
-class SettingsTab(QWidget):
+from core.srv import GUISettingsRequest
+from widget_base import WidgetBase
 
 
-    def __init__(self, window, **kwa):
+class SettingsTab(QWidget, WidgetBase):
+
+    def __init__(self, parent):
+
         super().__init__()
-        self.gui_window = window
+        WidgetBase.__init(parent)
+
+        self.gui_window = parent
         
-        layout = QGridLayout()
-        self.experiment_settings_group = ExperimentSettingsGroup(self)
-        self.feedback_settings_group = FeedbackSettingsGroup(self)
-        self.stim_vis = StimVis(window.experiment_tab)
+        self.build_widget()
+
+
+    def build_widget(self):
+
+        # child widgets
+        self.feedback_settings_group = FeedbackSettingsGroup(self)        
+        self.visual_visualization = VisualVisualization(self.gui_window.experiment_tab)  # TODO: remove?
+        
+        # WidgetBase
+        self.widget_children.append(self.feedback_settings_group)
+        self.widget_children.append(self.visual_visualization)
+
+        # update settings button
         self.update_settings_button = QPushButton("Update Settings")
-        self.update_settings_button.clicked.connect(self.updateSettings)
-        layout.addWidget(self.experiment_settings_group, 0, 0, 2, 1)
-        layout.addWidget(self.feedback_settings_group, 1, 1, 1, 1)
+        self.update_settings_button.clicked.connect(self.GUISettings)
+        
+        # widget layout
+        layout = QGridLayout()
+        layout.addWidget(self.feedback_settings_group, 0, 0, 2, 1)
+        layout.addWidget(self.visual_visualization, 0, 1, 1, 1)
         layout.addWidget(self.update_settings_button, 2, 0, 1, 2)
-        layout.addWidget(self.stim_vis, 0, 1, 1, 1)
         self.setLayout(layout)
-
-        if self.gui_window.gui_node != None:
-            self.init_settings()
-    
-    
-    #initializing settings to the default positions of each widget (so as to not create any errors during settings updates)
-    def init_settings(self):
-
-        # create settings variables and set to default values
-        self.override_visual_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
-        self.enable_haptic_feedback = self.experiment_settings_group.enable_haptics_radio.isChecked()
-        self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
-        self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
-        self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
-        self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
-        if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
-            self.visual_landmark_size = 1
-        elif self.feedback_settings_group.feedback_visual_2x2_radio.isChecked():
-            self.visual_landmark_size = 2
-        else:
-            self.visual_landmark_size = 3
-        self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
-        self.landmark_visibility = 'all'
-        self.haptic_path = False
-        self.haptics_invert_y = self.experiment_settings_group.haptics_invert_y_enable_radio.isChecked()
-        self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
-        self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
-
-        # # initialize values to current settings from core
-        # settings_response = self.gui_window.request_settings_service_call()
-        # self.handle_settings_response(settings_response)
-        # self.gui_window.experiment_tab.handle_settings_response(settings_response)
-
-
-    #update settings from response from service call
-    #TODO: maybe change name and reuse for config files
-    def handle_settings_response(self, settings_response):
-        
-        self.override_visual_feedback = settings_response.override_visual_feedback
-        self.enable_haptic_feedback = settings_response.enable_haptic_feedback
-        self.enable_visual_feedback = settings_response.enable_visual_feedback
-        self.enable_audio_feedback = settings_response.enable_audio_feedback
-        self.haptic_update_rate = settings_response.haptic_update_rate
-        self.visual_intensity = settings_response.visual_intensity
-        self.visual_background = settings_response.visual_background
-        self.visual_landmark_size = settings_response.visual_landmark_size
-        self.visual_blink_rate = settings_response.visual_blink_rate
-        self.landmark_visibility = settings_response.landmark_visibility
-        self.haptic_path = settings_response.haptic_path
-        self.haptics_invert_y = settings_response.haptics_invert_y
-        self.landmark_dist_thresh = settings_response.landmark_dist_thresh
-        self.speech_period = settings_response.speech_period
-
-        self.experiment_settings_group.handle_update_settings(settings_response)
-        self.feedback_settings_group.handle_update_settings(settings_response)
     
 
-    def get_settings(self, settings_request: UpdateSettingsRequest):
+    def set_state(self, settings: GUISettingsRequest):
+        """
+        Set widget values to the argument settings; for this function return a boolean
+        for whether the state changed or not (rather than calling the state changed function
+        used for changes from GUI callbacks) so that the state changed function isn't called
+        several times by different widgets for the same set of changes in case the settings
+        argument includes changes for multiple different widgets all at once.
 
-        # visual
-        settings_request.override_visual_feedback =
-        settings_request.enable_visual_feedback =
-        settings_request.visual_intensity = 
-        settings_request.visual_background = 
-        settings_request.visual_landmark_size = 
-        settings_request.visual_blink_rate =
-
-        # haptic
-        settings_request.enable_haptic_feedback =
-        settings_request.haptic_update_rate = 
-        settings_request.haptic_path = 
-        settings_request.haptics_invert_y = 
- 
-        # audio
-        settings_request.enable_audio_feedback = 
-        settings_request.landmark_dist_thresh = 
-        settings_request.speech_period =
-            
-
-    #get data from gui input and update settings, then call service call
-    def updateSettings(self):
-        
-        self.override_visual_feedback = self.gui_window.experiment_tab.stim_cont.getOverride()
-
-        self.enable_haptic_feedback = self.experiment_settings_group.enable_haptics_radio.isChecked()
-        self.enable_visual_feedback = self.experiment_settings_group.enable_visual_radio.isChecked()
-        self.enable_audio_feedback = self.experiment_settings_group.enable_audio_radio.isChecked()
-        self.haptic_update_rate = float(self.experiment_settings_group.haptics_update_line_edit.text())
-        self.visual_intensity = int(self.feedback_settings_group.feedback_visual_intensity_line_edit.text())
-        self.visual_background = int(self.feedback_settings_group.feedback_visual_background_line_edit.text())
-        if self.feedback_settings_group.feedback_visual_1x1_radio.isChecked():
-            self.visual_landmark_size = 1
-        elif self.feedback_settings_group.feedback_visual_2x2_radio.isChecked():
-            self.visual_landmark_size = 2
-        else:
-            self.visual_landmark_size = 3
-        self.visual_blink_rate = float(self.feedback_settings_group.feedback_visual_blink_rate_line_edit.text())
-        self.haptics_invert_y = self.experiment_settings_group.haptics_invert_y_enable_radio.isChecked()
-        self.landmark_dist_thresh = float(self.experiment_settings_group.distance_threshold_line_edit.text())
-        self.speech_period = float(self.experiment_settings_group.speech_period_line_edit.text())
-        self.gui_window.update_settings_service_call()
-    
-        
+        Returns
+            True:   a setting was changed
+            False:  no setting changed (current settings already match the requested settings)
+        """
+        # propagate to widget children
+        state_change = WidgetBase.set_state(settings)
+        return state_change
 
 
-        
-
-
-
-        
+    def get_state(self, settings):
+        """
+        Copy state information from this widget to corresponding fields of the 
+        settings argument
+        """
+        # propagate to widget children
+        settings = WidgetBase.get_state(settings)
+        return settings

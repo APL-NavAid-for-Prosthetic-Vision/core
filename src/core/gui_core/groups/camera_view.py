@@ -3,21 +3,24 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
+from widget_base import WidgetBase
 
 
-
-
-
-class CameraView(QGroupBox):
-    def __init__(self, tab):
+class CameraView(QGroupBox, WidgetBase):
+    
+    def __init__(self, parent):
         super().__init__("Camera View")
+        WidgetBase.__init__(parent)
 
-        self.experiment_tab = tab
+        self.build_widget()
+    
+    
+    def build_widget(self):
+        
+        # camera image
+        image_label = QLabel("Cam Image")
 
-        camera_view_layout = QGridLayout()
-
-        self.image_label = QLabel("Cam Image")
-
-        camera_view_layout.addWidget(self.image_label, 0, 0, 1, 1)
+        # widget layout
+        camera_view_layout = QHBoxLayout()
+        camera_view_layout.addWidget(image_label)
         self.setLayout(camera_view_layout)
-

@@ -3,35 +3,42 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
-# python modules
-import sys 
-import os
-import numpy as np
+import rospy
 from std_msgs.msg import Int32
 
 # custom modules
-sys.path.insert(0, "../" + os.path.dirname(__file__))
-sys.path.insert(0, "../../../../")
 from rtabmap_ros.srv import *
-from rtabmap_ros.msg import Landmark
+from rtabmap_ros.msg import Landmark, Landmarks
+from widget_base import WidgetBase
 
-
-import rospy
 
 
 ################################################################################
 # Group for frame sequence window
 ################################################################################
-class LandmarkSelectorWindow(QGroupBox):
-    def __init__(self, tab):
+class LandmarkSelector(QGroupBox, WidgetBase):
+
+    def __init__(self, parent):
         super().__init__("Landmark Selector Window")
+        WidgetBase.__init__(parent)
 
         # Access to entire gui
-        self.experiment_tab = tab
+        self.experiment_tab = parent
 
+        self.build_widget()
+        
         # Color table for list icons
         self.COLORTABLE=[]
         for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
+
+        self.prior_selection = None
+        self.landmarks = {}
+
+        # ROS publishers 
+        self.pub_selected_landmark = rospy.Publisher("/core/set_selected_landmark", Int32, queue_size=1)
+
+
+    def build_widget(self):
 
         # Landmark Info Group
         info_group = QGroupBox("Landmark Info")
@@ -59,21 +66,11 @@ class LandmarkSelectorWindow(QGroupBox):
         landmark_selector_layout.addWidget(self.widget_list)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
-        self.prior_selection = None
-
-        # Overall Layout
+        # widget layout
         layout = QVBoxLayout()
         layout.addWidget(info_group, 1)
         layout.addWidget(landmark_selector_group, 6)
         self.setLayout(layout)
-
-        self.landmarks = {}
-
-        # ROS publishers 
-        self.pub_selected_landmark = rospy.Publisher("/core/set_selected_landmark", Int32, queue_size=1)
-
-        
-
 
 
     ### List callbacks
@@ -91,8 +88,8 @@ class LandmarkSelectorWindow(QGroupBox):
         
     def item_clicked(self, item: QListWidgetItem):
         
-        if self.experiment_tab.goal_settings.goal_landmark_radio.isChecked():
-            self.experiment_tab.goal_settings.set_goal(item)
+        if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
+            self.experiment_tab.nav_control.set_goal(item)
         
         # select item
         if self.prior_selection is None or self.prior_selection != item.landmarkId:
@@ -121,8 +118,8 @@ class LandmarkSelectorWindow(QGroupBox):
         row = self.widget_list.row(curr_item)
         if row == -1: return
 
-        if self.experiment_tab.goal_settings.goal_landmark_radio.isChecked():
-            self.experiment_tab.goal_settings.set_goal()
+        if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
+            self.experiment_tab.nav_control.set_goal()
         
         #TODO edit name of landmark that shows up in landmark name edit area
         #self.landmark_line_edit.setText(self.frame_sequence[row]["frame_name"])
@@ -176,6 +173,7 @@ class LandmarkSelectorWindow(QGroupBox):
             item = self.widget_list.item(i)
             item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
 
+
     def get_selected_landmarks(self):
         selectedLandmarks = []
         for item in self.widget_list.selectedItems():
@@ -183,19 +181,17 @@ class LandmarkSelectorWindow(QGroupBox):
         return selectedLandmarks
 
 
-    def callback_landmarks(self, msg):
+    def set_landmarks(self, msg: Landmarks):
         """
-        ROS callback to update list of landmarks
+        Set list of landmarks shown on GUI
+
+            NOTE: this method only adds new landmarks that are not already 
+                  in the landmark list; it does not remove landmarks already
+                  added to the list even if they are not in the landmarks
+                  argument.
         """
         
         for landmark in msg.landmarks:
             if landmark.landmarkId not in self.landmarks.keys():
                 self.addAruco(f"Aruco {str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
-
-       
-            
-
-        
-        
-   
