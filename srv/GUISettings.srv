@@ -10,7 +10,7 @@ float32 visual_blink_rate
 bool enable_haptic_feedback
 string haptic_mode
 float32 haptic_update_rate
-bool haptics_invert_y
+bool haptic_invert_y
 bool enable_audio_feedback
 string audio_mode
 float32 landmark_dist_thresh
@@ -28,7 +28,7 @@ float32 visual_blink_rate
 bool enable_haptic_feedback
 string haptic_mode
 float32 haptic_update_rate
-bool haptics_invert_y
+bool haptic_invert_y
 bool enable_audio_feedback
 string audio_mode
 float32 landmark_dist_thresh

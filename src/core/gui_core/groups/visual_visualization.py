@@ -11,14 +11,15 @@ from widget_base import WidgetBase
 ################################################################################
 # Group for stimulation visualization
 ################################################################################
-class VisualVisualization(QGroupBox, WidgetBase):
+class VisualVisualization(WidgetBase, QGroupBox):
     
     def __init__(self, parent):
-        super().__init__("Visual Visualization")
-        WidgetBase.__init__(parent)
+
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self, "Visual Visualization")
 
         # Access to entire GUI
-        self.gui = parent
+        self.tab = parent
 
         self.build_widget()
 
@@ -71,7 +72,7 @@ class VisualVisualization(QGroupBox, WidgetBase):
 
         # Upscale, rotate, and downscale
         qpix = qpix.scaled(640, 640, Qt.KeepAspectRatio)
-        angle = self.gui.getRotation()
+        angle = self.tab.visual_override.getRotation()
         qpix = qpix.transformed(QTransform().rotate(-angle),Qt.SmoothTransformation)
         qpix = qpix.scaled(275, 275, Qt.KeepAspectRatio)
         

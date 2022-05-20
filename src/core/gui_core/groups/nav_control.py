@@ -13,11 +13,11 @@ from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
 
 
-class NavControl(QGroupBox, WidgetBase):
+class NavControl(WidgetBase, QGroupBox):
     def __init__(self, parent):
 
-        super().__init__("Nav Control")
-        WidgetBase.__init__(parent)
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self, "Nav Control")
 
         self.experiment_tab = parent
 
@@ -40,11 +40,11 @@ class NavControl(QGroupBox, WidgetBase):
         landmark_visibility_label = QLabel("Landmark Visibility: ")
         self.visibility_all_radio = QRadioButton("All")
         self.visibility_all_radio.setChecked(True)
-        self.visibility_all_radio.toggled.connect(self.visibility_all_toggled)
+        self.visibility_all_radio.clicked.connect(self.visibility_all_clicked)
         self.visibility_target_radio = QRadioButton("Selected")
-        self.visibility_target_radio.toggled.connect(self.visibility_target_toggled)
+        self.visibility_target_radio.clicked.connect(self.visibility_target_clicked)
         self.visibility_none_radio = QRadioButton("None")
-        self.visibility_none_radio.toggled.connect(self.visibility_none_toggled)
+        self.visibility_none_radio.clicked.connect(self.visibility_none_clicked)
         landmark_visibility_group_layout.addWidget(landmark_visibility_label, 0, 0, 1, 1)
         landmark_visibility_group_layout.addWidget(self.visibility_all_radio, 0, 1, 1, 1)
         landmark_visibility_group_layout.addWidget(self.visibility_target_radio, 0, 2, 1, 1)
@@ -56,7 +56,7 @@ class NavControl(QGroupBox, WidgetBase):
         goal_select_group_layout = QGridLayout()
         goal_select_label = QLabel("Goal: ")
         self.goal_landmark_radio = QRadioButton("Landmark")
-        self.goal_landmark_radio.toggled.connect(self.goal_landmark_toggled)
+        self.goal_landmark_radio.clicked.connect(self.goal_landmark_clicked)
         self.goal_coordinate_radio = QRadioButton("Coordinate")
         self.goal_none_radio = QRadioButton("None")
         self.goal_none_radio.setChecked(True)
@@ -92,15 +92,15 @@ class NavControl(QGroupBox, WidgetBase):
         """
 
         # propagate to widget children
-        settings = WidgetBase.get_state(settings)
+        settings = WidgetBase.get_state(self, settings)
 
         # landmark visibility mode
         if self.visibility_all_radio.isChecked():
-            settings.landmark_visibility = "All"
+            settings.landmark_visibility = "all"
         elif self.visibility_target_radio.isChecked():
-            settings.landmark_visibility = "Selected"
+            settings.landmark_visibility = "selected"
         elif self.visibility_none_radio.isChecked():
-            settings.landmark_visibility = "None"
+            settings.landmark_visibility = "none"
 
         return settings
 
@@ -114,47 +114,50 @@ class NavControl(QGroupBox, WidgetBase):
         """
 
         # propagate to widget children
-        state_change = WidgetBase.set_state(settings)
+        state_change = WidgetBase.set_state(self, settings)
         
         # landmark visibility
-        if settings.landmark_visibility == "All" and not self.visibility_all_radio.isChecked():
-            self.visibility_all_radio.setChecked(True)
-            self.visibility_target_radio.setChecked(False)
-            self.visibility_none_radio.setChecked(False)
-            state_change = True
-        elif settings.landmark_visibility == "Selected" and not self.visibility_target_radio.isChecked():
-            self.visibility_all_radio.setChecked(False)
-            self.visibility_target_radio.setChecked(True)
-            self.visibility_none_radio.setChecked(False)
-            state_change = True
-        elif settings.landmark_visibility == "None" and not self.visibility_none_radio.isChecked():
-            self.visibility_all_radio.setChecked(False)
-            self.visibility_target_radio.setChecked(False)
-            self.visibility_none_radio.setChecked(True)
-            state_change = True
+        if settings.landmark_visibility == "all":
+            if not self.visibility_all_radio.isChecked():
+                self.visibility_all_radio.setChecked(True)
+                self.visibility_target_radio.setChecked(False)
+                self.visibility_none_radio.setChecked(False)
+                state_change = True
+        elif settings.landmark_visibility == "selected":
+            if not self.visibility_target_radio.isChecked():
+                self.visibility_all_radio.setChecked(False)
+                self.visibility_target_radio.setChecked(True)
+                self.visibility_none_radio.setChecked(False)
+                state_change = True
+        elif settings.landmark_visibility == "none":
+            if not self.visibility_none_radio.isChecked():
+                self.visibility_all_radio.setChecked(False)
+                self.visibility_target_radio.setChecked(False)
+                self.visibility_none_radio.setChecked(True)
+                state_change = True
         else:
             assert(False)
 
         return state_change
 
 
-    #visibility toggled callback functions
+    #visibility clicked callback functions
     #sets the settings and calls the update settings service
-    def visibility_all_toggled(self):
+    def visibility_all_clicked(self):
         if self.visibility_all_radio.isChecked():
             self.state_changed()
 
-    def visibility_target_toggled(self):
+    def visibility_target_clicked(self):
         if self.visibility_target_radio.isChecked():
             self.state_changed()
     
-    def visibility_none_toggled(self):
+    def visibility_none_clicked(self):
         if self.visibility_none_radio.isChecked():
             self.state_changed()
 
 
-    #goal settings toggled callback functions
-    def goal_landmark_toggled(self):
+    #goal settings clicked callback functions
+    def goal_landmark_clicked(self):
         if self.goal_landmark_radio.isChecked():
             self.set_goal()
 

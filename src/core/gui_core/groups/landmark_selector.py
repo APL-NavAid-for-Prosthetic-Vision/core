@@ -16,11 +16,12 @@ from widget_base import WidgetBase
 ################################################################################
 # Group for frame sequence window
 ################################################################################
-class LandmarkSelector(QGroupBox, WidgetBase):
+class LandmarkSelector(WidgetBase, QGroupBox):
 
     def __init__(self, parent):
-        super().__init__("Landmark Selector Window")
-        WidgetBase.__init__(parent)
+
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self, "Landmark Selector Window")
 
         # Access to entire gui
         self.experiment_tab = parent

@@ -4,12 +4,8 @@ from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
 # python modules
-import sys 
-import os
 import numpy as np
 from functools import partial
-import string
-import time
 import math
 
 
@@ -116,6 +112,7 @@ class ButtonGrid(QWidget):
 
         # grid changed callback
         if self.grid_changed_callback:
+            print("ButtonGrid::buttonClicked()")
             self.grid_changed_callback()
 
 

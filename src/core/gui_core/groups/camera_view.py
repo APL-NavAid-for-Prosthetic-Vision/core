@@ -6,11 +6,12 @@ from PyQt5.QtWidgets import *
 from widget_base import WidgetBase
 
 
-class CameraView(QGroupBox, WidgetBase):
+class CameraView(WidgetBase, QGroupBox):
     
     def __init__(self, parent):
-        super().__init__("Camera View")
-        WidgetBase.__init__(parent)
+
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self, "Camera View")
 
         self.build_widget()
     

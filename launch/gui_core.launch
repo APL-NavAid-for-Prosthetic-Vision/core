@@ -1,0 +1,5 @@
+<launch>
+
+    <node name="gui_core" pkg="core" type="gui_core_node.py" output="screen"/>
+
+</launch>

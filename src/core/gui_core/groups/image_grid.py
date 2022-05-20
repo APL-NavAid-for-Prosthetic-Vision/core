@@ -18,12 +18,13 @@ from widgets.rotate_widget import RotateWidget
 ################################################################################
 # Group for creating image frames
 ################################################################################
-class ImageGrid(QGroupBox, WidgetBase):
+class ImageGrid(WidgetBase, QGroupBox):
     
     def __init__(self, parent, grid_changed_callback=None):
         
-        super().__init__("Image Grid")
-        WidgetBase.__init__(parent)
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self)
+        #QGroupBox.__init__(self, "Image Grid")    
 
         # Access to entire GUI
         self.gui = parent
@@ -42,7 +43,6 @@ class ImageGrid(QGroupBox, WidgetBase):
         # Rotating Button Grid
         self.grid = ButtonGrid(self.grid_size, 10, 6, self.grid_changed_callback)
         self.rotated_grid = RotateWidget(self.grid)
-        self.grid.
 
         # Resolution (Width)
         resWLabel = QLabel("Resolution (Width):")
@@ -130,7 +130,7 @@ class ImageGrid(QGroupBox, WidgetBase):
         self.grid.setIntensity(int(self.intLineEdit.text()))
 
         # Hit update button in stimulation control
-        self.gui.visual_control.updateClicked()
+        self.gui.updateClicked()
             
 
     ### Text field callback

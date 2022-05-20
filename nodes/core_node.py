@@ -142,7 +142,7 @@ class CoreNode:
             self.haptic.mode = HapticMode.PATH_FOLLOWING        
         else: assert(False)        
         self.haptic.feedback_update_rate = req.haptic_update_rate
-        self.haptic.invert_y = req.haptics_invert_y
+        self.haptic.invert_y = req.haptic_invert_y
 
         # audio settings
         self.audio.enable_feedback = req.enable_audio_feedback
@@ -180,7 +180,7 @@ class CoreNode:
             resp.haptic_mode = "Path"            
         else: assert(False)        
         resp.haptic_update_rate = self.haptic.feedback_update_rate
-        resp.haptics_invert_y = self.haptic.invert_y
+        resp.haptic_invert_y = self.haptic.invert_y
                     
         # audio settings
         resp.enable_audio_feedback = self.audio.enable_feedback
