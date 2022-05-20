@@ -23,26 +23,35 @@ from rtabmap_ros.msg import Landmark, Landmarks
 from core.Implant import Implant
 from core.srv import GUISettings, GUISettingsRequest
 from core_window import CoreWindow
+from widget_base import WidgetBase
 
 
-
-class GUICoreNode:
+class GUICoreNode(WidgetBase):
 
     # Initializer
     def __init__(self):
+
+        # re-use WidgetBase functionality to pass state changes up from main window
+        WidgetBase.__init__(self, None)
         
         rospy.init_node('gui_core_node', anonymous=False)
         self.cv_bridge = CvBridge()
 
+        # ROS Services
+        self.gui_settings_query = rospy.ServiceProxy('/core/gui_settings', GUISettings)
+
+        App = QApplication(sys.argv)
+
+        # Main GUI window
         self.window = CoreWindow(self)
+        self.widget_children.append(self.window)    # WidgetBase
+
         self.implant = Implant()
         self.curr_img = np.ones((6, 10)) * 248
 
         # must wait for ROS service from Core in order to query initial settings
+        rospy.loginfo("waiting for service: /core/gui_settings")
         rospy.wait_for_service('/core/gui_settings')
-
-        # ROS Services
-        self.gui_settings_query = rospy.ServiceProxy('/core/gui_settings', GUISettings)
 
         # ROS Subscribers
         rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1)
@@ -61,17 +70,85 @@ class GUICoreNode:
 
         # start the app 
         print("Starting Qt App")
-        App = QApplication(sys.argv) 
         try:
             App.exec()
         except Exception:
             rospy.ERROR("APP BROKE")
         
-        # End thread
-        print("End Thread")
-        stop_thread = True
-        t.join()
-        print("Done")
+        # # End thread
+        # print("End Thread")
+        # stop_thread = True
+        # t.join()
+        # print("Done")
+
+
+    # WidgetBase method
+    def state_changed(self):
+        # send new GUI values to core
+        self.send_gui_settings_request()
+
+
+    def send_gui_settings_request(self, request_settings=False):
+        """
+        Send a service call to core to either get or set the settings
+        values in core that are controlled by the GUI
+
+        Parameters:
+            request_settings    False: set the settings in Core to match the current GUI values
+                                True:  get the current settings from Core
+        """
+
+        if request_settings:
+            settings_request = GUISettingsRequest(request_settings=request_settings)
+        else:
+            settings_request = self.get_state(GUISettingsRequest())
+
+        try:
+            settings_response = self.gui_settings_query(settings_request)
+            
+        except rospy.ServiceException as e:
+            print("Service call failed: %s"%e)
+            return
+
+        # update GUI settings with response from Core
+        self.window.set_state(settings_response)
+
+
+    def visual_callback(self, msg):
+        """
+        Real-time display for all image data sent to visual feedback topic
+        """
+        self.curr_img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        self.window.experiment_tab.visual_visualization.setImg(self.curr_img)
+        #self.window.settings_tab.visual_visualization.setImg(self.curr_img)     # TODO: remove?
+
+
+    def camera_callback(self, msg):
+        """
+        Real-time display for camera input image with implant ROI overlay
+        """
+        
+        img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+
+        # resize image for small gui window
+        dim = (int(img.shape[1] / 2), int(img.shape[0] / 2))
+        img = cv2.resize(img, dim, interpolation=cv2.INTER_NEAREST)
+        
+        # draw implant ROI on image
+        self.implant.draw_roi_on_image(img)
+
+        # convert image to Qt data type
+        qImage = QImage(img.data, img.shape[1], img.shape[0], QImage.Format_RGB888)
+        qpixmap = QPixmap.fromImage(qImage)
+
+        # show image on GUI
+        self.window.experiment_tab.camera_view.image_label.setPixmap(qpixmap)
+
+
+    def landmarks_callback(self, msg):
+
+        self.window.experiment_tab.landmark_selector.set_landmarks(msg)
+
 
 
     # def thread(self, stop):
@@ -121,62 +198,6 @@ class GUICoreNode:
     #             break
 
     #     print("Exiting Thread")
-
-
-    #service call to update settings dynamically
-    def send_gui_settings_request(self, request_settings=False):
-        """
-        Send a service call to core to either get or set the settings
-        values in core that are controlled by the GUI
-
-        Parameters:
-            request_settings    False: set the settings in Core to match the current GUI values
-                                True:  get the current settings from Core
-        """
-
-        try:
-            settings_request = GUISettingsRequest(request_settings=request_settings)
-            settings_response = self.gui_settings_query(settings_request)
-            
-        except rospy.ServiceException as e:
-            print("Service call failed: %s"%e)
-            return
-
-        # update GUI settings with response from Core
-        self.window.set_state(settings_response)
-
-
-    # update stim vis to sync with actuation grid
-    def visual_callback(self, msg):
-        
-        self.curr_img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
-        self.window.experiment_tab.visual_visualization.setImg(self.curr_img)
-        self.window.settings_tab.visual_visualization.setImg(self.curr_img)
-
-
-    # callback to display d455 image in gui
-    def camera_callback(self, msg):
-        
-        img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
-
-        # resize image for small gui window
-        dim = (int(img.shape[1] / 2), int(img.shape[0] / 2))
-        img = cv2.resize(img, dim, interpolation=cv2.INTER_NEAREST)
-        
-        # draw implant ROI on image
-        self.implant.draw_roi_on_image(img)
-
-        # convert image to Qt data type
-        qImage = QImage(img.data, img.shape[1], img.shape[0], QImage.Format_RGB888)
-        qpixmap = QPixmap.fromImage(qImage)
-
-        # show image on GUI
-        self.window.experiment_tab.camera_view.image_label.setPixmap(qpixmap)
-
-
-    def landmarks_callback(self, msg):
-
-        self.window.experiment_tab.landmark_selector.set_landmarks(msg)
 
 
 # Main function

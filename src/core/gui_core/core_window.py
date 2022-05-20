@@ -1,4 +1,5 @@
 # pyqt modules
+from curses.ascii import LF
 from pickle import NONE
 from PyQt5.QtCore import *
 from PyQt5.QtGui import *
@@ -20,22 +21,28 @@ from tabs.experiment_tab import ExperimentTab
 from tabs.settings_tab import SettingsTab
 
 
-class CoreWindow(QMainWindow, WidgetBase):
+class CoreWindow(WidgetBase, QMainWindow):
     
     def __init__(self, node):
         
-        super().__init__()
-        WidgetBase.__init()
-
-        self.build_widget()
+        WidgetBase.__init__(self, node)
+        QMainWindow.__init__(self)
+        
         self.gui_node = node
+        
+        self.build_widget()
 
 
     def build_widget(self):
 
-        self.title = 'PyQt5 tabs'
+        # widget children
         self.experiment_tab = ExperimentTab(self)
         self.settings_tab = SettingsTab(self)
+        # WidgetBase
+        self.widget_children.append(self.experiment_tab)
+        self.widget_children.append(self.settings_tab)
+
+        # widget layout
         self.tabs = QTabWidget()
         self.tabs.addTab(self.experiment_tab, "Experiment")
         self.tabs.addTab(self.settings_tab, "Settings")
@@ -43,8 +50,10 @@ class CoreWindow(QMainWindow, WidgetBase):
         self.show()
 
 
-if __name__ == '__main__':
-    
-    App = QApplication(sys.argv) 
-    core_window = CoreWindow(None)
-    App.exec()
+# For Debug
+# if __name__ == '__main__':
+#     App = QApplication(sys.argv) 
+#     core_window = CoreWindow(None)
+#     core_window.update()
+#     core_window.show()
+#     App.exec()

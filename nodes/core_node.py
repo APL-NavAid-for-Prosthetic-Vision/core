@@ -21,7 +21,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 
 #Custom Imports
-from core.srv import GUISettings, UpdateSettingsResponse
+from core.srv import GUISettings, GUISettingsResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
@@ -142,7 +142,7 @@ class CoreNode:
             self.haptic.mode = HapticMode.PATH_FOLLOWING        
         else: assert(False)        
         self.haptic.feedback_update_rate = req.haptic_update_rate
-        self.haptic.invert_y = req.haptics_invert_y
+        self.haptic.invert_y = req.haptic_invert_y
 
         # audio settings
         self.audio.enable_feedback = req.enable_audio_feedback
@@ -156,7 +156,7 @@ class CoreNode:
 
 
     def build_update_settings_response(self):
-        resp = UpdateSettingsResponse()
+        resp = GUISettingsResponse()
         
         # core settings
         resp.landmark_visibility = self.landmark_visibility
@@ -180,7 +180,7 @@ class CoreNode:
             resp.haptic_mode = "Path"            
         else: assert(False)        
         resp.haptic_update_rate = self.haptic.feedback_update_rate
-        resp.haptics_invert_y = self.haptic.invert_y
+        resp.haptic_invert_y = self.haptic.invert_y
                     
         # audio settings
         resp.enable_audio_feedback = self.audio.enable_feedback

@@ -10,18 +10,18 @@ from sensor_msgs.msg import Image
 
 from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
-from image_grid import ImageGrid
+from groups.image_grid import ImageGrid
 
 
 ################################################################################
 # Group for stimulation control
 ################################################################################
-class VisualOverride(QGroupBox, WidgetBase):
+class VisualOverride(WidgetBase, QGroupBox):
 
     def __init__(self, parent):
 
-        super().__init__("Visual Override")
-        WidgetBase.__init__(parent)
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self, "Visual Override")
 
         self.build_widget()
 
@@ -35,16 +35,16 @@ class VisualOverride(QGroupBox, WidgetBase):
     def build_widget(self):
 
         # child widgets
-        self.img_grid = ImageGrid(self, self.widget_parent, self.publish_visual_override_frame)
+        self.img_grid = ImageGrid(self, self.image_grid_changed_callback)
         # WidgetBase
         self.widget_children.append(self.img_grid)
 
         # Visual Override Toggle
         visual_override_label = QLabel("Visual Override: ")
         self.visual_override_enable_radio = QRadioButton("Enable")  
-        self.visual_override_enable_radio.toggled.connect(self.visual_override_enable_radio_callback)  
-        self.visual_override_disable_radio = QRadioButton("Disable")
-        self.visual_override_disable_radio.toggled.connect(self.visual_override_disable_radio_callback)  
+        self.visual_override_enable_radio.clicked.connect(self.visual_override_enable_radio_callback)  
+        self.visual_override_disable_radio = QRadioButton("Disable") 
+        self.visual_override_disable_radio.clicked.connect(self.visual_override_disable_radio_callback)  
         self.visual_override_disable_radio.setChecked(True)
         visual_override_layout = QHBoxLayout()
         visual_override_layout.addWidget(visual_override_label)
@@ -92,7 +92,7 @@ class VisualOverride(QGroupBox, WidgetBase):
         """
 
         # propagate to widget children
-        settings = WidgetBase.get_state(settings)
+        settings = WidgetBase.get_state(self, settings)
 
         # visual override
         if self.visual_override_enable_radio.isChecked():
@@ -112,7 +112,7 @@ class VisualOverride(QGroupBox, WidgetBase):
         """
 
         # propagate to widget children
-        state_change = WidgetBase.set_state(settings)
+        state_change = WidgetBase.set_state(self, settings)
         
         # override visual feedback
         if settings.override_visual_feedback and not self.visual_override_enable_radio.isChecked():
@@ -131,26 +131,37 @@ class VisualOverride(QGroupBox, WidgetBase):
         if self.visual_override_enable_radio.isChecked():
             self.state_changed()
 
+
     def visual_override_disable_radio_callback(self):
         if self.visual_override_disable_radio.isChecked():
             self.state_changed()
 
-    def manual_update_clicked(self):
-        self.manual_output_grid = self.img_grid.getGrid()
-        
 
-    def publish_visual_override_frame(self):
+    def manual_update_clicked(self):
+
+        self.manual_output_grid = self.img_grid.getGrid()
+        if self.getOverride():
+            if self.getMode == "Manual":
+                self.publish_visual_override_frame(self.manual_output_grid)
+
+
+    def image_grid_changed_callback(self):
+
+        rospy.logwarn("VisualOverride::image_grid_changed_callback()")
 
         # if overriding visual feedback, get grid and publish
-        if self.getOverride():
-            
-            # read grid and convert intensity range from [0,31] to [0,255]
-            grid = self.getGrid()
-            grid = np.copy(grid * int(8))  
-            
-            # publish visual override message to ROS
-            visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
-            self.visual_publisher.publish(visual_msg)
+        if self.getOverride() and self.getMode == "Continuous":
+            self.publish_visual_override_frame(self.img_grid.getGrid())
+
+
+    def publish_visual_override_frame(self, grid):
+    
+        # convert grid intensity range from [0,31] to [0,255]
+        grid = np.copy(grid * int(8))  
+        
+        # publish visual override message to ROS
+        visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
+        self.visual_publisher.publish(visual_msg)
 
 
     ### Getter functions

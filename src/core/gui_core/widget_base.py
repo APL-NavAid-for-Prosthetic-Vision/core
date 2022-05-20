@@ -1,4 +1,6 @@
 
+from core.srv import GUISettingsRequest
+
 class WidgetBase():
     """
     This is a base class for widgets of this GUI, which defines a common
@@ -39,7 +41,7 @@ class WidgetBase():
 
     def set_state(self, settings: GUISettingsRequest):
         """
-        This method should update the widget state corresponding to
+        This method should uate the widget state corresponding to
         any fields of the settings argument and return a boolean for
         whether or not any changes were actually made to the widget.
 
@@ -61,7 +63,7 @@ class WidgetBase():
 
     # Derived classes should use the following template for get_state():
     """
-    def set_state(self, settings: GUISettingsRequest):
+    def get_state(self, settings: GUISettingsRequest):
 
         # propagate to widget children
         settings = WidgetBase.get_state(settings)

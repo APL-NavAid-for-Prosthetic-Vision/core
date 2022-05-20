@@ -11,11 +11,12 @@ from core.msg import ListLandmarks
 from widget_base import WidgetBase
 
 
-class AudioControl(QGroupBox, WidgetBase):
+class AudioControl(WidgetBase, QGroupBox):
 
     def __init__(self, parent):
-        super().__init__("Audio Control")
-        WidgetBase.__init__(parent)
+
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self, "Audio Control")
         
         self.build_widget()
 
