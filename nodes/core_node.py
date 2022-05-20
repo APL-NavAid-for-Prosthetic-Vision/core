@@ -217,6 +217,12 @@ class CoreNode:
         self.publish(msg.header, image, objects)        
 
 
+    def callback_set_selected_landmark(self, msg):
+
+        self.selected_landmark_id = msg.data
+        self.update_selected_landmark()
+
+
     def path_callback(self, msg):
         """
         Updates path from path planner
@@ -472,14 +478,6 @@ class CoreNode:
             self.selected_landmark_id = None
 
 
-    def callback_set_selected_landmark(self, msg):
-
-        rospy.logerr(f"CoreNode.callback_set_selected_landmark() -- msg.data {msg.data}")
-
-        self.selected_landmark_id = msg.data
-        self.update_selected_landmark()
-
-
     def update_user_feedback(self):
         """
         Update user feedback for visual, haptics, and audio
@@ -534,40 +532,46 @@ class CoreNode:
             selected_landmark_offsets_map.append(landmark_offset)
 
         # haptics
-        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.TARGET_LANDMARK:
-            if len(selected_landmark_offsets_map) > 0:
-                # limit update rate to the haptic update period
-                if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
-                    self.haptic_last_update_time = self.cur_time                
-                    self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
-        
+        if self.haptic.enable_feedback:
+            if self.haptic.mode is HapticMode.TARGET_LANDMARK:
+                if len(selected_landmark_offsets_map) > 0:
+                    # limit update rate to the haptic update period
+                    if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
+                        self.haptic_last_update_time = self.cur_time                
+                        self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
+            elif self.haptic.mode is HapticMode.PATH_FOLLOWING:
+                rospy.logerr("Not Implemented: HapticMode.PATH_FOLLOWING")
+            
         # audio
         if self.audio.enable_feedback:
-            if len(self.landmark_map_locations) > 0:
-                # limit update rate to the audio update period
-                if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
-                    self.audio_last_update_time = self.cur_time      
-                    self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
+            if self.haptic.mode is HapticMode.TARGET_LANDMARK:
+                if len(self.landmark_map_locations) > 0:
+                    # limit update rate to the audio update period
+                    if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
+                        self.audio_last_update_time = self.cur_time      
+                        self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
         # visual
         if self.visual.enable_feedback and not self.visual.override_feedback:
-            
-            if self.landmark_visibility == 'all':
-                tmp_landmark_offsets_map = landmark_offsets_map
-            elif self.landmark_visibility == 'selected':
-                tmp_landmark_offsets_map = selected_landmark_offsets_map
-            elif self.landmark_visibility == 'none':
-                return
-            else:
-                rospy.logerr('CoreNode: invalid landmark visibility setting')
-                return
 
+            if self.visual.mode is VisualMode.TARGET_LANDMARK:
+                # select visible landmarks
+                if self.landmark_visibility == 'all':
+                    tmp_landmark_offsets_map = landmark_offsets_map
+                elif self.landmark_visibility == 'selected':
+                    tmp_landmark_offsets_map = selected_landmark_offsets_map
+                elif self.landmark_visibility == 'none':
+                    tmp_landmark_offsets_map = []
+                else: assert(False)
+                # limit visual update rate
+                if len(tmp_landmark_offsets_map) > 0:
+                    if self.cur_time - self.visual_last_update_time > 1.0/self.visual.feedback_update_rate:
+                        self.visual_last_update_time = self.cur_time      
+                        self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
 
-            if len(tmp_landmark_offsets_map) > 0:
-                # limit update rate to the audio update period
-                if self.cur_time - self.visual_last_update_time > 1.0/self.visual.feedback_update_rate:
-                    self.visual_last_update_time = self.cur_time      
-                    self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
+            elif self.visual.mode is VisualMode.ARGUS_FILTER:
+                # this mode is handled directly by the RGBD image callback
+                pass
 
 
     def get_body_position_look_direction(self, Tnew2body):
