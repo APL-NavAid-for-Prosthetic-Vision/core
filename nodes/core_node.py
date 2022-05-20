@@ -21,7 +21,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 
 #Custom Imports
-from core.srv import GUISettings, UpdateSettingsResponse
+from core.srv import GUISettings, GUISettingsResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
@@ -122,7 +122,7 @@ class CoreNode:
         # visual settings
         self.visual.override_feedback = req.override_visual_feedback
         self.visual.enable_feedback = req.enable_visual_feedback
-        if req.visual_mode == "Landmark":
+        if req.visual_mode is "Landmark":
             self.visual.mode = VisualMode.TARGET_LANDMARK
         else: assert(False)
         self.visual.foreground_intensity = req.visual_intensity
@@ -136,9 +136,9 @@ class CoreNode:
 
         # haptic settings
         self.haptic.enable_feedback = req.enable_haptic_feedback
-        if req.haptic_mode == "Landmark":
+        if req.haptic_mode is "Landmark":
             self.haptic.mode = HapticMode.TARGET_LANDMARK
-        elif req.haptic_mode == "Path":
+        elif req.haptic_mode is "Path":
             self.haptic.mode = HapticMode.PATH_FOLLOWING        
         else: assert(False)        
         self.haptic.feedback_update_rate = req.haptic_update_rate
@@ -146,7 +146,7 @@ class CoreNode:
 
         # audio settings
         self.audio.enable_feedback = req.enable_audio_feedback
-        if req.audio_mode == "Landmark":
+        if req.audio_mode is "Landmark":
             self.audio.mode = AudioMode.TARGET_LANDMARK
         else: assert(False)
         self.audio.dist_threshold = req.landmark_dist_thresh
@@ -156,7 +156,7 @@ class CoreNode:
 
 
     def build_update_settings_response(self):
-        resp = UpdateSettingsResponse()
+        resp = GUISettingsResponse()
         
         # core settings
         resp.landmark_visibility = self.landmark_visibility
@@ -176,7 +176,7 @@ class CoreNode:
         resp.enable_haptic_feedback = self.haptic.enable_feedback
         if self.haptic.mode is HapticMode.TARGET_LANDMARK:
             resp.haptic_mode = "Landmark"
-        if self.haptic.mode is HapticMode.PATH_FOLLOWING:
+        elif self.haptic.mode is HapticMode.PATH_FOLLOWING:
             resp.haptic_mode = "Path"            
         else: assert(False)        
         resp.haptic_update_rate = self.haptic.feedback_update_rate
@@ -187,7 +187,7 @@ class CoreNode:
         if self.audio.mode is AudioMode.TARGET_LANDMARK:
             resp.audio_mode = "Landmark"
         else: assert(False)
-        resp.landmark_dist_threshold = self.audio.dist_threshold
+        resp.landmark_dist_thresh = self.audio.dist_threshold
         resp.speech_period = self.audio.speech_period
 
         return resp

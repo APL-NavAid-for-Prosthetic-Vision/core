@@ -1,0 +1,40 @@
+{
+  "configurations": [
+    {
+      "browse": {
+        "databaseFilename": "",
+        "limitSymbolsToIncludedHeaders": true
+      },
+      "includePath": [
+        "/home/slamr01/slamr01_workspace/slamr01_ws/devel/include/**",
+        "/opt/ros/melodic/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/aruco_ros/aruco/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/aruco_ros/aruco_ros/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/core/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/ddynamic_reconfigure/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/image_pipeline/depth_image_proc/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/image_pipeline/image_proc/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/navmap/navmap_landmark/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/octomap_msgs/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/octomap_ros/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/octomap_rviz_plugins/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/perception_pcl/pcl_conversions/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/perception_pcl/pcl_ros/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/realsense-ros/realsense2_camera/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/robot_state_publisher/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/rtabmap_ros/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/rtk_ros/rtk_utils/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/extern/image_pipeline/stereo_image_proc/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/capra/ugv_controller/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/capra/ugv_estimator/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/capra/ugv_goal/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/capra/ugv_interface/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/capra/ugv_mapper/include/**",
+        "/home/slamr01/slamr01_workspace/slamr01_ws/src/capra/ugv_rviz_plugins/include/**",
+        "/usr/include/**"
+      ],
+      "name": "ROS"
+    }
+  ],
+  "version": 4
+}

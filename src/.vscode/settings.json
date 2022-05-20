@@ -1,0 +1,12 @@
+{
+    "python.autoComplete.extraPaths": [
+        "/home/slamr01/slamr01_workspace/slamr01_ws/devel/lib/python3/dist-packages",
+        "/opt/ros/melodic/lib/python3/dist-packages",
+        "/home/slamr01/slamr01_workspace/Software/mycroft-core"
+    ],
+    "python.analysis.extraPaths": [
+        "/home/slamr01/slamr01_workspace/slamr01_ws/devel/lib/python3/dist-packages",
+        "/opt/ros/melodic/lib/python3/dist-packages",
+        "/home/slamr01/slamr01_workspace/Software/mycroft-core"
+    ]
+}
