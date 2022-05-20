@@ -17,8 +17,12 @@ import math
 # Grid of toggle buttons
 ################################################################################
 class ButtonGrid(QWidget):
-    def __init__(self, diag_size, cols, rows):
+
+    def __init__(self, diag_size, cols, rows, grid_changed_callback=None):
         super().__init__()
+
+        # callback for changes to grid made by user
+        self.grid_changed_callback = grid_changed_callback
 
         # Number of columns
         self.cols = cols
@@ -58,7 +62,7 @@ class ButtonGrid(QWidget):
         # Column labels
         col_labels = []
         for j in range(cols):
-            col_labels.append(QPushButton(str(j)))
+            col_labels.append(QPushButton(str(j+1)))
             col_labels[j].setMinimumSize(QSize(button_size, button_size))
             col_labels[j].setMinimumSize(QSize(button_size, button_size))
             layout.addWidget(col_labels[j], 0, j+1)
@@ -110,6 +114,10 @@ class ButtonGrid(QWidget):
         if (self.currently_recording):
             self.recording.append(self.getState())
 
+        # grid changed callback
+        if self.grid_changed_callback:
+            self.grid_changed_callback()
+
 
     # Right click button, clear intensity level
     def buttonRightClicked(self, i, j):
@@ -123,6 +131,10 @@ class ButtonGrid(QWidget):
         # if recording, save state
         if (self.currently_recording):
             self.recording.append(self.getState())
+
+        # grid changed callback
+        if self.grid_changed_callback:
+            self.grid_changed_callback()
 
 
     ### Getter functions

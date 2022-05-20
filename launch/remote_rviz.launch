@@ -6,6 +6,6 @@
     <!-- Launch rviz -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
     <group if="$(arg selector)">
-        <node name="driver_gui" pkg="core" type="driver_gui_node.py" output="screen"/>
+        <node name="driver_gui" pkg="core" type="gui_core_node.py" output="screen"/>
     </group>
 </launch>

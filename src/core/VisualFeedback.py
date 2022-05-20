@@ -13,10 +13,12 @@ from sensor_msgs.msg import Image
 from core.get_cfg import *
 from core.Implant import Implant
 from core.utility import *
+from core.VisualProcessing_Argus import VisualProcessing_Argus
 
 
 class VisualMode(Enum):
     TARGET_LANDMARK = 1
+    ARGUS_FILTER = 2
 
 class VisualFeedback:
     """
@@ -28,6 +30,7 @@ class VisualFeedback:
         
         self.cv_bridge = CvBridge()
         self.implant = Implant()
+        self.argus_pipeline = VisualProcessing_Argus()
 
         # ROS parameters
         user_cfg = get_user_cfg()
@@ -108,4 +111,17 @@ class VisualFeedback:
         
         # publish image
         image_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
+        self.pubVisualFeedback.publish(image_msg)
+
+    
+    def process_argus_filter(self, img):
+        """
+        Process the input image through the pipeline for the Argus system
+        and publish the 10x6 stimulation image
+        """
+        # process the Argus vision pipeline
+        stim_img = self.argus_pipeline.RunVisionPipeline()
+
+        # publish image
+        image_msg = self.cv_bridge.cv2_to_imgmsg(stim_img, encoding="passthrough")
         self.pubVisualFeedback.publish(image_msg)

@@ -4,20 +4,34 @@ from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
 # python modules
-import sys 
-import os
 import numpy as np
 
+from widget_base import WidgetBase
 
 ################################################################################
 # Group for stimulation visualization
 ################################################################################
-class StimVis(QGroupBox):
-    def __init__(self, gui):
-        super().__init__("Stimulation Visualization")
+class VisualVisualization(QGroupBox, WidgetBase):
+    
+    def __init__(self, parent):
+        super().__init__("Visual Visualization")
+        WidgetBase.__init__(parent)
 
         # Access to entire GUI
-        self.gui = gui
+        self.gui = parent
+
+        self.build_widget()
+
+        # Color table for grid image
+        self.COLORTABLE=[]
+        for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
+
+        # Initial Grid Image
+        cvimg = np.zeros((6, 10))
+        self.setImg(cvimg)
+        
+
+    def build_widget(self):
 
         # Inner box colored grey
         inner_box = QGroupBox()
@@ -27,20 +41,12 @@ class StimVis(QGroupBox):
         self.disp_img = QLabel(self)
 
         # Layout
-        sim_vis_layout = QGridLayout()
         inner_layout = QGridLayout()
         inner_layout.addWidget(self.disp_img)
         inner_box.setLayout(inner_layout)
+        sim_vis_layout = QGridLayout()
         sim_vis_layout.addWidget(inner_box)
         self.setLayout(sim_vis_layout)
-
-        # Color table for grid image
-        self.COLORTABLE=[]
-        for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
-
-        # Initial Grid Image
-        cvimg = np.zeros((6, 10))
-        self.setImg(cvimg)
 
 
     # On delete, delete the grid image

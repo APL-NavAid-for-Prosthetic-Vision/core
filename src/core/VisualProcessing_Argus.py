@@ -40,9 +40,9 @@ class VisualProcessing_Argus:
         self.weightSurround = user_cfg['argus_filters']['DoG']['weight_surround']
 
 
-    def Argus_VisionPipeline(self, img):
+    def RunVisionPipeline(self, img):
         """
-        Run the image pipeline of the Argus system on the input image.
+        Run the image pipeline for the Argus system on the input image.
         For final output, keep image in standard gray scale intensity [0,255] rather
         than converting the intensity to range [0,31].
         """
