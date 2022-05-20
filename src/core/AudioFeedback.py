@@ -83,7 +83,7 @@ class AudioFeedback:
         ]
 
         velocity = [0,0,0]
-        
+
         listener_msg.position = position
         listener_msg.orientation = orientation
         listener_msg.velocity = velocity
@@ -94,7 +94,7 @@ class AudioFeedback:
             return
         self.curr_time = time.time()
 
-        sequential = True
+        sequential = False
         positions = []
         words = []
         for landmark in landmarks:

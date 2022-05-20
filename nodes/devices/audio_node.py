@@ -89,8 +89,8 @@ class AudioNode:
     def play_audio_callback(self, msg):
         
         
-        if self.playing:
-            return
+        while self.playing:
+            continue
 
         self.playing = True
         rospy.logerr(f"{msg.words}")
