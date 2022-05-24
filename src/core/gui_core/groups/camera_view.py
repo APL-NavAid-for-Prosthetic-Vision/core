@@ -19,9 +19,9 @@ class CameraView(WidgetBase, QGroupBox):
     def build_widget(self):
         
         # camera image
-        image_label = QLabel("Cam Image")
+        self.image_label = QLabel("Cam Image")
 
         # widget layout
         camera_view_layout = QHBoxLayout()
-        camera_view_layout.addWidget(image_label)
+        camera_view_layout.addWidget(self.image_label)
         self.setLayout(camera_view_layout)
