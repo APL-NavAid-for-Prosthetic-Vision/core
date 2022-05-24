@@ -9,7 +9,6 @@ import time
 import os, sys
 from openal import audio, al, loaders
 
-
 # ROS Imports
 import rospy
 
@@ -34,10 +33,10 @@ class AudioNode:
 
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.text_source_map = {}
+        self.text_source_map = {}   #Dictonary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
         self.init_sources()
 
-        self.playing = False
+        self.playing = False        #audio_node is currently playing sounds
         
         # Subscribers
         rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
@@ -47,10 +46,11 @@ class AudioNode:
         # Keep python alive
         rospy.spin()
 
-        #dictionary of text to source that is either created or searched
     
     def init_sources(self):
-        
+        """
+        Loads in all previously created sounds into the text_source_map
+        """
         dir_path: str = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../src/core/tts/landmarks"))
         for filename in os.listdir(dir_path):
             text = filename.replace('_gtts.mp3', '').replace('_', ' ')
@@ -62,9 +62,12 @@ class AudioNode:
         
             
     def audio_source_callback(self, msg):
+        """
+        
+        """
         if msg.text in self.text_source_map.keys():
             source, soundata = self.text_source_map[msg.text]
-            position = [msg.position.x, msg.position.y, msg.position.z]
+            source.position = [msg.position.x, msg.position.y, msg.position.z]
 
 
     def create_source_from_text(self, text, directory="objects"):
@@ -135,53 +138,56 @@ class AudioNode:
         self.playing = False
 
     # Audio Callback
-    def audio3d_callback(self, msg: Audio3D):
+    # def audio3d_callback(self, msg: Audio3D):
         
-        if len(msg.sink.orientation) != 6:
-            rospy.logerr(f"audio3d_callback: sink.orientation field must have 6 elements but it has {len(msg.sink.orientation)} elements")
-            return
+    #     if len(msg.sink.orientation) != 6:
+    #         rospy.logerr(f"audio3d_callback: sink.orientation field must have 6 elements but it has {len(msg.sink.orientation)} elements")
+    #         return
 
-        # setup sink
-        self.sink.listener.position = msg.position
-        self.sink.listener.orientation = msg.sink.orientation
-        self.sink.listener.velocity = [msg.sink.velocity.x, msg.sink.velocity.y, msg.sink.velocity.z]
-        self.sink.process_listener()
+    #     # setup sink
+    #     self.sink.listener.position = msg.position
+    #     self.sink.listener.orientation = msg.sink.orientation
+    #     self.sink.listener.velocity = [msg.sink.velocity.x, msg.sink.velocity.y, msg.sink.velocity.z]
+    #     self.sink.process_listener()
 
-        # setup source
-        self.source.position = [msg.source.position.x, msg.source.position.y, msg.source.position.z]
-        self.source.bufferqueue.clear()
-        self.source.queue(self.wavsound)
-        self.sink.update()
+    #     # setup source
+    #     self.source.position = [msg.source.position.x, msg.source.position.y, msg.source.position.z]
+    #     self.source.bufferqueue.clear()
+    #     self.source.queue(self.wavsound)
+    #     self.sink.update()
 
-        # play sound
-        self.sink.play(self.source)
-        self.sink.update()
+    #     # play sound
+    #     self.sink.play(self.source)
+    #     self.sink.update()
 
-        state = al.ALint(0)
-        al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
-        while(state.value == al.AL_PLAYING):
-            al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
-            time.sleep(0.01)
+    #     state = al.ALint(0)
+    #     al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+    #     while(state.value == al.AL_PLAYING):
+    #         al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+    #         time.sleep(0.01)
 
 
-    #makes a source ready to be played
     def queue_source(self, source, sounddata):
+        """
+        Makes a source ready to be played.
+        """
+
         source.bufferqueue.clear()
         source.queue(sounddata)
 
-    #gets the corresponding source and sets the state flag passed in
-    #if the source doesn't exist, set state value to stopped
+
     def update_source_state(self, source, state):
+        """
+        Gets the corresponding source and sets the state flag passed in.
+        If the source doesn't exist, set state value to stopped.
+        """
         if source in self.sink._sources:
             sid = self.sink._sources[source]
             al.alGetSourcei(sid, al.AL_SOURCE_STATE, state)
             return
         state.value = al.AL_STOPPED
 
-    #makes a source ready to be played
-    def queue_source(self, source, sounddata):
-        source.bufferqueue.clear()
-        source.queue(sounddata)
+ 
 
     
 
