@@ -6,6 +6,10 @@ from PyQt5.QtWidgets import *
 # python modules
 import numpy as np
 
+import rospy
+from cv_bridge import CvBridge
+from sensor_msgs.msg import Image
+
 from widget_base import WidgetBase
 
 ################################################################################
@@ -18,6 +22,8 @@ class VisualVisualization(WidgetBase, QGroupBox):
         WidgetBase.__init__(self, parent)
         QGroupBox.__init__(self, "Visual Visualization")
 
+        self.cv_bridge = CvBridge()
+
         # Access to entire GUI
         self.tab = parent
 
@@ -27,10 +33,13 @@ class VisualVisualization(WidgetBase, QGroupBox):
         self.COLORTABLE=[]
         for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
 
-        # Initial Grid Image
+        # Initialize Grid Image
         cvimg = np.zeros((6, 10))
         self.setImg(cvimg)
         
+        # ROS Subscribers
+        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1)
+
 
     def build_widget(self):
 
@@ -53,6 +62,15 @@ class VisualVisualization(WidgetBase, QGroupBox):
     # On delete, delete the grid image
     def __del__(self):
         del self.disp_img
+
+
+    def visual_callback(self, msg):
+        """
+        Real-time display for all image data sent to visual feedback topic
+        """
+        rospy.logerr("visual_callback")
+        self.curr_img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        self.setImg(self.curr_img)
 
 
     ### Setter functions

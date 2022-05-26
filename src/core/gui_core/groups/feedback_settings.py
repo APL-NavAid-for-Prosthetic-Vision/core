@@ -64,6 +64,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # target size
         target_size_label = QLabel("Target Size:")
         self.target_size_spinbox = QSpinBox()
+        self.target_size_spinbox.setKeyboardTracking(False)
         self.target_size_spinbox.valueChanged.connect(self.gui_state_changed)
         self.target_size_spinbox.setMaximum(3.)
         self.target_size_spinbox.setMinimum(1.)
@@ -77,18 +78,21 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # foreground intensity
         foreground_intensity_label = QLabel("Foreground Intensity:")
         self.foreground_intensity_spinbox = QSpinBox()
+        self.foreground_intensity_spinbox.setKeyboardTracking(False)
         self.foreground_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.foreground_intensity_spinbox.setMaximum(255)
         self.foreground_intensity_spinbox.setValue(255)
         # background intensity
         visual_background_intensity_label = QLabel("Background Intensity:")
         self.background_intensity_spinbox = QSpinBox()
+        self.background_intensity_spinbox.setKeyboardTracking(False)
         self.background_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.background_intensity_spinbox.setMaximum(255)
         self.background_intensity_spinbox.setValue(13)
         # blink rate
         visual_blink_rate_label = QLabel("Blink Rate (Hz):")
         self.visual_blink_rate_dspinbox = QDoubleSpinBox()
+        self.visual_blink_rate_dspinbox.setKeyboardTracking(False)
         self.visual_blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
         self.visual_blink_rate_dspinbox.setRange(0., 5.)
         self.visual_blink_rate_dspinbox.setSingleStep(0.1)
@@ -102,8 +106,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         visual_layout.addWidget(self.foreground_intensity_spinbox, 3, 1, 1, 2)
         visual_layout.addWidget(visual_background_intensity_label, 4, 0, 1, 1)
         visual_layout.addWidget(self.background_intensity_spinbox, 4, 1, 1, 2)
-        visual_layout.addWidget(visual_blink_rate_label, 3, 0, 1, 1)
-        visual_layout.addWidget(self.visual_blink_rate_dspinbox, 3, 1, 1, 2)
+        visual_layout.addWidget(visual_blink_rate_label, 5, 0, 1, 1)
+        visual_layout.addWidget(self.visual_blink_rate_dspinbox, 5, 1, 1, 2)
         visual_group = QGroupBox("Visual")
         visual_group.setLayout(visual_layout)
 
@@ -157,10 +161,10 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # group layout
         haptics_layout = QGridLayout()
         haptics_layout.addWidget(haptics_enable_group, 0, 0, 1, 3)
-        haptics_layout.addWidget(haptics_mode_group, 1, 0, 1, 3)
-        haptics_layout.addWidget(haptics_update_label, 2, 0, 1, 1)
-        haptics_layout.addWidget(self.haptics_update_qspinbox, 2, 1, 1, 2)     
-        haptics_layout.addWidget(haptic_invert_y_group, 3, 0, 1, 3)
+        haptics_layout.addWidget(haptics_mode_group, 1, 0, 1, 3)     
+        haptics_layout.addWidget(haptic_invert_y_group, 2, 0, 1, 3)
+        haptics_layout.addWidget(haptics_update_label, 3, 0, 1, 1)
+        haptics_layout.addWidget(self.haptics_update_qspinbox, 3, 1, 1, 2)
         haptics_group = QGroupBox("Haptics")
         haptics_group.setLayout(haptics_layout)
 

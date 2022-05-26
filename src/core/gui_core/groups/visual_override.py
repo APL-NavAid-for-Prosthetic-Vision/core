@@ -146,9 +146,7 @@ class VisualOverride(WidgetBase, QGroupBox):
 
 
     def image_grid_changed_callback(self):
-
-        rospy.logwarn("VisualOverride::image_grid_changed_callback()")
-
+        
         # if overriding visual feedback, get grid and publish
         if self.getOverride() and self.getMode == "Continuous":
             self.publish_visual_override_frame(self.img_grid.getGrid())

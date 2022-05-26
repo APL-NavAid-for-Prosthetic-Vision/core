@@ -56,7 +56,7 @@ class GUICoreNode(WidgetBase):
         # ROS Subscribers
         rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1)
         rospy.Subscriber("/d400/color/image_rect", Image, self.camera_callback, queue_size=1)
-        rospy.Subscriber('/core/landmarks', Landmarks, self.landmarks_callback, queue_size=1)
+        rospy.Subscriber('/core/gui_landmarks', Landmarks, self.landmarks_callback, queue_size=1)
 
         # initialize GUI with values from Core
         self.send_gui_settings_request(True)

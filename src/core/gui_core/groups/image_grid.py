@@ -30,7 +30,7 @@ class ImageGrid(WidgetBase, QGroupBox):
         self.gui = parent
 
         # Grid Diagonal Size
-        self.grid_size = 300
+        self.grid_size = 200
 
         # callback for grid changes by user
         self.grid_changed_callback = grid_changed_callback

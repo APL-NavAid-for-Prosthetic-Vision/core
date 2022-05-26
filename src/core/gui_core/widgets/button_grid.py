@@ -112,7 +112,6 @@ class ButtonGrid(QWidget):
 
         # grid changed callback
         if self.grid_changed_callback:
-            print("ButtonGrid::buttonClicked()")
             self.grid_changed_callback()
 
 

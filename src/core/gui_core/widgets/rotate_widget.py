@@ -46,6 +46,7 @@ class RotateWidget(QWidget):
 
         # Spin box
         self.spin_box = QSpinBox(minimum=-90, maximum=90)
+        self.spin_box.setKeyboardTracking(False)
         self.spin_box.valueChanged.connect(self.rotate)
         self.rotation = 0
 
