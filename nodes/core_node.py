@@ -98,6 +98,7 @@ class CoreNode:
         rospy.Subscriber("/visual_processing_node/img_in", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         rospy.Subscriber("/core/set_selected_landmark", Int32, self.callback_set_selected_landmark, queue_size=1)
         
+        # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
@@ -116,13 +117,16 @@ class CoreNode:
             quick_resp = self.build_update_settings_response()
             return quick_resp
         
+        print(f"REQUEST TO UPDATE SETTINGS\n{req}")
+
         # core settings
         self.landmark_visibility = req.landmark_visibility
 
         # visual settings
         self.visual.override_feedback = req.override_visual_feedback
         self.visual.enable_feedback = req.enable_visual_feedback
-        if req.visual_mode is "Landmark":
+    
+        if req.visual_mode == "Landmark":
             self.visual.mode = VisualMode.TARGET_LANDMARK
         else: assert(False)
         self.visual.foreground_intensity = req.visual_intensity
@@ -136,9 +140,9 @@ class CoreNode:
 
         # haptic settings
         self.haptic.enable_feedback = req.enable_haptic_feedback
-        if req.haptic_mode is "Landmark":
+        if req.haptic_mode == "Landmark":
             self.haptic.mode = HapticMode.TARGET_LANDMARK
-        elif req.haptic_mode is "Path":
+        elif req.haptic_mode == "Path":
             self.haptic.mode = HapticMode.PATH_FOLLOWING        
         else: assert(False)        
         self.haptic.feedback_update_rate = req.haptic_update_rate
@@ -146,7 +150,7 @@ class CoreNode:
 
         # audio settings
         self.audio.enable_feedback = req.enable_audio_feedback
-        if req.audio_mode is "Landmark":
+        if req.audio_mode == "Landmark":
             self.audio.mode = AudioMode.TARGET_LANDMARK
         else: assert(False)
         self.audio.dist_threshold = req.landmark_dist_thresh

@@ -39,7 +39,7 @@ class AudioNode:
         self.playing = False        #audio_node is currently playing sounds
         
         # Subscribers
-        rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
+        #rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
         rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
         rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
         rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=1)
@@ -58,7 +58,7 @@ class AudioNode:
             source, sounddata = self.engine.create_source_from_file(file)
             self.text_source_map[text] = (source, sounddata)
         
-        rospy.logerr(f"SOURCES {self.text_source_map}")
+        #rospy.logerr(f"SOURCES {self.text_source_map}")
         
             
     def audio_source_callback(self, msg):
@@ -87,21 +87,22 @@ class AudioNode:
         self.sink.listener.orientation = msg.orientation
         self.sink.listener.velocity = msg.velocity
         self.sink.process_listener()
-        rospy.logerr(f"LISTENER UPDATED \nnew position: {self.sink.listener.position} \nnew orientation: {self.sink.listener.orientation}")
+        #rospy.logerr(f"LISTENER UPDATED \nnew position: {self.sink.listener.position} \nnew orientation: {self.sink.listener.orientation}")
 
     def play_audio_callback(self, msg):
-        
-        
-        while self.playing:
-            continue
+
+
+        rospy.logerr(f"play_audio: {msg.seq_id}")
+        # if self.playing:
+        #     return
 
         self.playing = True
-        rospy.logerr(f"{msg.words}")
+        #rospy.logerr(f"{msg.words}")
         positions = np.array(msg.positions).reshape(-1, 3)
         sources = []
         source_state_map = {}
         for i, text in enumerate(msg.words):
-            rospy.logerr(f"{text}")
+            #rospy.logerr(f"{text}")
             if text not in self.text_source_map.keys():
                 self.create_audio_source(text, positions[i])
 
@@ -111,20 +112,14 @@ class AudioNode:
             source_state_map[source] = al.ALint(0)
 
 
-        if not msg.sequential:
-            self.sink.update()
-            self.sink.play(sources)
+        self.wait_for_silence()
+
+        if msg.sequential:
             
-
-            while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
-                for source, state in source_state_map.items():
-                    self.update_source_state(source, state)
-                time.sleep(0.02)
-        
-        else:
-
-            for source in sources:
-
+            for id, source in enumerate(sources):
+                if id == 0:
+                    continue
+                print(f"play source {id}")
                 self.sink.update()
                 self.sink.play(source)
                 self.sink.update()
@@ -134,8 +129,24 @@ class AudioNode:
                 while(state.value == al.AL_PLAYING):
                     self.update_source_state(source, state)
                     time.sleep(0.01)
+                time.sleep(0.5)
+                print(f"end source {id}")
+        
+        else:
+
+            self.sink.update()
+            self.sink.play(sources)
+            
+
+            while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
+                for source, state in source_state_map.items():
+                    self.update_source_state(source, state)
+                time.sleep(0.02)
+            
+                
     
         self.playing = False
+        rospy.logerr(f"  done: {msg.seq_id}")
 
     # Audio Callback
     # def audio3d_callback(self, msg: Audio3D):
@@ -187,6 +198,18 @@ class AudioNode:
             return
         state.value = al.AL_STOPPED
 
+    def wait_for_silence(self):
+        
+        states = [al.ALint(0) for source in self.sink._sources]
+        for state in states:
+            state.value = al.AL_PLAYING
+        rospy.logerr(states)
+        while al.AL_PLAYING in [state.value for state in states]:
+            rospy.logerr(states)
+            for id, source in enumerate(self.sink._sources):
+                sid = self.sink._sources[source]
+                al.alGetSourcei(sid, al.AL_SOURCE_STATE, states[id])
+            time.sleep(0.01)
  
 
     

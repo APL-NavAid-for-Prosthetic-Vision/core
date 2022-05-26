@@ -36,13 +36,16 @@ class AudioFeedback:
         self.mode = AudioMode.TARGET_LANDMARK
         self.enable_feedback = True
         self.feedback_update_rate = 6
-        self.dist_threshold = 0.5
+        self.dist_threshold = 12.0
         self.speech_period = 2.0
+    
 
-        self.announce_percent_change = 0.30
+        self.announce_percent_change = 0.1
+        self.audio_cnt = 0
     
         #mapping of landmarkID to object wav file
         self.object_text_map = {
+
             0 : "chair",
             8 : "monitor",
             7 : "table",
@@ -76,10 +79,10 @@ class AudioFeedback:
         position = body_pos_map
         
         orientation = [
-            body_look_dir_map[0],
-            body_look_dir_map[1],
-            body_look_dir_map[2],
-            0,1,0
+            -body_look_dir_map[0],
+            -body_look_dir_map[1],
+            -body_look_dir_map[2],
+            0,0,1
         ]
 
         velocity = [0,0,0]
@@ -94,7 +97,7 @@ class AudioFeedback:
             return
         self.curr_time = time.time()
 
-        sequential = False
+        sequential = True
         positions = []
         words = []
         for landmark in landmarks:
@@ -134,10 +137,13 @@ class AudioFeedback:
         positions = np.array(positions).flatten()
 
         play_audio_msg = PlayAudio()
+        self.audio_cnt += 1
+        play_audio_msg.seq_id = self.audio_cnt
         play_audio_msg.sequential = sequential
         play_audio_msg.words = words
         play_audio_msg.positions = positions
         self.pubPlayAudio.publish(play_audio_msg)
+        
         
     
 
