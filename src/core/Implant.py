@@ -368,7 +368,7 @@ class Implant:
         return rect
 
 
-    def draw_roi_on_image(self, img, color_BGR=(0, 0, 200), line_thickness=2):
+    def draw_roi_on_image(self, img, color_RGB=(200, 0, 0), line_thickness=2):
         """
         Given an image frame (assumed to contain the full input image), 
         draw the rectangular border of the implant ROI on the image
@@ -393,9 +393,9 @@ class Implant:
         # scale the vertex coordinates 
         # apply element-wise multiplication by scale for each row of vertices
         vertices = vertices * scale
-        vertices.astype(np.int32)
+        vertices = vertices.astype(np.int32)
 
         # draw the roi rectangle on the input image
-        cv2.polylines(img, [vertices], True, color_BGR, line_thickness)
+        cv2.polylines(img, [vertices], True, color_RGB, line_thickness)
 
         return img
