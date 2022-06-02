@@ -54,12 +54,7 @@ class TTSGoogle(TTSEngine):
         frame_rate: int = sound.frame_rate
         return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
 
-    def load_from_file(self, filename):
-
-        sound: AudioSegment = AudioSegment.from_mp3(filename)
-        data: List[int] = sound.get_array_of_samples()
-        frame_rate: int = sound.frame_rate
-        return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
+    
             
 
 # main function

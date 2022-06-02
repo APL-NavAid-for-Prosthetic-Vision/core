@@ -78,12 +78,27 @@ class TTSEngine(ABC):
 
     def create_source_from_file(self, filename):
         source = audio.SoundSource()
-        (data, channels, bitrate, size, frequency) = self.load_from_file(filename)
+        (data, channels, bitrate, size, frequency) = self._load_from_file(filename)
         sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
         source.bufferqueue.clear()
 
         return (source, sounddata)
 
+
+    def _load_from_file(self, filename):
+
+        if ".mp3" in filename:
+            sound: AudioSegment = AudioSegment.from_mp3(filename)
+        elif ".wav" in filename:
+            sound: AudioSegment = AudioSegment.from_wav(filename)
+        elif ".ogg" in filename:
+            sound: AudioSegment = AudioSegment.from_ogg(filename)
+        else:
+            raise TypeError("Unsupported audio filetype")
+            
+        data: List[int] = sound.get_array_of_samples()
+        frame_rate: int = sound.frame_rate
+        return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
 
     # Converts text to speech, must be implemented by sub classes
     @abstractmethod
@@ -91,7 +106,4 @@ class TTSEngine(ABC):
 
         pass
 
-    @abstractmethod
-    def load_from_file(self, filename: str) -> Tuple[bytes, int, int, int, int]:
-
-        pass
+    

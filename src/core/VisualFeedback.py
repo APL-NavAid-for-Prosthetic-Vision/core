@@ -47,7 +47,7 @@ class VisualFeedback:
         self.foreground_intensity = 255
         self.background_intensity = 13
         self.landmark_size = 1
-        self.blink_rate = 1.0
+        self.blink_rate = 0.0
         
         # Application state
         self.blink_state = True

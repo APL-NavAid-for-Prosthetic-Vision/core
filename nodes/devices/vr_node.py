@@ -3,6 +3,7 @@
 # Python Imports
 import os
 import sys
+from turtle import shape
 from cv_bridge import CvBridge
 import numpy as np
 import cv2
@@ -40,7 +41,7 @@ class VRNode:
         self.tcp_port = rospy.get_param('~tcp_port', 11000) # tcp port that will be used to send configurations
         self.udp_port = rospy.get_param('~udp_port', 9997)  # udp port that will be used to stream images
 
-        rospy.INFO("OCULUS IP:", self.oculus_ip_address)
+        rospy.loginfo(f"OCULUS IP: {self.oculus_ip_address}")
         
         # load json cfg data
         self.json_data = None
@@ -93,8 +94,9 @@ class VRNode:
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
         # Resize Image
-        image = cv2.resize(image, (self.cfg["implant"]["width"], self.cfg["implant"]["height"]), interpolation=cv2.INTER_AREA)
+        #image = cv2.resize(image, (self.user_cfg["implant"]["width"], self.user_cfg["implant"]["height"]), interpolation=cv2.INTER_AREA)
         image_uint8 = image.astype(np.uint8)
+        print(image.shape)
 
         # Publish image for debug visualization
         if self.pubVisualDebug.get_num_connections() > 0:            
