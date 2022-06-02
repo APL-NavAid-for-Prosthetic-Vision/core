@@ -3,3 +3,4 @@ screeninfo
 scikit_image
 json
 yaml
+python-openal
