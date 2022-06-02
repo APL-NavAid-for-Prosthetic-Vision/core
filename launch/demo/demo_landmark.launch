@@ -8,7 +8,7 @@
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <arg name="launch_prefix_str" default=""/>
     <!-- vr or argus -->
-    <arg name="visual_mode"    default="none"/>
+    <arg name="visual_mode"    default="vr"/>
     
     
     <!-- Configuration -->
@@ -68,7 +68,7 @@
 
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py" output="screen" launch-prefix="xterm -e"/> -->
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
-          if="$(eval arg('visual_mode') == 'vr')" launch-prefix="xterm -e">
+          if="$(eval arg('visual_mode') == 'vr')" >
         <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>

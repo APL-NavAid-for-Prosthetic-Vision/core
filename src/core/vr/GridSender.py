@@ -55,7 +55,7 @@ class GridSender:
     def send_config(self):
 
         #Reads configurations of the json file
-        with open(self.file_path) as f:
+        with open(self.cfg_file_path) as f:
             try:
                 self.configurations = json.load(f)
                 #check if the resolution's width and height are integers
