@@ -9,6 +9,7 @@ import numpy as np
 import cv2
 import rospy
 
+from core.Implant import Implant
 from core.get_cfg import *
 
 #
@@ -24,6 +25,7 @@ class VisualProcessing_Argus:
     def __init__(self):
 
         user_cfg = get_user_cfg()
+        self.implant = Implant()
 
         # resize parameters
         self.implant_w = user_cfg['implant']['width']
@@ -47,13 +49,12 @@ class VisualProcessing_Argus:
         than converting the intensity to range [0,31].
         """
 
-        # resize 20x12
-        img_rows, img_cols = img.shape
-        if img_rows != self.implant_h*2 or img_cols != self.implant_w*2:
-            # OpenCV takes dsize order (x,y) (cols,rows) which is opposite of numpy order (y,x) (rows,cols)
-            procImg = cv2.resize(img, dsize=(self.implant_w*2, self.implant_h*2), interpolation=cv2.INTER_LINEAR)
-        else:
-            procImg = img.copy()
+        # crop to implant ROI
+        procImg = self.implant.crop_to_roi(img)
+
+        # resize to 20x12
+        # OpenCV takes dsize order (x,y) (cols,rows) which is opposite of numpy order (y,x) (rows,cols)
+        procImg = cv2.resize(procImg, dsize=(self.implant_w*2, self.implant_h*2), interpolation=cv2.INTER_LINEAR)
 
         # contrast enhancement
         procImg = self.Argus_ContrastEnhancementFilter(img, self.ContrastGain, self.InvariantPixelCountThreshold)

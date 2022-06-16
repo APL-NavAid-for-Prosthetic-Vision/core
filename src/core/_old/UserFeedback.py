@@ -17,7 +17,7 @@ class UserFeedback:
     def __init__(self, implant, dist_thresh):
 
         # options
-        self.output_modalities = {"audio": False, "haptics": False, "visual": False}
+        self.output_modalities = {"audio": False, "haptic": False, "visual": False}
         self.options = {"objects":  self.output_modalities.copy(),
                         "goal":     self.output_modalities.copy(),
                         "path":  self.output_modalities.copy(),
@@ -66,19 +66,19 @@ class UserFeedback:
         return audio_output
 
 
-    def feedback_haptics(self):
+    def feedback_haptic(self):
 
-        haptics_output = {'mask':0, 'value':0}
-        if self.options["path"]["haptics"]:
-            pass # haptics_output = self.feedback_path.haptics_feedback()
-        elif self.options["objects"]["haptics"]:
-            pass # haptics_output = self.feedback_objects.haptics_feedback()
-        elif self.options["goal"]["haptics"]:
-            pass # haptics_output = self.feedback_goal.haptics_feedback()
-        elif self.options["image"]["haptics"]:
+        haptic_output = {'mask':0, 'value':0}
+        if self.options["path"]["haptic"]:
+            pass # haptic_output = self.feedback_path.haptic_feedback()
+        elif self.options["objects"]["haptic"]:
+            pass # haptic_output = self.feedback_objects.haptic_feedback()
+        elif self.options["goal"]["haptic"]:
+            pass # haptic_output = self.feedback_goal.haptic_feedback()
+        elif self.options["image"]["haptic"]:
             pass
 
-        return haptics_output
+        return haptic_output
 
     
     def feedback_visual(self):

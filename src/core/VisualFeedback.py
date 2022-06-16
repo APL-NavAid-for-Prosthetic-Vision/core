@@ -13,12 +13,14 @@ from sensor_msgs.msg import Image
 from core.get_cfg import *
 from core.Implant import Implant
 from core.utility import *
+from core.VisualProcessing import VisualProcessing
 from core.VisualProcessing_Argus import VisualProcessing_Argus
 
 
 class VisualMode(Enum):
     TARGET_LANDMARK = 1
     ARGUS_FILTER = 2
+    OBSTACLE_FILTER = 3
 
 class VisualFeedback:
     """
@@ -31,13 +33,24 @@ class VisualFeedback:
         self.cv_bridge = CvBridge()
         self.implant = Implant()
         self.argus_pipeline = VisualProcessing_Argus()
+        self.visual_pipeline = VisualProcessing()
 
         # ROS parameters
         user_cfg = get_user_cfg()
         self.horiz_fov = user_cfg['implant']["fov_w"]
         self.vert_fov = user_cfg['implant']["fov_h"]
 
-        # Application parameters
+        # feedback parameters
+        #
+        #  Note: There is no update rate on visual feedback which should
+        #        be sent immediately to prevent adding visual latency on
+        #        top of the Argus device's already limited visual update rate.
+        #
+        #        In order to simulate the limited visual update rate of the Argus
+        #        when using the VR headset, a visual update rate may be added
+        #        to the node running the VR headset, which will not impact the
+        #        feedback rate when using the Argus device.
+        #
         self.mode = VisualMode.TARGET_LANDMARK
         self.enable_feedback = True
         self.override_feedback = False
@@ -49,7 +62,7 @@ class VisualFeedback:
         self.landmark_size = 1
         self.blink_rate = 0.0
         
-        # Application state
+        # state parameters
         self.blink_state = True
         self.blink_time = time.time()
         
@@ -116,12 +129,29 @@ class VisualFeedback:
     
     def process_argus_filter(self, img):
         """
-        Process the input image through the pipeline for the Argus system
+        Process a full-resolution input image through the pipeline for the Argus system
         and publish the 10x6 stimulation image
         """
         # process the Argus vision pipeline
-        stim_img = self.argus_pipeline.RunVisionPipeline()
+        stim_img = self.argus_pipeline.RunVisionPipeline(img)
 
         # publish image
         image_msg = self.cv_bridge.cv2_to_imgmsg(stim_img, encoding="passthrough")
+        self.pubVisualFeedback.publish(image_msg)
+
+
+    def process_obstacle_filter(self, depth_img, rgb_img, semanticImg, semanticMap):
+        """
+        Process a full-resolution input image through the obstacle filter pipeline
+        and publish the 10x6 stimulation image
+        """
+
+        # compute gray scale image
+        gray_img = cv2.cvtColor(rgb_img, cv2.COLOR_BGR2GRAY)
+
+        # process obstacle filter
+        img, objects = self.visual_pipeline.compute_obstacles(depth_img, gray_img, semanticImg, semanticMap)
+
+        # publish image
+        image_msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
         self.pubVisualFeedback.publish(image_msg)

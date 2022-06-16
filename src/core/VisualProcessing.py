@@ -4,6 +4,7 @@
 import numpy as np
 import cv2
 import yaml
+import rospy
 from image_geometry import PinholeCameraModel
 
 from core.get_cfg import *
@@ -35,6 +36,55 @@ class VisualProcessing:
                 except yaml.YAMLError as exc:                    
                     rospy.logerr(f"VisualProcessing: exception loading semantic labels file {semantic_seg_labels_file}")
                     print(exc)
+
+
+    # Convert image to objects
+    def compute_obstacles(self, depth_image, gray_image = None, semanticImg = None, semanticMap = None):
+
+        rospy.logerr("VisualProcessing::compute_obstacles() - Implementation Deprecated")
+
+        # # Remove ground
+        # if (semanticImg is not None) and (semanticMap is not None):
+        #     image = self.clear_ground_pixels(depth_image, semanticImg, semanticMap)
+        # else:
+        #     image = depth_image
+
+        # # Detect objects
+        # objects, processed_img = self.detect_objects(image,
+        #                                              semanticImg=semanticImg, 
+        #                                              semanticMap=semanticMap)
+        
+        # # Crop depth image
+        # if self.output_type == "depth":
+        #     image = self.implant.get_implant_roi(image)
+        #     image = (np.clip(image, 0, 20000) / 20000 * 255).astype(np.uint8)
+        # # Crop processed image 
+        # elif self.output_type == "processed":
+        #     image = self.implant.get_implant_roi(processed_img)
+        # # Full processed image
+        # elif self.output_type == "processed_full":
+        #     image = processed_img
+        # # Place objects in crop
+        # elif self.output_type == "objects":
+        #     image = np.zeros((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8)
+        #     for obj in objects:
+        #         uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
+        #         if in_roi:
+        #             image[uv[1], uv[0]] = 255
+        # # Draw objects on full image (instead of crop)            
+        # elif self.output_type == "objects_full":
+        #     image = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
+        #     for obj in objects:
+        #         image[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255
+        # elif self.output_type == "gray":
+        #     if gray_image is not None:
+        #         image = self.implant.get_implant_roi(gray_image)
+        #     else:
+        #         image = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
+        # else:
+        #     image = None
+
+        # return image, objects
 
 
     def clear_ground_pixels(self, image, semanticImg, semanticMap):
@@ -162,46 +212,3 @@ class VisualProcessing:
     #     return img
 
 
-    # # Convert image to objects
-    # def process(self, image, gray_image = None, semanticImg = None, semanticMap = None):
-
-    #     # Remove ground
-    #     if (semanticImg is not None) and (semanticMap is not None):
-    #         image = self.clear_ground_pixels(image, semanticImg, semanticMap)
-
-    #     # Detect objects
-    #     objects, processed_img = self.detect_objects(image,
-    #                                                  semanticImg=semanticImg, 
-    #                                                  semanticMap=semanticMap)
-        
-    #     # Crop depth image
-    #     if self.output_type == "depth":
-    #         image = self.implant.get_implant_roi(image)
-    #         image = (np.clip(image, 0, 20000) / 20000 * 255).astype(np.uint8)
-    #     # Crop processed image 
-    #     elif self.output_type == "processed":
-    #         image = self.implant.get_implant_roi(processed_img)
-    #     # Full processed image
-    #     elif self.output_type == "processed_full":
-    #         image = processed_img
-    #     # Place objects in crop
-    #     elif self.output_type == "objects":
-    #         image = np.zeros((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8)
-    #         for obj in objects:
-    #             uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
-    #             if in_roi:
-    #                 image[uv[1], uv[0]] = 255
-    #     # Draw objects on full image (instead of crop)            
-    #     elif self.output_type == "objects_full":
-    #         image = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
-    #         for obj in objects:
-    #             image[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255
-    #     elif self.output_type == "gray":
-    #         if gray_image is not None:
-    #             image = self.implant.get_implant_roi(gray_image)
-    #         else:
-    #             image = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
-    #     else:
-    #         image = None
-
-    #     return image, objects

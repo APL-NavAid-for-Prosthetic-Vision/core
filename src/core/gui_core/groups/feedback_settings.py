@@ -6,20 +6,6 @@ from PyQt5.QtWidgets import *
 from widget_base import WidgetBase
 from core.srv import GUISettingsRequest
 
-#List of possible settings:
-#odom update rate
-#enable/disable haptics
-#enable/disable visual
-#enable/disable audio
-#haptics update rate
-#haptics vert/horiz fov
-
-#feedback update rate
-#userfeedback/visual size (1x1 2x2 3x3)
-#userfeedback/visual background gray level
-#userfeedback/visual brightness
-#userfeedback/visual 
-
 
 class FeedbackSettingsGroup(WidgetBase, QGroupBox):
     
@@ -54,11 +40,17 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # visual mode
         self.visual_mode_label = QLabel("Mode: ")
         self.visual_mode_landmark_radio = QRadioButton("Landmark")
+        self.visual_mode_argus_radio = QRadioButton("Argus")
+        self.visual_mode_obstacle_radio = QRadioButton("Obstacle")
         self.visual_mode_landmark_radio.clicked.connect(self.visual_mode_landmark_clicked)
+        self.visual_mode_argus_radio.clicked.connect(self.visual_mode_argus_clicked)
+        self.visual_mode_obstacle_radio.clicked.connect(self.visual_mode_obstacle_clicked)
         self.visual_mode_landmark_radio.setChecked(True)
         visual_mode_layout = QHBoxLayout()
         visual_mode_layout.addWidget(self.visual_mode_label)
         visual_mode_layout.addWidget(self.visual_mode_landmark_radio)
+        visual_mode_layout.addWidget(self.visual_mode_argus_radio)
+        visual_mode_layout.addWidget(self.visual_mode_obstacle_radio)
         visual_mode_group = QGroupBox()
         visual_mode_group.setLayout(visual_mode_layout)
         # target size
@@ -112,39 +104,39 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         visual_group.setLayout(visual_layout)
 
         # haptic settings
-        # haptics enable
-        haptics_enable_label = QLabel("Haptics: ")
-        self.haptics_enable_radio = QRadioButton("Enable")
-        self.haptics_disable_radio = QRadioButton("Disable")
-        self.haptics_enable_radio.clicked.connect(self.haptics_enable_clicked)
-        self.haptics_disable_radio.clicked.connect(self.haptics_disable_clicked)
-        self.haptics_enable_radio.setChecked(True)
-        haptics_enable_layout = QHBoxLayout()
-        haptics_enable_layout.addWidget(haptics_enable_label)
-        haptics_enable_layout.addWidget(self.haptics_enable_radio)
-        haptics_enable_layout.addWidget(self.haptics_disable_radio)
-        haptics_enable_group = QGroupBox()
-        haptics_enable_group.setLayout(haptics_enable_layout)
-        # haptics mode
-        haptics_mode_label = QLabel("Mode: ")
-        self.haptics_mode_landmark_radio = QRadioButton("Landmark")
-        self.haptics_mode_path_radio = QRadioButton("Path")
-        self.haptics_mode_landmark_radio.clicked.connect(self.haptic_mode_landmark_clicked)
-        self.haptics_mode_path_radio.clicked.connect(self.haptic_mode_path_clicked)
-        self.haptics_mode_landmark_radio.setChecked(True)
-        haptics_mode_layout = QHBoxLayout()
-        haptics_mode_layout.addWidget(haptics_mode_label)
-        haptics_mode_layout.addWidget(self.haptics_mode_landmark_radio)
-        haptics_mode_layout.addWidget(self.haptics_mode_path_radio)
-        haptics_mode_group = QGroupBox()
-        haptics_mode_group.setLayout(haptics_mode_layout)
-        # update rate
-        haptics_update_label = QLabel("Update Rate (Hz):")
-        self.haptics_update_qspinbox = QDoubleSpinBox()
-        self.haptics_update_qspinbox.valueChanged.connect(self.gui_state_changed)
-        self.haptics_update_qspinbox.setRange(0., 10.)
-        self.haptics_update_qspinbox.setSingleStep(0.1)
-        self.haptics_update_qspinbox.setValue(6.)
+        # haptic enable
+        haptic_enable_label = QLabel("Haptic: ")
+        self.haptic_enable_radio = QRadioButton("Enable")
+        self.haptic_disable_radio = QRadioButton("Disable")
+        self.haptic_enable_radio.clicked.connect(self.haptic_enable_clicked)
+        self.haptic_disable_radio.clicked.connect(self.haptic_disable_clicked)
+        self.haptic_enable_radio.setChecked(True)
+        haptic_enable_layout = QHBoxLayout()
+        haptic_enable_layout.addWidget(haptic_enable_label)
+        haptic_enable_layout.addWidget(self.haptic_enable_radio)
+        haptic_enable_layout.addWidget(self.haptic_disable_radio)
+        haptic_enable_group = QGroupBox()
+        haptic_enable_group.setLayout(haptic_enable_layout)
+        # haptic mode
+        haptic_mode_label = QLabel("Mode: ")
+        self.haptic_mode_landmark_radio = QRadioButton("Landmark")
+        self.haptic_mode_path_radio = QRadioButton("Path")
+        self.haptic_mode_landmark_radio.clicked.connect(self.haptic_mode_landmark_clicked)
+        self.haptic_mode_path_radio.clicked.connect(self.haptic_mode_path_clicked)
+        self.haptic_mode_landmark_radio.setChecked(True)
+        haptic_mode_layout = QHBoxLayout()
+        haptic_mode_layout.addWidget(haptic_mode_label)
+        haptic_mode_layout.addWidget(self.haptic_mode_landmark_radio)
+        haptic_mode_layout.addWidget(self.haptic_mode_path_radio)
+        haptic_mode_group = QGroupBox()
+        haptic_mode_group.setLayout(haptic_mode_layout)
+        # pulse rate
+        haptic_pulse_rate_label = QLabel("Pulse Rate (Hz):")
+        self.haptic_pulse_rate_qspinbox = QDoubleSpinBox()
+        self.haptic_pulse_rate_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.haptic_pulse_rate_qspinbox.setRange(0., 10.)
+        self.haptic_pulse_rate_qspinbox.setSingleStep(0.1)
+        self.haptic_pulse_rate_qspinbox.setValue(6.)
         # inverted-y
         haptic_invert_y_label = QLabel("Invert Y:")
         self.haptic_invert_y_enable_radio = QRadioButton("Enable")
@@ -159,14 +151,14 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         haptic_invert_y_group = QGroupBox()
         haptic_invert_y_group.setLayout(haptic_invert_y_layout)        
         # group layout
-        haptics_layout = QGridLayout()
-        haptics_layout.addWidget(haptics_enable_group, 0, 0, 1, 3)
-        haptics_layout.addWidget(haptics_mode_group, 1, 0, 1, 3)     
-        haptics_layout.addWidget(haptic_invert_y_group, 2, 0, 1, 3)
-        haptics_layout.addWidget(haptics_update_label, 3, 0, 1, 1)
-        haptics_layout.addWidget(self.haptics_update_qspinbox, 3, 1, 1, 2)
-        haptics_group = QGroupBox("Haptics")
-        haptics_group.setLayout(haptics_layout)
+        haptic_layout = QGridLayout()
+        haptic_layout.addWidget(haptic_enable_group, 0, 0, 1, 3)
+        haptic_layout.addWidget(haptic_mode_group, 1, 0, 1, 3)     
+        haptic_layout.addWidget(haptic_invert_y_group, 2, 0, 1, 3)
+        haptic_layout.addWidget(haptic_pulse_rate_label, 3, 0, 1, 1)
+        haptic_layout.addWidget(self.haptic_pulse_rate_qspinbox, 3, 1, 1, 2)
+        haptic_group = QGroupBox("Haptic")
+        haptic_group.setLayout(haptic_layout)
 
         # audio settings
         # audio enable
@@ -220,7 +212,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # widget layout
         widget_layout = QGridLayout()
         widget_layout.addWidget(visual_group, 0, 0, 1, 1)
-        widget_layout.addWidget(haptics_group, 1, 0, 1, 1)
+        widget_layout.addWidget(haptic_group, 1, 0, 1, 1)
         widget_layout.addWidget(audio_group, 2, 0, 1, 1)
         self.setLayout(widget_layout)
 
@@ -246,7 +238,11 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # mode
         if self.visual_mode_landmark_radio.isChecked():
             settings.visual_mode = "Landmark"
-        else: assert(False)        
+        elif self.visual_mode_argus_radio.isChecked():
+            settings.visual_mode = "Argus"
+        elif self.visual_mode_obstacle_radio.isChecked():
+            settings.visual_mode = "Obstacle"
+        else: assert(False)
         # target size
         settings.visual_landmark_size = self.target_size_spinbox.value()
         # foreground intensity
@@ -256,21 +252,21 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # blink rate
         settings.visual_blink_rate = self.visual_blink_rate_dspinbox.value()
 
-        # haptics
+        # haptic
         # enable
-        if self.haptics_enable_radio.isChecked():
+        if self.haptic_enable_radio.isChecked():
             settings.enable_haptic_feedback = True
-        elif self.haptics_disable_radio.isChecked():
+        elif self.haptic_disable_radio.isChecked():
             settings.enable_haptic_feedback = False     
         else: assert (False)            
         # mode
-        if self.haptics_mode_landmark_radio.isChecked():
+        if self.haptic_mode_landmark_radio.isChecked():
             settings.haptic_mode = "Landmark"
-        elif self.haptics_mode_path_radio.isChecked():
+        elif self.haptic_mode_path_radio.isChecked():
             settings.haptic_mode = "Path"
         else: assert(False)
-        # update rate
-        settings.haptic_update_rate = self.haptics_update_qspinbox.value()
+        # pulse rate
+        settings.haptic_pulse_rate = self.haptic_pulse_rate_qspinbox.value()
         # inverted-y
         if self.haptic_invert_y_enable_radio.isChecked():
             settings.haptic_invert_y = True
@@ -327,6 +323,12 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         if settings.visual_mode == "Landmark" and not self.visual_mode_landmark_radio.isChecked():
             self.visual_mode_landmark_radio.setChecked(True)
             state_change = True
+        elif settings.visual_mode == "Argus" and not self.visual_mode_argus_radio.isChecked():
+            self.visual_mode_argus_radio.setChecked(True)
+            state_change = True
+        elif settings.visual_mode == "Obstacle" and not self.visual_mode_obstacle_radio.isChecked():
+            self.visual_mode_obstacle_radio.setChecked(True)
+            state_change = True
         # target size
         if settings.visual_landmark_size != self.target_size_spinbox.value():
             self.target_size_spinbox.setValue(settings.visual_landmark_size)
@@ -344,28 +346,28 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             self.visual_blink_rate_dspinbox.setValue(settings.visual_blink_rate)
             state_change = True
 
-        # haptics
+        # haptic
         # enable
-        if settings.enable_haptic_feedback and not self.haptics_enable_radio.isChecked():
-             self.haptics_enable_radio.setChecked(True)
-             self.haptics_disable_radio.setChecked(False)
+        if settings.enable_haptic_feedback and not self.haptic_enable_radio.isChecked():
+             self.haptic_enable_radio.setChecked(True)
+             self.haptic_disable_radio.setChecked(False)
              state_change = True
-        if not settings.enable_haptic_feedback and not self.haptics_disable_radio.isChecked():
-             self.haptics_enable_radio.setChecked(False)
-             self.haptics_disable_radio.setChecked(True)
+        if not settings.enable_haptic_feedback and not self.haptic_disable_radio.isChecked():
+             self.haptic_enable_radio.setChecked(False)
+             self.haptic_disable_radio.setChecked(True)
              state_change = True
         # mode
-        if settings.haptic_mode == "Landmark" and not self.haptics_mode_landmark_radio.isChecked():
-            self.haptics_mode_landmark_radio.setChecked(True)
-            self.haptics_mode_path_radio.setChecked(False)
+        if settings.haptic_mode == "Landmark" and not self.haptic_mode_landmark_radio.isChecked():
+            self.haptic_mode_landmark_radio.setChecked(True)
+            self.haptic_mode_path_radio.setChecked(False)
             state_change = True
-        if settings.haptic_mode == "Path" and not self.haptics_mode_path_radio.isChecked():
-            self.haptics_mode_landmark_radio.setChecked(False)
-            self.haptics_mode_path_radio.setChecked(True)
+        if settings.haptic_mode == "Path" and not self.haptic_mode_path_radio.isChecked():
+            self.haptic_mode_landmark_radio.setChecked(False)
+            self.haptic_mode_path_radio.setChecked(True)
             state_change = True
-        # update rate
-        if settings.haptic_update_rate != self.haptics_update_qspinbox.value():
-            self.haptics_update_qspinbox.setValue(settings.haptic_update_rate)
+        # pulse rate
+        if settings.haptic_pulse_rate != self.haptic_pulse_rate_qspinbox.value():
+            self.haptic_pulse_rate_qspinbox.setValue(settings.haptic_pulse_rate)
             state_change = True
         # inverted-y
         if settings.haptic_invert_y and not self.haptic_invert_y_enable_radio.isChecked():
@@ -416,22 +418,30 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
     
     def visual_mode_landmark_clicked(self):
         if self.widget_initialized and self.visual_mode_landmark_radio.isChecked():
-            self.state_changed()       
-
-    def haptics_enable_clicked(self):
-        if self.widget_initialized and self.haptics_enable_radio.isChecked():
             self.state_changed()
 
-    def haptics_disable_clicked(self):
-        if self.widget_initialized and self.haptics_disable_radio.isChecked():
+    def visual_mode_argus_clicked(self):
+        if self.widget_initialized and self.visual_mode_argus_radio.isChecked():
+            self.state_changed()
+
+    def visual_mode_obstacle_clicked(self):
+        if self.widget_initialized and self.visual_mode_obstacle_radio.isChecked():
+            self.state_changed()
+
+    def haptic_enable_clicked(self):
+        if self.widget_initialized and self.haptic_enable_radio.isChecked():
+            self.state_changed()
+
+    def haptic_disable_clicked(self):
+        if self.widget_initialized and self.haptic_disable_radio.isChecked():
             self.state_changed()
 
     def haptic_mode_landmark_clicked(self):
-        if self.widget_initialized and self.haptics_mode_landmark_radio.isChecked():
+        if self.widget_initialized and self.haptic_mode_landmark_radio.isChecked():
             self.state_changed()
 
     def haptic_mode_path_clicked(self):
-        if self.widget_initialized and self.haptics_mode_path_radio.isChecked():
+        if self.widget_initialized and self.haptic_mode_path_radio.isChecked():
             self.state_changed()
 
     def haptic_invert_y_enable_clicked(self):

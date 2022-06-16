@@ -14,13 +14,12 @@ import tf
 from tf.transformations import quaternion_matrix
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from std_msgs.msg import Int32
-
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path as NavPath
+
+# custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
-
-#Custom Imports
 from core.srv import GUISettings, GUISettingsResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
@@ -54,8 +53,7 @@ class CoreNode:
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
 
-        # Application state
-        self.visual_last_update_time = 0.0
+        # state parameters
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
 
@@ -96,7 +94,7 @@ class CoreNode:
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback, queue_size=1)
         rospy.Subscriber("/visual_processing_node/img_in", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
-        rospy.Subscriber("/core/set_selected_landmark", Int32, self.callback_set_selected_landmark, queue_size=1)
+        rospy.Subscriber("/core/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
         
         # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
@@ -105,12 +103,11 @@ class CoreNode:
         rospy.spin()
 
 
-    # TODO:
     # handling service call to change settings
     def update_settings_request_callback(self, req: GUISettings):
         """
         Callback for ROS service to modify dynamic application settings
-        (may be called by GUI, etc.)
+        (may be initiated by GUI, etc.)
         """
     
         if req.request_settings:
@@ -128,6 +125,8 @@ class CoreNode:
     
         if req.visual_mode == "Landmark":
             self.visual.mode = VisualMode.TARGET_LANDMARK
+        elif req.visual_mode == "Argus":
+            self.visual.mode = VisualMode.ARGUS_FILTER
         else: assert(False)
         self.visual.foreground_intensity = req.visual_intensity
         self.visual.background_intensity = req.visual_background
@@ -145,7 +144,7 @@ class CoreNode:
         elif req.haptic_mode == "Path":
             self.haptic.mode = HapticMode.PATH_FOLLOWING        
         else: assert(False)        
-        self.haptic.feedback_update_rate = req.haptic_update_rate
+        self.haptic.feedback_update_rate = req.haptic_pulse_rate
         self.haptic.invert_y = req.haptic_invert_y
 
         # audio settings
@@ -170,6 +169,10 @@ class CoreNode:
         resp.enable_visual_feedback = self.visual.enable_feedback
         if self.visual.mode is VisualMode.TARGET_LANDMARK:
             resp.visual_mode = "Landmark"
+        elif self.visual.mode is VisualMode.ARGUS_FILTER:
+            resp.visual.mode = "Argus"
+        elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
+            resp.visual.mode = "Obstacle"            
         else: assert(False)
         resp.visual_intensity = self.visual.foreground_intensity
         resp.visual_background = self.visual.background_intensity
@@ -183,7 +186,7 @@ class CoreNode:
         elif self.haptic.mode is HapticMode.PATH_FOLLOWING:
             resp.haptic_mode = "Path"            
         else: assert(False)        
-        resp.haptic_update_rate = self.haptic.feedback_update_rate
+        resp.haptic_pulse_rate = self.haptic.feedback_update_rate
         resp.haptic_invert_y = self.haptic.invert_y
                     
         # audio settings
@@ -198,30 +201,43 @@ class CoreNode:
 
 
     # Callback for RGB Depth Semantic images
-    def rgbds_callback(self, msg):
+    def rgbds_callback(self, msg: RGBDSemanticDetection):
 
-        # Get depth image
-        image = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+        #
+        # Mode: TARGET_LANDMARK
+        #       
+        #       This mode is handled by update_user_feedback() rather than here since it 
+        #       generates a purely synthetic image that is not dependent on the camera input
+        #
 
-        # Get rgb image
-        rgb_image = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-        gray_image = cv2.cvtColor(rgb_image, cv2.COLOR_BGR2GRAY)
+        # Mode: ARGUS_FILTER
+        if self.visual.mode is VisualMode.ARGUS_FILTER:
 
-        # TODO: replace this with service call (Nico to implement)
-        # Get semantic mask
-        # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
-        # semanticMap = (msg.occupancyMapkeys, msg.occupancyMapObjectValue)
-        semanticImg = None
-        semanticMap = None
+            # get image
+            rgb_img = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
 
-        # Process image
-        image, objects = self.visual_processing.process(image, gray_image, semanticImg, semanticMap)
+            # run Argus pipeline
+            self.visual.process_argus_filter(rgb_img)
 
-        # Publish objects
-        self.publish(msg.header, image, objects)        
+        # Mode: OBSTACLE_FILTER
+        elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
+
+            # get images
+            depth_img = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+            rgb_img = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+
+            # TODO: replace this with service call (Nico to implement)
+            # Get semantic mask
+            # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+            # semanticMap = (msg.occupancyMapkeys, msg.occupancyMapObjectValue)
+            semanticImg = None
+            semanticMap = None
+
+            # run image pipeline
+            self.visual.process_obstacle_filter(depth_img, rgb_img, semanticImg, semanticMap)
 
 
-    def callback_set_selected_landmark(self, msg):
+    def set_selected_landmark_callback(self, msg):
 
         self.selected_landmark_id = msg.data
         self.update_selected_landmark()
@@ -386,7 +402,7 @@ class CoreNode:
             self.last_odom_mapping_time = self.mapping_time
 
 
-        # apply incremental pose update from odometry and proprogate the new pose 
+        # apply incremental pose update from odometry and propogate the new pose 
         # to user feedback routines at the odometry update rate
         odom_time = msg.header.stamp.to_sec()
         if odom_time - self.last_odom_update_time >= 1.0/self.odom_update_rate:
@@ -484,7 +500,7 @@ class CoreNode:
 
     def update_user_feedback(self):
         """
-        Update user feedback for visual, haptics, and audio
+        Update user feedback for visual, haptic, and audio
         """
         self.cur_time = rospy.get_time()
         self.update_path_feedback()
@@ -510,7 +526,7 @@ class CoreNode:
             rospy.logwarn(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
-        # haptics
+        # haptic
         if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH_FOLLOWING:
             # limit update rate to the haptic update period
             if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
@@ -535,7 +551,29 @@ class CoreNode:
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             selected_landmark_offsets_map.append(landmark_offset)
 
-        # haptics
+        # visual
+        if self.visual.enable_feedback and not self.visual.override_feedback:
+
+            if self.visual.mode is VisualMode.TARGET_LANDMARK:
+                # select visible landmarks
+                if self.landmark_visibility == 'all':
+                    tmp_landmark_offsets_map = landmark_offsets_map
+                elif self.landmark_visibility == 'selected':
+                    tmp_landmark_offsets_map = selected_landmark_offsets_map
+                elif self.landmark_visibility == 'none':
+                    tmp_landmark_offsets_map = []
+                else: assert(False)
+                
+                if len(tmp_landmark_offsets_map) > 0:
+                    self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
+
+            elif self.visual.mode is VisualMode.ARGUS_FILTER:
+                # this mode is handled directly by the RGBD image callback since this visual
+                # feedback is computed from the RGBD image directly rather than synthesized
+                # from mapping and odometry
+                pass
+
+        # haptic
         if self.haptic.enable_feedback:
             if self.haptic.mode is HapticMode.TARGET_LANDMARK:
                 if len(selected_landmark_offsets_map) > 0:
@@ -554,28 +592,6 @@ class CoreNode:
                     if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
                         self.audio_last_update_time = self.cur_time      
                         self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
-
-        # visual
-        if self.visual.enable_feedback and not self.visual.override_feedback:
-
-            if self.visual.mode is VisualMode.TARGET_LANDMARK:
-                # select visible landmarks
-                if self.landmark_visibility == 'all':
-                    tmp_landmark_offsets_map = landmark_offsets_map
-                elif self.landmark_visibility == 'selected':
-                    tmp_landmark_offsets_map = selected_landmark_offsets_map
-                elif self.landmark_visibility == 'none':
-                    tmp_landmark_offsets_map = []
-                else: assert(False)
-                # limit visual update rate
-                if len(tmp_landmark_offsets_map) > 0:
-                    if self.cur_time - self.visual_last_update_time > 1.0/self.visual.feedback_update_rate:
-                        self.visual_last_update_time = self.cur_time      
-                        self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
-
-            elif self.visual.mode is VisualMode.ARGUS_FILTER:
-                # this mode is handled directly by the RGBD image callback
-                pass
 
 
     def get_body_position_look_direction(self, Tnew2body):

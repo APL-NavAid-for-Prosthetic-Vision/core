@@ -49,8 +49,8 @@ class FeedbackPath():
         return [{'text': text, 'location': [0, 0, 0]}]
 
 
-    # Generate haptics feedback signal
-    def haptics_feedback(self):
+    # Generate haptic feedback signal
+    def haptic_feedback(self):
 
         raise NotImplementedError
 
