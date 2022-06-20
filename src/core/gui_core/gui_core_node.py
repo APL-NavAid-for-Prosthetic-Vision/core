@@ -131,15 +131,26 @@ class GUICoreNode(WidgetBase):
         img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
 
         # resize image for small gui main_window
-        dim = (int(img.shape[1] / 2), int(img.shape[0] / 2))
-        img = cv2.resize(img, dim, interpolation=cv2.INTER_NEAREST)
+        height, width = img.shape[:2] // 2
+        # set 32-bit aligned image size
+        # both the image and each scan-line of data must be 32-bit aligned
+        # https://stackoverflow.com/questions/47090256/qpixmap-fromimage-gives-segment-fault-on-image-converted-from-cvmat
+        if height%4 != 0 or width%4 != 0:
+            height = height//4*4
+            width = width//4*4
+        # resize image
+        img = cv2.resize(img, (width, height), interpolation=cv2.INTER_NEAREST)    
         
         # draw implant ROI on image
         self.implant.draw_roi_on_image(img)
 
         # convert image to Qt data type
-        qImage = QImage(img.data, img.shape[1], img.shape[0], QImage.Format_RGB888)
-        qpixmap = QPixmap.fromImage(qImage)
+        qimg = QImage(img.data, img.shape[1], img.shape[0], QImage.Format_RGB888)
+        # qimg shares memory with img which causes a seg fault when memory for
+        # img is dropped upon returning from this function => create copy of
+        # image data
+        qimg = qimg.copy()
+        qpixmap = QPixmap.fromImage(qimg)
 
         # show image on GUI
         self.main_window.experiment_tab.camera_view.image_label.setPixmap(qpixmap)
@@ -148,7 +159,6 @@ class GUICoreNode(WidgetBase):
     def landmarks_callback(self, msg):
 
         self.main_window.experiment_tab.landmark_selector.set_landmarks(msg)
-
 
 
     # def thread(self, stop):
