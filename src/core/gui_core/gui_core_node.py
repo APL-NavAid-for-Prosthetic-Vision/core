@@ -31,7 +31,7 @@ class GUICoreNode(WidgetBase):
     # Initializer
     def __init__(self):
 
-        # re-use WidgetBase functionality to pass state changes up from main window
+        # re-use WidgetBase functionality to pass state changes up from main main_window
         WidgetBase.__init__(self, None)
         
         rospy.init_node('gui_core_node', anonymous=False)
@@ -42,9 +42,9 @@ class GUICoreNode(WidgetBase):
 
         App = QApplication(sys.argv)
 
-        # Main GUI window
-        self.window = CoreWindow(self)
-        self.widget_children.append(self.window)    # WidgetBase
+        # Main GUI main_window
+        self.main_window = CoreWindow(self)
+        self.widget_children.append(self.main_window)    # WidgetBase
 
         self.implant = Implant()
         self.curr_img = np.ones((6, 10)) * 248
@@ -111,7 +111,7 @@ class GUICoreNode(WidgetBase):
             return
 
         # update GUI settings with response from Core
-        self.window.set_state(settings_response)
+        self.main_window.set_state(settings_response)
 
 
     def visual_callback(self, msg):
@@ -119,8 +119,8 @@ class GUICoreNode(WidgetBase):
         Real-time display for all image data sent to visual feedback topic
         """
         self.curr_img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
-        self.window.experiment_tab.visual_visualization.setImg(self.curr_img)
-        #self.window.settings_tab.visual_visualization.setImg(self.curr_img)     # TODO: remove?
+        self.main_window.experiment_tab.visual_visualization.setImg(self.curr_img)
+        #self.main_window.settings_tab.visual_visualization.setImg(self.curr_img)     # TODO: remove?
 
 
     def camera_callback(self, msg):
@@ -130,7 +130,7 @@ class GUICoreNode(WidgetBase):
         
         img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
 
-        # resize image for small gui window
+        # resize image for small gui main_window
         dim = (int(img.shape[1] / 2), int(img.shape[0] / 2))
         img = cv2.resize(img, dim, interpolation=cv2.INTER_NEAREST)
         
@@ -142,12 +142,12 @@ class GUICoreNode(WidgetBase):
         qpixmap = QPixmap.fromImage(qImage)
 
         # show image on GUI
-        self.window.experiment_tab.camera_view.image_label.setPixmap(qpixmap)
+        self.main_window.experiment_tab.camera_view.image_label.setPixmap(qpixmap)
 
 
     def landmarks_callback(self, msg):
 
-        self.window.experiment_tab.landmark_selector.set_landmarks(msg)
+        self.main_window.experiment_tab.landmark_selector.set_landmarks(msg)
 
 
 
@@ -161,32 +161,32 @@ class GUICoreNode(WidgetBase):
     #     while True:
 
     #         # Update frequency
-    #         # r = 1.0 / self.window.gui.visual_control.getFrequency()
-    #         #r = 1.0 / self.window.gui.visual_control.getFrequency()
+    #         # r = 1.0 / self.main_window.gui.visual_control.getFrequency()
+    #         #r = 1.0 / self.main_window.gui.visual_control.getFrequency()
             
     #         # Get grid from gui
     #         #grid = self.core_gui.getGrid()
             
     #         # if overriding visual feedback, get grid and publish
-    #         if self.window.experiment_tab.visual_control.getOverride():
+    #         if self.main_window.experiment_tab.visual_control.getOverride():
                 
-    #             grid = self.window.experiment_tab.getGrid()
+    #             grid = self.main_window.experiment_tab.getGrid()
     #             grid = np.copy(grid * int(8))  
 
-    #             self.window.experiment_tab.visual_visualization.setImg(grid)
-    #             self.window.settings_tab.visual_visualization.setImg(grid)
+    #             self.main_window.experiment_tab.visual_visualization.setImg(grid)
+    #             self.main_window.settings_tab.visual_visualization.setImg(grid)
                 
     #             visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
     #             self.visual_publisher.publish(visual_msg)
             
     #         # Set grid in experiment_tab visualizer
-    #         # self.window.experiment_tab.visual_visualization.setImg(grid)
+    #         # self.main_window.experiment_tab.visual_visualization.setImg(grid)
 
-    #         # self.window.experiment_tab.visual_visualization.setImg(grid)
-    #         # self.window.settings_tab.visual_visualization.setImg(grid)
+    #         # self.main_window.experiment_tab.visual_visualization.setImg(grid)
+    #         # self.main_window.settings_tab.visual_visualization.setImg(grid)
 
     #         # Confirm grid was received
-    #         # self.window.experiment_tab.confirmGotGrid()
+    #         # self.main_window.experiment_tab.confirmGotGrid()
     #         #self.experiment_tab.confirmGotGrid()
 
     #         # Sleep

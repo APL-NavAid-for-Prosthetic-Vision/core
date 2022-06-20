@@ -8,7 +8,7 @@ import rospy
 from image_geometry import PinholeCameraModel
 
 from core.get_cfg import *
-from core import Implant
+from core.Implant import Implant
 
 ################################################################################
 # VisualProcessing: Converts input images to detected objects

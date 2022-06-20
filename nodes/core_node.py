@@ -93,7 +93,7 @@ class CoreNode:
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback, queue_size=1)
-        rospy.Subscriber("/visual_processing_node/img_in", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
+        rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         rospy.Subscriber("/core/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
         
         # ROS publishers
@@ -114,7 +114,7 @@ class CoreNode:
             quick_resp = self.build_update_settings_response()
             return quick_resp
         
-        print(f"REQUEST TO UPDATE SETTINGS\n{req}")
+        rospy.loginfo(f"REQUEST TO UPDATE SETTINGS\n{req}")
 
         # core settings
         self.landmark_visibility = req.landmark_visibility
@@ -170,9 +170,9 @@ class CoreNode:
         if self.visual.mode is VisualMode.TARGET_LANDMARK:
             resp.visual_mode = "Landmark"
         elif self.visual.mode is VisualMode.ARGUS_FILTER:
-            resp.visual.mode = "Argus"
+            resp.visual_mode = "Argus"
         elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
-            resp.visual.mode = "Obstacle"            
+            resp.visual_mode = "Obstacle"            
         else: assert(False)
         resp.visual_intensity = self.visual.foreground_intensity
         resp.visual_background = self.visual.background_intensity
@@ -209,6 +209,8 @@ class CoreNode:
         #       This mode is handled by update_user_feedback() rather than here since it 
         #       generates a purely synthetic image that is not dependent on the camera input
         #
+
+        #rospy.logdebug("rgbds_callback()")
 
         # Mode: ARGUS_FILTER
         if self.visual.mode is VisualMode.ARGUS_FILTER:
@@ -252,7 +254,7 @@ class CoreNode:
         try:
             (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
         except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
-            rospy.ERROR("CoreNode: TF lookup failed")
+            rospy.logerr("CoreNode: TF lookup failed")
             return
         F = quaternion_matrix(rot)
         F[0:3, 3] = np.array(trans)

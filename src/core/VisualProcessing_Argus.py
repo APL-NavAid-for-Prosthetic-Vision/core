@@ -56,8 +56,11 @@ class VisualProcessing_Argus:
         # OpenCV takes dsize order (x,y) (cols,rows) which is opposite of numpy order (y,x) (rows,cols)
         procImg = cv2.resize(procImg, dsize=(self.implant_w*2, self.implant_h*2), interpolation=cv2.INTER_LINEAR)
 
+        # convert to grayscale
+        procImg = cv2.cvtColor(procImg, cv2.COLOR_RGB2GRAY)
+
         # contrast enhancement
-        procImg = self.Argus_ContrastEnhancementFilter(img, self.ContrastGain, self.InvariantPixelCountThreshold)
+        procImg = self.Argus_ContrastEnhancementFilter(procImg, self.ContrastGain, self.InvariantPixelCountThreshold)
 
         # difference of gaussian
         procImg = self.Argus_DoGFilter(procImg, self.weightCenter, self.weightSurround)
@@ -93,7 +96,7 @@ class VisualProcessing_Argus:
             InvariantPixelCountThreshold = 128   
 
         rows, cols = img.shape
-        if rows != 20 or cols != 12:
+        if rows != 12 or cols != 20:
             rospy.logwarn(f"Argus_ContrastEnhancement: input image size is {cols}x{rows}, but filter is designed for 20x12 input")
 
         maxBrightness = 255
@@ -111,7 +114,7 @@ class VisualProcessing_Argus:
         numAccumulatedPixels = 0
         invariantLevel_D = 128      # default to mid-level
         for brightIdx in range(maxBrightness+1):
-            numAccumulatedPixels = numAccumulatedPixels + imgHist(brightIdx)
+            numAccumulatedPixels = numAccumulatedPixels + imgHist[brightIdx]
             if numAccumulatedPixels > InvariantPixelCountThreshold:
                 invariantLevel_D = brightIdx
                 break

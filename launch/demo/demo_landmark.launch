@@ -3,13 +3,12 @@
 <!-- set logging level -->
 <!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
 
-<!-- Arguments -->
-    <arg name="use_rviz"    default="false"/>
+    <!-- Arguments -->
+    <arg name="use_gui_core" default="true"/>
+    <arg name="use_rviz" default="true"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
-    <arg name="launch_prefix_str" default=""/>
-    <!-- vr or argus -->
-    <arg name="visual_mode"    default="vr"/>
-    
+    <arg name="launch_prefix_str" default=""/>  <!-- "xterm -e" to use xterm windows -->
+    <arg name="visual_mode"    default="vr"/>   <!-- "vr" or "argus" -->
     
     <!-- Configuration -->
     <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
@@ -21,7 +20,8 @@
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
     <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
-    <!-- Launch rtabmap -->
+
+    <!-- RTabMap -->
     <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
         <arg name="serial_no_camera1"   value=""/>
         <arg name="serial_no_camera2"   value=""/>
@@ -63,10 +63,13 @@
         <param name="auto_export_landmarks" value="true"/>
     </node>
 
-    <node pkg="core" name="core_node" type="core_node.py"
-        output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
+    <!-- Core -->
+    <node pkg="core" name="core_node" type="core_node.py" output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
 
-    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py" output="screen" launch-prefix="xterm -e"/> -->
+    <!-- GUI Core -->
+    <node pkg="core" name="gui_core_node" type="gui_core_node.py" output="screen" required="true" if="$(arg use_gui_core)"/>
+
+    <!-- Visual Feedback -->
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')" >
         <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
@@ -78,17 +81,16 @@
         <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
     </node>
     
-
+    <!-- Haptic Feedback -->
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
+    
+    <!-- Audio Feedback -->
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e"/>
-    
-    
-    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
-        output="screen" launch-prefix="xterm -e"/> -->
-    
 
-     <!-- Launch rviz -->
+     <!-- RVIZ -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
 
+    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
+        output="screen" launch-prefix="xterm -e"/> -->
 
 </launch>
