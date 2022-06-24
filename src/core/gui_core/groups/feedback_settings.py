@@ -42,15 +42,18 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.visual_mode_landmark_radio = QRadioButton("Landmark")
         self.visual_mode_argus_radio = QRadioButton("Argus")
         self.visual_mode_obstacle_radio = QRadioButton("Obstacle")
+        self.visual_mode_depth_radio = QRadioButton("Depth")
         self.visual_mode_landmark_radio.clicked.connect(self.visual_mode_landmark_clicked)
         self.visual_mode_argus_radio.clicked.connect(self.visual_mode_argus_clicked)
         self.visual_mode_obstacle_radio.clicked.connect(self.visual_mode_obstacle_clicked)
+        self.visual_mode_depth_radio.clicked.connect(self.visual_mode_depth_clicked)
         self.visual_mode_landmark_radio.setChecked(True)
         visual_mode_layout = QHBoxLayout()
         visual_mode_layout.addWidget(self.visual_mode_label)
         visual_mode_layout.addWidget(self.visual_mode_landmark_radio)
         visual_mode_layout.addWidget(self.visual_mode_argus_radio)
         visual_mode_layout.addWidget(self.visual_mode_obstacle_radio)
+        visual_mode_layout.addWidget(self.visual_mode_depth_radio)
         visual_mode_group = QGroupBox()
         visual_mode_group.setLayout(visual_mode_layout)
         # target size
@@ -242,6 +245,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             settings.visual_mode = "Argus"
         elif self.visual_mode_obstacle_radio.isChecked():
             settings.visual_mode = "Obstacle"
+        elif self.visual_mode_depth_radio.isChecked():
+            settings.visual_mode = "Depth"            
         else: assert(False)
         # target size
         settings.visual_landmark_size = self.target_size_spinbox.value()
@@ -329,6 +334,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif settings.visual_mode == "Obstacle" and not self.visual_mode_obstacle_radio.isChecked():
             self.visual_mode_obstacle_radio.setChecked(True)
             state_change = True
+        elif settings.visual_mode == "Depth" and not self.visual_mode_depth_radio.isChecked():
+            self.visual_mode_depth_radio.setChecked(True)
+            state_change = True            
         # target size
         if settings.visual_landmark_size != self.target_size_spinbox.value():
             self.target_size_spinbox.setValue(settings.visual_landmark_size)
@@ -426,6 +434,10 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
     def visual_mode_obstacle_clicked(self):
         if self.widget_initialized and self.visual_mode_obstacle_radio.isChecked():
+            self.state_changed()
+
+    def visual_mode_depth_clicked(self):
+        if self.widget_initialized and self.visual_mode_depth_radio.isChecked():
             self.state_changed()
 
     def haptic_enable_clicked(self):

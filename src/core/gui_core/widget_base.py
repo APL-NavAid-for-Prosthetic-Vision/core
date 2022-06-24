@@ -57,6 +57,16 @@ class WidgetBase():
         return state_change
 
 
+    def set_implant_rotation(self, implant_rotation):
+        self.widget_parent.set_implant_rotation(implant_rotation)
+
+    def get_implant_rotation(self):
+        return self.widget_parent.get_implant_rotation()
+
+    def get_gui_src_dir(self):
+        return self.widget_parent.get_gui_src_dir()
+
+
     # -------------------------
     # Derived Class Templates
     # -------------------------

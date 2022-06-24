@@ -5,6 +5,7 @@ import numpy as np
 import math
 import time
 from enum import Enum
+import cv2
 
 import rospy
 from cv_bridge import CvBridge
@@ -12,7 +13,7 @@ from sensor_msgs.msg import Image
 
 from core.get_cfg import *
 from core.Implant import Implant
-from core.utility import *
+from core import utility
 from core.VisualProcessing import VisualProcessing
 from core.VisualProcessing_Argus import VisualProcessing_Argus
 
@@ -21,6 +22,7 @@ class VisualMode(Enum):
     TARGET_LANDMARK = 1
     ARGUS_FILTER = 2
     OBSTACLE_FILTER = 3
+    DEPTH_FILTER = 4
 
 class VisualFeedback:
     """
@@ -61,6 +63,8 @@ class VisualFeedback:
         self.background_intensity = 13
         self.landmark_size = 1
         self.blink_rate = 0.0
+        self.max_depth = 5.0    # meters
+        self.depth_filter_invert = False
         
         # state parameters
         self.blink_state = True
@@ -85,8 +89,8 @@ class VisualFeedback:
         half_vert_fov = self.vert_fov / 2.0        
         for landmark_direction in dirs_towards_landmarks:
 
-            angle_horiz = unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
-            angle_vert = unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
+            angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
+            angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
             angle_norm_horiz = angle_horiz / half_horiz_fov
             angle_norm_vert = angle_vert / half_vert_fov
 
@@ -127,31 +131,82 @@ class VisualFeedback:
         self.pubVisualFeedback.publish(image_msg)
 
     
-    def process_argus_filter(self, img):
+    def process_argus_filter(self, rgbImg):
         """
-        Process a full-resolution input image through the pipeline for the Argus system
-        and publish the 10x6 stimulation image
+        Run the Argus image pipeline and publish the 10x6 stimulation image
+        
+        Params:
+            rgbImg          full-res RGB image
         """
+        rospy.logwarn("process_argus_filter")
+
         # process the Argus vision pipeline
-        stim_img = self.argus_pipeline.RunVisionPipeline(img)
+        stim_img = self.argus_pipeline.RunVisionPipeline(rgbImg)
 
         # publish image
         image_msg = self.cv_bridge.cv2_to_imgmsg(stim_img, encoding="passthrough")
         self.pubVisualFeedback.publish(image_msg)
 
 
-    def process_obstacle_filter(self, depth_img, rgb_img, semanticImg, semanticMap):
+    def process_obstacle_filter(self, depthImg, semanticImg):
         """
-        Process a full-resolution input image through the obstacle filter pipeline
-        and publish the 10x6 stimulation image
-        """
+        Find obstacles in view and publish the 10x6 stimulation image
 
-        # compute gray scale image
-        gray_img = cv2.cvtColor(rgb_img, cv2.COLOR_BGR2GRAY)
+        Params:
+            depthImg        full-res raw depth image
+            semanticImg     full-res image of semantic label values
+        """
+        rospy.logwarn("process_obstacle_filter")
 
         # process obstacle filter
-        img, objects = self.visual_pipeline.compute_obstacles(depth_img, gray_img, semanticImg, semanticMap)
+        use_connected_components = False
+        depth_intensity_scaling = True
+        img = self.visual_pipeline.find_obstacles(depthImg, semanticImg, self.max_depth, 
+            use_connected_components, depth_intensity_scaling)
 
         # publish image
         image_msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
         self.pubVisualFeedback.publish(image_msg)
+
+
+    def process_depth_filter(self, depthImg):
+        """
+        Compute depth-encoded image and publish the 10x6 stimulation image
+
+        Params:
+            depthImg        full-res raw depth image
+        """        
+
+        # crop to implant ROI
+        cropDepthImg = self.implant.crop_to_roi(depthImg)
+        
+        # remove values beyond max depth
+        max_depth_value = self.max_depth * 1000
+        cropDepthImg[(cropDepthImg > max_depth_value)] = 0
+
+        # convert to grayscale
+        if self.depth_filter_invert:
+            # distant objects appear bright
+            grayImg = ((cropDepthImg / max_depth_value) * 255).astype(np.uint8)
+        else:
+            # near objects appear bright
+            zero_idx = np.where(cropDepthImg == 0)
+            grayImg = 255 - ((cropDepthImg / max_depth_value) * 255).astype(np.uint8)
+            grayImg[zero_idx] = 0   # restore zero values (since inversion sets these to max brightness)
+
+        # downsample to implant resolution
+        implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
+
+        # publish image
+        image_msg = self.cv_bridge.cv2_to_imgmsg(implantImg, encoding="passthrough")
+        self.pubVisualFeedback.publish(image_msg)
+
+
+    def process_passthrough(self, rgbImg):
+
+        # crop to implant ROI
+        img = self.implant.crop_to_roi(rgbImg)
+
+        # compute gray scale image
+        grayImg = cv2.cvtColor(rgbImg, cv2.COLOR_RGB2GRAY)
+

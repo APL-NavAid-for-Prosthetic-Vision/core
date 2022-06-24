@@ -127,7 +127,12 @@ class CoreNode:
             self.visual.mode = VisualMode.TARGET_LANDMARK
         elif req.visual_mode == "Argus":
             self.visual.mode = VisualMode.ARGUS_FILTER
-        else: assert(False)
+        elif req.visual_mode == "Obstacle":
+            self.visual.mode = VisualMode.OBSTACLE_FILTER
+        elif req.visual_mode == "Depth":
+            self.visual.mode = VisualMode.DEPTH_FILTER      
+        else:
+            rospy.logerr("Invalid visual_mode; mode not changed!")
         self.visual.foreground_intensity = req.visual_intensity
         self.visual.background_intensity = req.visual_background
         self.visual.landmark_size = req.visual_landmark_size
@@ -143,7 +148,8 @@ class CoreNode:
             self.haptic.mode = HapticMode.TARGET_LANDMARK
         elif req.haptic_mode == "Path":
             self.haptic.mode = HapticMode.PATH_FOLLOWING        
-        else: assert(False)        
+        else:
+            rospy.logerr("Invalid haptic_mode; mode not changed!")    
         self.haptic.feedback_update_rate = req.haptic_pulse_rate
         self.haptic.invert_y = req.haptic_invert_y
 
@@ -151,7 +157,8 @@ class CoreNode:
         self.audio.enable_feedback = req.enable_audio_feedback
         if req.audio_mode == "Landmark":
             self.audio.mode = AudioMode.TARGET_LANDMARK
-        else: assert(False)
+        else:
+            rospy.logerr("Invalid audio_mode; mode not changed!")    
         self.audio.dist_threshold = req.landmark_dist_thresh
         self.audio.speech_period = req.speech_period
 
@@ -172,7 +179,9 @@ class CoreNode:
         elif self.visual.mode is VisualMode.ARGUS_FILTER:
             resp.visual_mode = "Argus"
         elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
-            resp.visual_mode = "Obstacle"            
+            resp.visual_mode = "Obstacle"
+        elif self.visual.mode is VisualMode.DEPTH_FILTER:
+            resp.visual_mode = "Depth"
         else: assert(False)
         resp.visual_intensity = self.visual.foreground_intensity
         resp.visual_background = self.visual.background_intensity
@@ -216,27 +225,29 @@ class CoreNode:
         if self.visual.mode is VisualMode.ARGUS_FILTER:
 
             # get image
-            rgb_img = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
 
             # run Argus pipeline
-            self.visual.process_argus_filter(rgb_img)
+            self.visual.process_argus_filter(rgbImg)
 
         # Mode: OBSTACLE_FILTER
         elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
 
             # get images
-            depth_img = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-            rgb_img = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-
-            # TODO: replace this with service call (Nico to implement)
-            # Get semantic mask
-            # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
-            # semanticMap = (msg.occupancyMapkeys, msg.occupancyMapObjectValue)
-            semanticImg = None
-            semanticMap = None
+            depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+            semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
 
             # run image pipeline
-            self.visual.process_obstacle_filter(depth_img, rgb_img, semanticImg, semanticMap)
+            self.visual.process_obstacle_filter(depthImg, semanticImg)
+
+        # Mode: DEPTH_FILTER
+        elif self.visual.mode is VisualMode.DEPTH_FILTER:
+
+            # get images
+            depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+
+            # run image pipeline
+            self.visual.process_depth_filter(depthImg)
 
 
     def set_selected_landmark_callback(self, msg):

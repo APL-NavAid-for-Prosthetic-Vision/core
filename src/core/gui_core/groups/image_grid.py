@@ -42,7 +42,7 @@ class ImageGrid(WidgetBase, QGroupBox):
 
         # Rotating Button Grid
         self.grid = ButtonGrid(self.grid_size, 10, 6, self.grid_changed_callback)
-        self.rotated_grid = RotateWidget(self.grid)
+        self.rotated_grid = RotateWidget(self, self.grid)
 
         # Resolution (Width)
         resWLabel = QLabel("Resolution (Width):")

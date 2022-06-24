@@ -16,12 +16,12 @@ from widget_base import WidgetBase
 ################################################################################
 # Group for stimulation visualization
 ################################################################################
-class VisualVisualization(WidgetBase, QGroupBox):
+class VisualFeedbackVisualization(WidgetBase, QGroupBox):
     
     def __init__(self, parent):
 
         WidgetBase.__init__(self, parent)
-        QGroupBox.__init__(self, "Visual Visualization")
+        QGroupBox.__init__(self, "Visual Feedback")
 
         self.cv_bridge = CvBridge()
 
@@ -35,11 +35,11 @@ class VisualVisualization(WidgetBase, QGroupBox):
         for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
 
         # Initialize Grid Image
-        cvimg = np.zeros((6, 10))
-        self.setImg(cvimg)
+        cvImg = np.zeros((6, 10))
+        self.setImg(cvImg)
         
         # ROS Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1)
+        rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
 
 
     def build_widget(self):
@@ -65,7 +65,7 @@ class VisualVisualization(WidgetBase, QGroupBox):
         del self.disp_img
 
 
-    def visual_callback(self, msg):
+    def visual_feedback_callback(self, msg):
         """
         Real-time display for all image data sent to visual feedback topic
         """
@@ -75,33 +75,37 @@ class VisualVisualization(WidgetBase, QGroupBox):
 
     ### Setter functions
     # set image
-    def setImg(self, cvimg):
+    def setImg(self, cvImg):
 
         #rospy.logdebug("setImg()")
-        #rospy.logdebug(f"  input image size {cvimg.shape[1]}x{cvimg.shape[0]}")
+        #rospy.logdebug(f"  input image size {cvImg.shape[1]}x{cvImg.shape[0]}")
 
         # set 32-bit aligned image size
         # both the image and each scan-line of data must be 32-bit aligned
         # https://stackoverflow.com/questions/47090256/qpixmap-fromimage-gives-segment-fault-on-image-converted-from-cvmat
-        height, width = cvimg.shape[:2]
+        height, width = cvImg.shape[:2]
         if width == 10 and height == 6:
-            cvimg = cv2.resize(cvimg, (20,12), interpolation=cv2.INTER_NEAREST)    
-        elif height%4 != 0 or width%4 != 0:
-            cvimg = cv2.resize(cvimg, (width//4*4, height//4*4), interpolation=cv2.INTER_NEAREST)    
-        height, width = cvimg.shape[:2]
-        #rospy.logdebug(f"  aligned image size {cvimg.shape[1]}x{cvimg.shape[0]}")
-        
+            width = 20
+            height = 12
+        elif  width%4 != 0 or height%4 != 0:
+            width = int(width//4*4)
+            height = int(height//4*4)
+        cvImg = cv2.resize(cvImg, (width, height), interpolation=cv2.INTER_NEAREST)
+        #rospy.logdebug(f"  aligned image size {cvImg.shape[1]}x{cvImg.shape[0]}")
+
         # convert image data type if needed
-        cvimg = np.require(cvimg.data, np.uint8, 'C')
+        cvImg = np.require(cvImg.data, np.uint8, 'C')
 
         # Convert to QImage
-        #rospy.logdebug("  qimg = QImage()")
-        qimg = QImage(cvimg, width, height, width, QImage.Format_Grayscale8)
-        
-        # qimg shares memory with cvimg which causes a seg fault when memory for
-        # cvimg is dropped after returning from this function => create copy of
+        #
+        # qimg shares memory with cvImg which causes a seg fault when memory for
+        # cvImg is dropped after returning from this function => create copy of
         # image data
-        qimg = qimg.copy()
+        #
+        cvImg_copy = cvImg.copy()
+        qimg = QImage(cvImg.data, cvImg.shape[1], cvImg.shape[0], cvImg.shape[1], QImage.Format_Grayscale8)
+        #qimg = QImage(cvImg, cvImg.shape[1], cvImg.shape[0], cvImg.shape[1], QImage.Format_Grayscale8)
+        #qimg = qimg.copy()
 
         #rospy.logdebug("  qpix = QPixmap.fromImage()")
         # Convert to QPixmap
@@ -111,11 +115,11 @@ class VisualVisualization(WidgetBase, QGroupBox):
         # Upscale, rotate, and downscale
         #qpix = qpix.scaled(640, 640, Qt.KeepAspectRatio)
         qpix = qpix.scaled(160, 160, Qt.KeepAspectRatio)
-        angle = self.tab.visual_override.getRotation()
+        angle = self.get_implant_rotation()
         #rospy.logdebug("  rotate")
         qpix = qpix.transformed(QTransform().rotate(-angle), Qt.SmoothTransformation)
         #rospy.logdebug("  downscale")
-        qpix = qpix.scaled(80, 80, Qt.KeepAspectRatio)
+        #qpix = qpix.scaled(80, 80, Qt.KeepAspectRatio)
         
         # Set image
         #rospy.logdebug("  setPixmap()")

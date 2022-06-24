@@ -1,9 +1,10 @@
 import numpy as np
 import cv2
 import math
+import rospy
 
 from core.get_cfg import *
-from core.utility import *
+from core import utility
 
 
 ################################################################################
@@ -168,7 +169,7 @@ class Implant:
         image_ctr = np.array([self.image_w/2, self.image_h/2])
         # roi offset is specified as a post-rotation offset, therefore convert
         # the roi offset to pre-rotation coordinates of the input image
-        invR = getRot2D(-self.roi_rotation)
+        invR = utility.getRot2D(-self.roi_rotation)
         roi_offset = np.array([self.roi_offset_x, self.roi_offset_y])
         roi_offset_preRot = np.dot(invR, roi_offset)
         # apply roi offset in input image
@@ -312,10 +313,17 @@ class Implant:
         return final_point
 
 
-    def crop_to_roi(self, img):
+    def crop_to_roi(self, img, interp=cv2.INTER_LINEAR):
         """
         Crop the input image to the roi defined by the implant parameters and
         return the full-res roi (do not down-size to the implant resultion)
+
+        Params:
+            img     full-res image to be cropped to ROI (may be RGB, depth, etc.)
+            interp  interpolation method to use for rotating image (any cv2 supported method)
+                      Default: cv2.INTER_LINEAR
+        Return:
+            full-res cropped ROI region 
         """
 
         #  1. extract square ROI larger than the implant ROI
@@ -344,7 +352,7 @@ class Implant:
                           self.square_crop_tl_x:self.square_crop_br_x]
 
         # rotate square crop
-        rotated_square_crop = rotateImage_angle(square_crop, self.roi_rotation)
+        rotated_square_crop = utility.rotateImage_angle(square_crop, self.roi_rotation, interp=interp)
 
         # extract final roi from rotated square crop
         image_roi = rotated_square_crop[self.rotated_square_crop_roi_tl_y:self.rotated_square_crop_roi_br_y, 
@@ -399,12 +407,12 @@ class Implant:
         # the roi rotation specifies what direction the image is being rotated,
         # here we are not moving the image but rather the image window, which
         # goes in the opposite direction from the image => negate the rotation angle
-        rot = getRot2D(-self.roi_rotation)
+        rot = utility.getRot2D(-self.roi_rotation)
         # scikit produces a clockwise (backwards) rotation even though its documentation says otherwise
         #T = skimage.transform.SimilarityTransform(rotation=self.argus_rotation*math.pi/180.)
         #rot = T.params[0:2,0:2]
 
-        rect = Rectangle()
+        rect = utility.Rectangle()
         rect.ctr[0] = self.image_roi_ctr_x
         rect.ctr[1] = self.image_roi_ctr_y
         rect.axis[0] = np.dot(rot, [1., 0.])

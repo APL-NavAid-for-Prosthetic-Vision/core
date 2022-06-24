@@ -6,6 +6,9 @@ Contains main launch files
 
 ## Launch files
 
+rtabmap_mapping_rs.launch
+ - runs mapping from navmap_core
+
 demo_landmark.launch
  - runs audio, haptics, visual landmarks (ARTag), rtabmap
 

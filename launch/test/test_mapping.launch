@@ -1,11 +1,10 @@
 <launch>
 
-<!-- set logging level -->
-<!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
+    <!-- set logging level -->
+    <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/>
 
     <!-- Arguments -->
-    <arg name="use_gui_core" default="true"/>
-    <arg name="use_rviz" default="false"/>
+    <arg name="use_rviz" default="true"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <arg name="launch_prefix_str" default=""/>  <!-- "xterm -e" to use xterm windows -->
     <arg name="visual_mode"    default="vr"/>   <!-- "vr" or "argus" -->
@@ -21,16 +20,13 @@
     <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
     <!-- RTabMap -->
-    <!--
     <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
         <arg name="serial_no_camera1"   value=""/>
         <arg name="serial_no_camera2"   value=""/>
         <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
     </include>  
-    -->
     
     <!-- RTK -->
-    <!--
     <arg name="platform_name"         default="device_base"/>
     <arg name="use_simulator"         default="false"/>
     <param name="/platform_names"     value="$(arg platform_name)"/>
@@ -51,45 +47,18 @@
         <arg name="estimator_prefix_args"   value=""/>   
     </include>
     <node name="ugv_goal_node" pkg="ugv_goal" type="ugv_goal_node" output="screen"/>
-    -->
 
     <!-- AR Tag Detection -->
-    <!-- 
     <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">
         <remap from="/camera_info"          to="/d400/color/camera_info"/>
         <param name="image_is_rectified"    value="true"/>
         <param name="marker_size"           value="0.914"/>
-        <param name="marker_id"             value="0 1 2 3 4 5 6 7 8 9"/>
+        <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/>
         <param name="reference_frame"       value="base_link"/>
         <param name="camera_frame"          value="d400_color_optical_frame"/>
         <param name="marker_frame"          value="aruco_marker_frame"/>
         <param name="auto_export_landmarks" value="true"/>
     </node>
-    -->
-
-    <!-- Core -->
-    <node pkg="core" name="core_node" type="core_node.py" output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
-
-    <!-- GUI Core -->
-    <node pkg="core" name="gui_core_node" type="gui_core_node.py" output="screen" required="true" if="$(arg use_gui_core)"/>
-
-    <!-- Visual Feedback -->
-    <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
-          if="$(eval arg('visual_mode') == 'vr')" >
-        <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
-        <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
-    </node>
-    <node pkg="core" type="argus_node.py"
-          name="argus_node" output="screen" 
-          if="$(eval arg('visual_mode') == 'argus')">
-        <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
-    </node>
-    
-    <!-- Haptic Feedback -->
-    <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
-    
-    <!-- Audio Feedback -->
-    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e"/>
 
     <!-- RVIZ -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
