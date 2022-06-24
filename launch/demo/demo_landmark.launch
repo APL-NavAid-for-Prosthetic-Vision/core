@@ -13,7 +13,11 @@
     <arg name="rtabmap_mode"             default="mapping"/>
     <arg name="database_path"            default="~/user_workspace/rtabmap.db"/>
     <arg name="use_landmarks"            default="true"/>
+    <arg name="use_audio"                default="false"/>
     
+    <arg name="rosbag_file_path"         default="/home/slamr01/user_workspace/rosbags/test.bag"/>
+    <arg name="record_rosbag"            default="false" />
+
     <!-- Configuration -->
     <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
     <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
@@ -26,44 +30,25 @@
 
     <!-- Launch rtabmap -->
     <group if="$(eval arg('rtabmap_mode') == 'mapping')">
-        <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
+        <include file="$(find navmap_core)/launch/rtk_rtabmap_mapping.launch">
             <arg name="serial_no_camera1"   value=""/>
             <arg name="serial_no_camera2"   value=""/>
             <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
             <arg name="database_path"       value="$(arg database_path)"/>
+            <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
+            <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
         </include>  
     </group>
     <group if="$(eval arg('rtabmap_mode') == 'localization')">
-        <include file="$(find navmap_core)/launch/rtabmap_localization_rs.launch">
+        <include file="$(find navmap_core)/launch/rtk_rtabmap_localization.launch">
             <arg name="serial_no_camera1"   value=""/>
             <arg name="serial_no_camera2"   value=""/>
             <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
             <arg name="database_path"       value="$(arg database_path)"/>
+            <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
+            <arg name="record_rosbag"       value="$(arg record_rosbag)"/>  
         </include>  
     </group>
-    <!-- RTK -->
-    <arg name="platform_name"         default="device_base"/>
-    <arg name="use_simulator"         default="false"/>
-    <param name="/platform_names"     value="$(arg platform_name)"/>
-    <include file="$(find ugv_simulator)/launch/base/base_environment.launch">
-        <arg name="environment_yaml"    value="$(arg ugv_env_file_path)"/>
-        <arg name="use_rviz"            value="false"/>
-        <arg name="use_static_map"      value="false"/>
-    </include>
-    <include file="$(find ugv_simulator)/launch/base/base_platform.launch">
-        <arg name="ugv_name"                value="$(arg platform_name)"/>
-        <arg name="platform_yaml"           value="$(arg ugv_config_file_path)" />
-        <arg name="use_simulator"           value="$(arg use_simulator)" />
-        <arg name="use_controller"          value="true"/>
-        <arg name="use_estimator"           value="true"/>
-        <arg name="estimator_node"          value="ugv_odometry_estimator_node"/>
-        <arg name="use_platform_map"        value="false"/>
-        <arg name="use_map_converter"       value="false"/>
-        <!-- <arg name="ctrl_prefix_args"        value="xterm -e gdb -ex run - -args"/> -->
-        <arg name="estimator_prefix_args"   value=""/>   
-    </include>
-    <node name="ugv_goal_node" pkg="ugv_goal" type="ugv_goal_node" output="screen"/>
-
     
     <!-- AR Tag Detection -->
     <group if="$(arg use_landmarks)">
@@ -71,8 +56,8 @@
             <remap from="/camera_info"          to="/d400/color/camera_info"/>
             <param name="image_is_rectified"    value="true"/>
             <param name="marker_size"           value="0.2195"/> <!-- "0.914" --> 
-            <param name="marker_id"             value="0 1 2 3 4 5 6 7 8 9"/>
-            <param name="reference_frame"       value="base_link"/>
+            <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/>
+            <param name="reference_frame"       value="device_base/base_link"/>
             <param name="camera_frame"          value="d400_color_optical_frame"/>
             <param name="marker_frame"          value="aruco_marker_frame"/>
             <param name="auto_export_landmarks" value="true"/>
@@ -96,7 +81,7 @@
     
 
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
-    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e"/>
+    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e" if="$(arg use_audio)"/>
     
     
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"

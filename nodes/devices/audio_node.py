@@ -71,7 +71,8 @@ class AudioNode:
 
 
     def create_source_from_text(self, text, directory="objects"):
-        self.text_source_map[text] = self.engine.create_source(text, directory=directory)
+        source, sounddata = self.engine.create_source(text, directory=directory)
+        self.text_source_map[text] = (source, sounddata)
         return self.text_source_map[text]
 
     def create_audio_source(self, text, position = None):
@@ -80,7 +81,7 @@ class AudioNode:
         else:
             source, sounddata = self.text_source_map[text]
         
-        if position != None:
+        if position is not None:
             source.position = position
     
 
@@ -121,9 +122,7 @@ class AudioNode:
         if msg.sequential:
             
             for id, source in enumerate(sources):
-                if id == 0:
-                    continue
-                print(f"play source {id}")
+            
                 self.sink.update()
                 self.sink.play(source)
                 self.sink.update()
@@ -133,8 +132,8 @@ class AudioNode:
                 while(state.value == al.AL_PLAYING):
                     self.update_source_state(source, state)
                     time.sleep(0.01)
-                time.sleep(0.5)
-                print(f"end source {id}")
+                
+                
         
         else:
 

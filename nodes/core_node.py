@@ -48,7 +48,7 @@ class CoreNode:
         self.audio = AudioFeedback()
 
         # Application parameters
-        self.landmark_visibility = 'all'    # one of: {'all', 'selected'}
+        self.landmark_visibility = 'selected'    # one of: {'all', 'selected'}
         self.landmark_update_rate = 1.0
         self.odom_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
@@ -515,7 +515,7 @@ class CoreNode:
             # limit update rate to the haptic update period
             if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                 self.haptic_last_update_time = self.cur_time
-                self.haptic.process_path(path)
+                self.haptic.process_path(path, self.T_map2body)
 
 
     def update_landmark_feedback(self):
@@ -544,7 +544,8 @@ class CoreNode:
                         self.haptic_last_update_time = self.cur_time                
                         self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
             elif self.haptic.mode is HapticMode.PATH_FOLLOWING:
-                rospy.logerr("Not Implemented: HapticMode.PATH_FOLLOWING")
+                #rospy.logerr("Not Implemented: HapticMode.PATH_FOLLOWING")
+                pass
             
         # audio
         if self.audio.enable_feedback:

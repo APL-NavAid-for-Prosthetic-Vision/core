@@ -4,7 +4,7 @@
     <arg name="use_rviz"                 default="false"/>
     <arg name="rviz_config"              default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <arg name="use_haptics"              default="false"/>
-    <arg name="use_landmarks"            default="false"/>
+    <arg name="use_landmarks"            default="true"/>
     <arg name="database_path"            default="~/user_workspace/rtabmap.db"/>
     
     
@@ -40,7 +40,7 @@
             <remap from="/camera_info"          to="/d400/color/camera_info"/>
             <param name="image_is_rectified"    value="true"/>
             <param name="marker_size"           value="0.2195"/> <!--0.914-->
-            <param name="marker_id"             value="0 1 2 3 4 5 6 7 8 9"/>
+            <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/>
             <param name="reference_frame"       value="base_link"/>
             <param name="camera_frame"          value="d400_color_optical_frame"/>
             <param name="marker_frame"          value="aruco_marker_frame"/>

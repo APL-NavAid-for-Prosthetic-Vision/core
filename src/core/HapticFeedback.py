@@ -32,11 +32,11 @@ class HapticFeedback:
         self.vert_fov = user_cfg['implant']["fov_h"]
 
         # Application parameters
-        self.mode = HapticMode.TARGET_LANDMARK
+        self.mode = HapticMode.PATH_FOLLOWING
         self.enable_feedback = True
-        self.invert_y = False
+        self.invert_y = True
 
-        self.feedback_update_rate = 6
+        self.feedback_update_rate = 4
         self.actuation_duration = 0.02
         
         # define actuation indexes
@@ -46,8 +46,8 @@ class HapticFeedback:
         self.tactor_indexes['l'] = 1
         self.tactor_indexes['r'] = 2
         self.tactor_indexes['rr'] = 3
-        self.tactor_indexes['u'] = 4
-        self.tactor_indexes['d'] = 6
+        self.tactor_indexes['u'] = 5
+        self.tactor_indexes['d'] = 7
         # configure actuation intensities
         base_intensity = 127
         lr_factor = 0.75
@@ -71,11 +71,14 @@ class HapticFeedback:
         self.pubHapticFeedback = rospy.Publisher("/feedback/haptic", HapticPatternMsg, queue_size=1)
 
 
-    def process_path(self, path):
-
-        print(path)
+    def process_path(self, path, T_map2body):
+        print(f"path: \n{path}")
+        print(f"path shape: {path.shape}")
+        curr_pos = T_map2body[:3, 3]
+        
         angle = -self.get_horiz_path_angle(path)
         self.play_directional_pattern(angle, 0)
+
 
 
     def process_landmarks(self, body_look_dir, dirs_towards_landmarks):
