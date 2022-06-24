@@ -7,7 +7,6 @@
     <arg name="use_gui_core" default="true"/>
     <arg name="use_rviz" default="true"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
-<<<<<<< HEAD
     <arg name="launch_prefix_str" default=""/>
     <!-- vr or argus -->
     <arg name="visual_mode"    default="vr"/>
@@ -16,10 +15,6 @@
     <arg name="database_path"            default="~/user_workspace/rtabmap.db"/>
     <arg name="use_landmarks"            default="true"/>
     <arg name="use_audio"                default="false"/>
-=======
-    <arg name="launch_prefix_str" default=""/>  <!-- "xterm -e" to use xterm windows -->
-    <arg name="visual_mode"    default="vr"/>   <!-- "vr" or "argus" -->
->>>>>>> 345519bba76bf41f48e7a11b5420c895b9627ed6
     
     <arg name="rosbag_file_path"         default="/home/slamr01/user_workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"            default="false" />
@@ -34,7 +29,6 @@
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
     <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
-<<<<<<< HEAD
     <!-- Launch rtabmap -->
     <group if="$(eval arg('rtabmap_mode') == 'mapping')">
         <include file="$(find navmap_core)/launch/rtk_rtabmap_mapping.launch">
@@ -56,15 +50,6 @@
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>  
         </include>  
     </group>
-=======
-
-    <!-- RTabMap -->
-    <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
-        <arg name="serial_no_camera1"   value=""/>
-        <arg name="serial_no_camera2"   value=""/>
-        <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
-    </include>  
->>>>>>> 345519bba76bf41f48e7a11b5420c895b9627ed6
     
     <!-- AR Tag Detection -->
     <group if="$(arg use_landmarks)">
@@ -100,14 +85,11 @@
     
     <!-- Haptic Feedback -->
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
-<<<<<<< HEAD
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e" if="$(arg use_audio)"/>
     
     
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
         output="screen" launch-prefix="xterm -e"/> -->
-=======
->>>>>>> 345519bba76bf41f48e7a11b5420c895b9627ed6
     
     <!-- Audio Feedback -->
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e"/>
