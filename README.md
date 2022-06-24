@@ -6,6 +6,19 @@ Contains main launch files
 
 ## Launch files
 
+rtabmap_mapping_rs.launch
+ - runs mapping from navmap_core
+
+demo_landmark.launch
+ - runs audio, haptics, visual landmarks (ARTag), rtabmap
+
+remote_rviz.launch
+ - launch gui window from remote device
+
+core_mapping.launch
+core_localization.launch
+ - redundant?
+
 * Devices
     * argus_hst.launch: Launch argus output window for human subject testing
     * argus.launch: Test argus node

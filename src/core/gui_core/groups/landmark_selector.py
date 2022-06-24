@@ -3,6 +3,7 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
+import os
 import rospy
 from std_msgs.msg import Int32
 
@@ -149,7 +150,9 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         row = self.widget_list.currentRow()
 
         #Create icon from aruco tag
-        with open(f'aruco_tags/aruco-{str(id)}.jpg', 'rb') as f:
+        aruco_dir = os.path.join(self.get_gui_src_dir(), 'aruco_tags')
+        aruco_file = f'aruco-{str(id)}.jpg'
+        with open(os.path.join(aruco_dir, aruco_file), 'rb') as f:
             img = f.read()
         qimg = QImage()
         qimg.loadFromData(img)

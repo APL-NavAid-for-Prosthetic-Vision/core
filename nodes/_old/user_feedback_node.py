@@ -57,9 +57,9 @@ class UserFeedbackNode:
         self.listener = tf.TransformListener()
 
         # Publishers
-        self.audio_publisher = rospy.Publisher("/user_feedback_node/audio", Audio)
-        self.haptics_publisher = rospy.Publisher("/user_feedback_node/haptics", TactorsMskVal)
         self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
+        self.haptic_publisher = rospy.Publisher("/user_feedback_node/haptic", TactorsMskVal)
+        self.audio_publisher = rospy.Publisher("/user_feedback_node/audio", Audio)
 
         # Dynamic Parameters
         srv = Server(UserFeedbackConfig, self.param_callback)
@@ -78,10 +78,10 @@ class UserFeedbackNode:
             self.user_feedback.options["path"]["audio"] = True
         else:
             self.user_feedback.options["path"]["audio"] = False
-        if "haptics" in config.path_strategies.split():
-            self.user_feedback.options["path"]["haptics"] = True
+        if "haptic" in config.path_strategies.split():
+            self.user_feedback.options["path"]["haptic"] = True
         else:
-            self.user_feedback.options["path"]["haptics"] = False
+            self.user_feedback.options["path"]["haptic"] = False
         if "visual" in config.path_strategies.split():
             self.user_feedback.options["path"]["visual"] = True
         else:
@@ -92,10 +92,10 @@ class UserFeedbackNode:
             self.user_feedback.options["goal"]["audio"] = True
         else:
             self.user_feedback.options["goal"]["audio"] = False
-        if "haptics" in config.goal_strategies.split():
-            self.user_feedback.options["goal"]["haptics"] = True
+        if "haptic" in config.goal_strategies.split():
+            self.user_feedback.options["goal"]["haptic"] = True
         else:
-            self.user_feedback.options["goal"]["haptics"] = False
+            self.user_feedback.options["goal"]["haptic"] = False
         if "visual" in config.goal_strategies.split():
             self.user_feedback.options["goal"]["visual"] = True
         else:
@@ -106,10 +106,10 @@ class UserFeedbackNode:
             self.user_feedback.options["objects"]["audio"] = True
         else:
             self.user_feedback.options["objects"]["audio"] = False
-        if "haptics" in config.objects_strategies.split():
-            self.user_feedback.options["objects"]["haptics"] = True
+        if "haptic" in config.objects_strategies.split():
+            self.user_feedback.options["objects"]["haptic"] = True
         else:
-            self.user_feedback.options["objects"]["haptics"] = False
+            self.user_feedback.options["objects"]["haptic"] = False
         if "visual" in config.objects_strategies.split():
             self.user_feedback.options["objects"]["visual"] = True
         else:
@@ -120,10 +120,10 @@ class UserFeedbackNode:
             self.user_feedback.options["image"]["audio"] = True
         else:
             self.user_feedback.options["image"]["audio"] = False
-        if "haptics" in config.image_strategies.split():
-            self.user_feedback.options["image"]["haptics"] = True
+        if "haptic" in config.image_strategies.split():
+            self.user_feedback.options["image"]["haptic"] = True
         else:
-            self.user_feedback.options["image"]["haptics"] = False
+            self.user_feedback.options["image"]["haptic"] = False
         if "visual" in config.image_strategies.split():
             self.user_feedback.options["image"]["visual"] = True
         else:
@@ -223,12 +223,12 @@ class UserFeedbackNode:
                     audio_msg.location.z = audio['location'][2]
                     self.audio_publisher.publish(audio_msg)
 
-            # Publish haptics feedback
-            haptics_output = self.user_feedback.feedback_haptics()
-            haptics_msg = TactorsMskVal()
-            haptics_msg.mask = haptics_output['mask']
-            haptics_msg.value = haptics_output['value']
-            self.haptics_publisher.publish(haptics_msg)
+            # Publish haptic feedback
+            haptic_output = self.user_feedback.feedback_haptic()
+            haptic_msg = TactorsMskVal()
+            haptic_msg.mask = haptic_output['mask']
+            haptic_msg.value = haptic_output['value']
+            self.haptic_publisher.publish(haptic_msg)
 
             # # Publish visual feedback
             # visual_output = self.user_feedback.feedback_visual()

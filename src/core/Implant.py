@@ -1,9 +1,10 @@
 import numpy as np
 import cv2
 import math
+import rospy
 
 from core.get_cfg import *
-from core.utility import *
+from core import utility
 
 
 ################################################################################
@@ -27,8 +28,8 @@ class Implant:
         49.4 deg vertical
 
       Patient FOV:
-        18 deg horizontal
-        11 deg vertical
+        18 deg horizontal  (more precisely 17.9)
+        11 deg vertical    (more precisely 10.8)
 
       Patient Output Image Size: 10x6
     '''
@@ -54,7 +55,10 @@ class Implant:
         self.implant_h = user_cfg['implant']['height']
         self.implant_fov_w = user_cfg['implant']['fov_w']
         self.implant_fov_h = user_cfg['implant']['fov_h']
-        # patient-specific offsets
+        self.implant_fov_w_rad = np.deg2rad(self.implant_fov_w)
+        self.implant_fov_h_rad = np.deg2rad(self.implant_fov_h)
+
+        # patient-specific offsets for Argus camera
         #  x/y offset:  (pixels)  offset of FOV from the center of an Argus camera frame
         #                         (offset applied AFTER rotation)
         #                         
@@ -71,33 +75,83 @@ class Implant:
         argus_offset_y = user_cfg['implant']['argus_offset_y']
         argus_rotation = user_cfg['implant']['argus_rotation']
 
-        # camera parameters
-        self.image_w = caminfo.width
-        self.image_h = caminfo.height
-        self.image_fov_w = np.rad2deg(2 * np.arctan2(caminfo.width, 2 * caminfo.P[0]))
-        self.image_fov_h = np.rad2deg(2 * np.arctan2(caminfo.height, 2 * caminfo.P[5]))
-        self.image_pix_per_deg_x = self.image_w / self.image_fov_w
-        self.image_pix_per_deg_y = self.image_h / self.image_fov_h
-
-        # image/roi rotation
-        rot_ctr = (self.image_w/2, self.image_h/2)
-        self.roi_rotation = argus_rotation
-        self.image_rotMat = cv2.getRotationMatrix2D(rot_ctr, self.roi_rotation, 1)
-
-        # roi offset wrt input image
-        self.roi_w = int(self.implant_fov_w * self.image_pix_per_deg_x)
-        self.roi_h = int(self.implant_fov_h * self.image_pix_per_deg_y)
-        # Argus offsets are specified in units of pixels for the Argus camera;
-        # use the camera settings to convert to units of pixels for our camera
-        argus_w = 640   # pixels
+        # Argus camera parameters
+        # use the camera matrix to convert implant settings for our camera
+        argus_w = 640       # pixels
         argus_h = 480
         argus_fov_w = 66.4  # degrees
         argus_fov_h = 49.4
-        argus_offset_deg_x = (argus_fov_w / argus_w) * argus_offset_x
-        argus_offset_deg_y = (argus_fov_h / argus_h) * argus_offset_y
-        self.roi_offset_x = int(argus_offset_deg_x * self.image_pix_per_deg_x)
-        self.roi_offset_y = int(argus_offset_deg_y * self.image_pix_per_deg_y)
+        argus_fov_w_rad = np.deg2rad(argus_fov_w)
+        argus_fov_h_rad = np.deg2rad(argus_fov_h)
 
+        # camera parameters
+        self.image_w = caminfo.width
+        self.image_h = caminfo.height
+
+        # compute angular FOV
+        # https://www.princetoninstruments.com/learn/camera-fundamentals/field-of-view-and-angular-field-of-view#:~:text=Field%20of%20view%20(FOV)%20is,the%20size%20of%20the%20sensor.
+        #
+        #   AFOV = 2*arctan((h/2)/f) = 2*arctan(h/(2f))
+        #
+        fx = caminfo.P[0]
+        fy = caminfo.P[5]
+        self.image_fov_w_rad = 2. * np.arctan2(caminfo.width, 2.*fx)
+        self.image_fov_h_rad = 2. * np.arctan2(caminfo.height, 2.*fy)
+        self.image_fov_w = np.rad2deg(self.image_fov_w_rad)
+        self.image_fov_h = np.rad2deg(self.image_fov_h_rad)
+        
+        # roi rotation
+        rot_ctr = (self.image_w/2, self.image_h/2)  
+        self.roi_rotation = argus_rotation
+        self.image_rotMat = cv2.getRotationMatrix2D(rot_ctr, self.roi_rotation, 1)
+
+        # compute roi size and offset for our camera
+        use_linear_approx = False
+        if use_linear_approx:
+            #
+            # NOTE: the angular FOV spanned by each pixel is not uniform;
+            #       therefore, this approach is an approximation that incurs some error
+            #       (AFOV per pixel is greatest at the optical center and 
+            #       decreases toward the image border)
+            #
+            image_pix_per_deg_x = self.image_w / self.image_fov_w
+            image_pix_per_deg_y = self.image_h / self.image_fov_h
+            # roi size
+            self.roi_w = int(self.implant_fov_w * image_pix_per_deg_x)
+            self.roi_h = int(self.implant_fov_h * image_pix_per_deg_y)
+            # roi offset
+            argus_offset_deg_x = (argus_fov_w / argus_w) * argus_offset_x
+            argus_offset_deg_y = (argus_fov_h / argus_h) * argus_offset_y
+            self.roi_offset_x = int(argus_offset_deg_x * image_pix_per_deg_x)
+            self.roi_offset_y = int(argus_offset_deg_y * image_pix_per_deg_y)
+        else:
+            #
+            # NOTE: this method uses trigonomtric operators for an exact result
+            #
+
+            # roi size
+            self.roi_w = 2.*fx*np.tan(self.implant_fov_w_rad/2.)
+            self.roi_h = 2.*fy*np.tan(self.implant_fov_h_rad/2.)
+
+            # Argus camera
+            # compute Argus focal length
+            argus_fx = argus_w / (2. * np.tan(argus_fov_w_rad/2.))
+            argus_fy = argus_h / (2. * np.tan(argus_fov_h_rad/2.))
+            # convert Argus offset from units of pixels to radians
+            #
+            #  NOTE: do not divide the offset angle by 2 here, since this angle
+            #        is a measurement from the optical center rather than a full-
+            #        image-width measurement; similarly, do not multiply the result
+            #        by 2 since we aren't converting from half- to full-image-width
+            #
+            argus_offset_rad_x = np.arctan2(argus_offset_x, argus_fx)
+            argus_offset_rad_y = np.arctan2(argus_offset_y, argus_fy)
+
+            # roi offset
+            # convert offset from radians to the equivalent pixel offset for our camera
+            self.roi_offset_x = int(fx * np.tan(argus_offset_rad_x))
+            self.roi_offset_y = int(fy * np.tan(argus_offset_rad_y))
+            
         # square crop parameters
         # compute a square crop size that fully contains the roi following any rotation angle
         self.square_crop_size = int(math.ceil(math.sqrt(self.roi_w ** 2 + self.roi_h ** 2)))
@@ -115,7 +169,7 @@ class Implant:
         image_ctr = np.array([self.image_w/2, self.image_h/2])
         # roi offset is specified as a post-rotation offset, therefore convert
         # the roi offset to pre-rotation coordinates of the input image
-        invR = getRot2D(-self.roi_rotation)
+        invR = utility.getRot2D(-self.roi_rotation)
         roi_offset = np.array([self.roi_offset_x, self.roi_offset_y])
         roi_offset_preRot = np.dot(invR, roi_offset)
         # apply roi offset in input image
@@ -259,10 +313,17 @@ class Implant:
         return final_point
 
 
-    def crop_to_roi(self, img):
+    def crop_to_roi(self, img, interp=cv2.INTER_LINEAR):
         """
         Crop the input image to the roi defined by the implant parameters and
         return the full-res roi (do not down-size to the implant resultion)
+
+        Params:
+            img     full-res image to be cropped to ROI (may be RGB, depth, etc.)
+            interp  interpolation method to use for rotating image (any cv2 supported method)
+                      Default: cv2.INTER_LINEAR
+        Return:
+            full-res cropped ROI region 
         """
 
         #  1. extract square ROI larger than the implant ROI
@@ -291,7 +352,7 @@ class Implant:
                           self.square_crop_tl_x:self.square_crop_br_x]
 
         # rotate square crop
-        rotated_square_crop = rotateImage_angle(square_crop, self.roi_rotation)
+        rotated_square_crop = utility.rotateImage_angle(square_crop, self.roi_rotation, interp=interp)
 
         # extract final roi from rotated square crop
         image_roi = rotated_square_crop[self.rotated_square_crop_roi_tl_y:self.rotated_square_crop_roi_br_y, 
@@ -346,12 +407,12 @@ class Implant:
         # the roi rotation specifies what direction the image is being rotated,
         # here we are not moving the image but rather the image window, which
         # goes in the opposite direction from the image => negate the rotation angle
-        rot = getRot2D(-self.roi_rotation)
+        rot = utility.getRot2D(-self.roi_rotation)
         # scikit produces a clockwise (backwards) rotation even though its documentation says otherwise
         #T = skimage.transform.SimilarityTransform(rotation=self.argus_rotation*math.pi/180.)
         #rot = T.params[0:2,0:2]
 
-        rect = Rectangle()
+        rect = utility.Rectangle()
         rect.ctr[0] = self.image_roi_ctr_x
         rect.ctr[1] = self.image_roi_ctr_y
         rect.axis[0] = np.dot(rot, [1., 0.])

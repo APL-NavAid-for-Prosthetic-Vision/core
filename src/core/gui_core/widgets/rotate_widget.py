@@ -11,17 +11,24 @@ import math
 # custom modules
 sys.path.insert(0, os.path.dirname(__file__))
 from widgets.button_grid import ButtonGrid
+from widget_base import WidgetBase
 
 
 ################################################################################
 # Rotate any widget provided with spin_box
 ################################################################################
-class RotateWidget(QWidget):
-    def __init__(self, widget):
-        super().__init__()
+
+class RotateWidget(WidgetBase, QWidget):
+
+    # def __init__(self, widget):
+    #     super().__init__()
+
+    def __init__(self, parent, base_widget):
+        WidgetBase.__init__(self, parent)
+        QWidget.__init__(self)
 
         # Save base widget
-        self.base_widget = widget
+        self.base_widget = base_widget
 
         # Graphics Scene
         graphicsview = QGraphicsView()
@@ -61,6 +68,9 @@ class RotateWidget(QWidget):
     def rotate(self):
         self.proxy.setRotation(-self.spin_box.value())
         self.rotation = self.spin_box.value()
+
+        # WidgetBase method
+        self.set_implant_rotation(self.rotation)
     
     
     ### Getter functions

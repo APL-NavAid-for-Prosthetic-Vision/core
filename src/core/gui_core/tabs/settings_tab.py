@@ -11,7 +11,6 @@ import numpy as np
 
 from core.gui_core.groups.feedback_settings import FeedbackSettingsGroup
 from groups.feedback_settings import FeedbackSettingsGroup
-from core.gui_core.groups.visual_visualization import VisualVisualization
 
 from core.srv import GUISettings, GUISettingsRequest
 from widget_base import WidgetBase
@@ -36,13 +35,9 @@ class SettingsTab(WidgetBase, QWidget):
         # WidgetBase
         self.widget_children.append(self.feedback_settings_group)
 
-        # # update settings button
-        # self.update_settings_button = QPushButton("Update Settings")
-        # self.update_settings_button.clicked.connect(self.GUISettings)
-        
         # widget layout
         layout = QVBoxLayout()
+        layout.setAlignment(Qt.AlignTop)
         layout.addWidget(self.feedback_settings_group)
-        #layout.addWidget(self.update_settings_button)
         self.setLayout(layout)
     

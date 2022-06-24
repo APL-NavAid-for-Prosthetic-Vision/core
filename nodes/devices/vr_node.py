@@ -2,13 +2,10 @@
 
 # Python Imports
 import os
-import sys
 from turtle import shape
 from cv_bridge import CvBridge
 import numpy as np
-import cv2
 import json
-#import yaml
 
 # ROS Imports
 import rospy
@@ -40,9 +37,13 @@ class VRNode:
         self.oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
         self.tcp_port = rospy.get_param('~tcp_port', 11000) # tcp port that will be used to send configurations
         self.udp_port = rospy.get_param('~udp_port', 9997)  # udp port that will be used to stream images
+        self.vr_update_rate = rospy.get_param('~vr_update_rate', 6)  # hz
 
         rospy.loginfo(f"OCULUS IP: {self.oculus_ip_address}")
         
+        # state parameters
+        self.last_vr_update_time = 0
+
         # load json cfg data
         self.json_data = None
         with open(self.json_cfg_file) as json_file:
@@ -90,27 +91,33 @@ class VRNode:
     # Receive image to display
     def visual_callback(self, msg):
 
-        # Convert message to CV image
-        image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        # limit VR update to specified rate
+        msg_time = msg.header.stamp.to_sec()
+        if msg_time - self.last_vr_update_time >= 1.0/self.vr_update_rate:
 
-        # Resize Image
-        #image = cv2.resize(image, (self.user_cfg["implant"]["width"], self.user_cfg["implant"]["height"]), interpolation=cv2.INTER_AREA)
-        image_uint8 = image.astype(np.uint8)
-        print(image.shape)
+            self.last_vr_update_time = msg_time
 
-        # Publish image for debug visualization
-        if self.pubVisualDebug.get_num_connections() > 0:            
-            #msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
-            msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
-            self.pubVisualDebug.publish(msg)
+            # Convert message to CV image
+            image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
-        # Convert image to byte array
-        image_uint8 = np.flip(image_uint8, axis=0)
-        image_uint8 = np.flip(image_uint8, axis=1)
-        array = image_uint8.flatten()
+            # Resize Image
+            #image = cv2.resize(image, (self.user_cfg["implant"]["width"], self.user_cfg["implant"]["height"]), interpolation=cv2.INTER_AREA)
+            image_uint8 = image.astype(np.uint8)
+            print(image.shape)
 
-        # Send array to VR headset
-        self.grid_sender.send_grid(array)
+            # Publish image for debug visualization
+            if self.pubVisualDebug.get_num_connections() > 0:            
+                #msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
+                msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
+                self.pubVisualDebug.publish(msg)
+
+            # Convert image to byte array
+            image_uint8 = np.flip(image_uint8, axis=0)
+            image_uint8 = np.flip(image_uint8, axis=1)
+            array = image_uint8.flatten()
+
+            # Send array to VR headset
+            self.grid_sender.send_grid(array)
 
 
     def width_callback(self, msg):

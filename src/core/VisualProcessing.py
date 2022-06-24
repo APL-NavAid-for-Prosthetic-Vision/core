@@ -4,10 +4,11 @@
 import numpy as np
 import cv2
 import yaml
+import rospy
 from image_geometry import PinholeCameraModel
 
 from core.get_cfg import *
-from core import Implant
+from core.Implant import Implant
 
 ################################################################################
 # VisualProcessing: Converts input images to detected objects
@@ -37,51 +38,126 @@ class VisualProcessing:
                     print(exc)
 
 
-    def clear_ground_pixels(self, image, semanticImg, semanticMap):
+    # Convert image to objects
+    def find_obstacles(self, depthImg, semanticImg, maxDepth=5, 
+        use_connected_components=False, depth_intensity_scaling=False):
+
+        rospy.logerr("VisualProcessing::find_obstacles() - Implementation Deprecated")
+
+        # TODO: crop to ROI first to save processing time
+
+        # Clear ground pixels
+        procDepthImg = self.clear_ground_pixels(depthImg, semanticImg)        
+        # if (semanticImg is not None):
+        #     procDepthImg = self.clear_ground_pixels(depthImg, semanticImg)
+        # else:
+        #     procDepthImg = depthImg.copy()
+
+        # Depth thresholding to clear distant objects
+        max_depth_value = maxDepth * 1000
+        procDepthImg[procDepthImg > max_depth_value] = 0
+
+        if use_connected_components:
+            # Find Connected Components
+            objects, cc_mask = self.compute_connected_objects(procDepthImg, semanticImg)
+            
+            # Highlight component locations
+            image_out = np.zeros((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8)
+            for obj in objects:
+                uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
+                if in_roi:
+
+                    if depth_intensity_scaling:
+                        intensity = (maxDepth - obj["objectDist"]) / maxDepth * 255
+                        image_out[uv[1], uv[0]] = int(intensity)
+                    else:
+                        image_out[uv[1], uv[0]] = 255
+
+            # # Draw objects on full image (instead of crop)            
+            # elif self.output_type == "objects_full":
+            #     image_out = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
+            #     for obj in objects:
+            #         image_out[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255            
+            #return image_out, objects
+        
+        else:
+            if depth_intensity_scaling:
+                zero_idx = np.where(procDepthImg > 0)
+                image_out = (((max_depth_value - procDepthImg) / max_depth_value) * 255).astype(np.uint8)
+                image_out[zero_idx] = 0
+            else:
+                image_out = np.zeros_like(procDepthImg, dtype=np.uint8)
+                image_out[(procDepthImg > 0)] = 255
+
+            # crop to ROI region
+            image_out = self.implant.crop_to_roi(image_out)
+            # downsample to the implant resolution
+            image_out = cv2.resize(image_out, (self.implant.implant_w, self.implant.implant_h))
+
+        return image_out
+
+
+    def clear_ground_pixels(self, image, semanticImg):
         """
         Set ground pixels in image to zero, using the semantic image to find the ground pixels
+
+        Params:
+            image        (numpy array) any single-channel image
+            semanticImg  (numpy array: uint16?) semantic image labels of same dimension as image
         """
 
         # Find labels associated with ground
-        ground_labels = [semanticMap[1][i] for i, x in enumerate(semanticMap[0]) if x == "ground"]
+        ground_labels = [4,7,10,14,27,29,95]     
+        #ground_labels = [semanticMap[1][i] for i, x in enumerate(semanticMap[0]) if x == "ground"]
 
         # Create ground mask
-        d = np.where(np.array(ground_labels)[:, None] == semanticImg.ravel())[1]
-        ground_idx = np.unravel_index(d, semanticImg.shape)
+        #  1. reshape ground labels by adding a new final dimension of size 1 so we have
+        #     an array of one-element arrays
+        #  2. flatten semantic image to a single dimension
+        #  3. now np.where() returns the image indexes that match each label index
+        #     rather than returning a 2d image index matching a single value
+        label_idx, img_idx_flattened = np.where(np.array(ground_labels)[:, None] == semanticImg.ravel())
+        # Convert flattened image indexes back to the natural image index
+        ground_idx = np.unravel_index(img_idx_flattened, semanticImg.shape)
 
-        # Remove ground
+        # debug
+        ground_mask = np.zeros_like(semanticImg, dtype=np.uint8)
+        ground_mask[ground_idx] = 255
+        cv2.imshow("ground_mask", ground_mask)
+        cv2.waitKey(1)
+
+        # clear ground pixels
         image_out = image.copy()
         image_out[ground_idx] = 0
         return image_out
 
 
     # TODO: add optional ability to filter out small connected objects
-    def find_connected_objects(self, depth, semanticImg=None, maxDepth=3, kernel_size=20):
+    def compute_connected_objects(self, depthImg, semanticImg=None, kernel_size=20):
         """
         Find connected objects
-        1. Create binary depth mask from non-zero depth values within the max depth range
+        1. Create binary depth mask from non-zero depth values
         2. Apply morphology close / open to fill holes in the binary mask
         3. Find connected components
         4. Return the morphology mask and connected components
 
         Params:
-            depth        (numpy array: uint16) depth image in units of millimeters
-            maxDepth     (meters) max depth to process
+            depthImg     (numpy array: uint16) depth image in units of millimeters
+            semanticImg  (numpy array: uint16?) semantic image labels
             kernel_size  (pixels) kernel size of morphology operations
         """
-        depth_thresh = maxDepth * 1000
-
+        
         # Depth Mask from Thresholding
-        depth_mask = np.zeros_like(depth, dtype=np.uint8)
-        depth_mask[(depth > 0) & (depth <= depth_thresh)] = 255
+        depth_mask = np.zeros_like(depthImg, dtype=np.uint8)
+        depth_mask[(depthImg > 0)] = 255
 
         # Morphological Operations
         k = np.ones((kernel_size,kernel_size), np.uint8)
-        processed_mask = cv2.morphologyEx(depth_mask, cv2.MORPH_CLOSE, k)
-        processed_mask = cv2.morphologyEx(processed_mask, cv2.MORPH_OPEN, k)
+        depth_mask = cv2.morphologyEx(depth_mask, cv2.MORPH_CLOSE, k)
+        depth_mask = cv2.morphologyEx(depth_mask, cv2.MORPH_OPEN, k)
 
         # Connected Components
-        num_labels, cc_img = cv2.connectedComponents(processed_mask)
+        num_labels, cc_img = cv2.connectedComponents(depth_mask)
 
         # Object Positions & Distances
         objects = []
@@ -99,7 +175,7 @@ class VisualProcessing:
             pixel = np.array([mean_x, mean_y])
 
             # object distance
-            dist = np.min(depth[idx])/1000.0
+            dist = np.min(depthImg[idx])/1000.0
 
             # object position
             ray = np.asarray(self.projectPixelTo3dRay(pixel, self.projMat))
@@ -123,7 +199,7 @@ class VisualProcessing:
             objects.append({"objectPixel":pixel, "objectDist":dist, 
                             "objectPosition":position, "objectArea":area, "objectType":obj_type})
 
-        return objects, processed_mask
+        return objects, depth_mask
 
 
     def projectPixelTo3dRay(self, uv_rect, P: PinholeCameraModel.projectionMatrix):
@@ -162,46 +238,3 @@ class VisualProcessing:
     #     return img
 
 
-    # # Convert image to objects
-    # def process(self, image, gray_image = None, semanticImg = None, semanticMap = None):
-
-    #     # Remove ground
-    #     if (semanticImg is not None) and (semanticMap is not None):
-    #         image = self.clear_ground_pixels(image, semanticImg, semanticMap)
-
-    #     # Detect objects
-    #     objects, processed_img = self.detect_objects(image,
-    #                                                  semanticImg=semanticImg, 
-    #                                                  semanticMap=semanticMap)
-        
-    #     # Crop depth image
-    #     if self.output_type == "depth":
-    #         image = self.implant.get_implant_roi(image)
-    #         image = (np.clip(image, 0, 20000) / 20000 * 255).astype(np.uint8)
-    #     # Crop processed image 
-    #     elif self.output_type == "processed":
-    #         image = self.implant.get_implant_roi(processed_img)
-    #     # Full processed image
-    #     elif self.output_type == "processed_full":
-    #         image = processed_img
-    #     # Place objects in crop
-    #     elif self.output_type == "objects":
-    #         image = np.zeros((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8)
-    #         for obj in objects:
-    #             uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
-    #             if in_roi:
-    #                 image[uv[1], uv[0]] = 255
-    #     # Draw objects on full image (instead of crop)            
-    #     elif self.output_type == "objects_full":
-    #         image = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
-    #         for obj in objects:
-    #             image[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255
-    #     elif self.output_type == "gray":
-    #         if gray_image is not None:
-    #             image = self.implant.get_implant_roi(gray_image)
-    #         else:
-    #             image = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
-    #     else:
-    #         image = None
-
-    #     return image, objects
