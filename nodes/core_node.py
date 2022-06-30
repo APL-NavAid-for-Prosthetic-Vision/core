@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # Python Imports
+from os import O_SYNC
 import numpy as np
 from threading import Lock
 from collections import deque
@@ -19,14 +20,13 @@ from nav_msgs.msg import Path as NavPath
 
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
-from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
 from core.srv import GUISettings, GUISettingsResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
 
-from core.utility import *
-from core.get_cfg import *
+from core import utility
 from core.Implant import Implant
 
 class CoreNode:
@@ -36,9 +36,7 @@ class CoreNode:
         rospy.init_node('core_node', anonymous=False)
         self.cv_bridge = CvBridge()
         self.listener = tf.TransformListener()
-        
-        # user_cfg = get_user_cfg()
-        # caminfo = get_caminfo()
+
         self.implant = Implant() 
 
         # state information and processing routines for user feedback
@@ -93,8 +91,9 @@ class CoreNode:
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback, queue_size=1)
-        rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         rospy.Subscriber("/core/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
+        rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
+        rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         
         # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
@@ -230,15 +229,15 @@ class CoreNode:
             # run Argus pipeline
             self.visual.process_argus_filter(rgbImg)
 
-        # Mode: OBSTACLE_FILTER
-        elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
+        # # Mode: OBSTACLE_FILTER
+        # elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
 
-            # get images
-            depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-            semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+        #     # get images
+        #     depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+        #     semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
 
-            # run image pipeline
-            self.visual.process_obstacle_filter(depthImg, semanticImg)
+        #     # run image pipeline
+        #     self.visual.process_obstacle_filter(depthImg, semanticImg)
 
         # Mode: DEPTH_FILTER
         elif self.visual.mode is VisualMode.DEPTH_FILTER:
@@ -248,6 +247,13 @@ class CoreNode:
 
             # run image pipeline
             self.visual.process_depth_filter(depthImg)
+
+
+    def obstacle_data_callback(self, msg):
+
+        # Mode: OBSTACLE_FILTER
+        if self.visual.mode is VisualMode.OBSTACLE_FILTER:
+            self.visual.process_obstacle_filter2(msg)
 
 
     def set_selected_landmark_callback(self, msg):
@@ -315,7 +321,7 @@ class CoreNode:
         # lock: acquire
         self.mapping_lock.acquire(True)
         
-        self.T_map2body_mapping = buildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
+        self.T_map2body_mapping = utility.buildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
         self.mapping_msg = msg
         self.mapping_updated = True
 
@@ -404,8 +410,8 @@ class CoreNode:
                 q_pose.orientation.w
             ]
             R_odom2body_mapping = tf.transformations.quaternion_matrix(q_odom2body_mapping)
-            self.T_odom2body_last_mapping_update = buildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
-            self.T_body2odom_last_mapping_update = invertXfm3D(self.T_odom2body_last_mapping_update)
+            self.T_odom2body_last_mapping_update = utility.buildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
+            self.T_body2odom_last_mapping_update = utility.invertXfm3D(self.T_odom2body_last_mapping_update)
 
             # rospy.logwarn(f"=========  odom mapping update  (time: {q_time})")
             # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
@@ -435,7 +441,7 @@ class CoreNode:
                 msg.pose.pose.orientation.w
             ]
             R_odom2body = tf.transformations.quaternion_matrix(q_odom2body)
-            T_odom2body = buildXfm3D(R_odom2body[:3,:3], t_odom2body)        
+            T_odom2body = utility.buildXfm3D(R_odom2body[:3,:3], t_odom2body)        
 
             # use odometry to compute change in pose since the last mapping update
             # and apply the change in pose to update the current map pose estimate

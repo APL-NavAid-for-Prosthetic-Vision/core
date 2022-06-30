@@ -20,7 +20,7 @@ from core.Implant import Implant
 class ArgusLandmark:
     def __init__(self, horizontal_fov=20, vertical_fov=12, background_scaler=13, visual_intensity=255, visual_size='1x1', blink_rate = 0):
         
-        user_cfg = get_user_cfg()
+        user_cfg = get_userinfo()
         caminfo = get_caminfo()
         self.implant = Implant(user_cfg, caminfo) 
         

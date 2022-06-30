@@ -3,7 +3,8 @@ import cv2
 import math
 import rospy
 
-from core.get_cfg import *
+from sensor_msgs.msg import CameraInfo
+from core.AppCfg import AppCfg
 from core import utility
 
 
@@ -47,14 +48,15 @@ class Implant:
         """
 
         # get configurations from ROS parameters
-        user_cfg = get_user_cfg()
-        caminfo = get_caminfo()
+        app_cfg = AppCfg()
+        userinfo = app_cfg.get_userinfo()
+        caminfo = app_cfg.get_caminfo()
 
         # Argus implant parameters
-        self.implant_w = user_cfg['implant']['width']
-        self.implant_h = user_cfg['implant']['height']
-        self.implant_fov_w = user_cfg['implant']['fov_w']
-        self.implant_fov_h = user_cfg['implant']['fov_h']
+        self.implant_w = userinfo['implant']['width']
+        self.implant_h = userinfo['implant']['height']
+        self.implant_fov_w = userinfo['implant']['fov_w']
+        self.implant_fov_h = userinfo['implant']['fov_h']
         self.implant_fov_w_rad = np.deg2rad(self.implant_fov_w)
         self.implant_fov_h_rad = np.deg2rad(self.implant_fov_h)
 
@@ -71,9 +73,9 @@ class Implant:
         #                         positive rotation: counter-clockwise rotation of image / 
         #                                            clockwise rotation of camera
         #
-        argus_offset_x = user_cfg['implant']['argus_offset_x']
-        argus_offset_y = user_cfg['implant']['argus_offset_y']
-        argus_rotation = user_cfg['implant']['argus_rotation']
+        argus_offset_x = userinfo['implant']['argus_offset_x']
+        argus_offset_y = userinfo['implant']['argus_offset_y']
+        argus_rotation = userinfo['implant']['argus_rotation']
 
         # Argus camera parameters
         # use the camera matrix to convert implant settings for our camera
@@ -458,5 +460,8 @@ class Implant:
 
         # draw the roi rectangle on the input image
         cv2.polylines(img, [vertices], True, color_RGB, line_thickness)
-
         return img
+
+
+    def downsample_to_implant_resolution(self, img, interp=cv2.INTER_LINEAR):
+        return cv2.resize(img, (self.image_w, self.implant_h), interpolation=interp)

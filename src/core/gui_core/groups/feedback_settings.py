@@ -47,7 +47,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.visual_mode_argus_radio.clicked.connect(self.visual_mode_argus_clicked)
         self.visual_mode_obstacle_radio.clicked.connect(self.visual_mode_obstacle_clicked)
         self.visual_mode_depth_radio.clicked.connect(self.visual_mode_depth_clicked)
-        self.visual_mode_landmark_radio.setChecked(True)
+        self.visual_mode_obstacle_radio.setChecked(True)
         visual_mode_layout = QHBoxLayout()
         visual_mode_layout.addWidget(self.visual_mode_label)
         visual_mode_layout.addWidget(self.visual_mode_landmark_radio)

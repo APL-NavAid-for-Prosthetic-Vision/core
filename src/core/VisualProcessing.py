@@ -7,7 +7,7 @@ import yaml
 import rospy
 from image_geometry import PinholeCameraModel
 
-from core.get_cfg import *
+from core.AppCfg import AppCfg
 from core.Implant import Implant
 
 ################################################################################
@@ -19,7 +19,8 @@ class VisualProcessing:
     def __init__(self, semantic_seg_labels_file=None):
 
         # Get camera configuration
-        caminfo = get_caminfo()
+        app_cfg = AppCfg()
+        caminfo = app_cfg.get_caminfo()
         cam_model = PinholeCameraModel()
         cam_model.fromCameraInfo(caminfo)
         self.projMat = cam_model.projectionMatrix()

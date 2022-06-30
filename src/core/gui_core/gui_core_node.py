@@ -128,7 +128,7 @@ class GUICoreNode(WidgetBase):
 
     def visual_feedback_callback(self, msg):
         """
-        Real-time display for all image data sent to visual feedback topic
+        Callback for visual feedback
         """
         self.curr_img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
         self.sensor_window.visual_feedback_visualization.setImg(self.curr_img)
@@ -138,7 +138,7 @@ class GUICoreNode(WidgetBase):
 
     def rgb_callback(self, msg):
         """
-        Real-time display for camera input image with implant ROI overlay
+        Callback for rgb image from camera
         """
         rgbImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
         self.process_rgb_image(rgbImg)
@@ -146,13 +146,16 @@ class GUICoreNode(WidgetBase):
 
     def depth_callback(self, msg):
         """
-        Real-time display for camera input image with implant ROI overlay
+        Callback for depth image from camera
         """
         depthImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
         self.process_depth_image(depthImg)
 
 
     def semantic_callback(self, msg):
+        """
+        Callback for semantic image from navmap
+        """
         #rospy.logdebug("semantic_callback()")
         semantic_img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
 
@@ -168,6 +171,9 @@ class GUICoreNode(WidgetBase):
 
 
     def rgbds_callback(self, msg):
+        """
+        Callback for consolidated {rgb, depth, semantic} image from navmap
+        """
         #rospy.logdebug("rgbds_callback()")
         rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
         depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")

@@ -32,7 +32,6 @@ class ExperimentTab(WidgetBase, QWidget):
         QWidget.__init__(self)
 
         self.gui_window = parent
-
         self.build_widget()
 
 
