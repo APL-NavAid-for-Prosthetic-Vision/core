@@ -8,11 +8,12 @@ class AppCfg:
         # camera info
         self.get_camera_info_from_device = rospy.get_param('camera_cfg/get_camera_info_from_device', True)
         self.get_camera_info_from_device_topic = rospy.get_param('camera_cfg/get_camera_info_from_device_topic', '/d400/color/camera_info')
+        
         self.caminfo_received_from_device = False
         self.caminfo = None
 
         if self.get_camera_info_from_device:
-            # read camera info from device topic
+            # get camera info from device topic
             while not self.caminfo_received_from_device:
                 try:
                     self.caminfo = rospy.wait_for_message(self.get_camera_info_from_device_topic, CameraInfo, timeout=5)
@@ -21,7 +22,7 @@ class AppCfg:
                 else:
                     self.caminfo_received_from_device = True
         else:
-            # set camera info from ROS parameters
+            # get camera info from ROS parameters
             self.caminfo = CameraInfo()
             self.caminfo.D = rospy.get_param('camera_cfg/D', [-0.0556810162961483, 0.06488396972417831, -0.00011719269241439179, 0.0005798974307253957, -0.02030332386493683])
             self.caminfo.K = rospy.get_param('camera_cfg/K', [417.6982421875, 0.0, 423.0746154785156, 0.0, 417.4208984375, 250.03692626953125, 0.0, 0.0, 1.0])

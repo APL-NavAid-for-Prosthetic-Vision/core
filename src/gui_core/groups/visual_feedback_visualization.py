@@ -35,11 +35,14 @@ class VisualFeedbackVisualization(WidgetBase, QGroupBox):
         for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
 
         # Initialize Grid Image
+        self.img = None
+        self.qimg = None
+        self.qpixmap = None
         cvImg = np.zeros((6, 10))
         self.setImg(cvImg)
         
         # ROS Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
+        #rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
 
 
     def build_widget(self):
@@ -69,60 +72,55 @@ class VisualFeedbackVisualization(WidgetBase, QGroupBox):
         """
         Real-time display for all image data sent to visual feedback topic
         """
-        self.curr_img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
-        self.setImg(self.curr_img)
+        img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        self.setImg(img)
 
 
     ### Setter functions
     # set image
-    def setImg(self, cvImg):
+    def setImg(self, img):
 
         #rospy.logdebug("setImg()")
         #rospy.logdebug(f"  input image size {cvImg.shape[1]}x{cvImg.shape[0]}")
 
+        # Qt does not handle memory for image data, therefore
+        # copy and store image data in class variables to prevent garbage 
+        # collection from removing image data that is in use by Qt
+        self.img = img.copy()
+
         # set 32-bit aligned image size
         # both the image and each scan-line of data must be 32-bit aligned
         # https://stackoverflow.com/questions/47090256/qpixmap-fromimage-gives-segment-fault-on-image-converted-from-cvmat
-        height, width = cvImg.shape[:2]
+        height, width = self.img.shape[:2]
         if width == 10 and height == 6:
             width = 20
             height = 12
         elif  width%4 != 0 or height%4 != 0:
             width = int(width//4*4)
             height = int(height//4*4)
-        cvImg = cv2.resize(cvImg, (width, height), interpolation=cv2.INTER_NEAREST)
+        self.img = cv2.resize(self.img, (width, height), interpolation=cv2.INTER_NEAREST)
         #rospy.logdebug(f"  aligned image size {cvImg.shape[1]}x{cvImg.shape[0]}")
 
         # convert image data type if needed
-        cvImg = np.require(cvImg.data, np.uint8, 'C')
+        self.img = np.require(self.img.data, np.uint8, 'C')
 
-        # Convert to QImage
-        #
-        # qimg shares memory with cvImg which causes a seg fault when memory for
-        # cvImg is dropped after returning from this function => create copy of
-        # image data
-        #
-        cvImg_copy = cvImg.copy()
-        qimg = QImage(cvImg.data, cvImg.shape[1], cvImg.shape[0], cvImg.shape[1], QImage.Format_Grayscale8)
-        #qimg = QImage(cvImg, cvImg.shape[1], cvImg.shape[0], cvImg.shape[1], QImage.Format_Grayscale8)
-        #qimg = qimg.copy()
-
-        #rospy.logdebug("  qpix = QPixmap.fromImage()")
-        # Convert to QPixmap
-        qpix = QPixmap.fromImage(qimg)
+        # create QImage
+        self.qimg = QImage(self.img.data, self.img.shape[1], self.img.shape[0], self.img.shape[1], QImage.Format_Grayscale8)
+        # create pixmap
+        self.qpixmap = QPixmap.fromImage(self.qimg)
 
         #rospy.logdebug("  upscale")
         # Upscale, rotate, and downscale
         #qpix = qpix.scaled(640, 640, Qt.KeepAspectRatio)
-        qpix = qpix.scaled(160, 160, Qt.KeepAspectRatio)
-        angle = self.get_implant_rotation()
+        self.qpixmap = self.qpixmap.scaled(160, 160, Qt.KeepAspectRatio)
+        angle = self.get_implant_rotation() # WidgetBase method
         #rospy.logdebug("  rotate")
-        qpix = qpix.transformed(QTransform().rotate(-angle), Qt.SmoothTransformation)
+        self.qpixmap = self.qpixmap.transformed(QTransform().rotate(-angle), Qt.SmoothTransformation)
         #rospy.logdebug("  downscale")
         #qpix = qpix.scaled(80, 80, Qt.KeepAspectRatio)
         
         # Set image
         #rospy.logdebug("  setPixmap()")
-        self.disp_img.setPixmap(qpix)
+        self.disp_img.setPixmap(self.qpixmap)
 
         #rospy.logdebug("  done")

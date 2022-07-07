@@ -113,53 +113,57 @@ class CoreNode:
             quick_resp = self.build_update_settings_response()
             return quick_resp
         
-        rospy.loginfo(f"REQUEST TO UPDATE SETTINGS\n{req}")
+        #rospy.loginfo(f"REQUEST TO UPDATE SETTINGS\n{req}")
 
         # core settings
         self.landmark_visibility = req.landmark_visibility
 
         # visual settings
-        self.visual.override_feedback = req.override_visual_feedback
-        self.visual.enable_feedback = req.enable_visual_feedback
-    
-        if req.visual_mode == "Landmark":
-            self.visual.mode = VisualMode.TARGET_LANDMARK
-        elif req.visual_mode == "Argus":
-            self.visual.mode = VisualMode.ARGUS_FILTER
+        self.visual.enable_override = req.visual_override
+        self.visual.enable_feedback = req.visual_enable
+        if req.visual_mode == "Argus":
+            self.visual.mode = VisualMode.ARGUS
         elif req.visual_mode == "Obstacle":
-            self.visual.mode = VisualMode.OBSTACLE_FILTER
+            self.visual.mode = VisualMode.OBSTACLE
+        elif req.visual_mode == "Landmark":
+            self.visual.mode = VisualMode.LANDMARK            
         elif req.visual_mode == "Depth":
-            self.visual.mode = VisualMode.DEPTH_FILTER      
+            self.visual.mode = VisualMode.DEPTH      
+        elif req.visual_mode == "Passthrough":
+            self.visual.mode = VisualMode.PASSTHROUGH
         else:
             rospy.logerr("Invalid visual_mode; mode not changed!")
-        self.visual.foreground_intensity = req.visual_intensity
-        self.visual.background_intensity = req.visual_background
-        self.visual.landmark_size = req.visual_landmark_size
-        self.visual.blink_rate = req.visual_blink_rate
-        if self.visual.blink_rate == 0:
-            self.visual.blink_enabled = False
+        self.visual.foreground_intensity = req.visual_foreground_intensity
+        self.visual.background_intensity = req.visual_background_intensity
+        if req.visual_blink_enable:
+            self.visual.blink_enable = True
         else:
-            self.visual.blink_enabled = True
+            self.visual.blink_enable = False
+        self.visual.blink_rate = req.visual_blink_rate
+        self.visual.landmark_size = req.visual_landmark_size
+        self.visual.max_depth = req.visual_max_depth
 
         # haptic settings
-        self.haptic.enable_feedback = req.enable_haptic_feedback
-        if req.haptic_mode == "Landmark":
-            self.haptic.mode = HapticMode.TARGET_LANDMARK
-        elif req.haptic_mode == "Path":
-            self.haptic.mode = HapticMode.PATH_FOLLOWING        
+        self.haptic.enable_feedback = req.haptic_enable
+        if req.haptic_mode == "Path":
+            self.haptic.mode = HapticMode.PATH
+        elif req.haptic_mode == "Landmark":
+            self.haptic.mode = HapticMode.LANDMARK
         else:
             rospy.logerr("Invalid haptic_mode; mode not changed!")    
-        self.haptic.feedback_update_rate = req.haptic_pulse_rate
         self.haptic.invert_y = req.haptic_invert_y
+        self.haptic.feedback_update_rate = req.haptic_pulse_rate
 
         # audio settings
-        self.audio.enable_feedback = req.enable_audio_feedback
-        if req.audio_mode == "Landmark":
-            self.audio.mode = AudioMode.TARGET_LANDMARK
+        self.audio.enable_feedback = req.audio_enable
+        if req.audio_mode == "Obstacle":
+            self.audio.mode = AudioMode.OBSTACLE
+        elif req.audio_mode == "Landmark":
+            self.audio.mode = AudioMode.LANDMARK
         else:
             rospy.logerr("Invalid audio_mode; mode not changed!")    
-        self.audio.dist_threshold = req.landmark_dist_thresh
-        self.audio.speech_period = req.speech_period
+        self.audio.dist_threshold = req.audio_distance_threshold
+        self.audio.speech_period = req.audio_speech_period
 
         return self.build_update_settings_response()
 
@@ -171,39 +175,45 @@ class CoreNode:
         resp.landmark_visibility = self.landmark_visibility
 
         # visual settings
-        resp.override_visual_feedback = self.visual.override_feedback
-        resp.enable_visual_feedback = self.visual.enable_feedback
-        if self.visual.mode is VisualMode.TARGET_LANDMARK:
-            resp.visual_mode = "Landmark"
-        elif self.visual.mode is VisualMode.ARGUS_FILTER:
+        resp.visual_override = self.visual.enable_override
+        resp.visual_enable = self.visual.enable_feedback
+        if self.visual.mode is VisualMode.ARGUS:
             resp.visual_mode = "Argus"
-        elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
+        elif self.visual.mode is VisualMode.OBSTACLE:
             resp.visual_mode = "Obstacle"
-        elif self.visual.mode is VisualMode.DEPTH_FILTER:
+        elif self.visual.mode is VisualMode.LANDMARK:
+            resp.visual_mode = "Landmark"
+        elif self.visual.mode is VisualMode.DEPTH:
             resp.visual_mode = "Depth"
+        elif self.visual.mode is VisualMode.PASSTHROUGH:
+            resp.visual_mode = "Passthrough"
         else: assert(False)
-        resp.visual_intensity = self.visual.foreground_intensity
-        resp.visual_background = self.visual.background_intensity
+        resp.visual_foreground_intensity = self.visual.foreground_intensity
+        resp.visual_background_intensity = self.visual.background_intensity
+        resp.visual_blink_enable = self.visual.blink_enable
+        resp.visual_blink_rate = self.visual.blink_rate
         resp.visual_landmark_size = self.visual.landmark_size
-        resp.visual_blink_rate = self.visual.blink_rate            
+        resp.visual_max_depth = self.visual.max_depth
 
         # haptic settings
-        resp.enable_haptic_feedback = self.haptic.enable_feedback
-        if self.haptic.mode is HapticMode.TARGET_LANDMARK:
+        resp.haptic_enable = self.haptic.enable_feedback
+        if self.haptic.mode is HapticMode.PATH:
+            resp.haptic_mode = "Path"
+        elif self.haptic.mode is HapticMode.LANDMARK:
             resp.haptic_mode = "Landmark"
-        elif self.haptic.mode is HapticMode.PATH_FOLLOWING:
-            resp.haptic_mode = "Path"            
-        else: assert(False)        
+        else: assert(False)
         resp.haptic_pulse_rate = self.haptic.feedback_update_rate
         resp.haptic_invert_y = self.haptic.invert_y
                     
         # audio settings
-        resp.enable_audio_feedback = self.audio.enable_feedback
-        if self.audio.mode is AudioMode.TARGET_LANDMARK:
+        resp.audio_enable = self.audio.enable_feedback
+        if self.audio.mode is AudioMode.OBSTACLE:
+            resp.audio_mode = "Obstacle"
+        elif self.audio.mode is AudioMode.LANDMARK:
             resp.audio_mode = "Landmark"
         else: assert(False)
-        resp.landmark_dist_thresh = self.audio.dist_threshold
-        resp.speech_period = self.audio.speech_period
+        resp.audio_distance_threshold = self.audio.dist_threshold
+        resp.audio_speech_period = self.audio.speech_period
 
         return resp
 
@@ -212,7 +222,7 @@ class CoreNode:
     def rgbds_callback(self, msg: RGBDSemanticDetection):
 
         #
-        # Mode: TARGET_LANDMARK
+        # Mode: LANDMARK
         #       
         #       This mode is handled by update_user_feedback() rather than here since it 
         #       generates a purely synthetic image that is not dependent on the camera input
@@ -220,8 +230,8 @@ class CoreNode:
 
         #rospy.logdebug("rgbds_callback()")
 
-        # Mode: ARGUS_FILTER
-        if self.visual.mode is VisualMode.ARGUS_FILTER:
+        # Mode: ARGUS
+        if self.visual.mode is VisualMode.ARGUS:
 
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
@@ -229,8 +239,8 @@ class CoreNode:
             # run Argus pipeline
             self.visual.process_argus_filter(rgbImg)
 
-        # # Mode: OBSTACLE_FILTER
-        # elif self.visual.mode is VisualMode.OBSTACLE_FILTER:
+        # # Mode: OBSTACLE
+        # elif self.visual.mode is VisualMode.OBSTACLE:
 
         #     # get images
         #     depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
@@ -239,8 +249,8 @@ class CoreNode:
         #     # run image pipeline
         #     self.visual.process_obstacle_filter(depthImg, semanticImg)
 
-        # Mode: DEPTH_FILTER
-        elif self.visual.mode is VisualMode.DEPTH_FILTER:
+        # Mode: DEPTH
+        elif self.visual.mode is VisualMode.DEPTH:
 
             # get images
             depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
@@ -251,8 +261,8 @@ class CoreNode:
 
     def obstacle_data_callback(self, msg):
 
-        # Mode: OBSTACLE_FILTER
-        if self.visual.mode is VisualMode.OBSTACLE_FILTER:
+        # Mode: OBSTACLE
+        if self.visual.mode is VisualMode.OBSTACLE:
             self.visual.process_obstacle_filter2(msg)
 
 
@@ -527,7 +537,7 @@ class CoreNode:
 
 
     def update_path_feedback(self):
-        if not self.haptic.enable_feedback or self.haptic.mode is not HapticMode.PATH_FOLLOWING:
+        if not self.haptic.enable_feedback or self.haptic.mode is not HapticMode.PATH:
             return
 
         # lock: acquire
@@ -546,7 +556,7 @@ class CoreNode:
             return
 
         # haptic
-        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH_FOLLOWING:
+        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH:
             # limit update rate to the haptic update period
             if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                 self.haptic_last_update_time = self.cur_time
@@ -571,9 +581,9 @@ class CoreNode:
             selected_landmark_offsets_map.append(landmark_offset)
 
         # visual
-        if self.visual.enable_feedback and not self.visual.override_feedback:
+        if self.visual.enable_feedback and not self.visual.enable_override:
 
-            if self.visual.mode is VisualMode.TARGET_LANDMARK:
+            if self.visual.mode is VisualMode.LANDMARK:
                 # select visible landmarks
                 if self.landmark_visibility == 'all':
                     tmp_landmark_offsets_map = landmark_offsets_map
@@ -586,7 +596,7 @@ class CoreNode:
                 if len(tmp_landmark_offsets_map) > 0:
                     self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
 
-            elif self.visual.mode is VisualMode.ARGUS_FILTER:
+            elif self.visual.mode is VisualMode.ARGUS:
                 # this mode is handled directly by the RGBD image callback since this visual
                 # feedback is computed from the RGBD image directly rather than synthesized
                 # from mapping and odometry
@@ -594,18 +604,18 @@ class CoreNode:
 
         # haptic
         if self.haptic.enable_feedback:
-            if self.haptic.mode is HapticMode.TARGET_LANDMARK:
+            if self.haptic.mode is HapticMode.LANDMARK:
                 if len(selected_landmark_offsets_map) > 0:
                     # limit update rate to the haptic update period
                     if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                         self.haptic_last_update_time = self.cur_time                
                         self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
-            elif self.haptic.mode is HapticMode.PATH_FOLLOWING:
-                rospy.logerr("Not Implemented: HapticMode.PATH_FOLLOWING")
+            elif self.haptic.mode is HapticMode.PATH:
+                rospy.logerr("Not Implemented: HapticMode.PATH")
             
         # audio
         if self.audio.enable_feedback:
-            if self.haptic.mode is HapticMode.TARGET_LANDMARK:
+            if self.haptic.mode is HapticMode.LANDMARK:
                 if len(self.landmark_map_locations) > 0:
                     # limit update rate to the audio update period
                     if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:

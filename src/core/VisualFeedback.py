@@ -22,10 +22,11 @@ from core.VisualProcessing_Argus import VisualProcessing_Argus
 
 
 class VisualMode(Enum):
-    TARGET_LANDMARK = 1
-    ARGUS_FILTER = 2
-    OBSTACLE_FILTER = 3
-    DEPTH_FILTER = 4
+    ARGUS = 1
+    OBSTACLE = 2
+    LANDMARK = 3
+    DEPTH = 4
+    PASSTHROUGH = 5
 
 class VisualFeedback:
     """
@@ -38,7 +39,7 @@ class VisualFeedback:
         self.cv_bridge = CvBridge()
         self.implant = Implant()
         self.argus_pipeline = VisualProcessing_Argus()
-        self.visual_pipeline = VisualProcessing()
+        self.visual_processing = VisualProcessing()
 
         # ROS parameters
         app_cfg = AppCfg()
@@ -57,7 +58,7 @@ class VisualFeedback:
         # feedback parameters
         #
         #  Note: There is no update rate on visual feedback which should
-        #        be sent immediately to prevent adding visual latency on
+        #        be processed immediately to prevent adding visual latency on
         #        top of the Argus device's already limited visual update rate.
         #
         #        In order to simulate the limited visual update rate of the Argus
@@ -65,16 +66,15 @@ class VisualFeedback:
         #        to the node running the VR headset, which will not impact the
         #        feedback rate when using the Argus device.
         #
-        self.mode = VisualMode.OBSTACLE_FILTER
+        self.mode = VisualMode.OBSTACLE
         self.enable_feedback = True
-        self.override_feedback = False
-        self.blink_enabled = False
-
+        self.enable_override = False
         self.feedback_update_rate = 12
         self.foreground_intensity = 255
         self.background_intensity = 13
-        self.landmark_size = 1
+        self.blink_enable = False
         self.blink_rate = 0.0
+        self.landmark_size = 1
         self.max_depth = 5.0    # meters
         self.depth_filter_invert = False
         
@@ -100,7 +100,7 @@ class VisualFeedback:
 
     def process_landmarks(self, body_look_dir, dirs_towards_landmarks):
         
-        if self.blink_enabled and self.blink_rate > 0:
+        if self.blink_enable and self.blink_rate > 0:
             if time.time() - self.blink_time > 1 / (2*self.blink_rate):
                 self.blink_state = not self.blink_state
                 self.blink_time = time.time()
@@ -184,7 +184,7 @@ class VisualFeedback:
         # process obstacle filter
         use_connected_components = False
         depth_intensity_scaling = True
-        img = self.visual_pipeline.find_obstacles(depthImg, semanticImg, self.max_depth, 
+        img = self.visual_processing.find_obstacles(depthImg, semanticImg, self.max_depth, 
             use_connected_components, depth_intensity_scaling)
 
         # publish image
@@ -192,94 +192,115 @@ class VisualFeedback:
         self.pubVisualFeedback.publish(image_msg)
 
 
-    def process_obstacle_filter2(self, msg: ObstacleData):
+    def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
 
-        signatureId = msg.signatureId
-        obstacleIds = msg.obstacleIds
-        dataArray = msg.pointClouds
-
-        rospy.logwarn(f"\nsignatureId: {signatureId}")
-
-        print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
+        #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
+        #print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
 
         q = msg.T_cam_pts.orientation
         T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
         R_cam_base = T[0:3,0:3]
         p_cam_base = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
-        print(" T_cam_pts:")
-        print(np.column_stack((T[0:3,:], p_cam_base)))
+        #print(" T_cam_pts:")
+        #print(np.column_stack((T[0:3,:], p_cam_base)))
             
         # parse data to extract 3D points
-        print(f" Base frame points:")
+        #print(f" Base frame points:")
         dataImgs = []
         numTotalPoints = 0
-        for data in dataArray:
+        for data in msg.pointClouds:
             dataImg = self.cv_bridge.imgmsg_to_cv2(data, desired_encoding="passthrough")
             dataImgs.append(dataImg)
             if dataImg.shape[0] != 1:
-                print("invalid obstacleData format")
+                rospy.logerr("invalid obstacleData format")
             numTotalPoints += dataImg.shape[1]
         pts = np.empty([numTotalPoints, 3], dtype=np.float)
         pt_idx = 0
         for img_idx, dataImg in enumerate(dataImgs):
-            if pt_idx < 3:
-                print(f" obstacleId: {obstacleIds[img_idx]}")
+            # if pt_idx < 3:
+            #     print(f" obstacleId: {msg.obstacleIds[img_idx]}")
             numPoints = dataImg.shape[1]
             for i in range(0,numPoints):
                 pts[pt_idx,:] = dataImg[0,i,0:3]   # x,y,z (skip rgb)
-                if pt_idx < 3:
-                    print(f"  {pts[pt_idx,0]} {pts[pt_idx,1]} {pts[pt_idx,2]}")
+                # if pt_idx < 3:
+                #     print(f"  {pts[pt_idx,0]} {pts[pt_idx,1]} {pts[pt_idx,2]}")
                 pt_idx += 1
-            
-		# # Debug
-		# rospy.logwarn(" (signatureId: %d):", signatureId);
-		# int ptsCount = 0;
-		# for (auto const& element : classIdCellsMap) {
-		# 	unsigned int classId = element.first;
-		# 	cv::Mat mat = element.second;
-		# 	if (mat.rows != 1) {
-		# 		UERROR("classIdCellsMap matrix does not have 1 row");
-		# 	}
-		# 	printf("classIdCellsMap[%u]\n", classId);
-		# 	for (int i=0; i<mat.cols; ++i) {
-		# 		const float * pixPtr = mat.ptr<float>(0, i);
-		# 		printf(" %f %f %f\n", pixPtr[0], pixPtr[1], pixPtr[2]);
-		# 		++ptsCount;
-		# 		if (ptsCount >= 5) break;
-		# 	}
-		# 	if (ptsCount >= 5) break;
-		# }
 
         # transform points from base frame to camera frame
         camPts = np.matmul(pts, R_cam_base.T) + p_cam_base
 
-        print(" Camera frame points")
-        for i in range(0,min(3,pts.shape[0])):
-            print(f"  {camPts[i,0]} {camPts[i,1]} {camPts[i,2]}")
-
         # project 3D points onto image frame
         uvdepth = utility.project_point_to_img(camPts, self.fx, self.fy, self.cx, self.cy)
+        u = uvdepth[:,0].astype(int)
+        v = uvdepth[:,1].astype(int)
+        depth = uvdepth[:,2]
+        
+        # remove points outside the image border or beyond max depth
+        skipIdx = np.where((u < 0) | (u > self.caminfo.width-1) | 
+                            (v < 0) | (v > self.caminfo.height-1) | 
+                            (depth > self.max_depth))
+        u = np.delete(u, skipIdx)
+        v = np.delete(v, skipIdx)
+        depth = np.delete(depth, skipIdx)
 
-        print(" Depth image points")
-        for i in range(0,min(3,uvdepth.shape[0])):
-            print(f"  {uvdepth[i,0]} {uvdepth[i,1]} {uvdepth[i,2]}")
+        # generate visual feedback
+        if depth_intensity_scaling:
+            img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
+            img[v,u] = ((self.max_depth - depth) / self.max_depth * 255).astype(int)
+        else:
+            # build image of obstacle points
+            img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
+            img[v,u] = 255   
 
-        u = np.clip(uvdepth[:,0], 0, self.caminfo.width-1).astype(int)
-        v = np.clip(uvdepth[:,1], 0, self.caminfo.height-1).astype(int)
-        #skipIdx = np.where((uvdepth[:,0] < 0) | (uvdepth[:,0] > self.caminfo.width-1) | 
-        #         (uvdepth[:,1] < 0) | (uvdepth[:,1] > self.caminfo.height-1))
-
-        # build image of obstacle points
-        img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
-        img[v,u] = 255
         # crop to implant roi
         img = self.implant.crop_to_roi(img)
+
         # downsample to implant resolution
-        img = self.implant.downsample_to_implant_resolution(img)
+        img_out1 = self.visual_processing.downsample_image(img, self.implant.implant_h, self.implant.implant_w, "max_value")
+        #img_out = self.implant.downsample_to_implant_resolution(img)
+        
+        # close holes caused by sparse obstacle data
+        kernel = np.ones((3,3),np.uint8)
+        img_out2 = cv2.morphologyEx(img_out1, cv2.MORPH_CLOSE, kernel)
 
         # publish image
-        image_msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+        image_msg = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
         self.pubVisualFeedback.publish(image_msg)
+
+        # debug images
+        # Naming a window
+        rsz_factor = 2
+        cv2.namedWindow("obstacles_full", cv2.WINDOW_NORMAL)
+        cv2.resizeWindow("obstacles_full", img.shape[1]*rsz_factor, img.shape[0]*rsz_factor)
+        img_debug = np.repeat(img[:, :, np.newaxis], 3, axis=2)
+        self.implant.draw_roi_on_image(img_debug)
+        cv2.imshow("obstacles_full", img_debug)
+        rsz_factor = 20
+        cv2.namedWindow("feedback", cv2.WINDOW_NORMAL)
+        cv2.resizeWindow("feedback", (img_out1.shape[1]+img_out2.shape[1]+1)*rsz_factor, img_out1.shape[0]*rsz_factor)
+        img_debug2 = np.zeros([img_out1.shape[0], img_out1.shape[1] + img_out2.shape[1] + 1], np.uint8)
+        img_debug2[:,0:img_out1.shape[1]] = img_out1
+        img_debug2[:,img_out1.shape[1]:img_out1.shape[1]+1] = 255
+        img_debug2[:,img_out1.shape[1]+1:img_out1.shape[1]+img_out2.shape[1]+1] = img_out2
+        cv2.imshow("feedback", img_debug2)
+        cv2.waitKey(1)
+
+        # # debug print
+        # img_roi = self.implant.crop_to_roi(img)
+        # roi_idx = np.where(img_roi > 0)
+        # print("ROI Pixels:")   
+        # print(img_roi[roi_idx])
+        # print("ROI Depth")
+        # depth_roi = np.zeros((self.caminfo.height, self.caminfo.width), np.float)
+        # depth_roi[v,u] = depth
+        # depth_roi = self.implant.crop_to_roi(depth_roi)
+        # print(depth_roi[roi_idx])
+        # print(" Points in 3D camera frame")
+        # for i in range(0,min(3,pts.shape[0])):
+        #     print(f"  {camPts[i,0]} {camPts[i,1]} {camPts[i,2]}")
+        # print(" Points in 2D depth image")
+        # for i in range(0,min(3,uvdepth.shape[0])):
+        #     print(f"  {uvdepth[i,0]} {uvdepth[i,1]} {uvdepth[i,2]}")     
 
 
     def process_depth_filter(self, depthImg):

@@ -9,11 +9,9 @@ import sys
 import os
 import numpy as np
 
-from core.gui_core.groups.feedback_settings import FeedbackSettingsGroup
-from groups.feedback_settings import FeedbackSettingsGroup
-
 from core.srv import GUISettings, GUISettingsRequest
 from widget_base import WidgetBase
+from groups.feedback_settings import FeedbackSettingsGroup
 
 
 class SettingsTab(WidgetBase, QWidget):

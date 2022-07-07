@@ -15,8 +15,8 @@ from core.utility import *
 
 
 class HapticMode(Enum):
-    TARGET_LANDMARK = 1
-    PATH_FOLLOWING = 2
+    PATH = 1
+    LANDMARK = 2
 
 class HapticFeedback:
     """
@@ -33,11 +33,11 @@ class HapticFeedback:
         self.vert_fov = userinfo['implant']["fov_h"]
 
         # Application parameters
-        self.mode = HapticMode.TARGET_LANDMARK
+        self.mode = HapticMode.LANDMARK
         self.enable_feedback = True
         self.invert_y = False
-
         self.feedback_update_rate = 6
+
         self.actuation_duration = 0.02
         
         # define actuation indexes

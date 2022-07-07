@@ -463,5 +463,38 @@ class Implant:
         return img
 
 
+    def draw_roi_grid_on_image(self, img, color_RGB=(200, 0, 0), line_thickness=1):
+        """
+        Given an image frame (assumed to contain the full input image), 
+        draw the rectangular border of the implant ROI on the image
+
+        Note: if the provided image does not match the preconfigured input image size, then
+              the ROI coordinates for the preconfigured input image size are scaled to
+              match the provided image
+        """
+
+        # compute roi scale factors if input image is different than the preconfigured size
+        rows, cols = img.shape[0:2]
+        scale_x = 1
+        scale_y = 1
+        if cols != self.image_w:
+            scale_x = cols/self.image_w
+        if rows != self.image_h:
+            scale_y = rows/self.image_h
+        scale = np.array([scale_x, scale_y])
+
+        # get the coordinates of the implant roi for the preconfigured input image size
+        vertices = self.image_roi_vertices
+        # scale the vertex coordinates 
+        # apply element-wise multiplication by scale for each row of vertices
+        vertices = vertices * scale
+
+        # draw the roi rectangle on the input image
+        cv2.polylines(img, [vertices.astype(np.int32)], True, color_RGB, line_thickness)
+
+        # draw the grid lines within the roi rectangle
+        return img        
+
+
     def downsample_to_implant_resolution(self, img, interp=cv2.INTER_LINEAR):
         return cv2.resize(img, (self.image_w, self.implant_h), interpolation=interp)

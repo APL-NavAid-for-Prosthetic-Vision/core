@@ -10,13 +10,14 @@ import numpy as np
 # custom modules
 from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
-from core.gui_core.groups.landmark_selector import LandmarkSelector
-#from groups.camera_view import CameraView
-from groups.image_grid import ImageGrid
-#from groups.visual_feedback_visualization import VisualFeedbackVisualization
+from groups.landmark_selector import LandmarkSelector
+from groups.feedback_settings import FeedbackSettingsGroup
 from groups.visual_override import VisualOverride
 from groups.nav_control import NavControl
 from groups.audio_control import AudioControl
+#from groups.camera_view import CameraView
+#from groups.visual_feedback_visualization import VisualFeedbackVisualization
+#from groups.landmark_selector import LandmarkSelector
 
 
 
@@ -49,6 +50,11 @@ class ExperimentTab(WidgetBase, QWidget):
         self.widget_children.append(self.nav_control)
         self.widget_children.append(self.audio_control)
 
+        # child widgets
+        self.feedback_settings_group = FeedbackSettingsGroup(self)        
+        # WidgetBase
+        self.widget_children.append(self.feedback_settings_group)
+
         # widget layout
         main_layout = QGridLayout()
         main_layout.setAlignment(Qt.AlignTop)
@@ -56,4 +62,6 @@ class ExperimentTab(WidgetBase, QWidget):
         main_layout.addWidget(self.visual_override, 0, 0, 2, 1)
         main_layout.addWidget(self.nav_control, 0, 1, 1, 1)
         main_layout.addWidget(self.audio_control, 1, 1, 1, 1)
+        main_layout.addWidget(self.feedback_settings_group, 2, 0, 1, 3)
+
         self.setLayout(main_layout)
