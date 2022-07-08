@@ -267,23 +267,22 @@ class VisualFeedback:
         image_msg = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
         self.pubVisualFeedback.publish(image_msg)
 
-        # debug images
-        # Naming a window
-        rsz_factor = 2
-        cv2.namedWindow("obstacles_full", cv2.WINDOW_NORMAL)
-        cv2.resizeWindow("obstacles_full", img.shape[1]*rsz_factor, img.shape[0]*rsz_factor)
-        img_debug = np.repeat(img[:, :, np.newaxis], 3, axis=2)
-        self.implant.draw_roi_on_image(img_debug)
-        cv2.imshow("obstacles_full", img_debug)
-        rsz_factor = 20
-        cv2.namedWindow("feedback", cv2.WINDOW_NORMAL)
-        cv2.resizeWindow("feedback", (img_out1.shape[1]+img_out2.shape[1]+1)*rsz_factor, img_out1.shape[0]*rsz_factor)
-        img_debug2 = np.zeros([img_out1.shape[0], img_out1.shape[1] + img_out2.shape[1] + 1], np.uint8)
-        img_debug2[:,0:img_out1.shape[1]] = img_out1
-        img_debug2[:,img_out1.shape[1]:img_out1.shape[1]+1] = 255
-        img_debug2[:,img_out1.shape[1]+1:img_out1.shape[1]+img_out2.shape[1]+1] = img_out2
-        cv2.imshow("feedback", img_debug2)
-        cv2.waitKey(1)
+        # # debug images
+        # rsz_factor = 2
+        # cv2.namedWindow("obstacles_full", cv2.WINDOW_NORMAL)
+        # cv2.resizeWindow("obstacles_full", img.shape[1]*rsz_factor, img.shape[0]*rsz_factor)
+        # img_debug = np.repeat(img[:, :, np.newaxis], 3, axis=2)
+        # self.implant.draw_roi_on_image(img_debug)
+        # cv2.imshow("obstacles_full", img_debug)
+        # rsz_factor = 20
+        # cv2.namedWindow("feedback", cv2.WINDOW_NORMAL)
+        # cv2.resizeWindow("feedback", (img_out1.shape[1]+img_out2.shape[1]+1)*rsz_factor, img_out1.shape[0]*rsz_factor)
+        # img_debug2 = np.zeros([img_out1.shape[0], img_out1.shape[1] + img_out2.shape[1] + 1], np.uint8)
+        # img_debug2[:,0:img_out1.shape[1]] = img_out1
+        # img_debug2[:,img_out1.shape[1]:img_out1.shape[1]+1] = 255
+        # img_debug2[:,img_out1.shape[1]+1:img_out1.shape[1]+img_out2.shape[1]+1] = img_out2
+        # cv2.imshow("feedback", img_debug2)
+        # cv2.waitKey(1)
 
         # # debug print
         # img_roi = self.implant.crop_to_roi(img)
