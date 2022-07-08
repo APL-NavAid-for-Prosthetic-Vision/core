@@ -10,14 +10,13 @@ import numpy as np
 # custom modules
 from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
-from core.gui_core.groups.landmark_selector import LandmarkSelector
-#from groups.camera_view import CameraView
-from groups.image_grid import ImageGrid
-#from groups.visual_feedback_visualization import VisualFeedbackVisualization
+from groups.landmark_selector import LandmarkSelector
+from groups.feedback_settings import FeedbackSettingsGroup
 from groups.visual_override import VisualOverride
 from groups.nav_control import NavControl
 from groups.audio_control import AudioControl
 from groups.rtabmap_control import MapControl
+
 
 
 ################################################################################
@@ -32,7 +31,6 @@ class ExperimentTab(WidgetBase, QWidget):
         QWidget.__init__(self)
 
         self.gui_window = parent
-
         self.build_widget()
 
 
@@ -53,6 +51,11 @@ class ExperimentTab(WidgetBase, QWidget):
         self.widget_children.append(self.audio_control)
         self.widget_children.append(self.map_control)
 
+        # child widgets
+        self.feedback_settings_group = FeedbackSettingsGroup(self)        
+        # WidgetBase
+        self.widget_children.append(self.feedback_settings_group)
+
         # widget layout
         main_layout = QGridLayout()
         main_layout.setAlignment(Qt.AlignTop)
@@ -61,4 +64,6 @@ class ExperimentTab(WidgetBase, QWidget):
         main_layout.addWidget(self.nav_control, 0, 1, 1, 1)
         main_layout.addWidget(self.audio_control, 1, 1, 1, 1)
         main_layout.addWidget(self.map_control, 2, 1, 1, 1)
+        main_layout.addWidget(self.feedback_settings_group, 3, 0, 1, 3)
+
         self.setLayout(main_layout)

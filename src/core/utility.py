@@ -493,3 +493,18 @@ def unit_vector_vert_diff_deg(u, v):
     vert_angle = np.degrees(u_theta - v_theta)
     #print("u_phi: {}, v_phi: {}, angle {}".format(u_phi, v_phi, angle))
     return vert_angle
+
+
+def project_point_to_img(pts, fx, fy, ox, oy):
+    """
+    Deprojects a 3D position to point on image plane
+    Params
+        pts     (numpy array 3 x numPts) {x,y,z} point positions
+        fx,fy   camera focal length
+        ox,oy   camera principal point
+    Return
+        numpy array with {u,v,depth} in each row
+    """
+    u = pts[:,0]/pts[:,2] * fx + ox     # u = (X/Z)*f + Ox
+    v = pts[:,1]/pts[:,2] * fy + oy     # v = (Y/Z)*f + Oy
+    return np.vstack((u,v,pts[:,2])).T    # [u,v,depth]

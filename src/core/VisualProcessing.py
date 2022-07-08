@@ -7,7 +7,7 @@ import yaml
 import rospy
 from image_geometry import PinholeCameraModel
 
-from core.get_cfg import *
+from core.AppCfg import AppCfg
 from core.Implant import Implant
 
 ################################################################################
@@ -19,7 +19,8 @@ class VisualProcessing:
     def __init__(self, semantic_seg_labels_file=None):
 
         # Get camera configuration
-        caminfo = get_caminfo()
+        app_cfg = AppCfg()
+        caminfo = app_cfg.get_caminfo()
         cam_model = PinholeCameraModel()
         cam_model.fromCameraInfo(caminfo)
         self.projMat = cam_model.projectionMatrix()
@@ -232,6 +233,47 @@ class VisualProcessing:
         return uv_rect
 
     
+    def downsample_image(self, img, height, width, interp="max_value", dtype=None):
+        """
+        Downsample with custom interpolation methods
+
+            img     (numpy array) input image to downsample
+            height  (int) downsample height
+            width   (int) downsample width
+            interp  (string) interpolation method options:
+                        "max_value"
+            dtype   (numpy.dtype) data type of downsampled image (default: img.dtype)
+        """
+
+        if img.shape[0] < height or img.shape[1] < width:
+            rospy.logerr("downsample size is larger than input image, returning without downsampling")
+            return None
+
+        if dtype is None:
+            dtype = img.dtype
+
+        if interp == "max_value":
+            #
+            #  Interpolation Method: set each downsampled pixel to the max value 
+            #                        from within the pixel region
+            #
+            img_out = np.zeros((height, width), dtype)
+            rows, cols = img.shape
+            row_inc = int(rows / height)
+            col_inc = int(cols / width)
+            for row in range(0,rows):
+                # compute downsample row
+                i = int(min(row / row_inc, height-1))
+                for col in range(0,cols):
+                    if img[row, col] > 0:
+                        # compute downsample column
+                        j = int(min(col / col_inc, width-1))
+                        if img[row,col] > img_out[i,j]:
+                            # set downsample pixel
+                            img_out[i,j] = img[row,col]
+            return img_out   
+
+
     # # return the image crop
     # def cropImg(self, img):
     #     img = self.implant.crop_to_roi(img)

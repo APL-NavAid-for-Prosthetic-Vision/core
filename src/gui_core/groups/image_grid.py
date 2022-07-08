@@ -68,9 +68,9 @@ class ImageGrid(WidgetBase, QGroupBox):
         input_layout.addWidget(self.resWLineEdit, 0, 1, 1, 1)
         input_layout.addWidget(resHLabel, 1, 0, 1, 1)
         input_layout.addWidget(self.resHLineEdit, 1, 1, 1, 1)
-        input_layout.addWidget(clear_button, 2, 0, 1, 2)
-        input_layout.addWidget(intLabel, 3, 0, 1, 1)
-        input_layout.addWidget(self.intLineEdit, 3, 1, 1, 1)
+        input_layout.addWidget(intLabel, 2, 0, 1, 1)
+        input_layout.addWidget(self.intLineEdit, 2, 1, 1, 1)
+        input_layout.addWidget(clear_button, 3, 0, 1, 2)
         input_widget.setLayout(input_layout)
 
         # widget layout

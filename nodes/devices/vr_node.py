@@ -14,7 +14,7 @@ from std_msgs.msg import Int32
 
 # Custom Imports
 from core.vr.GridSender import GridSender
-from core.get_cfg import *
+from core.AppCfg import AppCfg
 
 
 ################################################################################
@@ -49,7 +49,8 @@ class VRNode:
         with open(self.json_cfg_file) as json_file:
             self.json_data = json.load(json_file)        
 
-        self.user_cfg = get_user_cfg()
+        self.app_cfg = AppCfg()
+        self.userinfo = app_cfg.get_userinfo()
         self.json_output_file = os.path.join(os.path.dirname(self.json_cfg_file), 'vr_cfg_last_run_output.json')
 
         # GridSender
@@ -76,8 +77,8 @@ class VRNode:
     # Generate output json file for sending current cfg parameters to the VR device
     def write_output_json(self):
         data = self.json_data
-        data['resolution'] = [self.user_cfg["implant"]["height"], self.user_cfg["implant"]["width"]]
-        data['grid_rotation'] = self.user_cfg["implant"]["argus_rotation"]
+        data['resolution'] = [self.userinfo["implant"]["height"], self.userinfo["implant"]["width"]]
+        data['grid_rotation'] = self.userinfo["implant"]["argus_rotation"]
         with open(self.json_output_file, 'w') as outfile:
             json.dump(data, outfile)
 
@@ -101,7 +102,7 @@ class VRNode:
             image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
             # Resize Image
-            #image = cv2.resize(image, (self.user_cfg["implant"]["width"], self.user_cfg["implant"]["height"]), interpolation=cv2.INTER_AREA)
+            #image = cv2.resize(image, (self.userinfo["implant"]["width"], self.userinfo["implant"]["height"]), interpolation=cv2.INTER_AREA)
             image_uint8 = image.astype(np.uint8)
             print(image.shape)
 

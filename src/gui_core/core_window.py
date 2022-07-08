@@ -38,15 +38,15 @@ class CoreWindow(WidgetBase, QMainWindow):
 
         # widget children
         self.experiment_tab = ExperimentTab(self)
-        self.settings_tab = SettingsTab(self)
+        #self.settings_tab = SettingsTab(self)
         # WidgetBase
         self.widget_children.append(self.experiment_tab)
-        self.widget_children.append(self.settings_tab)
+        #self.widget_children.append(self.settings_tab)
 
         # widget layout
         self.tabs = QTabWidget()
         self.tabs.addTab(self.experiment_tab, "Experiment")
-        self.tabs.addTab(self.settings_tab, "Settings")
+        #self.tabs.addTab(self.settings_tab, "Settings")
         self.setCentralWidget(self.tabs)
         self.show()
 

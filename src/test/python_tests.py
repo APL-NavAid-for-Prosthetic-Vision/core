@@ -36,10 +36,10 @@
 
 # from enum import Enum
 # class HapticMode(Enum):
-#     TARGET_LANDMARK = 1
-#     PATH_FOLLOWING = 2
-# a = HapticMode.TARGET_LANDMARK
-# if a is HapticMode.TARGET_LANDMARK:
+#     LANDMARK = 1
+#     PATH = 2
+# a = HapticMode.LANDMARK
+# if a is HapticMode.LANDMARK:
 #     print("True")
 # else:
 #     print("False")
