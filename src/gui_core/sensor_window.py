@@ -5,14 +5,6 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
-
-# python modules
-import sys 
-import os
-import numpy as np
-
-import rospy
-
 # custom modules
 from core.srv import *
 from widget_base import WidgetBase

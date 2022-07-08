@@ -52,7 +52,7 @@ class RotateWidget(WidgetBase, QWidget):
         scene.addItem(self.proxy)
 
         # Spin box
-        spin_box_label = QLabel("Rotation (deg)")
+        spin_box_label = QLabel("Rotation (deg):")
         self.spin_box = QSpinBox(minimum=-90, maximum=90)
         self.spin_box.setKeyboardTracking(False)
         self.spin_box.valueChanged.connect(self.rotate)
@@ -63,6 +63,7 @@ class RotateWidget(WidgetBase, QWidget):
         # lay.addWidget(graphicsview)
         # lay.addWidget(self.spin_box)
         lay = QGridLayout(self)
+        lay.setAlignment(Qt.AlignCenter)
         lay.addWidget(graphicsview, 0,0,1,2)
         lay.addWidget(spin_box_label, 1,0,1,1)
         lay.addWidget(self.spin_box, 1,1,1,1)

@@ -57,6 +57,7 @@ class VisualFeedbackVisualization(WidgetBase, QGroupBox):
         # Layout
         inner_layout = QGridLayout()
         inner_layout.addWidget(self.disp_img)
+        inner_layout.setAlignment(Qt.AlignCenter)
         inner_box.setLayout(inner_layout)
         sim_vis_layout = QGridLayout()
         sim_vis_layout.addWidget(inner_box)
