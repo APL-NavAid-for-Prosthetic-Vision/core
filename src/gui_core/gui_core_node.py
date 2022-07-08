@@ -22,6 +22,7 @@ from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 from core.Implant import Implant
 from core.srv import GUISettings, GUISettingsRequest
+from core.msg import HapticActuationState
 from core_window import CoreWindow
 from sensor_window import SensorWindow
 from widget_base import WidgetBase
@@ -67,6 +68,7 @@ class GUICoreNode(WidgetBase):
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/core/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=50)
         #rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         
         # initialize GUI with values from Core
@@ -141,6 +143,16 @@ class GUICoreNode(WidgetBase):
         #rospy.logdebug("semantic_callback()")
         semanticImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
         self.process_semantic_image(semanticImg)
+
+    
+    def haptic_callback(self, msg: HapticActuationState):
+        """
+        Callback for haptic actuation state
+        """
+        if len(msg.intensities) != 8:
+            rospy.logerr("expected 8-element intensities array for HapticActuationState message")
+            return
+        self.sensor_window.set_haptic_state(msg.intensities)
 
 
     def rgbds_callback(self, msg):

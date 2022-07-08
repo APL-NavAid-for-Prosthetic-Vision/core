@@ -72,6 +72,7 @@ add_message_files(
     AudioListener.msg
     AudioSource.msg
     HapticActuation.msg
+    HapticActuationState.msg
     HapticPattern.msg
     ListLandmarks.msg
     PlayAudio.msg

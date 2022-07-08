@@ -24,12 +24,30 @@
     <rosparam file="$(arg camera_cfg)"/>
 
 
-    <!-- RTabMap -->
+
+    <!-- ********** RealSense cameras LAUNCH ********** -->	
+    <!--
+    <arg name="serial_no_camera1"    	      default=""/>
+    <arg name="serial_no_camera2"    	      default=""/>
+    <arg name="output_file_path"            default="/home/slamr01/data/rosbags/mp2_d455_t265_landmarks.bag"/>
+    <arg name="record_rosbag"               default="false" />
+
+    <include file="$(find navmap_sensors)/launch/rs_d455_t265_base.launch">
+    <arg name="serial_no_camera1"        value="$(arg serial_no_camera1)"/>
+    <arg name="serial_no_camera2"        value="$(arg serial_no_camera2)"/>
+    <arg name="output_file_path"         value="$(arg output_file_path)"/>
+    <arg name="record_rosbag"            value="$(arg record_rosbag)"/>
+    </include>
+    -->
+
+
+    <!-- RTabMap & RealSense Cameras -->
     <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
         <arg name="serial_no_camera1"   value=""/>
         <arg name="serial_no_camera2"   value=""/>
         <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
-    </include>  
+    </include>
+    
 
     
     <!-- RTK -->

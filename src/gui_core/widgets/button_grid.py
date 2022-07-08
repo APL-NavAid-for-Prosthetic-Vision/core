@@ -52,7 +52,7 @@ class ButtonGrid(QWidget):
         for i in range(rows):
             row_labels.append(QPushButton(self.rownum_string(i+1)))
             row_labels[i].setMinimumSize(QSize(button_size, button_size))
-            row_labels[i].setMaximumSize(QSize(button_size, button_size))
+            #row_labels[i].setMaximumSize(QSize(button_size, button_size))
             layout.addWidget(row_labels[i], i+1, 0)
 
         # Column labels
@@ -60,7 +60,7 @@ class ButtonGrid(QWidget):
         for j in range(cols):
             col_labels.append(QPushButton(str(j+1)))
             col_labels[j].setMinimumSize(QSize(button_size, button_size))
-            col_labels[j].setMinimumSize(QSize(button_size, button_size))
+            #col_labels[j].setMaximumSize(QSize(button_size, button_size))
             layout.addWidget(col_labels[j], 0, j+1)
 
         # Toggle buttons with callbacks
@@ -72,7 +72,7 @@ class ButtonGrid(QWidget):
                 self.buttons[(i, j)].setCheckable(True) 
                 self.buttons[(i, j)].setStyleSheet("background-color : black") 
                 self.buttons[(i, j)].setMinimumSize(QSize(button_size, button_size))
-                # self.buttons[(i, j)].setMinimumSize(QSize(button_size, button_size))
+                # self.buttons[(i, j)].setMaximumSize(QSize(button_size, button_size))
                 self.buttons[(i, j)].clicked.connect(partial(self.buttonClicked, i, j))
                 self.buttons[(i, j)].setContextMenuPolicy(Qt.CustomContextMenu)
                 self.buttons[(i, j)].customContextMenuRequested.connect(partial(self.buttonRightClicked, i, j))
