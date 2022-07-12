@@ -25,6 +25,7 @@ find_package(catkin REQUIRED COMPONENTS
   image_geometry
   rviz
   navmap_core
+  haptic_device
 )
 
 # find_package(OpenAL REQUIRED)
@@ -72,7 +73,6 @@ add_message_files(
     AudioListener.msg
     AudioSource.msg
     HapticActuation.msg
-    HapticActuationState.msg
     HapticPattern.msg
     ListLandmarks.msg
     PlayAudio.msg

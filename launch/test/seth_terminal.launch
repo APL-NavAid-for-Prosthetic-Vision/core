@@ -47,11 +47,9 @@
         <arg name="serial_no_camera2"   value=""/>
         <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
     </include>
-    
 
     
     <!-- RTK -->
-    <!--
     <arg name="platform_name"         default="device_base"/>
     <arg name="use_simulator"         default="false"/>
     <param name="/platform_names"     value="$(arg platform_name)"/>
@@ -75,7 +73,6 @@
     -->
 
     <!-- AR Tag Detection -->
-    <!-- 
     <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">
         <remap from="/camera_info"          to="/d400/color/camera_info"/>
         <param name="image_is_rectified"    value="true"/>
@@ -86,7 +83,7 @@
         <param name="marker_frame"          value="aruco_marker_frame"/>
         <param name="auto_export_landmarks" value="true"/>
     </node>
-    -->
+
 
     <!-- Core -->
     <!-- 

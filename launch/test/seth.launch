@@ -1,7 +1,7 @@
 <launch>
 
     <!-- set logging level -->
-    <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/>
+    <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_info.conf"/>
 
     <!-- Arguments -->
     <arg name="use_gui_core" default="true"/>
@@ -78,6 +78,7 @@
     <node pkg="core" name="gui_core_node" type="gui_core_node.py" output="screen" required="true" if="$(arg use_gui_core)"/>
 
     <!-- Visual Feedback -->
+    <!--
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')" >
         <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
@@ -88,15 +89,22 @@
           if="$(eval arg('visual_mode') == 'argus')">
         <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
     </node>
+    -->
     
     <!-- Haptic Feedback -->
+    <!--
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
+    -->
     
     <!-- Audio Feedback -->
+    <!--
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e"/>
+    -->
 
     <!-- RVIZ -->
+    <!--
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
+    -->
 
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
         output="screen" launch-prefix="xterm -e"/> -->

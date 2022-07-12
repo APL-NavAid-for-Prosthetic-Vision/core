@@ -133,7 +133,7 @@ class AudioFeedback:
                 positions.append(location)
                 words.append(text)
 
-        print(self.object_distance_saved_map)
+        #print(self.object_distance_saved_map)
         positions = np.array(positions).flatten()
 
         play_audio_msg = PlayAudio()

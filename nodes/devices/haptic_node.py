@@ -7,10 +7,8 @@ import rospy
 
 # Custom Imports
 from core.msg import HapticPattern as HapticPatternMsg
-src_dir = os.path.join(os.path.dirname(__file__), '../../../')
-sys.path.insert(0, src_dir)
-from haptic.HapticDevice import HapticDevice
-from haptic.HapticPattern import HapticPattern
+from haptic_device.HapticDevice import HapticDevice
+from haptic_device.HapticPattern import HapticPattern
 
 
 ################################################################################
@@ -25,9 +23,11 @@ class HapticNode:
         # Start Node
         rospy.init_node('haptic_node', anonymous=True)
 
+        haptic_actuation_state_topic = '/haptic_device/haptic_actuation_state'
+
         # Create Haptic Device
         try:
-            self.device = HapticDevice()
+            self.device = HapticDevice(haptic_actuation_state_topic)
             #self.device.single_pulse_all_tactors()
         except:
             rospy.logerr("HapticNode: connect to haptic device failed")

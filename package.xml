@@ -94,6 +94,9 @@
 
   <build_export_depend>navmap_landmark</build_export_depend>  
 
+  <build_depend>haptic_device</build_depend>
+  <build_export_depend>haptic_device</build_export_depend>
+  <exec_depend>haptic_device</exec_depend>
 
   <!-- The export tag contains other, unspecified, tags -->
   <export>

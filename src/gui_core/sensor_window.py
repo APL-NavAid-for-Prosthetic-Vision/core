@@ -27,9 +27,15 @@ class SensorWindow(WidgetBase, QWidget):
         # sensor group
         #  rgb image
         self.rgb_img_label = QLabel("RGB")
-        self.rgb_img = None
-        self.rgb_qimg = None
-        self.rgb_qpixmap = None
+        # self.rgb_img = None
+        # self.rgb_qimg = None
+        # self.rgb_qpixmap = None
+
+        self.rgb_buffer_pos = 0
+        self.rgb_img = [None,None]
+        self.rgb_qimg = [None,None]  
+        self.rgb_qpixmap = [None,None]
+        
         #  depth image
         self.depth_img_label = QLabel("Depth")
         self.depth_img = None
@@ -75,46 +81,22 @@ class SensorWindow(WidgetBase, QWidget):
 
         self.show()
 
-
-    def set_rgb_image(self, img, qt_format=QImage.Format_RGB888):
-
-        # Qt does not handle memory for image data, therefore
-        # copy and store image data in class variables to prevent garbage 
-        # collection from removing image data that is in use by Qt
-        self.rgb_img = img.copy()
-        self.rgb_qimg = QImage(self.rgb_img.data, self.rgb_img.shape[1], self.rgb_img.shape[0], qt_format)
-        self.rgb_qpixmap = QPixmap.fromImage(self.rgb_qimg)
-        self.rgb_img_label.setPixmap(self.rgb_qpixmap)
-
-
-    def set_depth_image(self, img, qt_format=QImage.Format_RGB888):
-
-        # Qt does not handle memory for image data, therefore
-        # copy and store image data in class variables to prevent garbage 
-        # collection from removing image data that is in use by Qt
-        self.depth_img = img.copy()
-        self.depth_qimg = QImage(self.depth_img.data, self.depth_img.shape[1], self.depth_img.shape[0], qt_format)
-        self.depth_qpixmap = QPixmap.fromImage(self.depth_qimg)
-        self.depth_img_label.setPixmap(self.depth_qpixmap)
-
-
-    def set_semantic_image(self, img, qt_format=QImage.Format_RGB888):
-
-        # Qt does not handle memory for image data, therefore
-        # copy and store image data in class variables to prevent garbage 
-        # collection from removing image data that is in use by Qt
-        self.semantic_img = img.copy()
-        self.semantic_qimg = QImage(self.semantic_img.data, self.semantic_img.shape[1], self.semantic_img.shape[0], qt_format)
-        self.semantic_qpixmap = QPixmap.fromImage(self.semantic_qimg)
-        self.semantic_img_label.setPixmap(self.semantic_qpixmap)
-
-
-    def set_visual_feedback_image(self, img):
+    def set_visual_feedback_image(self, img):       
         self.visual_feedback_visualization.setImg(img)
 
+    def set_rgb_image(self, img):
+        self.rgb_qimg = img.copy()
+        self.rgb_img_label.setPixmap(QPixmap.fromImage(self.rgb_qimg))
+
+    def set_depth_image(self, img, qt_format=QImage.Format_RGB888):
+        self.depth_qimg = img.copy()
+        self.depth_img_label.setPixmap(QPixmap.fromImage(self.depth_qimg))
+
+    def set_semantic_image(self, img, qt_format=QImage.Format_RGB888):
+        self.semantic_qimg = img.copy()
+        self.semantic_img_label.setPixmap(QPixmap.fromImage(self.semantic_qimg))
 
     def set_haptic_state(self, actuator_states):
-
         self.haptic_monitor.set_actuator_states(actuator_states)
 
 
