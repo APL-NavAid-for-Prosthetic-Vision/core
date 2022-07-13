@@ -92,9 +92,7 @@
     -->
     
     <!-- Haptic Feedback -->
-    <!--
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
-    -->
     
     <!-- Audio Feedback -->
     <!--

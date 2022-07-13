@@ -37,6 +37,15 @@ class MapControl(WidgetBase, QGroupBox):
         self.setLayout(map_control_layout)
 
 
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    @pyqtSlot()
     def clear_map(self):
         """
         Send /rtabmap/clear_registered_map service call

@@ -441,8 +441,15 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         return state_change
 
 
-    # GUi Callbacks
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
 
+    @pyqtSlot()
     def gui_state_changed(self):
         if self.widget_initialized:
             self.state_changed()

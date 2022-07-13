@@ -130,15 +130,7 @@ class ImageGrid(WidgetBase, QGroupBox):
         self.grid.setIntensity(int(self.intLineEdit.text()))
 
         # Hit update button in stimulation control
-        self.gui.updateClicked()
-            
-
-    ### Text field callback
-    def intensityChanged(self, text):
-        try:
-            self.grid.setIntensity(int(text))
-        except ValueError:
-            self.grid.setIntensity(0)      
+        self.gui.updateClicked()  
 
 
     ### Getter functions
@@ -171,3 +163,22 @@ class ImageGrid(WidgetBase, QGroupBox):
     def setWidth(self, width): self.resWLineEdit.setText(str(width))
 
     def setHeight(self, height): self.resHLineEdit.setText(str(height))
+
+            
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    @pyqtSlot(str)    
+    def intensityChanged(self, text):
+        """
+        Text field callback
+        """
+        try:
+            self.grid.setIntensity(int(text))
+        except ValueError:
+            self.grid.setIntensity(0)

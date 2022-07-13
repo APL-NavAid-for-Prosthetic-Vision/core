@@ -141,27 +141,6 @@ class NavControl(WidgetBase, QGroupBox):
         return state_change
 
 
-    #visibility clicked callback functions
-    #sets the settings and calls the update settings service
-    def visibility_all_clicked(self):
-        if self.visibility_all_radio.isChecked():
-            self.state_changed()
-
-    def visibility_target_clicked(self):
-        if self.visibility_target_radio.isChecked():
-            self.state_changed()
-    
-    def visibility_none_clicked(self):
-        if self.visibility_none_radio.isChecked():
-            self.state_changed()
-
-
-    #goal settings clicked callback functions
-    def goal_landmark_clicked(self):
-        if self.goal_landmark_radio.isChecked():
-            self.set_goal()
-
-
     def set_goal(self, item=None):
         
         if len(self.experiment_tab.landmark_selector.widget_list.selectedItems()) == 0:
@@ -206,6 +185,39 @@ class NavControl(WidgetBase, QGroupBox):
             self.launched = True
 
 
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    #visibility clicked callback functions
+    #sets the settings and calls the update settings service
+    @pyqtSlot()
+    def visibility_all_clicked(self):
+        if self.visibility_all_radio.isChecked():
+            self.state_changed()
+
+    @pyqtSlot()
+    def visibility_target_clicked(self):
+        if self.visibility_target_radio.isChecked():
+            self.state_changed()
+    
+    @pyqtSlot()
+    def visibility_none_clicked(self):
+        if self.visibility_none_radio.isChecked():
+            self.state_changed()
+
+
+    #goal settings clicked callback functions
+    @pyqtSlot()
+    def goal_landmark_clicked(self):
+        if self.goal_landmark_radio.isChecked():
+            self.set_goal()
+
+    @pyqtSlot()
     def update_goal_coordinates(self):
          # Convert to a goal message
 

@@ -36,6 +36,15 @@ class AudioControl(WidgetBase, QGroupBox):
         self.setLayout(audio_control_layout)
 
 
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    @pyqtSlot()
     def list_landmarks(self):
         """
         Send ListLandmarks message to trigger audio event

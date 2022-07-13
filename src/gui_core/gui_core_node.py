@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # pyqt modules
+from csv import list_dialects
 from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
@@ -27,20 +28,22 @@ from sensor_window import SensorWindow
 from widget_base import WidgetBase
 
 
-class GUICoreNode(WidgetBase, QWidget):
+class GUICoreNode(WidgetBase, QObject):
 
     # Qt signals must be defined as class variables
+    haptic_feedback_signal = pyqtSignal(list)
+    visual_feedback_image_signal = pyqtSignal(QImage)
     rgb_image_signal = pyqtSignal(QImage)
     depth_image_signal = pyqtSignal(QImage)
     semantic_image_signal = pyqtSignal(QImage)
-    visual_feedback_image_signal = pyqtSignal(QImage)
+    
 
     # Initializer
     def __init__(self):
 
-        # re-use WidgetBase functionality to pass state changes up from main control_window
+        # re-use WidgetBase functionality to pass state changes up from main main_window
         WidgetBase.__init__(self, None)
-        QWidget.__init__(self)
+        QObject.__init__(self)
         
         # state params
         self.implant = Implant()
@@ -49,14 +52,15 @@ class GUICoreNode(WidgetBase, QWidget):
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
         
         # Connect Qt Signals
+        self.visual_feedback_image_signal.connect(self.visual_feedback_image_slot)
         self.rgb_image_signal.connect(self.rgb_image_slot)
         self.depth_image_signal.connect(self.depth_image_slot)        
         self.semantic_image_signal.connect(self.semantic_image_slot)
-        self.visual_feedback_image_signal.connect(self.visual_feedback_image_slot)
+        self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
 
         # GUI Main Window
-        self.control_window = CoreWindow(self)
-        self.widget_children.append(self.control_window)    # WidgetBase
+        self.main_window = CoreWindow(self)
+        self.widget_children.append(self.main_window)    # WidgetBase
 
         # Sensor Input Window
         self.sensor_window = SensorWindow(self)
@@ -74,12 +78,12 @@ class GUICoreNode(WidgetBase, QWidget):
         self.send_gui_settings_request(True)        
 
         # ROS Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
         rospy.Subscriber('/core/gui_landmarks', Landmarks, self.landmarks_callback, queue_size=1)
+        rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
+        rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
-        rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
         #rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
 
 
@@ -106,7 +110,7 @@ class GUICoreNode(WidgetBase, QWidget):
             return
 
         # update GUI settings with response from Core
-        self.control_window.set_state(settings_response)
+        self.main_window.set_state(settings_response)
 
 
     #---------------------
@@ -114,8 +118,35 @@ class GUICoreNode(WidgetBase, QWidget):
     #---------------------
 
     def landmarks_callback(self, msg):
-        self.control_window.experiment_tab.landmark_selector.set_landmarks(msg)
 
+        #
+        # NOTE: This callback modifies the GUI directly from the callback thread
+        #       rather than using a slot to modify the GUI from the GUI Main thread.
+        #       As a result, this could occasionally crash the Qt GUI. However, this
+        #       is a low-rate callback that in testing seems to be sufficiently stable
+        #       for practical use. The reason for modifying the GUI directly
+        #       from this thread is that using a slot would require defining a 
+        #       complicated custom data type to hold the landmark message which
+        #       would take some time to implement.
+        #
+        self.main_window.experiment_tab.landmark_selector.set_landmarks(msg)
+
+    
+    def haptic_callback(self, msg: HapticActuationState):
+        """
+        Callback for haptic actuation state
+        """
+        if len(msg.intensities) != 8:
+            rospy.logerr("expected 8-element intensities array for HapticActuationState message")
+            return
+        
+        # list of uint8 seems to not work for Qt signal, so convert elements to integers 
+        #self.haptic_feedback_signal.emit(msg.intensities)
+        intensities = []
+        for intensity in msg.intensities:
+            intensities.append(intensity)
+        self.haptic_feedback_signal.emit(intensities)
+        
 
     def visual_feedback_callback(self, msg):
         """
@@ -147,16 +178,6 @@ class GUICoreNode(WidgetBase, QWidget):
         """
         semanticImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
         self.process_semantic_image(semanticImg)
-
-    
-    def haptic_callback(self, msg: HapticActuationState):
-        """
-        Callback for haptic actuation state
-        """
-        if len(msg.intensities) != 8:
-            rospy.logerr("expected 8-element intensities array for HapticActuationState message")
-            return
-        self.sensor_window.set_haptic_state(msg.intensities)
 
 
     def rgbds_callback(self, msg):
@@ -261,20 +282,33 @@ class GUICoreNode(WidgetBase, QWidget):
 
     #---------------------
     # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
     #---------------------
 
+    @pyqtSlot(list)
+    def haptic_feedback_slot(self, actuatorIntensities):
+        # display image on GUI
+        self.sensor_window.set_haptic_state(actuatorIntensities)
+
+    @pyqtSlot(QImage)
     def visual_feedback_image_slot(self, img: QImage):
         # display image on GUI
         self.sensor_window.set_visual_feedback_image(img)
 
+    @pyqtSlot(QImage)
     def rgb_image_slot(self, img: QImage):
         # display image on GUI
         self.sensor_window.set_rgb_image(img)
 
+    @pyqtSlot(QImage)
     def depth_image_slot(self, img: QImage):
         # display image on GUI
         self.sensor_window.set_depth_image(img)
 
+    @pyqtSlot(QImage)
     def semantic_image_slot(self, img: QImage):
         # display image on GUI
         self.sensor_window.set_semantic_image(img)

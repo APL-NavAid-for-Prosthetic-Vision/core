@@ -87,7 +87,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
             item = self.widget_list.item(i)
             item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])    
 
-        
+
     def item_clicked(self, item: QListWidgetItem):
         
         if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():

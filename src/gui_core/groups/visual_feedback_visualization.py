@@ -64,9 +64,10 @@ class VisualFeedbackVisualization(WidgetBase, QGroupBox):
 
     ### Setter functions
     # set image
-    def setImg(self, qImg):
+    def setImg(self, qImg: QImage):
 
-        # create pixmap
+        # a local copy of QImage is needed since QImage shares memory with the
+        # img.data used to create the QImage and may drop out of scope any time
         self.qImg = qImg.copy()
         qpixmap = QPixmap.fromImage(self.qImg)
 

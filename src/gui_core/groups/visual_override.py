@@ -133,31 +133,6 @@ class VisualOverride(WidgetBase, QGroupBox):
         return state_change
 
 
-    def visual_override_enable_radio_callback(self):
-        if self.visual_override_enable_radio.isChecked():
-            self.state_changed()
-
-
-    def visual_override_disable_radio_callback(self):
-        if self.visual_override_disable_radio.isChecked():
-            self.state_changed()
-
-
-    def manual_update_clicked(self):
-
-        self.manual_output_grid = self.img_grid.getGrid()
-        if self.getOverride():
-            if self.getMode == "Manual":
-                self.publish_visual_override_frame(self.manual_output_grid)
-
-
-    def image_grid_changed_callback(self):
-        
-        # if overriding visual feedback, get grid and publish
-        if self.getOverride() and self.getMode == "Continuous":
-            self.publish_visual_override_frame(self.img_grid.getGrid())
-
-
     def publish_visual_override_frame(self, grid):
     
         # convert grid intensity range from [0,31] to [0,255]
@@ -211,8 +186,41 @@ class VisualOverride(WidgetBase, QGroupBox):
     #         except ValueError:
     #             pass        
 
-
     # ### Setter functions
     # # Set Frequency
     # def setFrequency(self, freq):
     #     return self.freqLineEdit.setText(str(freq))
+
+
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    @pyqtSlot()
+    def visual_override_enable_radio_callback(self):
+        if self.visual_override_enable_radio.isChecked():
+            self.state_changed()
+
+    @pyqtSlot()
+    def visual_override_disable_radio_callback(self):
+        if self.visual_override_disable_radio.isChecked():
+            self.state_changed()
+
+    @pyqtSlot()
+    def image_grid_changed_callback(self):
+        
+        # if overriding visual feedback, get grid and publish
+        if self.getOverride() and self.getMode == "Continuous":
+            self.publish_visual_override_frame(self.img_grid.getGrid())
+
+    @pyqtSlot()
+    def manual_update_clicked(self):
+
+        self.manual_output_grid = self.img_grid.getGrid()
+        if self.getOverride():
+            if self.getMode == "Manual":
+                self.publish_visual_override_frame(self.manual_output_grid)

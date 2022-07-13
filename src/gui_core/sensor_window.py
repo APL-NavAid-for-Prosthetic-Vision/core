@@ -27,14 +27,9 @@ class SensorWindow(WidgetBase, QWidget):
         # sensor group
         #  rgb image
         self.rgb_img_label = QLabel("RGB")
-        # self.rgb_img = None
-        # self.rgb_qimg = None
-        # self.rgb_qpixmap = None
-
-        self.rgb_buffer_pos = 0
-        self.rgb_img = [None,None]
-        self.rgb_qimg = [None,None]  
-        self.rgb_qpixmap = [None,None]
+        self.rgb_img = None
+        self.rgb_qimg = None
+        self.rgb_qpixmap = None
         
         #  depth image
         self.depth_img_label = QLabel("Depth")
@@ -81,19 +76,25 @@ class SensorWindow(WidgetBase, QWidget):
 
         self.show()
 
-    def set_visual_feedback_image(self, img):       
-        self.visual_feedback_visualization.setImg(img)
+    def set_visual_feedback_image(self, qImg: QImage):
+        self.visual_feedback_visualization.setImg(qImg)
 
-    def set_rgb_image(self, img):
-        self.rgb_qimg = img.copy()
+    def set_rgb_image(self, qImg: QImage):
+        # a local copy of QImage is needed since QImage shares memory with the
+        # img.data used to create the QImage and may drop out of scope any time
+        self.rgb_qimg = qImg.copy()
         self.rgb_img_label.setPixmap(QPixmap.fromImage(self.rgb_qimg))
 
-    def set_depth_image(self, img, qt_format=QImage.Format_RGB888):
-        self.depth_qimg = img.copy()
+    def set_depth_image(self, qImg: QImage, qt_format=QImage.Format_RGB888):
+        # a local copy of QImage is needed since QImage shares memory with the
+        # img.data used to create the QImage and may drop out of scope any time
+        self.depth_qimg = qImg.copy()
         self.depth_img_label.setPixmap(QPixmap.fromImage(self.depth_qimg))
 
-    def set_semantic_image(self, img, qt_format=QImage.Format_RGB888):
-        self.semantic_qimg = img.copy()
+    def set_semantic_image(self, qImg: QImage, qt_format=QImage.Format_RGB888):
+        # a local copy of QImage is needed since QImage shares memory with the
+        # img.data used to create the QImage and may drop out of scope any time
+        self.semantic_qimg = qImg.copy()
         self.semantic_img_label.setPixmap(QPixmap.fromImage(self.semantic_qimg))
 
     def set_haptic_state(self, actuator_states):
