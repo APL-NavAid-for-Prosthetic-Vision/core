@@ -76,42 +76,61 @@ class HapticFeedback:
         print(f"path shape: {path.shape}")
         curr_pos = T_map2body[:3, 3]
         
-        angle = -self.get_horiz_path_angle(path)
-        self.play_directional_pattern(angle, 0)
+        angle = -self.get_horiz_path_angle(path, curr_pos, 0.6096)
+        horiz_limits = [10, 45, 180]
+        vert_limits = [self.vert_fov/2]
+        self.play_directional_pattern(angle, 0, horiz_limits, vert_limits)
 
 
 
-    def process_landmarks(self, body_look_dir, dirs_towards_landmarks):
+    def process_landmarks(self, body_look_dir, dirs_towards_landmarks): 
 
         if len(dirs_towards_landmarks) > 0:
             dir_towards_landmark = dirs_towards_landmarks[0]
             horiz_angle = unit_vector_horiz_diff_deg(body_look_dir, dir_towards_landmark)
             vert_angle = unit_vector_vert_diff_deg(body_look_dir, dir_towards_landmark)
-            self.play_directional_pattern(horiz_angle, vert_angle)
+            horiz_limits = [self.horiz_fov/2, 45, 180]
+            vert_limits = [self.vert_fov/2]
+            self.play_directional_pattern(horiz_angle, vert_angle, horiz_limits=horiz_limits, vert_limits=vert_limits)
 
+   
+    
 
-    def play_directional_pattern(self, horiz_angle, vert_angle):
+    def play_directional_pattern(self, horiz_angle, vert_angle, horiz_limits, vert_limits):
+        """
+        Plays a haptic pattern based on look direction, horizontal, and vertical limits.
 
-        patternMsg = HapticPatternMsg()
+        horiz_limits: array [l1, l2, l3] 
+            for abs(horiz_angle) in range:
+                zone1: [0, l1] no buzz
+                zone2: [l1, l2] buzz 1st-level offset
+                zone3: [l2, inf] buzz 2nd-level offset
             
-        if horiz_angle <= -45 and horiz_angle > -180:
+        vert_limits: array [l1]
+            for abs(vert_angle) in range:
+                zone1: [0, l1] no buzz
+                zone2: [l1, inf] buzz 1st-level offset
+        """
+        patternMsg = HapticPatternMsg()
+        
+        if horiz_angle <= -horiz_limits[1] and horiz_angle > -horiz_limits[2]:
             tactor_idx = self.tactor_indexes['ll']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern far-left")
-        elif horiz_angle <= -self.horiz_fov/2 and horiz_angle > -45:
+        elif horiz_angle <= -horiz_limits[0] and horiz_angle > -horiz_limits[1]:
             tactor_idx = self.tactor_indexes['l']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern short-left")
-        elif horiz_angle >= self.horiz_fov/2 and horiz_angle < 45:
+        elif horiz_angle >= horiz_limits[0] and horiz_angle < horiz_limits[1]:
             tactor_idx = self.tactor_indexes['r']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern short-right")
-        elif horiz_angle >= 45 and horiz_angle < 180:
+        elif horiz_angle >= horiz_limits[1] and horiz_angle < horiz_limits[2]:
             tactor_idx = self.tactor_indexes['rr']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern far-right")        
 
-        if vert_angle >= self.vert_fov/2 and vert_angle < 180:
+        if vert_angle >= vert_limits[0] and vert_angle < 180:
             if self.invert_y:
                 tactor_idx = self.tactor_indexes['d']
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
@@ -119,7 +138,7 @@ class HapticFeedback:
                 tactor_idx = self.tactor_indexes['u']
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern up")
-        elif vert_angle <= -self.vert_fov/2 and vert_angle > -180:
+        elif vert_angle <= -vert_limits[0] and vert_angle > -180:
             if self.invert_y:
                 tactor_idx = self.tactor_indexes['u']
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
@@ -131,11 +150,20 @@ class HapticFeedback:
         self.pubHapticFeedback.publish(patternMsg)
 
 
-    def get_horiz_path_angle(self, path):
+    def get_horiz_path_angle(self, path, body_pos, thresh):
+
+        #path0_pos = np.array([path[0, 0], path[1, 0]])
+        path1_pos = np.array([path[0, 1], path[1, 1]])
+        #path0_dist = np.linalg.norm(body_pos[0:2] - path0_pos)
+
+        # if path0_dist > thresh:
+        #     dx = path0_pos[0] - body_pos[0]
+        #     dy = path0_pos[1] - body_pos[1]
+        # else:
+        dx = path1_pos[0] - body_pos[0]
+        dy = path1_pos[1] - body_pos[1]
 
         # Get angle of path
-        dx = path[0, 1] - path[0, 0]
-        dy = path[1, 1] - path[1, 0]
         angle = int(math.atan2(dy, dx)/np.pi*180)
         return angle
 
