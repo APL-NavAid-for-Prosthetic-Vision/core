@@ -1,7 +1,5 @@
 #!/usr/bin/env python
 
-import os, sys
-
 # ROS Imports
 import rospy
 
@@ -30,7 +28,7 @@ class HapticNode:
             self.device = HapticDevice(haptic_actuation_state_topic)
             #self.device.single_pulse_all_tactors()
         except:
-            rospy.logerr("HapticNode: connect to haptic device failed")
+            rospy.logerr("HapticNode: connect to haptic device failed, terminating haptic node")
             return
 
         # Subscribers
@@ -52,7 +50,7 @@ class HapticNode:
 
             # check that connection succeeded following attempt to conenct
             if not self.device.initialized:
-                rospy.logerr("HapticFeedback: cannot connect to haptic device")
+                rospy.logerr("HapticFeedback: cannot connect to haptic device, returning from haptic callback")
                 return
 
         tactorIndexes = []

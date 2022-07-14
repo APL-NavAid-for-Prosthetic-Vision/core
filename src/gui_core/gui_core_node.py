@@ -23,7 +23,7 @@ from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 from core.Implant import Implant
 from core.srv import GUISettings, GUISettingsRequest
 from haptic_device.msg import HapticActuationState
-from core_window import CoreWindow
+from main_window import MainWindow
 from sensor_window import SensorWindow
 from widget_base import WidgetBase
 
@@ -59,7 +59,7 @@ class GUICoreNode(WidgetBase, QObject):
         self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
 
         # GUI Main Window
-        self.main_window = CoreWindow(self)
+        self.main_window = MainWindow(self)
         self.widget_children.append(self.main_window)    # WidgetBase
 
         # Sensor Input Window

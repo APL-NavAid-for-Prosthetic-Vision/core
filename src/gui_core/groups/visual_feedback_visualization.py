@@ -5,8 +5,6 @@ from PyQt5.QtWidgets import *
 
 # python modules
 import numpy as np
-import cv2
-
 from cv_bridge import CvBridge
 
 from widget_base import WidgetBase

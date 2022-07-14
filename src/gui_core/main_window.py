@@ -22,7 +22,7 @@ from tabs.experiment_tab import ExperimentTab
 from tabs.settings_tab import SettingsTab
 
 
-class CoreWindow(WidgetBase, QMainWindow):
+class MainWindow(WidgetBase, QMainWindow):
     
     def __init__(self, node):
         
@@ -54,7 +54,7 @@ class CoreWindow(WidgetBase, QMainWindow):
 # For Debug
 # if __name__ == '__main__':
 #     App = QApplication(sys.argv) 
-#     core_window = CoreWindow(None)
-#     core_window.update()
-#     core_window.show()
+#     main_window = MainWindow(None)
+#     main_window.update()
+#     main_window.show()
 #     App.exec()

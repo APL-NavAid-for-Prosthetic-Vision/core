@@ -104,7 +104,7 @@ class SensorWindow(WidgetBase, QWidget):
 # For Debug
 # if __name__ == '__main__':
 #     App = QApplication(sys.argv) 
-#     core_window = SensorWindow(None)
-#     core_window.update()
-#     core_window.show()
+#     main_window = SensorWindow(None)
+#     main_window.update()
+#     main_window.show()
 #     App.exec()

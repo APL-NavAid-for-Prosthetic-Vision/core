@@ -39,57 +39,42 @@ class VisualOverride(WidgetBase, QGroupBox):
         # WidgetBase
         self.widget_children.append(self.img_grid)
 
-        # Visual Override Toggle
+        # Override Enable Radio
         visual_override_label = QLabel("Override Enable: ")
         self.visual_override_enable_radio = QRadioButton("Enable")  
         self.visual_override_enable_radio.clicked.connect(self.visual_override_enable_radio_callback)  
         self.visual_override_disable_radio = QRadioButton("Disable") 
         self.visual_override_disable_radio.clicked.connect(self.visual_override_disable_radio_callback)  
         self.visual_override_disable_radio.setChecked(True)
-        visual_override_layout = QHBoxLayout()
-        #visual_override_layout.addWidget(visual_override_label)
-        visual_override_layout.addWidget(self.visual_override_enable_radio)
-        visual_override_layout.addWidget(self.visual_override_disable_radio)
-        visual_override_group = QGroupBox()
-        visual_override_group.setLayout(visual_override_layout)
-        # visual_override_group.setMaximumHeight(45)
+        visual_override_button_group = QButtonGroup()
+        visual_override_button_group.addButton(self.visual_override_enable_radio)
+        visual_override_button_group.addButton(self.visual_override_disable_radio)
 
-        # Visual Update Mode Toggle
+        # Override Mode Radio
         visual_override_mode_label = QLabel("Override Mode: ")
         self.visual_override_manual_radio = QRadioButton("Manual")
         self.visual_override_continuous_radio = QRadioButton("Continuous")
         self.visual_override_continuous_radio.setChecked(True)
         visual_override_mode_layout = QHBoxLayout()        
-        #visual_override_mode_layout.addWidget(visual_override_mode_label)
-        visual_override_mode_layout.addWidget(self.visual_override_manual_radio)
-        visual_override_mode_layout.addWidget(self.visual_override_continuous_radio)
-        visual_override_mode_group = QGroupBox()
-        visual_override_mode_group.setLayout(visual_override_mode_layout)
-        # visual_override_mode_group.setMaximumHeight(45)
-        
+        visual_override_mode_button_group = QButtonGroup()
+        visual_override_mode_button_group.addButton(self.visual_override_manual_radio)
+        visual_override_mode_button_group.addButton(self.visual_override_continuous_radio)
+
         # Manual Update Button
         manual_update_button = QPushButton("Manually Update")
         manual_update_button.clicked.connect(self.manual_update_clicked)
 
-        # # Frequency Field
-        # freqLabel = QLabel("Frequency:")
-        # self.freqLineEdit = QLineEdit("20")
-
         # Layout
         layout = QGridLayout()
         layout.addWidget(visual_override_label, 0,0,1,1)
-        layout.addWidget(visual_override_group, 0,1,1,1)
+        layout.addWidget(self.visual_override_enable_radio, 0,1,1,1)
+        layout.addWidget(self.visual_override_disable_radio, 0,2,1,1)
         layout.addWidget(visual_override_mode_label, 1,0,1,1)
-        layout.addWidget(visual_override_mode_group, 1,1,1,1) 
-        layout.addWidget(manual_update_button, 2,0,1,2)
-        layout.addWidget(self.img_grid, 3,0,1,2)        
-        self.setLayout(layout)        
-        # layout = QVBoxLayout()
-        # layout.addWidget(visual_override_group)
-        # layout.addWidget(visual_override_mode_group)
-        # layout.addWidget(manual_update_button)
-        # layout.addWidget(self.img_grid)        
-        # self.setLayout(layout)
+        layout.addWidget(self.visual_override_manual_radio, 1,1,1,1)
+        layout.addWidget(self.visual_override_continuous_radio, 1,2,1,1)
+        layout.addWidget(manual_update_button, 2,0,1,3)
+        layout.addWidget(self.img_grid, 3,0,1,3)        
+        self.setLayout(layout)      
 
 
     def get_state(self, settings: GUISettingsRequest):
