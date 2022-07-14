@@ -36,24 +36,26 @@ class AudioFeedback:
         # Application parameters
         self.mode = AudioMode.LANDMARK
         self.enable_feedback = True
-        self.dist_threshold = 12.0
-        self.speech_period = 2.0
-
         self.feedback_update_rate = 6
-        self.announce_percent_change = 0.1
+        self.dist_threshold = 3.0 #in feet
+        self.secondary_dist_threshold = 10.0 #in feet
+        self.speech_period = 1.0
+    
+
+        self.announce_percent_change = 0.4 #how much percentage change to announce distance
         self.audio_cnt = 0
     
         #mapping of landmarkID to object wav file
         self.object_text_map = {
 
-            0 : "chair",
-            8 : "monitor",
-            7 : "table",
-            6 : "laptop",
-            4 : "bed", 
+            5 : "chair",
+            13 : "monitor",
+            10 : "table",
+            2 : "laptop",
+            12 : "bed", 
             9 : "pillow",
             3 : "piano",
-            2 : "wall"
+            
 
         }
 
@@ -79,9 +81,9 @@ class AudioFeedback:
         position = body_pos_map
         
         orientation = [
-            -body_look_dir_map[0],
-            -body_look_dir_map[1],
-            -body_look_dir_map[2],
+            body_look_dir_map[0],
+            body_look_dir_map[1],
+            body_look_dir_map[2],
             0,0,1
         ]
 
@@ -97,7 +99,7 @@ class AudioFeedback:
             return
         self.curr_time = time.time()
 
-        sequential = True
+        sequential = False
         positions = []
         words = []
         for landmark in landmarks:
@@ -113,23 +115,28 @@ class AudioFeedback:
             ])
 
             distance = np.linalg.norm(location - body_pos_map)
+            distance = 3.28084 * distance #feet conversion
+
             
             if landmark.landmarkId not in self.object_distance_saved_map.keys():
                 self.object_distance_saved_map[landmark.landmarkId] = distance
             
-            saved_distance = self.object_distance_saved_map[landmark.landmarkId]
-            
-            if abs(saved_distance - distance) > saved_distance * self.announce_percent_change:
+            if distance < self.dist_threshold:
                 announce_dist = True
+
+            saved_distance = self.object_distance_saved_map[landmark.landmarkId]
+
+            if abs(saved_distance - distance) > saved_distance * self.announce_percent_change:
+                if distance <= self.secondary_dist_threshold:
+                    announce_dist = True
+                
                 self.object_distance_saved_map[landmark.landmarkId] = distance
             
             
             text = self.object_text_map[landmark.landmarkId]
             
             if announce_dist:
-                text = text + f" {distance:.1f} meters"
-
-            if distance < self.dist_threshold or announce_dist:
+                text = text + f" {round(distance)} feet"
                 positions.append(location)
                 words.append(text)
 
