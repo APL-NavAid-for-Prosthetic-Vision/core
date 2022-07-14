@@ -40,14 +40,14 @@ class VisualOverride(WidgetBase, QGroupBox):
         self.widget_children.append(self.img_grid)
 
         # Visual Override Toggle
-        visual_override_label = QLabel("Visual Override: ")
+        visual_override_label = QLabel("Override Enable: ")
         self.visual_override_enable_radio = QRadioButton("Enable")  
         self.visual_override_enable_radio.clicked.connect(self.visual_override_enable_radio_callback)  
         self.visual_override_disable_radio = QRadioButton("Disable") 
         self.visual_override_disable_radio.clicked.connect(self.visual_override_disable_radio_callback)  
         self.visual_override_disable_radio.setChecked(True)
         visual_override_layout = QHBoxLayout()
-        visual_override_layout.addWidget(visual_override_label)
+        #visual_override_layout.addWidget(visual_override_label)
         visual_override_layout.addWidget(self.visual_override_enable_radio)
         visual_override_layout.addWidget(self.visual_override_disable_radio)
         visual_override_group = QGroupBox()
@@ -55,12 +55,12 @@ class VisualOverride(WidgetBase, QGroupBox):
         # visual_override_group.setMaximumHeight(45)
 
         # Visual Update Mode Toggle
-        visual_override_mode_label = QLabel("Visual Override Update Mode: ")
+        visual_override_mode_label = QLabel("Override Mode: ")
         self.visual_override_manual_radio = QRadioButton("Manual")
-        self.visual_override_manual_radio.setChecked(True)
         self.visual_override_continuous_radio = QRadioButton("Continuous")
+        self.visual_override_continuous_radio.setChecked(True)
         visual_override_mode_layout = QHBoxLayout()        
-        visual_override_mode_layout.addWidget(visual_override_mode_label)
+        #visual_override_mode_layout.addWidget(visual_override_mode_label)
         visual_override_mode_layout.addWidget(self.visual_override_manual_radio)
         visual_override_mode_layout.addWidget(self.visual_override_continuous_radio)
         visual_override_mode_group = QGroupBox()
@@ -76,14 +76,20 @@ class VisualOverride(WidgetBase, QGroupBox):
         # self.freqLineEdit = QLineEdit("20")
 
         # Layout
-        layout = QVBoxLayout()
-        layout.addWidget(self.img_grid)
-        layout.addWidget(visual_override_group)
-        layout.addWidget(visual_override_mode_group)
-        layout.addWidget(manual_update_button)
-        self.setLayout(layout)
-        #layout.addWidget(freqLabel, 3, 0, 1, 1)
-        #layout.addWidget(self.freqLineEdit, 3, 1, 1, 1)
+        layout = QGridLayout()
+        layout.addWidget(visual_override_label, 0,0,1,1)
+        layout.addWidget(visual_override_group, 0,1,1,1)
+        layout.addWidget(visual_override_mode_label, 1,0,1,1)
+        layout.addWidget(visual_override_mode_group, 1,1,1,1) 
+        layout.addWidget(manual_update_button, 2,0,1,2)
+        layout.addWidget(self.img_grid, 3,0,1,2)        
+        self.setLayout(layout)        
+        # layout = QVBoxLayout()
+        # layout.addWidget(visual_override_group)
+        # layout.addWidget(visual_override_mode_group)
+        # layout.addWidget(manual_update_button)
+        # layout.addWidget(self.img_grid)        
+        # self.setLayout(layout)
 
 
     def get_state(self, settings: GUISettingsRequest):
@@ -96,9 +102,9 @@ class VisualOverride(WidgetBase, QGroupBox):
 
         # visual override
         if self.visual_override_enable_radio.isChecked():
-            settings.override_visual_feedback = True
+            settings.visual_override = True
         else:
-            settings.override_visual_feedback = False
+            settings.visual_override = False
 
         return settings
 
@@ -115,11 +121,11 @@ class VisualOverride(WidgetBase, QGroupBox):
         state_change = WidgetBase.set_state(self, settings)
         
         # override visual feedback
-        if settings.override_visual_feedback and not self.visual_override_enable_radio.isChecked():
+        if settings.visual_override and not self.visual_override_enable_radio.isChecked():
             self.visual_override_enable_radio.setChecked(True)
             self.visual_override_disable_radio.setChecked(False)
             state_change = True
-        elif not settings.override_visual_feedback and not self.visual_override_disable_radio.isChecked():
+        elif not settings.visual_override and not self.visual_override_disable_radio.isChecked():
             self.visual_override_enable_radio.setChecked(False)
             self.visual_override_disable_radio.setChecked(True)
             state_change = True

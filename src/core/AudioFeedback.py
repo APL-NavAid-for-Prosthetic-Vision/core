@@ -17,7 +17,8 @@ from geometry_msgs.msg import Point
 
 
 class AudioMode(Enum):
-    TARGET_LANDMARK = 1
+    OBSTACLE = 1
+    LANDMARK = 2
 
 class AudioFeedback:
     """
@@ -33,7 +34,7 @@ class AudioFeedback:
         #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
 
         # Application parameters
-        self.mode = AudioMode.TARGET_LANDMARK
+        self.mode = AudioMode.LANDMARK
         self.enable_feedback = True
         self.feedback_update_rate = 6
         self.dist_threshold = 3.0 #in feet

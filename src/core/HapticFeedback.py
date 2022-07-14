@@ -10,13 +10,13 @@ import rospy
 
 from core.msg import HapticPattern as HapticPatternMsg
 from core.msg import HapticActuation as HapticActuationMsg
-from core.get_cfg import *
+from core.AppCfg import AppCfg
 from core.utility import *
 
 
 class HapticMode(Enum):
-    TARGET_LANDMARK = 1
-    PATH_FOLLOWING = 2
+    PATH = 1
+    LANDMARK = 2
 
 class HapticFeedback:
     """
@@ -27,9 +27,10 @@ class HapticFeedback:
     def __init__(self):
 
         # ROS parameters
-        user_cfg = get_user_cfg()
-        self.horiz_fov = user_cfg['implant']["fov_w"]
-        self.vert_fov = user_cfg['implant']["fov_h"]
+        app_cfg = AppCfg()
+        userinfo = app_cfg.get_userinfo()
+        self.horiz_fov = userinfo['implant']["fov_w"]
+        self.vert_fov = userinfo['implant']["fov_h"]
 
         # Application parameters
         self.mode = HapticMode.PATH_FOLLOWING

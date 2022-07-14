@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../core_feedba
 from core import VisualProcessing
 from core import Implant
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../cfg/load'))
-from core.get_cfg import get_caminfo, get_user_cfg
+from core.get_cfg import get_caminfo, get_userinfo
 
 ################################################################################
 # 1) Processes image data for visual feedback

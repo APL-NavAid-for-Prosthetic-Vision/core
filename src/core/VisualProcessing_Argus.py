@@ -10,7 +10,7 @@ import cv2
 import rospy
 
 from core.Implant import Implant
-from core.get_cfg import *
+from core.AppCfg import AppCfg
 
 #
 # Questions:
@@ -24,22 +24,23 @@ class VisualProcessing_Argus:
     # Initializer
     def __init__(self):
 
-        user_cfg = get_user_cfg()
+        app_cfg = AppCfg()
+        userinfo = app_cfg.get_userinfo()
         self.implant = Implant()
 
-        # resize parameters
-        self.implant_w = user_cfg['implant']['width']
-        self.implant_h = user_cfg['implant']['height']
+        # implant parameters
+        self.implant_w = userinfo['implant']['width']
+        self.implant_h = userinfo['implant']['height']
         if self.implant_w != 10 or self.implant_h != 6:
             rospy.logwarn(f"WARNING: configuring Argus pipeline for implant size {self.implant_w}x{self.implant_h} (rather than actual Argus implant size 10x6)")
 
         # Contrast Enhancement parameters
-        self.ContrastGain = user_cfg['argus_filters']['contrast_enhancement']['contrast_gain']
-        self.InvariantPixelCountThreshold = user_cfg['argus_filters']['contrast_enhancement']['invariant_pixel_count']
+        self.ContrastGain = userinfo['argus_filters']['contrast_enhancement']['contrast_gain']
+        self.InvariantPixelCountThreshold = userinfo['argus_filters']['contrast_enhancement']['invariant_pixel_count']
 
         # DoG parameters
-        self.weightCenter = user_cfg['argus_filters']['DoG']['weight_center']
-        self.weightSurround = user_cfg['argus_filters']['DoG']['weight_surround']
+        self.weightCenter = userinfo['argus_filters']['DoG']['weight_center']
+        self.weightSurround = userinfo['argus_filters']['DoG']['weight_surround']
 
 
     def RunVisionPipeline(self, img):
