@@ -48,8 +48,8 @@ class ExperimentTab(WidgetBase, QWidget):
         self.widget_children.append(self.visual_override)
         self.widget_children.append(self.landmark_selector)
         self.widget_children.append(self.nav_control)
-        self.widget_children.append(self.audio_control)
         self.widget_children.append(self.map_control)
+        self.widget_children.append(self.audio_control)
 
         # child widgets
         self.feedback_settings_group = FeedbackSettingsGroup(self)        
@@ -62,8 +62,8 @@ class ExperimentTab(WidgetBase, QWidget):
         main_layout.addWidget(self.landmark_selector, 0, 2, 3, 1)
         main_layout.addWidget(self.visual_override, 0, 0, 3, 1)
         main_layout.addWidget(self.nav_control, 0, 1, 1, 1)
-        main_layout.addWidget(self.audio_control, 1, 1, 1, 1)
-        main_layout.addWidget(self.map_control, 2, 1, 1, 1)
+        main_layout.addWidget(self.map_control, 1, 1, 1, 1)
+        main_layout.addWidget(self.audio_control, 2, 1, 1, 1)
         main_layout.addWidget(self.feedback_settings_group, 3, 0, 1, 3)
 
         self.setLayout(main_layout)

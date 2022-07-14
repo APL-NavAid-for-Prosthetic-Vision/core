@@ -76,6 +76,10 @@ class SensorWindow(WidgetBase, QWidget):
 
         self.show()
 
+    def closeEvent(self, event):
+        print('Closing Qt App')
+        sys.exit(0)
+
     def set_visual_feedback_image(self, qImg: QImage):
         self.visual_feedback_visualization.setImg(qImg)
 
@@ -104,7 +108,7 @@ class SensorWindow(WidgetBase, QWidget):
 # For Debug
 # if __name__ == '__main__':
 #     App = QApplication(sys.argv) 
-#     main_window = SensorWindow(None)
-#     main_window.update()
-#     main_window.show()
+#     core_window = SensorWindow(None)
+#     core_window.update()
+#     core_window.show()
 #     App.exec()

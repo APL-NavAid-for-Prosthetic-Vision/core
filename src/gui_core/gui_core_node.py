@@ -27,6 +27,11 @@ from main_window import MainWindow
 from sensor_window import SensorWindow
 from widget_base import WidgetBase
 
+# # this doesn't seem to work:
+# # close application on Ctrl+C
+# import signal
+# signal.signal(signal.SIGINT, signal.SIG_DFL)
+
 
 class GUICoreNode(WidgetBase, QObject):
 
@@ -335,6 +340,7 @@ class GUICoreNode(WidgetBase, QObject):
 # Main function
 if __name__ == '__main__':
     
+    # print exceptions to screen
     sys._excepthook = sys.excepthook 
     def exception_hook(exctype, value, traceback):
             print(exctype, value, traceback)

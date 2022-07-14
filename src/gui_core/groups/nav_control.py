@@ -35,8 +35,6 @@ class NavControl(WidgetBase, QGroupBox):
     def build_widget(self):
 
         # landmark visibility mode
-        landmark_visibility_group = QGroupBox()
-        landmark_visibility_group_layout = QGridLayout()
         landmark_visibility_label = QLabel("Landmark Visibility: ")
         self.visibility_all_radio = QRadioButton("All")
         self.visibility_all_radio.setChecked(True)
@@ -45,25 +43,27 @@ class NavControl(WidgetBase, QGroupBox):
         self.visibility_target_radio.clicked.connect(self.visibility_target_clicked)
         self.visibility_none_radio = QRadioButton("None")
         self.visibility_none_radio.clicked.connect(self.visibility_none_clicked)
-        landmark_visibility_group_layout.addWidget(landmark_visibility_label, 0, 0, 1, 1)
-        landmark_visibility_group_layout.addWidget(self.visibility_all_radio, 0, 1, 1, 1)
-        landmark_visibility_group_layout.addWidget(self.visibility_target_radio, 0, 2, 1, 1)
-        landmark_visibility_group_layout.addWidget(self.visibility_none_radio, 0, 3, 1, 1)
+        landmark_visibility_group_layout = QHBoxLayout()
+        landmark_visibility_group_layout.addWidget(landmark_visibility_label)
+        landmark_visibility_group_layout.addWidget(self.visibility_all_radio)
+        landmark_visibility_group_layout.addWidget(self.visibility_target_radio)
+        landmark_visibility_group_layout.addWidget(self.visibility_none_radio)
+        landmark_visibility_group = QGroupBox()
         landmark_visibility_group.setLayout(landmark_visibility_group_layout)
         
         # path goal mode
-        goal_select_group = QGroupBox()
-        goal_select_group_layout = QGridLayout()
         goal_select_label = QLabel("Goal: ")
         self.goal_landmark_radio = QRadioButton("Landmark")
         self.goal_landmark_radio.clicked.connect(self.goal_landmark_clicked)
         self.goal_coordinate_radio = QRadioButton("Coordinate")
         self.goal_none_radio = QRadioButton("None")
         self.goal_none_radio.setChecked(True)
-        goal_select_group_layout.addWidget(goal_select_label, 1, 0, 1, 1)
-        goal_select_group_layout.addWidget(self.goal_landmark_radio, 1, 1, 1, 1)
-        goal_select_group_layout.addWidget(self.goal_coordinate_radio, 1, 2, 1, 1)
-        goal_select_group_layout.addWidget(self.goal_none_radio, 1, 3, 1, 1)
+        goal_select_group_layout = QHBoxLayout()
+        goal_select_group_layout.addWidget(goal_select_label)
+        goal_select_group_layout.addWidget(self.goal_landmark_radio)
+        goal_select_group_layout.addWidget(self.goal_coordinate_radio)
+        goal_select_group_layout.addWidget(self.goal_none_radio)
+        goal_select_group = QGroupBox()
         goal_select_group.setLayout(goal_select_group_layout)
 
         # path goal coordinate
@@ -83,6 +83,7 @@ class NavControl(WidgetBase, QGroupBox):
         nav_control_layout.addWidget(self.coordinateY_label, 3, 0, 1, 1)
         nav_control_layout.addWidget(self.coordinateY_line_edit, 3, 1, 1, 1)
         nav_control_layout.addWidget(self.update_coordinates, 4, 0, 1, 4)
+        nav_control_layout.setAlignment(Qt.AlignTop)
         self.setLayout(nav_control_layout)
 
 
