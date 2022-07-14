@@ -71,16 +71,19 @@ class AudioNode:
 
 
     def create_source_from_text(self, text, directory="objects"):
-        self.text_source_map[text] = self.engine.create_source(text, directory=directory)
+        source, sounddata = self.engine.create_source(text, directory=directory)
+        self.text_source_map[text] = (source, sounddata)
         return self.text_source_map[text]
 
-    def create_audio_source(self, text, position):
+    def create_audio_source(self, text, position = None):
         if text not in self.text_source_map.keys():
             source, sounddata = self.create_source_from_text(text, "landmarks")
-            source.position = position
         else:
             source, sounddata = self.text_source_map[text]
+        
+        if position is not None:
             source.position = position
+    
 
     def audio_listener_callback(self, msg):
         self.sink.listener.position = msg.position
@@ -103,8 +106,10 @@ class AudioNode:
         source_state_map = {}
         for i, text in enumerate(msg.words):
             #rospy.logerr(f"{text}")
-            if text not in self.text_source_map.keys():
+            if len(positions > 0):
                 self.create_audio_source(text, positions[i])
+            else:
+                self.create_audio_source(text)
 
             source, sounddata = self.text_source_map[text]
             self.queue_source(source, sounddata)
@@ -117,9 +122,7 @@ class AudioNode:
         if msg.sequential:
             
             for id, source in enumerate(sources):
-                if id == 0:
-                    continue
-                print(f"play source {id}")
+            
                 self.sink.update()
                 self.sink.play(source)
                 self.sink.update()
@@ -129,8 +132,8 @@ class AudioNode:
                 while(state.value == al.AL_PLAYING):
                     self.update_source_state(source, state)
                     time.sleep(0.01)
-                time.sleep(0.5)
-                print(f"end source {id}")
+                
+                
         
         else:
 
