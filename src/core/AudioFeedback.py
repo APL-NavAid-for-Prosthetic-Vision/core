@@ -74,11 +74,13 @@ class AudioFeedback:
         self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
+    def play_goal_audio(self):
+        play_audio_msg = PlayAudio(0, True, ["goal reached!"], [0.0, 0.0, 0.0])
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
         
         listener_msg = AudioListener()
-        position = body_pos_map
+        self.position = np.copy(body_pos_map)
         
         orientation = [
             body_look_dir_map[0],
@@ -89,7 +91,7 @@ class AudioFeedback:
 
         velocity = [0,0,0]
 
-        listener_msg.position = position
+        listener_msg.position = self.position
         listener_msg.orientation = orientation
         listener_msg.velocity = velocity
 

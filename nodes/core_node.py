@@ -540,11 +540,15 @@ class CoreNode:
         if not self.haptic.enable_feedback or self.haptic.mode is not HapticMode.PATH:
             return
 
+        if self.path == None:
+            rospy.logwarn("There are currently no paths to follow")
+            return
+
         # lock: acquire
         self.path_lock.acquire()
 
         # copy path values asynchronously modified by other routines
-        path = self.path
+        path = np.copy(self.path)
         path_last_update_time = self.path_last_update_time
 
         # lock: release
@@ -555,13 +559,32 @@ class CoreNode:
             rospy.logwarn(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
+        goal_reached = self.check_goal_reached(path, thresh=0.5)    
+
+        if goal_reached:
+            self.path = None
+            self.haptic.play_goal_pattern()
+            self.audio.play_goal_audio()
+            return
+
         # haptic
-        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH:
+        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH and not goal_reached:
+
             # limit update rate to the haptic update period
             if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, self.T_map2body)
 
+    def check_goal_reached(self, path, thresh= 0.5):
+        curr_pos_x_y = self.T_map2body[0:2, 3]
+        end_path = path[0:2, -1]
+
+        dist = np.linalg.norm(curr_pos_x_y, end_path)
+        if dist <= thresh:
+            return True
+        else:
+            return False
+        
 
     def update_landmark_feedback(self):
 
@@ -610,8 +633,8 @@ class CoreNode:
                     if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                         self.haptic_last_update_time = self.cur_time                
                         self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
-            elif self.haptic.mode is HapticMode.PATH_FOLLOWING:
-                #rospy.logerr("Not Implemented: HapticMode.PATH_FOLLOWING")
+            elif self.haptic.mode is HapticMode.PATH:
+                #rospy.logerr("Not Implemented: HapticMode.PATH")
                 pass
             
         # audio

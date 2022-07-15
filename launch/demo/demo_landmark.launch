@@ -4,8 +4,8 @@
 <!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
 
     <!-- Arguments -->
-    <arg name="use_gui_core" default="true"/>
-    <arg name="use_rviz" default="true"/>
+    <arg name="use_gui_core" default="false"/>
+    <arg name="use_rviz" default="false"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <arg name="launch_prefix_str" default=""/>
     <!-- vr or argus -->
