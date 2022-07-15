@@ -49,8 +49,8 @@ class Implant:
 
         # get configurations from ROS parameters
         app_cfg = AppCfg()
-        userinfo = app_cfg.get_userinfo()
-        caminfo = app_cfg.get_caminfo()
+        userinfo = app_cfg.get_user_cfg()
+        caminfo = app_cfg.get_cam_cfg()
 
         # Argus implant parameters
         self.implant_w = userinfo['implant']['width']

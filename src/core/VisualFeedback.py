@@ -44,11 +44,11 @@ class VisualFeedback:
         # ROS parameters
         app_cfg = AppCfg()
 
-        userinfo = app_cfg.get_userinfo()
+        userinfo = app_cfg.get_user_cfg()
         self.horiz_fov = userinfo['implant']["fov_w"]
         self.vert_fov = userinfo['implant']["fov_h"]
 
-        self.caminfo = app_cfg.get_caminfo()
+        self.caminfo = app_cfg.get_cam_cfg()
         self.fx = self.caminfo.K[0]
         self.fy = self.caminfo.K[4]
         self.cx = self.caminfo.K[2]
@@ -73,7 +73,7 @@ class VisualFeedback:
         self.foreground_intensity = 255
         self.background_intensity = 13
         self.blink_enable = False
-        self.blink_rate = 0.0
+        self.blink_rate = 1.0
         self.landmark_size = 1
         self.max_depth = 5.0    # meters
         self.depth_filter_invert = False
@@ -87,14 +87,15 @@ class VisualFeedback:
         self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image, queue_size=1)
 
 
-    def pubVisualFeedback(self, img, stamp):
+    def publishVisualFeedback(self, img, stamp=None):
         """
         Publish the provided image to visual feedback topic
         """
         self.pub_visual_feedback_count += 1
         msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
         msg.header.seq = self.pub_visual_feedback_count
-        msg.header.stamp = stamp
+        if stamp:
+            msg.header.stamp = stamp
         self.pubVisualFeedback.publish(msg)
 
 
@@ -112,7 +113,6 @@ class VisualFeedback:
         half_horiz_fov = self.horiz_fov / 2.0
         half_vert_fov = self.vert_fov / 2.0        
         for landmark_direction in dirs_towards_landmarks:
-
             angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
             angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
             angle_norm_horiz = angle_horiz / half_horiz_fov
@@ -151,7 +151,7 @@ class VisualFeedback:
                     return
         
         # publish image
-        self.pubVisualFeedback(image)
+        self.publishVisualFeedback(image)
 
     
     def process_argus_filter(self, rgbImg):
@@ -161,14 +161,11 @@ class VisualFeedback:
         Params:
             rgbImg          full-res RGB image
         """
-        rospy.logwarn("process_argus_filter")
-
         # process the Argus vision pipeline
         stim_img = self.argus_pipeline.RunVisionPipeline(rgbImg)
 
         # publish image
-        image_msg = self.cv_bridge.cv2_to_imgmsg(stim_img, encoding="passthrough")
-        self.pubVisualFeedback.publish(image_msg)
+        self.publishVisualFeedback(stim_img)
 
 
     def process_obstacle_filter(self, depthImg, semanticImg):
@@ -188,8 +185,7 @@ class VisualFeedback:
             use_connected_components, depth_intensity_scaling)
 
         # publish image
-        image_msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-        self.pubVisualFeedback.publish(image_msg)
+        self.publishVisualFeedback(img)
 
 
     def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
@@ -264,8 +260,7 @@ class VisualFeedback:
         img_out2 = cv2.morphologyEx(img_out1, cv2.MORPH_CLOSE, kernel)
 
         # publish image
-        image_msg = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
-        self.pubVisualFeedback.publish(image_msg)
+        self.publishVisualFeedback(img_out2)
 
         # # debug images
         # rsz_factor = 2
@@ -331,8 +326,7 @@ class VisualFeedback:
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
         # publish image
-        image_msg = self.cv_bridge.cv2_to_imgmsg(implantImg, encoding="passthrough")
-        self.pubVisualFeedback.publish(image_msg)
+        self.publishVisualFeedback(implantImg)
 
 
     def process_passthrough(self, rgbImg):
@@ -341,5 +335,11 @@ class VisualFeedback:
         img = self.implant.crop_to_roi(rgbImg)
 
         # compute gray scale image
-        grayImg = cv2.cvtColor(rgbImg, cv2.COLOR_RGB2GRAY)
+        grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+
+        # downsample to implant resolution
+        implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
+
+        # publish image
+        self.publishVisualFeedback(implantImg)        
 

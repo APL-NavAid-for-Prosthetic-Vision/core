@@ -63,22 +63,15 @@ class SensorWindow(WidgetBase, QWidget):
         main_layout.addWidget(self.visual_feedback_visualization, 1,0,1,1)
         main_layout.addWidget(self.haptic_monitor, 1,1,1,1)
         self.setLayout(main_layout)
-        
-        # main_layout = QVBoxLayout()
-        # main_layout.addWidget(self.sensor_group)
-        # main_layout.addWidget(self.visual_feedback_visualization)
-        # self.setLayout(main_layout)
-
-        # # If inheriting from QMainWindow:
-        # self.main_group = QGroupBox()
-        # self.main_group.setLayout(main_layout)        
-        # self.setCentralWidget(self.main_group)
 
         self.show()
 
     def closeEvent(self, event):
         print('Closing Qt App')
         sys.exit(0)
+
+    def set_haptic_tactor_indexes(self, haptic_tactor_indexes):
+        self.haptic_monitor.set_haptic_tactor_indexes(haptic_tactor_indexes)
 
     def set_visual_feedback_image(self, qImg: QImage):
         self.visual_feedback_visualization.setImg(qImg)

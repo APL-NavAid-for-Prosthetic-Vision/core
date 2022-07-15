@@ -20,7 +20,7 @@ class VisualProcessing:
 
         # Get camera configuration
         app_cfg = AppCfg()
-        caminfo = app_cfg.get_caminfo()
+        caminfo = app_cfg.get_cam_cfg()
         cam_model = PinholeCameraModel()
         cam_model.fromCameraInfo(caminfo)
         self.projMat = cam_model.projectionMatrix()

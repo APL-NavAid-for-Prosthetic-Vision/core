@@ -68,9 +68,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.blink_rate_dspinbox = QDoubleSpinBox()
         self.blink_rate_dspinbox.setKeyboardTracking(False)
         self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
-        self.blink_rate_dspinbox.setRange(0., 5.)
+        self.blink_rate_dspinbox.setRange(0.1, 5.)
         self.blink_rate_dspinbox.setSingleStep(0.1)
-        self.blink_rate_dspinbox.setValue(0.)
+        self.blink_rate_dspinbox.setValue(1.0)
         # foreground intensity
         foreground_intensity_label = QLabel("Foreground Intensity:")
         self.foreground_intensity_spinbox = QSpinBox()
