@@ -64,6 +64,26 @@ class HapticFeedback:
         # ROS publishers
         self.pubHapticFeedback = rospy.Publisher("/feedback/haptic", HapticPatternMsg, queue_size=1)
 
+    def play_goal_pattern(self):
+        haptic_pattern = HapticPatternMsg()
+        haptic_pattern.actuations.extend([HapticActuationMsg(0, 0, 0.2, 127),
+                                          HapticActuationMsg(0, 0.4, 0.6, 127), 
+                                          HapticActuationMsg(1, 0, 0.2, 127),
+                                          HapticActuationMsg(1, 0.4, 0.6, 127),
+                                          HapticActuationMsg(2, 0, 0.2, 127),
+                                          HapticActuationMsg(2, 0.4, 0.6, 127),
+                                          HapticActuationMsg(3, 0, 0.2, 127),
+                                          HapticActuationMsg(3, 0.4, 0.6, 127),
+                                          HapticActuationMsg(4, 0, 0.2, 127),
+                                          HapticActuationMsg(4, 0.4, 0.6, 127),
+                                          HapticActuationMsg(5, 0, 0.2, 127),
+                                          HapticActuationMsg(5, 0.4, 0.6, 127),
+                                          HapticActuationMsg(6, 0, 0.2, 127),
+                                          HapticActuationMsg(6, 0.4, 0.6, 127),
+                                          HapticActuationMsg(7, 0, 0.2, 127),
+                                          HapticActuationMsg(7, 0.4, 0.6, 127)])
+
+        self.pubHapticFeedback.publish(haptic_pattern)
 
     def process_path(self, path, T_map2body):
         print(f"path: \n{path}")

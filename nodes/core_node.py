@@ -17,6 +17,7 @@ from geometry_msgs.msg import PoseWithCovarianceStamped
 from std_msgs.msg import Int32
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path as NavPath
+from std_msgs.msg import Bool as BoolMsg
 
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
@@ -99,6 +100,7 @@ class CoreNode:
         
         # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
+        self.pub_clear_goal = rospy.Publisher("/ugv/clear_goal", BoolMsg, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
         rospy.spin()
@@ -558,11 +560,16 @@ class CoreNode:
 
         if not self.path_last_update_time:
             return
+            
+        if self.path is None:
+            rospy.logwarn("There are currently no paths to follow")
+            return
+
+        # lock: acquire
+        self.path_lock.acquire()
 
         # copy path values asynchronously modified by other routines
-        # lock: acquire
-        self.path_lock.acquire()        
-        path = self.path
+        path = np.copy(self.path)
         path_last_update_time = self.path_last_update_time
         # lock: release
         self.path_lock.release()
@@ -574,13 +581,36 @@ class CoreNode:
             rospy.logdebug(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
+        
+        goal_reached = self.check_goal_reached(path, thresh=0.5)    
+
+        if goal_reached:
+            self.path = None
+            self.haptic.play_goal_pattern()
+            self.audio.play_goal_audio()
+            self.pub_clear_goal.publish(BoolMsg(True))
+            return
+
         # haptic
-        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH:
+        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH and not goal_reached:
+
             # limit update rate to the haptic update period
             if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, self.T_map2body)
 
+    def check_goal_reached(self, path, thresh= 0.5):
+        curr_pos_x_y = self.T_map2body[0:2, 3]
+        end_path = path[0:2, -1]
+
+        rospy.logerr(f"curr_pos {curr_pos_x_y}\nend_path {end_path}")
+        dist = np.linalg.norm(curr_pos_x_y, end_path)
+        if dist <= thresh:
+            rospy.logerr(f"reached!")
+            return True
+        else:
+            return False
+        
 
     def update_landmark_feedback(self):
 
@@ -622,15 +652,17 @@ class CoreNode:
                     if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                         self.haptic_last_update_time = self.cur_time                
                         self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
-
+            elif self.haptic.mode is HapticMode.PATH:
+                #rospy.logerr("Not Implemented: HapticMode.PATH")
+                pass
+            
         # audio
         if self.audio.enable_feedback:
-            if self.haptic.mode is HapticMode.LANDMARK:
-                if len(self.landmark_map_locations) > 0:
-                    # limit update rate to the audio update period
-                    if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
-                        self.audio_last_update_time = self.cur_time      
-                        self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
+            if len(self.landmark_map_locations) > 0:
+                # limit update rate to the audio update period
+                if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
+                    self.audio_last_update_time = self.cur_time      
+                    self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
 
     def get_body_position_look_direction(self, Tnew2body):

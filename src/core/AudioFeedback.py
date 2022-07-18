@@ -37,8 +37,8 @@ class AudioFeedback:
         self.mode = AudioMode.LANDMARK
         self.enable_feedback = True
         self.feedback_update_rate = 6
-        self.dist_threshold = 3.0 #in feet
-        self.secondary_dist_threshold = 10.0 #in feet
+        self.dist_threshold = 30 #in feet
+        self.secondary_dist_threshold = 5.0 #in feet
         self.speech_period = 1.0
     
 
@@ -47,16 +47,13 @@ class AudioFeedback:
     
         #mapping of landmarkID to object wav file
         self.object_text_map = {
-
             5 : "chair",
             13 : "monitor",
             10 : "table",
             2 : "laptop",
             12 : "bed", 
             9 : "pillow",
-            3 : "piano",
-            
-
+            3 : "piano"
         }
 
         self.object_distance_saved_map = {}
@@ -74,11 +71,13 @@ class AudioFeedback:
         self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
+    def play_goal_audio(self):
+        play_audio_msg = PlayAudio(0, True, ["goal reached!"], self.position)
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
-        
+        rospy.logerr("PROCESSED")
         listener_msg = AudioListener()
-        position = body_pos_map
+        self.position = np.copy(body_pos_map)
         
         orientation = [
             body_look_dir_map[0],
@@ -89,7 +88,7 @@ class AudioFeedback:
 
         velocity = [0,0,0]
 
-        listener_msg.position = position
+        listener_msg.position = self.position
         listener_msg.orientation = orientation
         listener_msg.velocity = velocity
 
