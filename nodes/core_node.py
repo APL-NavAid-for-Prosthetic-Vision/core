@@ -123,8 +123,8 @@ class CoreNode:
         self.landmark_visibility = req.landmark_visibility
 
         # visual settings
+        self.visual.setEnableFeedback(req.visual_enable)
         self.visual.enable_override = req.visual_override
-        self.visual.enable_feedback = req.visual_enable
         if req.visual_mode == "Argus":
             self.visual.mode = VisualMode.ARGUS
         elif req.visual_mode == "Obstacle":

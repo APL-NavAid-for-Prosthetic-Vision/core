@@ -6,6 +6,7 @@ from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
 import rospy
+from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
 
 from core.srv import GUISettingsRequest
@@ -18,7 +19,7 @@ from groups.image_grid import ImageGrid
 ################################################################################
 class VisualOverride(WidgetBase, QGroupBox):
 
-    def __init__(self, parent):
+    def __init__(self, parent, visual_override_rostopic='feedback/visual'):
 
         WidgetBase.__init__(self, parent)
         QGroupBox.__init__(self, "Visual Override")
@@ -29,7 +30,11 @@ class VisualOverride(WidgetBase, QGroupBox):
         self.manual_output_grid = self.img_grid.getGrid()
 
         # ROS Publishers
-        self.visual_publisher = rospy.Publisher("/feedback/visual", Image, queue_size=1)
+        if visual_override_rostopic:
+            self.visual_publisher = rospy.Publisher(visual_override_rostopic, Image, queue_size=1)
+            self.cv_bridge = CvBridge()
+        else:
+            self.visual_publisher = None
 
 
     def build_widget(self):
@@ -53,6 +58,7 @@ class VisualOverride(WidgetBase, QGroupBox):
         # Override Mode Radio
         visual_override_mode_label = QLabel("Override Mode: ")
         self.visual_override_manual_radio = QRadioButton("Manual")
+        self.visual_override_manual_radio.clicked.connect(self.visual_override_manual_radio_callback)
         self.visual_override_continuous_radio = QRadioButton("Continuous")
         self.visual_override_continuous_radio.setChecked(True)
         self.visual_override_mode_button_group = QButtonGroup()
@@ -118,14 +124,16 @@ class VisualOverride(WidgetBase, QGroupBox):
 
 
     def publish_visual_override_frame(self, grid):
-    
-        if self.visual_override_enable_radio.isChecked():
+
+        if self.visual_publisher:
             # convert grid intensity range from [0,31] to [0,255]
             grid = np.copy(grid * int(8))  
             
             # publish visual override message to ROS
             visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
             self.visual_publisher.publish(visual_msg)
+        else:
+            rospy.logerr("no rostopic specified for GUI visual override")
 
 
     ### Getter functions
@@ -189,6 +197,7 @@ class VisualOverride(WidgetBase, QGroupBox):
     def visual_override_enable_radio_callback(self):
         if self.visual_override_enable_radio.isChecked():
             self.state_changed()
+            self.update_visual_override_output()
 
     @pyqtSlot()
     def visual_override_disable_radio_callback(self):
@@ -196,16 +205,21 @@ class VisualOverride(WidgetBase, QGroupBox):
             self.state_changed()
 
     @pyqtSlot()
+    def visual_override_manual_radio_callback(self):
+        if self.visual_override_manual_radio.isChecked():
+            # update manual output grid to match current grid when manual mode first enabled
+            self.manual_output_grid = self.img_grid.getGrid()
+
+    @pyqtSlot()
     def image_grid_changed_callback(self):
-        
-        # if overriding visual feedback, get grid and publish
-        if self.getOverride() and self.getMode == "Continuous":
-            self.publish_visual_override_frame(self.img_grid.getGrid())
+        self.update_visual_override_output()
 
     @pyqtSlot()
     def manual_update_clicked(self):
-
         self.manual_output_grid = self.img_grid.getGrid()
+        self.update_visual_override_output()
+
+
+    def update_visual_override_output(self):
         if self.getOverride():
-            if self.getMode == "Manual":
-                self.publish_visual_override_frame(self.manual_output_grid)
+            self.publish_visual_override_frame(self.getGrid())

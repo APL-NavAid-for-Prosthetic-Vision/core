@@ -37,12 +37,11 @@ class HapticFeedback:
         user_cfg = cfg.get_user_cfg()
         self.horiz_fov = user_cfg['implant']["fov_w"]
         self.vert_fov = user_cfg['implant']["fov_h"]
+        self.invert_y = user_cfg['haptic']["invert_y"]
 
         # Application parameters
         self.mode = HapticMode.PATH
         self.enable_feedback = True
-        self.invert_y = True
-
         self.feedback_update_rate = 4
         self.actuation_duration = 0.02
         
@@ -51,12 +50,9 @@ class HapticFeedback:
         lr_factor = 0.75
         u_factor = 1.0
         d_factor = 1.0
-
         self.actuation_intensities = []
-
         for i in range(0,8):
             self.actuation_intensities.append(int(base_intensity))
-
         for str in ['far_left','left','right','far_right']:
             self.actuation_intensities[self.tactor_functional_indexes[str]] = int(lr_factor * base_intensity)
         self.actuation_intensities[self.tactor_functional_indexes['up']] = int(u_factor * base_intensity)

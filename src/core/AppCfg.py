@@ -65,8 +65,8 @@ class AppCfg:
         """
         Return user configuration as a dictionary
         """
-        cfg = {'implant':{}, 'argus_filters':{}}
-        # implant cfg
+        cfg = {'implant':{}, 'haptic':{}, 'argus_filters':{}}
+        # implant
         cfg['implant']['width'] = rospy.get_param('user_cfg/implant/width', 10)    
         cfg['implant']['height'] = rospy.get_param('user_cfg/implant/height', 6)
         cfg['implant']['fov_w'] = rospy.get_param('user_cfg/implant/fov_w', 17.9)
@@ -74,7 +74,9 @@ class AppCfg:
         cfg['implant']['argus_rotation'] = rospy.get_param('user_cfg/implant/argus_rotation', 0)
         cfg['implant']['argus_offset_x'] = rospy.get_param('user_cfg/implant/argus_offset_x', 0)
         cfg['implant']['argus_offset_y'] = rospy.get_param('user_cfg/implant/argus_offset_y', 0)
-        # argus filters cfg
+        # haptic 
+        cfg['haptic']['invert_y'] = rospy.get_param('user_cfg/haptic/invert_y', False)    
+        # argus filters
         cfg['argus_filters'] = {'DoG':{}, 'contrast_enhancement':{}}
         cfg['argus_filters']['DoG']['weight_center'] = rospy.get_param('user_cfg/argus_filters/DoG/weight_center', 8)
         cfg['argus_filters']['DoG']['weight_surround'] = rospy.get_param('user_cfg/argus_filters/DoG/weight_surround', -4)
