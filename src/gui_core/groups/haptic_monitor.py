@@ -75,8 +75,6 @@ class HapticMonitor(WidgetBase, QGroupBox):
             tactor_states:  8-element array of tactor states ordered by tactor index
         """
 
-        print(f'haptic states: {tactor_states}')
-
         functional_tactor_states = {}
         for i, key in enumerate(self.tactor_functional_indexes):
             tactor_index = self.tactor_functional_indexes[key]

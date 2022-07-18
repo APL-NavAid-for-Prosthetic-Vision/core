@@ -87,17 +87,29 @@ class VisualFeedback:
         self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image, queue_size=1)
 
 
-    def publishVisualFeedback(self, img, stamp=None):
+    def setEnableFeedback(self, state):
+        self.enable_feedback = state
+        if not self.enable_feedback:
+            # clear visual feedback if disabled
+            img = np.zeros([self.implant.implant_h, self.implant.implant_w], np.uint8)
+            self.publishVisualFeedback(img, rospy.get_rostime())
+
+
+    def sendVisualFeedback(self, img, stamp=None):
+        if self.enable_feedback and not self.enable_override:
+            self.publishVisualFeedback(img, stamp)
+
+
+    def publishVisualFeedback(self, img, stamp=None):            
         """
         Publish the provided image to visual feedback topic
         """
-        if self.enable_feedback and not self.enable_override:
-            self.pub_visual_feedback_count += 1
-            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-            msg.header.seq = self.pub_visual_feedback_count
-            if stamp:
-                msg.header.stamp = stamp
-            self.pubVisualFeedback.publish(msg)
+        self.pub_visual_feedback_count += 1
+        msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+        msg.header.seq = self.pub_visual_feedback_count
+        if stamp:
+            msg.header.stamp = stamp
+        self.pubVisualFeedback.publish(msg)
 
 
     def process_landmarks(self, body_look_dir, dirs_towards_landmarks):
@@ -152,7 +164,7 @@ class VisualFeedback:
                     return
         
         # publish image
-        self.publishVisualFeedback(image)
+        self.sendVisualFeedback(image)
 
     
     def process_argus_filter(self, rgbImg):
@@ -166,7 +178,7 @@ class VisualFeedback:
         stim_img = self.argus_pipeline.RunVisionPipeline(rgbImg)
 
         # publish image
-        self.publishVisualFeedback(stim_img)
+        self.sendVisualFeedback(stim_img)
 
 
     def process_obstacle_filter(self, depthImg, semanticImg):
@@ -186,7 +198,7 @@ class VisualFeedback:
             use_connected_components, depth_intensity_scaling)
 
         # publish image
-        self.publishVisualFeedback(img)
+        self.sendVisualFeedback(img)
 
 
     def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
@@ -261,7 +273,7 @@ class VisualFeedback:
         img_out2 = cv2.morphologyEx(img_out1, cv2.MORPH_CLOSE, kernel)
 
         # publish image
-        self.publishVisualFeedback(img_out2)
+        self.sendVisualFeedback(img_out2)
 
         # # debug images
         # rsz_factor = 2
@@ -327,7 +339,7 @@ class VisualFeedback:
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
         # publish image
-        self.publishVisualFeedback(implantImg)
+        self.sendVisualFeedback(implantImg)
 
 
     def process_passthrough(self, rgbImg):
@@ -342,5 +354,5 @@ class VisualFeedback:
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
         # publish image
-        self.publishVisualFeedback(implantImg)        
+        self.sendVisualFeedback(implantImg)        
 

@@ -10,19 +10,8 @@
     <arg name="launch_prefix_str" default=""/>  <!-- "xterm -e" to use xterm windows -->
     <arg name="visual_mode"    default="vr"/>   <!-- "vr" or "argus" -->
     
-    <!-- Configuration -->
-    <arg name="user_cfg"              default="$(find core)/cfg/user_cfg.yaml"/>
-    <arg name="camera_cfg"            default="$(find core)/cfg/camera_cfg.yaml"/>
-    <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
-    <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
-    <arg name="semantic_seg_labels_file"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
-    <arg name="tts_engine"            default="google"/>
-    <arg name="oculus_ip_address"     default="192.168.3.100"/>
-
-    <!-- ROS Parameter Loading -->
-    <rosparam file="$(arg user_cfg)"/>
-    <rosparam file="$(arg camera_cfg)"/>
-
+    <!-- App Common Configruations -->
+    <include file="$(find core)/launch/include/common.launch"/>
 
 
     <!-- ********** RealSense cameras LAUNCH ********** -->	

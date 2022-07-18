@@ -14,6 +14,9 @@ user_cfg:
                           #          (measured relative to the x-axis of the input image)
     argus_offset_y: 0   # (pixels) vertical offset of output FOV relative to the center of input image from the camera
                           #          (measured relative to the y-axis of the input image)
+  haptic:
+
+    invert_y: False   # flip tactor placement for up/down directions
 
   argus_filters:
 
