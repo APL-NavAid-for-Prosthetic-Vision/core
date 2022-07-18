@@ -100,7 +100,7 @@ class CoreNode:
         
         # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
-        self.pub_clear_goal = rospy.Publisher("/ugv/clear_goal", BoolMsg, queue_size=1)
+        self.pub_pause_goal = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
         rospy.spin()
@@ -588,7 +588,7 @@ class CoreNode:
             self.path = None
             self.haptic.play_goal_pattern()
             self.audio.play_goal_audio()
-            self.pub_clear_goal.publish(BoolMsg(True))
+            self.pub_pause_goal.publish(BoolMsg(True))
             return
 
         # haptic
@@ -599,12 +599,14 @@ class CoreNode:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, self.T_map2body)
 
-    def check_goal_reached(self, path, thresh= 0.5):
+    def check_goal_reached(self, path, thresh= 0.25):
         curr_pos_x_y = self.T_map2body[0:2, 3]
         end_path = path[0:2, -1]
 
-        rospy.logerr(f"curr_pos {curr_pos_x_y}\nend_path {end_path}")
-        dist = np.linalg.norm(curr_pos_x_y, end_path)
+        
+        dir_to_end_path = end_path - curr_pos_x_y
+        dist = np.linalg.norm(dir_to_end_path)
+        rospy.logerr(f"distance: {dist}")
         if dist <= thresh:
             rospy.logerr(f"reached!")
             return True
