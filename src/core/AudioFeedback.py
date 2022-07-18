@@ -47,16 +47,13 @@ class AudioFeedback:
     
         #mapping of landmarkID to object wav file
         self.object_text_map = {
-
             5 : "chair",
             13 : "monitor",
             10 : "table",
             2 : "laptop",
             12 : "bed", 
             9 : "pillow",
-            3 : "piano",
-            
-
+            3 : "piano"
         }
 
         self.object_distance_saved_map = {}
@@ -75,7 +72,7 @@ class AudioFeedback:
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
     def play_goal_audio(self):
-        play_audio_msg = PlayAudio(0, True, ["goal reached!"], [0.0, 0.0, 0.0])
+        play_audio_msg = PlayAudio(0, True, ["goal reached!"], self.position)
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
         
