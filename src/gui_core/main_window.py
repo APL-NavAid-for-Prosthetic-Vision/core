@@ -8,8 +8,6 @@ from PyQt5.QtWidgets import *
 
 # python modules
 import sys 
-import os
-import numpy as np
 
 import rospy
 
@@ -22,7 +20,7 @@ from tabs.experiment_tab import ExperimentTab
 from tabs.settings_tab import SettingsTab
 
 
-class CoreWindow(WidgetBase, QMainWindow):
+class MainWindow(WidgetBase, QMainWindow):
     
     def __init__(self, node):
         
@@ -50,11 +48,15 @@ class CoreWindow(WidgetBase, QMainWindow):
         self.setCentralWidget(self.tabs)
         self.show()
 
+    def closeEvent(self, event):
+        print('Closing Qt App')
+        sys.exit(0)
+
 
 # For Debug
 # if __name__ == '__main__':
 #     App = QApplication(sys.argv) 
-#     core_window = CoreWindow(None)
-#     core_window.update()
-#     core_window.show()
+#     main_window = MainWindow(None)
+#     main_window.update()
+#     main_window.show()
 #     App.exec()

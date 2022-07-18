@@ -37,8 +37,8 @@ class AudioFeedback:
         self.mode = AudioMode.LANDMARK
         self.enable_feedback = True
         self.feedback_update_rate = 6
-        self.dist_threshold = 3.0 #in feet
-        self.secondary_dist_threshold = 10.0 #in feet
+        self.dist_threshold = 30 #in feet
+        self.secondary_dist_threshold = 5.0 #in feet
         self.speech_period = 1.0
     
 
@@ -75,7 +75,7 @@ class AudioFeedback:
         play_audio_msg = PlayAudio(0, True, ["goal reached!"], self.position)
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
-        
+        rospy.logerr("PROCESSED")
         listener_msg = AudioListener()
         self.position = np.copy(body_pos_map)
         

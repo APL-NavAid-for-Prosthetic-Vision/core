@@ -4,7 +4,6 @@ from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
 # python modules
-import numpy as np
 import math
 import rospy
 
@@ -14,7 +13,15 @@ import rospy
 ################################################################################
 class HapticGrid(QWidget):
 
-    def __init__(self, diag_size, rows, cols, actuator_grid_indexes):
+    def __init__(self, diag_size, rows, cols, functional_grid_indexes):
+        """
+        Params:
+            diag_size   pixel size of widget
+            rows        number of rows in haptic display grid
+            cols        number of columns in haptic display grid
+            functional_grid_indexes      dictionary of {functional_key: grid_idx} pairs for each tactor function (e.g. "left", "right", etc)
+        """
+
         super().__init__()
 
         # grid definition
@@ -22,14 +29,14 @@ class HapticGrid(QWidget):
         self.rows = rows
         button_size = diag_size / math.sqrt(cols**2 + rows**2)
 
-        # validate actuator indexes
-        self.actuator_grid_indexes = []
-        for idx in actuator_grid_indexes:
-            if idx[0] >= self.rows or idx[1] >= self.cols:
-                rospy.logerr(f"invalid actuator grid index ({idx[0]},{idx[1]}) for grid size {rows}x{cols}, disabling this actuator from haptic grid")
-                self.actuator_grid_indexes.append((-1,-1)) # disable
+        # validate functional grid indexes
+        self.functional_grid_indexes = {}
+        for key in functional_grid_indexes:
+            grid_idx = functional_grid_indexes[key]
+            if grid_idx[0] >= self.rows or grid_idx[1] >= self.cols:
+                rospy.logerr(f"invalid grid index ({grid_idx[0]},{grid_idx[1]}) for {key} function with haptic grid size {rows}x{cols}, removing this function from haptic grid")
             else:
-                self.actuator_grid_indexes.append(idx)
+                self.functional_grid_indexes[key] = grid_idx
 
         # Set width/height of widget
         self.setFixedSize(button_size*cols, button_size*rows)
@@ -68,21 +75,27 @@ class HapticGrid(QWidget):
                 # add to the layout
                 layout.addWidget(self.buttons[(i, j)], i, j)
         
-        # apply actuator grid positions
-        for idx in self.actuator_grid_indexes:
-            if idx[0] != -1:
-                self.buttons[idx].setStyleSheet(self.style_inactive)
+        # apply styling to tactor grid positions
+        for key in self.functional_grid_indexes:
+            grid_idx = self.functional_grid_indexes[key]
+            self.buttons[grid_idx].setStyleSheet(self.style_inactive)
 
         # apply layout
         self.setLayout(layout)
 
 
-    def set_actuator_states(self, actuator_states):
+    def set_functional_tactor_states(self, functional_tactor_states):
+        """
+        Params:
+            functional_tactor_states      dictionary of {functional_key: tactor_state} pairs for each tactor function (e.g. "left", "right", etc)
+        """
 
-        for i, value in enumerate(actuator_states):
-            grid_idx = self.actuator_grid_indexes[i]
-            if grid_idx[0] >= 0:
-                if value > 0:
+        # update the state of each functional grid index
+        for key in self.functional_grid_indexes:
+            grid_idx = self.functional_grid_indexes[key]
+            if key in functional_tactor_states:
+                tactor_state = functional_tactor_states[key]
+                if tactor_state > 0:
                     self.buttons[grid_idx].setStyleSheet(self.style_active)
                 else:
                     self.buttons[grid_idx].setStyleSheet(self.style_inactive)

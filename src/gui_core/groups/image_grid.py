@@ -62,22 +62,16 @@ class ImageGrid(WidgetBase, QGroupBox):
         clear_button.clicked.connect(self.clear)
 
         # Inputs layout
-        input_layout = QGridLayout()
-        input_widget = QWidget()
-        input_layout.addWidget(resWLabel, 0, 0, 1, 1)
-        input_layout.addWidget(self.resWLineEdit, 0, 1, 1, 1)
-        input_layout.addWidget(resHLabel, 1, 0, 1, 1)
-        input_layout.addWidget(self.resHLineEdit, 1, 1, 1, 1)
-        input_layout.addWidget(intLabel, 2, 0, 1, 1)
-        input_layout.addWidget(self.intLineEdit, 2, 1, 1, 1)
-        input_layout.addWidget(clear_button, 3, 0, 1, 2)
-        input_widget.setLayout(input_layout)
-
-        # widget layout
-        self.layout = QGridLayout()
-        self.layout.addWidget(self.rotated_grid, 0, 0, 1, 1)
-        self.layout.addWidget(input_widget, 1, 0, 1, 1)
-        self.setLayout(self.layout)
+        layout = QGridLayout()
+        layout.addWidget(self.rotated_grid, 0, 0, 1, 2)        
+        layout.addWidget(resWLabel, 1, 0, 1, 1)
+        layout.addWidget(self.resWLineEdit, 1, 1, 1, 1)
+        layout.addWidget(resHLabel, 2, 0, 1, 1)
+        layout.addWidget(self.resHLineEdit, 2, 1, 1, 1)
+        layout.addWidget(intLabel, 3, 0, 1, 1)
+        layout.addWidget(self.intLineEdit, 3, 1, 1, 1)
+        layout.addWidget(clear_button, 4, 0, 1, 2)
+        self.setLayout(layout)
 
 
     ### Button callbacks

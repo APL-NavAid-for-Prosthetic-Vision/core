@@ -22,7 +22,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
     def __init__(self, parent):
 
         WidgetBase.__init__(self, parent)
-        QGroupBox.__init__(self, "Landmark Selector Window")
+        QGroupBox.__init__(self, "Landmark Control")
 
         # Access to entire gui
         self.experiment_tab = parent

@@ -25,7 +25,7 @@ class VisualProcessing_Argus:
     def __init__(self):
 
         app_cfg = AppCfg()
-        userinfo = app_cfg.get_userinfo()
+        userinfo = app_cfg.get_user_cfg()
         self.implant = Implant()
 
         # implant parameters

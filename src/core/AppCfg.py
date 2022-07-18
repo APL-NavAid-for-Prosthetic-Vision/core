@@ -40,14 +40,27 @@ class AppCfg:
             self.caminfo.roi.y_offset = rospy.get_param('camera_cfg/roi/y_offset', 0)            
 
 
-    def get_caminfo(self):
+    def get_app_cfg(self):
+
+        cfg = {'haptic':{}}
+        # haptic cfg
+        tactor_indexes = {}
+        tactor_index_functions = rospy.get_param('haptic/tactor_index_functions', ['far_left','left','right','far_right','reserved','up','reserved','down'])
+        for i,function in enumerate(tactor_index_functions):
+            if function != 'reserved':
+                tactor_indexes[function] = i
+        cfg['haptic']['tactor_indexes'] = tactor_indexes
+        return cfg
+
+
+    def get_cam_cfg(self):
         """
         Return camera configuration as a sensor_msgs.CameraInfo type
         """
         return self.caminfo
 
 
-    def get_userinfo(self):
+    def get_user_cfg(self):
         """
         Return user configuration as a dictionary
         """

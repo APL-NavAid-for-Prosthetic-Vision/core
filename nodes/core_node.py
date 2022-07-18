@@ -22,13 +22,13 @@ from std_msgs.msg import Bool as BoolMsg
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
-from core.srv import GUISettings, GUISettingsResponse
+from core.srv import GUISettings, GUISettingsResponse, HapticTactorFunctions, HapticTactorFunctionsResponse
+from core import utility
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
-
-from core import utility
 from core.Implant import Implant
+from core.AppCfg import AppCfg
 
 class CoreNode:
 
@@ -39,6 +39,7 @@ class CoreNode:
         self.listener = tf.TransformListener()
 
         self.implant = Implant() 
+        self.cfg = AppCfg()
 
         # state information and processing routines for user feedback
         self.visual = VisualFeedback()
@@ -66,7 +67,7 @@ class CoreNode:
 
         self.path_lock = Lock()
         self.path = None
-        self.path_last_update_time = 0.0
+        self.path_last_update_time = None
         
         self.mapping_lock = Lock()
         self.mapping_msg = None
@@ -87,6 +88,7 @@ class CoreNode:
         # ROS services
         self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.update_settings_request_callback)
         rospy.logwarn("REACHED UPDATE SERVICE")
+        self.update_settings_service = rospy.Service('/core/haptic_tactor_functions', HapticTactorFunctions, self.haptic_tactor_functions_request_callback)
         
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
@@ -220,6 +222,18 @@ class CoreNode:
         return resp
 
 
+    def haptic_tactor_functions_request_callback(self, req: HapticTactorFunctions):
+        """
+        ROS service callback to handle request for haptic tactor index functions
+        (typically called by GUI)
+        """
+        resp = HapticTactorFunctionsResponse()
+        
+        app_cfg = self.cfg.get_app_cfg()
+        resp.tactor_functions = app_cfg['haptic']['tactor_index_functions']
+        return resp
+
+
     # Callback for RGB Depth Semantic images
     def rgbds_callback(self, msg: RGBDSemanticDetection):
 
@@ -237,7 +251,6 @@ class CoreNode:
 
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-
             # run Argus pipeline
             self.visual.process_argus_filter(rgbImg)
 
@@ -247,18 +260,23 @@ class CoreNode:
         #     # get images
         #     depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
         #     semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
-
         #     # run image pipeline
         #     self.visual.process_obstacle_filter(depthImg, semanticImg)
 
         # Mode: DEPTH
         elif self.visual.mode is VisualMode.DEPTH:
 
-            # get images
+            # get image
             depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-
             # run image pipeline
             self.visual.process_depth_filter(depthImg)
+
+        # Mode: PASSTHROUGH
+        elif self.visual.mode is VisualMode.PASSTHROUGH:
+            # get image
+            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+            # run image pipeline
+            self.visual.process_passthrough(rgbImg)
 
 
     def obstacle_data_callback(self, msg):
@@ -539,10 +557,11 @@ class CoreNode:
 
 
     def update_path_feedback(self):
-        if not self.haptic.enable_feedback or self.haptic.mode is not HapticMode.PATH:
-            return
 
-        if self.path == None:
+        if not self.path_last_update_time:
+            return
+            
+        if self.path is None:
             rospy.logwarn("There are currently no paths to follow")
             return
 
@@ -552,13 +571,14 @@ class CoreNode:
         # copy path values asynchronously modified by other routines
         path = np.copy(self.path)
         path_last_update_time = self.path_last_update_time
-
         # lock: release
         self.path_lock.release()
 
         # check that path was recently updated
         if self.cur_time - path_last_update_time > self.path_max_update_interval:
-            rospy.logwarn(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+            # this condition is not an error as it will regularly occur if path goal is not set
+            # but we should not keep sending path guidance in this case
+            rospy.logdebug(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
         
@@ -622,14 +642,7 @@ class CoreNode:
                     tmp_landmark_offsets_map = []
                 else: assert(False)
                 
-                if len(tmp_landmark_offsets_map) > 0:
-                    self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
-
-            elif self.visual.mode is VisualMode.ARGUS:
-                # this mode is handled directly by the RGBD image callback since this visual
-                # feedback is computed from the RGBD image directly rather than synthesized
-                # from mapping and odometry
-                pass
+                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
 
         # haptic
         if self.haptic.enable_feedback:
@@ -645,12 +658,11 @@ class CoreNode:
             
         # audio
         if self.audio.enable_feedback:
-            if self.haptic.mode is HapticMode.LANDMARK:
-                if len(self.landmark_map_locations) > 0:
-                    # limit update rate to the audio update period
-                    if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
-                        self.audio_last_update_time = self.cur_time      
-                        self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
+            if len(self.landmark_map_locations) > 0:
+                # limit update rate to the audio update period
+                if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
+                    self.audio_last_update_time = self.cur_time      
+                    self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
 
     def get_body_position_look_direction(self, Tnew2body):
