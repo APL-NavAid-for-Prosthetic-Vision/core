@@ -46,19 +46,18 @@ class VisualOverride(WidgetBase, QGroupBox):
         self.visual_override_disable_radio = QRadioButton("Disable") 
         self.visual_override_disable_radio.clicked.connect(self.visual_override_disable_radio_callback)  
         self.visual_override_disable_radio.setChecked(True)
-        visual_override_button_group = QButtonGroup()
-        visual_override_button_group.addButton(self.visual_override_enable_radio)
-        visual_override_button_group.addButton(self.visual_override_disable_radio)
+        self.visual_override_button_group = QButtonGroup()
+        self.visual_override_button_group.addButton(self.visual_override_enable_radio)
+        self.visual_override_button_group.addButton(self.visual_override_disable_radio)
 
         # Override Mode Radio
         visual_override_mode_label = QLabel("Override Mode: ")
         self.visual_override_manual_radio = QRadioButton("Manual")
         self.visual_override_continuous_radio = QRadioButton("Continuous")
         self.visual_override_continuous_radio.setChecked(True)
-        visual_override_mode_layout = QHBoxLayout()        
-        visual_override_mode_button_group = QButtonGroup()
-        visual_override_mode_button_group.addButton(self.visual_override_manual_radio)
-        visual_override_mode_button_group.addButton(self.visual_override_continuous_radio)
+        self.visual_override_mode_button_group = QButtonGroup()
+        self.visual_override_mode_button_group.addButton(self.visual_override_manual_radio)
+        self.visual_override_mode_button_group.addButton(self.visual_override_continuous_radio)
 
         # Manual Update Button
         manual_update_button = QPushButton("Manually Update")
@@ -120,12 +119,13 @@ class VisualOverride(WidgetBase, QGroupBox):
 
     def publish_visual_override_frame(self, grid):
     
-        # convert grid intensity range from [0,31] to [0,255]
-        grid = np.copy(grid * int(8))  
-        
-        # publish visual override message to ROS
-        visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
-        self.visual_publisher.publish(visual_msg)
+        if self.visual_override_enable_radio.isChecked():
+            # convert grid intensity range from [0,31] to [0,255]
+            grid = np.copy(grid * int(8))  
+            
+            # publish visual override message to ROS
+            visual_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
+            self.visual_publisher.publish(visual_msg)
 
 
     ### Getter functions

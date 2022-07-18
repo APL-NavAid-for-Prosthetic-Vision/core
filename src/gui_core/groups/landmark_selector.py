@@ -60,7 +60,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         #self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
         self.widget_list.setIconSize(QSize(100, 100))
         self.widget_list.itemClicked.connect(self.item_clicked)
-        self.widget_list.itemDoubleClicked.connect(self.deselect)
+        #self.widget_list.itemDoubleClicked.connect(self.deselect)
         #self.widget_list.currentItemChanged.connect(self.currentItemChanged)
         self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
         self.widget_list.model().rowsMoved.connect(self.rowsMoved)
@@ -104,13 +104,10 @@ class LandmarkSelector(WidgetBase, QGroupBox):
             self.prior_selection = None
         
 
-    def deselect(self, item):
-
-        rospy.logerr(f"CALLED:  GUI.deselect()")
-        item.setSelected(False)
-
-        msg = Int32(-1)
-        self.pub_selected_landmark.publish(msg)
+    # def deselect(self, item):
+    #     item.setSelected(False)
+    #     msg = Int32(-1)
+    #     self.pub_selected_landmark.publish(msg)
 
 
     # Current Item Changed (due to selecting new item, adding/deleting items)

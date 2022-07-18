@@ -21,7 +21,7 @@ from sensor_msgs.msg import Image
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 from core.Implant import Implant
-from core.srv import GUISettings, GUISettingsRequest, HapticTactorFunctions, HapticTactorFunctionsRequest
+from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, TactorIndexFunctionsRequest
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow
 from sensor_window import SensorWindow
@@ -55,7 +55,6 @@ class GUICoreNode(WidgetBase, QObject):
         self.implant_rotation = 0.0  # degrees
         self.max_depth = 8  # meters
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
-        self.tactor_indexes = None
         
         # Connect Qt Signals
         self.visual_feedback_image_signal.connect(self.visual_feedback_image_slot)
@@ -77,14 +76,14 @@ class GUICoreNode(WidgetBase, QObject):
 
         # ROS Services
         self.gui_settings_query = rospy.ServiceProxy('/core/gui_settings', GUISettings)
-        self.haptic_tactor_functions_query = rospy.ServiceProxy('/core/haptic_tactor_functions', HapticTactorFunctions)
+        self.tactor_index_functions_query = rospy.ServiceProxy('/core/tactor_index_functions', TactorIndexFunctions)
         # wait for ROS service in order to query for initial settings
-        rospy.loginfo("waiting for service: /core/gui_settings, /core/haptic_tactor_functions")
+        rospy.loginfo("waiting for service: /core/gui_settings, /core/tactor_index_functions")
         rospy.wait_for_service('/core/gui_settings')
-        rospy.wait_for_service('/core/haptic_tactor_functions')
+        rospy.wait_for_service('/core/tactor_index_functions')
         # initialize GUI with values from Core
         self.send_gui_settings_request(True)
-        self.send_haptic_tactor_functions_request()
+        self.send_tactor_index_functions_request()
 
         # ROS Subscribers
         rospy.Subscriber('/core/gui_landmarks', Landmarks, self.landmarks_callback, queue_size=1)
@@ -122,19 +121,22 @@ class GUICoreNode(WidgetBase, QObject):
         self.main_window.set_state(settings_response)
 
 
-    def send_haptic_tactor_functions_request(self):
+    def send_tactor_index_functions_request(self):
 
-        request = HapticTactorFunctionsRequest()
+        request = TactorIndexFunctionsRequest()
         try:
-            tactor_index_functions = self.haptic_tactor_functions_query(request)
+            resp = self.tactor_index_functions_query(request)
         except rospy.ServiceException as e:
-            print("HapticTactorFunctions service call failed: %s" % e)
+            print("TactorIndexFunctions service call failed: %s" % e)
             return
 
-        self.tactor_indexes = {}
-        for i,function in enumerate(tactor_index_functions):
-            if function != 'reserved':
-                self.tactor_indexes[function] = i
+        # update GUI with query response
+        tactor_functional_indexes = {}
+        for i,key in enumerate(resp.tactor_index_functions):
+            if key != 'reserved':
+                tactor_functional_indexes[key] = i
+
+        self.sensor_window.set_tactor_functional_indexes(tactor_functional_indexes)
 
 
     #---------------------

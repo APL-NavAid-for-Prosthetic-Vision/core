@@ -38,7 +38,7 @@ class HapticMonitor(WidgetBase, QGroupBox):
 
         # tactor indexes for each tactor function
         # initialize to some value for now; it will be reconfigured later
-        self.functional_tactor_indexes = {
+        self.tactor_functional_indexes = {
             "far_left": 0,
             "left": 1,
             "right": 2,
@@ -61,21 +61,24 @@ class HapticMonitor(WidgetBase, QGroupBox):
         self.setLayout(self.layout)
 
 
-    def set_functional_tactor_indexes(self, functional_tactor_indexes):
+    def set_tactor_functional_indexes(self, tactor_functional_indexes):
         """
         Params
-            functional_tactor_indexes:  {functional_key: tactor_index} dictionary
+            tactor_functional_indexes:  {functional_key: tactor_index} dictionary
         """
-        self.functional_tactor_indexes = functional_tactor_indexes
+        self.tactor_functional_indexes = tactor_functional_indexes
 
 
-    def set_tactor_states(self, tactor_states):
+    def set_tactor_index_states(self, tactor_states):
         """
         Params
             tactor_states:  8-element array of tactor states ordered by tactor index
         """
+
+        print(f'haptic states: {tactor_states}')
+
         functional_tactor_states = {}
-        for i, dict_el in enumerate(self.functional_tactor_indexes):
-            key, tactor_index = dict_el
+        for i, key in enumerate(self.tactor_functional_indexes):
+            tactor_index = self.tactor_functional_indexes[key]
             functional_tactor_states[key] = tactor_states[tactor_index]
         self.haptic_grid.set_functional_tactor_states(functional_tactor_states)

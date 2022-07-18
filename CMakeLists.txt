@@ -83,7 +83,7 @@ add_service_files(
   DIRECTORY srv
   FILES
     GUISettings.srv
-    HapticTactorFunctions.srv
+    TactorIndexFunctions.srv
 )
 
 ## Generate actions in the 'action' folder
