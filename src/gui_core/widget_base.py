@@ -41,9 +41,8 @@ class WidgetBase():
 
     def set_state(self, settings: GUISettingsRequest):
         """
-        This method should uate the widget state corresponding to
-        any fields of the settings argument and return a boolean for
-        whether or not any changes were actually made to the widget.
+        This method calls set_state() for all children and returns a boolean for
+        whether or not any parameters were changed for all the children
 
         Returns
             True:   at least 1 setting was updated

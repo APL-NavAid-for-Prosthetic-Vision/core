@@ -25,6 +25,7 @@ from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, Tact
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow
 from sensor_window import SensorWindow
+from debug_window import DebugWindow
 from widget_base import WidgetBase
 
 # # this doesn't seem to work:
@@ -41,6 +42,7 @@ class GUICoreNode(WidgetBase, QObject):
     rgb_image_signal = pyqtSignal(QImage)
     depth_image_signal = pyqtSignal(QImage)
     semantic_image_signal = pyqtSignal(QImage)
+    debug_depth_image_signal = pyqtSignal(QImage)
     
 
     # Initializer
@@ -62,13 +64,15 @@ class GUICoreNode(WidgetBase, QObject):
         self.depth_image_signal.connect(self.depth_image_slot)        
         self.semantic_image_signal.connect(self.semantic_image_slot)
         self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
+        self.debug_depth_image_signal.connect(self.debug_depth_image_slot)
 
         # GUI Main Window
         self.main_window = MainWindow(self)
         self.widget_children.append(self.main_window)    # WidgetBase
-
         # Sensor Input Window
-        self.sensor_window = SensorWindow(self)
+        self.sensor_window = SensorWindow(self, self.debug_checkbox_callback)
+        # Debug Monitor Window
+        self.debug_window = DebugWindow(self, self.debug_window_close_event_callback)
 
         # ROS node
         rospy.init_node('gui_core_node', anonymous=False)
@@ -95,6 +99,23 @@ class GUICoreNode(WidgetBase, QObject):
         #rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
 
 
+    def debug_output_is_enabled(self):
+        return self.sensor_window.get_debug_checkbox_state()
+
+
+    def debug_window_close_event_callback(self):
+        # uncheck debug checkbox when debug window is closed
+        self.sensor_window.clear_show_debug_checkbox()
+
+
+    def debug_checkbox_callback(self, debug_checked):
+        # toggle debug window visibility
+        if debug_checked:
+            self.debug_window.show()
+        else:
+            self.debug_window.hide()
+
+
     def send_gui_settings_request(self, request_settings=False):
         """
         Send a service call to core to either get or set the settings
@@ -119,6 +140,10 @@ class GUICoreNode(WidgetBase, QObject):
 
         # update GUI settings with response from Core
         self.main_window.set_state(settings_response)
+        self.debug_window.set_state(settings_response)
+
+        # update local state with repsonse from Core
+        self.max_depth = settings_response.visual_max_depth
 
 
     def send_tactor_index_functions_request(self):
@@ -256,12 +281,13 @@ class GUICoreNode(WidgetBase, QObject):
 
 
     def process_depth_image(self, depthImg):
-        depthImg = depthImg.copy()
+
+        img = depthImg.copy()
         # convert to grayscale
         max_depth_value = self.max_depth*1000
-        depthImg[depthImg > max_depth_value] = 0
-        zero_idx = np.where(depthImg == 0)
-        grayImg = (255 - (depthImg/max_depth_value)*255).astype(np.uint8)
+        img[img > max_depth_value] = 0
+        zero_idx = np.where(img == 0)
+        grayImg = (255 - (img/max_depth_value)*255).astype(np.uint8)
         grayImg[zero_idx] = 0 
         # convert to color
         colorImg = np.stack((grayImg,)*3, axis=-1)
@@ -275,6 +301,31 @@ class GUICoreNode(WidgetBase, QObject):
         qImg = QImage(colorImg.data, colorImg.shape[1], colorImg.shape[0], QImage.Format_RGB888)
         # send image to GUI event loop
         self.depth_image_signal.emit(qImg)
+
+        # ----------------------
+        # Debug Monitor
+        # ----------------------
+        if self.debug_output_is_enabled():
+
+            img = depthImg.copy()
+            # convert to grayscale
+            max_depth_value = self.debug_window.get_debug_max_depth()*1000
+            img[img > max_depth_value] = 0
+            zero_idx = np.where(img == 0)
+            grayImg = (255 - (img/max_depth_value)*255).astype(np.uint8)
+            grayImg[zero_idx] = 0 
+            # convert to color
+            colorImg = np.stack((grayImg,)*3, axis=-1)
+            # resize for qt
+            resize_factor = 0.5
+            colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+            # draw implant ROI on image
+            self.implant.draw_roi_on_image(colorImg)
+
+            # convert to Qt image type
+            qImg = QImage(colorImg.data, colorImg.shape[1], colorImg.shape[0], QImage.Format_RGB888)
+            # send image to GUI event loop
+            self.debug_depth_image_signal.emit(qImg)
 
 
     def process_semantic_image(self, semanticImg):
@@ -338,6 +389,11 @@ class GUICoreNode(WidgetBase, QObject):
     def semantic_image_slot(self, img: QImage):
         # display image on GUI
         self.sensor_window.set_semantic_image(img)
+
+    @pyqtSlot(QImage)
+    def debug_depth_image_slot(self, img: QImage):
+        # display image on GUI
+        self.debug_window.set_debug_depth_image(img)
 
 
     #---------------------
