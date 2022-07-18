@@ -27,7 +27,7 @@ class ImageGrid(WidgetBase, QGroupBox):
         #QGroupBox.__init__(self, "Image Grid")    
 
         # Access to entire GUI
-        self.gui = parent
+        #self.gui = parent
 
         # Grid Diagonal Size
         self.grid_size = 200
@@ -62,16 +62,16 @@ class ImageGrid(WidgetBase, QGroupBox):
         clear_button.clicked.connect(self.clear)
 
         # Inputs layout
-        layout = QGridLayout()
-        layout.addWidget(self.rotated_grid, 0, 0, 1, 2)        
-        layout.addWidget(resWLabel, 1, 0, 1, 1)
-        layout.addWidget(self.resWLineEdit, 1, 1, 1, 1)
-        layout.addWidget(resHLabel, 2, 0, 1, 1)
-        layout.addWidget(self.resHLineEdit, 2, 1, 1, 1)
-        layout.addWidget(intLabel, 3, 0, 1, 1)
-        layout.addWidget(self.intLineEdit, 3, 1, 1, 1)
-        layout.addWidget(clear_button, 4, 0, 1, 2)
-        self.setLayout(layout)
+        self.layout = QGridLayout()
+        self.layout.addWidget(self.rotated_grid, 0, 0, 1, 2)        
+        self.layout.addWidget(resWLabel, 1, 0, 1, 1)
+        self.layout.addWidget(self.resWLineEdit, 1, 1, 1, 1)
+        self.layout.addWidget(resHLabel, 2, 0, 1, 1)
+        self.layout.addWidget(self.resHLineEdit, 2, 1, 1, 1)
+        self.layout.addWidget(intLabel, 3, 0, 1, 1)
+        self.layout.addWidget(self.intLineEdit, 3, 1, 1, 1)
+        self.layout.addWidget(clear_button, 4, 0, 1, 2)
+        self.setLayout(self.layout)
 
 
     ### Button callbacks
@@ -102,8 +102,8 @@ class ImageGrid(WidgetBase, QGroupBox):
         self.setUpdatesEnabled(False)
 
         # Create new grid, add to layout
-        new_grid = ButtonGrid(self.grid_size, self.getWidth(), self.getHeight())
-        new_rotated_grid = RotateWidget(new_grid)
+        new_grid = ButtonGrid(self.grid_size, self.getWidth(), self.getHeight(), self.grid_changed_callback)
+        new_rotated_grid = RotateWidget(self, new_grid)
         new_rotated_grid.spin_box.setValue(self.rotated_grid.getState())
         self.layout.addWidget(new_rotated_grid, 0, 0, 1, 1)
         self.setLayout(self.layout)
@@ -123,8 +123,8 @@ class ImageGrid(WidgetBase, QGroupBox):
         # Change intensity
         self.grid.setIntensity(int(self.intLineEdit.text()))
 
-        # Hit update button in stimulation control
-        self.gui.updateClicked()  
+        # publish updated grid
+        self.grid_changed_callback()
 
 
     ### Getter functions

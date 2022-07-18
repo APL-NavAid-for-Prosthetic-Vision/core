@@ -21,7 +21,7 @@ from nav_msgs.msg import Path as NavPath
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
-from core.srv import GUISettings, GUISettingsResponse, HapticTactorFunctions, HapticTactorFunctionsResponse
+from core.srv import GUISettings, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
 from core import utility
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
@@ -87,7 +87,7 @@ class CoreNode:
         # ROS services
         self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.update_settings_request_callback)
         rospy.logwarn("REACHED UPDATE SERVICE")
-        self.update_settings_service = rospy.Service('/core/haptic_tactor_functions', HapticTactorFunctions, self.haptic_tactor_functions_request_callback)
+        self.update_settings_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
         
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
@@ -172,7 +172,7 @@ class CoreNode:
 
     def build_update_settings_response(self):
         resp = GUISettingsResponse()
-        
+
         # core settings
         resp.landmark_visibility = self.landmark_visibility
 
@@ -206,7 +206,7 @@ class CoreNode:
         else: assert(False)
         resp.haptic_pulse_rate = self.haptic.feedback_update_rate
         resp.haptic_invert_y = self.haptic.invert_y
-                    
+
         # audio settings
         resp.audio_enable = self.audio.enable_feedback
         if self.audio.mode is AudioMode.OBSTACLE:
@@ -220,15 +220,15 @@ class CoreNode:
         return resp
 
 
-    def haptic_tactor_functions_request_callback(self, req: HapticTactorFunctions):
+    def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
         """
         ROS service callback to handle request for haptic tactor index functions
         (typically called by GUI)
         """
-        resp = HapticTactorFunctionsResponse()
+        resp = TactorIndexFunctionsResponse()
         
         app_cfg = self.cfg.get_app_cfg()
-        resp.tactor_functions = app_cfg['haptic']['tactor_index_functions']
+        resp.tactor_index_functions = app_cfg['haptic']['tactor_index_functions']
         return resp
 
 

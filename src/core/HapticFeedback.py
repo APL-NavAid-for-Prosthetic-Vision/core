@@ -32,7 +32,7 @@ class HapticFeedback:
         app_cfg = cfg.get_app_cfg()
         # dictionary of tactor indexes for functional keys
         #  {far_left, left, right, far_right, up, down}
-        self.tactor_indexes = app_cfg['haptic']['tactor_indexes']
+        self.tactor_functional_indexes = app_cfg['haptic']['tactor_functional_indexes']
 
         user_cfg = cfg.get_user_cfg()
         self.horiz_fov = user_cfg['implant']["fov_w"]
@@ -50,7 +50,7 @@ class HapticFeedback:
         base_intensity = 127
         lr_factor = 0.75
         u_factor = 1.0
-        d_factor = 0.9
+        d_factor = 1.0
 
         self.actuation_intensities = []
 
@@ -58,9 +58,9 @@ class HapticFeedback:
             self.actuation_intensities.append(int(base_intensity))
 
         for str in ['far_left','left','right','far_right']:
-            self.actuation_intensities[self.tactor_indexes[str]] = int(lr_factor * base_intensity)
-        self.actuation_intensities[self.tactor_indexes['up']] = int(u_factor * base_intensity)
-        self.actuation_intensities[self.tactor_indexes['down']] = int(d_factor * base_intensity)
+            self.actuation_intensities[self.tactor_functional_indexes[str]] = int(lr_factor * base_intensity)
+        self.actuation_intensities[self.tactor_functional_indexes['up']] = int(u_factor * base_intensity)
+        self.actuation_intensities[self.tactor_functional_indexes['down']] = int(d_factor * base_intensity)
         
         # Application state
         self.prev_time = time()
@@ -109,36 +109,36 @@ class HapticFeedback:
         patternMsg = HapticPatternMsg()
         
         if horiz_angle <= -horiz_limits[1] and horiz_angle > -horiz_limits[2]:
-            tactor_idx = self.tactor_indexes['far_left']
+            tactor_idx = self.tactor_functional_indexes['far_left']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern far-left")
         elif horiz_angle <= -horiz_limits[0] and horiz_angle > -horiz_limits[1]:
-            tactor_idx = self.tactor_indexes['left']
+            tactor_idx = self.tactor_functional_indexes['left']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern short-left")
         elif horiz_angle >= horiz_limits[0] and horiz_angle < horiz_limits[1]:
-            tactor_idx = self.tactor_indexes['right']
+            tactor_idx = self.tactor_functional_indexes['right']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern short-right")
         elif horiz_angle >= horiz_limits[1] and horiz_angle < horiz_limits[2]:
-            tactor_idx = self.tactor_indexes['far_right']
+            tactor_idx = self.tactor_functional_indexes['far_right']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern far-right")        
 
         if vert_angle >= vert_limits[0] and vert_angle < 180:
             if self.invert_y:
-                tactor_idx = self.tactor_indexes['down']
+                tactor_idx = self.tactor_functional_indexes['down']
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             else:
-                tactor_idx = self.tactor_indexes['up']
+                tactor_idx = self.tactor_functional_indexes['up']
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern up")
         elif vert_angle <= -vert_limits[0] and vert_angle > -180:
             if self.invert_y:
-                tactor_idx = self.tactor_indexes['up']
+                tactor_idx = self.tactor_functional_indexes['up']
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             else:
-                tactor_idx = self.tactor_indexes['down']
+                tactor_idx = self.tactor_functional_indexes['down']
                 self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
             #print("add pattern down")
 

@@ -45,6 +45,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # max depth
         max_depth_label = QLabel("Max Depth (m):")
         self.max_depth_dspinbox = QDoubleSpinBox()
+        # don't emit change signals while typing (i.e., wait for "enter" or focus change)
         self.max_depth_dspinbox.setKeyboardTracking(False)
         self.max_depth_dspinbox.valueChanged.connect(self.gui_state_changed)
         self.max_depth_dspinbox.setRange(1., 20.)
@@ -122,7 +123,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # invert-y
         self.haptic_invert_y_checkbox = QCheckBox("Invert Y")
         self.haptic_invert_y_checkbox.clicked.connect(self.gui_state_changed)
-        self.haptic_invert_y_checkbox.setChecked(True)
+        self.haptic_invert_y_checkbox.setChecked(False)
         # pulse rate
         pulse_rate_label = QLabel("Pulse Rate (Hz):")
         self.pulse_rate_qspinbox = QDoubleSpinBox()

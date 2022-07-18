@@ -91,12 +91,13 @@ class VisualFeedback:
         """
         Publish the provided image to visual feedback topic
         """
-        self.pub_visual_feedback_count += 1
-        msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-        msg.header.seq = self.pub_visual_feedback_count
-        if stamp:
-            msg.header.stamp = stamp
-        self.pubVisualFeedback.publish(msg)
+        if self.enable_feedback and not self.enable_override:
+            self.pub_visual_feedback_count += 1
+            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+            msg.header.seq = self.pub_visual_feedback_count
+            if stamp:
+                msg.header.stamp = stamp
+            self.pubVisualFeedback.publish(msg)
 
 
     def process_landmarks(self, body_look_dir, dirs_towards_landmarks):
