@@ -299,7 +299,8 @@ class VisualFeedback:
         self.sendVisualFeedback(img_out2, msg.header.stamp)
 
         # publish debug images
-        self.publishDebugObstacleImg1(img, msg.header.stamp)  # full-res, uncropped image of obstacle points
+        img_debug = self.implant.draw_roi_on_image(img)
+        self.publishDebugObstacleImg1(img_debug, msg.header.stamp)  # full-res, uncropped image of obstacle points
 
 
         # # debug images
