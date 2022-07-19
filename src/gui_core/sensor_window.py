@@ -29,9 +29,9 @@ class SensorWindow(WidgetBase, QWidget):
     def build_widget(self):
 
         # controls
-        self.show_debug_checkbox = QCheckBox("Show Debug Window")
-        self.show_debug_checkbox.clicked.connect(self.show_debug_checkbox_clicked)
-        self.show_debug_checkbox.setChecked(False)
+        self.show_debug_window_checkbox = QCheckBox("Show Debug Window")
+        self.show_debug_window_checkbox.clicked.connect(self.show_debug_checkbox_clicked)
+        self.show_debug_window_checkbox.setChecked(False)
 
         # sensor group
         #  rgb image
@@ -62,7 +62,7 @@ class SensorWindow(WidgetBase, QWidget):
 
         # layout
         main_layout = QGridLayout()
-        main_layout.addWidget(self.show_debug_checkbox, 0,0,1,2)
+        main_layout.addWidget(self.show_debug_window_checkbox, 0,0,1,2)
         main_layout.addWidget(self.sensor_group, 1,0,1,2)
         main_layout.addWidget(self.visual_feedback_visualization, 2,0,1,1)
         main_layout.addWidget(self.haptic_monitor, 2,1,1,1)
@@ -77,10 +77,11 @@ class SensorWindow(WidgetBase, QWidget):
 
     def show_debug_checkbox_clicked(self):
         if self.debug_checkbox_callback:
-            self.debug_checkbox_callback(self.show_debug_checkbox.isChecked())
+            # call external callback for debug checkbox
+            self.debug_checkbox_callback(self.show_debug_window_checkbox.isChecked())
 
     def clear_show_debug_checkbox(self):
-        self.show_debug_checkbox.setChecked(False)
+        self.show_debug_window_checkbox.setChecked(False)
 
 
     def set_tactor_functional_indexes(self, tactor_functional_indexes):
@@ -110,8 +111,9 @@ class SensorWindow(WidgetBase, QWidget):
     def set_haptic_state(self, actuator_states):
         self.haptic_monitor.set_actuator_states(actuator_states)
 
-    def get_debug_checkbox_state(self):
-        return self.show_debug_checkbox.isChecked()
+
+    def get_debug_window_enabled(self):
+        return self.show_debug_window_checkbox.isChecked()     
 
 
 # For Debug

@@ -66,16 +66,14 @@ class DebugWindow(WidgetBase, QWidget):
         self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Landmark'])
         self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Depth'])
         self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Passthrough'])
-        
         self.debug_stackedWidget.setCurrentIndex(self.debug_stackedWidgetIndexDict['Argus'])
-
 
         # Obstacle mode
         # debug obstacle image
-        self.debug_obstacle_img_label = QLabel("Debug Obstacle Image")
-        self.debug_obstacle_qimg = None
+        self.debug_obstacle_qimg1 = None
+        self.debug_obstacle_img1_label = QLabel("Debug Obstacle Image 1")
         layout = QVBoxLayout()
-        layout.addWidget(self.debug_obstacle_img_label)
+        layout.addWidget(self.debug_obstacle_img1_label)
         self.debug_stackedWidgetDict['Obstacle'].setLayout(layout)
 
         # layout
@@ -92,7 +90,6 @@ class DebugWindow(WidgetBase, QWidget):
         self.hide()
         if self.close_event_callback:
             self.close_event_callback()
-        
         # stop propagation of event
         event.accept()
 
@@ -102,9 +99,9 @@ class DebugWindow(WidgetBase, QWidget):
         self.debug_depth_img_label.setPixmap(QPixmap.fromImage(self.debug_depth_qimg))
 
 
-    def set_debug_obstacle_image(self, qImg: QImage, qt_format=QImage.Format_RGB888):
-        self.debug_obstacle_qimg = qImg.copy()
-        self.debug_obstacle_img_label.setPixmap(QPixmap.fromImage(self.debug_obstacle_qimg))
+    def set_debug_obstacle_image1(self, qImg: QImage, qt_format=QImage.Format_RGB888):
+        self.debug_obstacle_qimg1 = qImg.copy()
+        self.debug_obstacle_img1_label.setPixmap(QPixmap.fromImage(self.debug_obstacle_qimg1))
 
 
     def get_debug_max_depth(self):
@@ -129,10 +126,18 @@ class DebugWindow(WidgetBase, QWidget):
         self.debug_stackedWidget.setCurrentIndex(self.debug_stackedWidgetIndexDict[mode])
 
 
+    #--------------------
+    # WidgetBase Methods
+    #--------------------
+
     def set_state(self, settings: GUISettingsRequest):
         """
         Update GUI to match settings
         """
+        # update child widgets
+        WidgetBase.set_state(self, settings)
+
+        # update self
         # set the debug window to match the visual feedback mode
         if settings.visual_mode != self.get_debug_mode():
             self.set_debug_mode(settings.visual_mode)

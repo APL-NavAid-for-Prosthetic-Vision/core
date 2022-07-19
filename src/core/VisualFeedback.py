@@ -81,10 +81,14 @@ class VisualFeedback:
         # state parameters
         self.blink_state = True
         self.blink_time = time.time()
-        self.pub_visual_feedback_count = 0
         
         # ROS Publishers
         self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image, queue_size=1)
+        self.pub_visual_feedback_count = 0
+
+        # Debug Publishers
+        self.pubDebugObstacleImg1 = rospy.Publisher("/core_debug/obstacle_image1", Image, queue_size=1)
+        self.pub_debug_obstacle_img1_count = 0
 
 
     def setEnableFeedback(self, state):
@@ -102,7 +106,7 @@ class VisualFeedback:
 
     def publishVisualFeedback(self, img, stamp=None):            
         """
-        Publish the provided image to visual feedback topic
+        Publish image to visual feedback topic
         """
         self.pub_visual_feedback_count += 1
         msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
@@ -110,6 +114,19 @@ class VisualFeedback:
         if stamp:
             msg.header.stamp = stamp
         self.pubVisualFeedback.publish(msg)
+
+
+    def publishDebugObstacleImg1(self, img, stamp=None):
+        """
+        Publish image to obstacle debug topic if any subscribers exist
+        """
+        if self.pubDebugObstacleImg1.get_num_connections() > 0:
+            self.pub_debug_obstacle_img1_count += 1
+            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+            msg.header.seq = self.pub_debug_obstacle_img1_count
+            if stamp:
+                msg.header.stamp = stamp
+            self.pubDebugObstacleImg1.publish(msg)
 
 
     def process_landmarks(self, body_look_dir, dirs_towards_landmarks):
@@ -183,13 +200,14 @@ class VisualFeedback:
 
     def process_obstacle_filter(self, depthImg, semanticImg):
         """
-        Find obstacles in view and publish the 10x6 stimulation image
+        [DEPRECATED]
+        Compute an obstacle image using image processing of the current sensor frame
+        and publish the visual feedback image
 
         Params:
             depthImg        full-res raw depth image
             semanticImg     full-res image of semantic label values
         """
-        rospy.logwarn("process_obstacle_filter")
 
         # process obstacle filter
         use_connected_components = False
@@ -202,6 +220,11 @@ class VisualFeedback:
 
 
     def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
+        """
+        Compute an obstacle image using obstacle data from mapping (rather than
+        using image processing of the current sensor frame) and publish the
+        visual feedback image
+        """
 
         #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
         #print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
@@ -262,24 +285,28 @@ class VisualFeedback:
             img[v,u] = 255   
 
         # crop to implant roi
-        img = self.implant.crop_to_roi(img)
+        img_roi = self.implant.crop_to_roi(img)
 
         # downsample to implant resolution
-        img_out1 = self.visual_processing.downsample_image(img, self.implant.implant_h, self.implant.implant_w, "max_value")
-        #img_out = self.implant.downsample_to_implant_resolution(img)
+        img_out1 = self.visual_processing.downsample_image(img_roi, self.implant.implant_h, self.implant.implant_w, "max_value")
+        #img_out = self.implant.downsample_to_implant_resolution(img_roi)
         
         # close holes caused by sparse obstacle data
         kernel = np.ones((3,3),np.uint8)
         img_out2 = cv2.morphologyEx(img_out1, cv2.MORPH_CLOSE, kernel)
 
         # publish image
-        self.sendVisualFeedback(img_out2)
+        self.sendVisualFeedback(img_out2, msg.header.stamp)
+
+        # publish debug images
+        self.publishDebugObstacleImg1(img, msg.header.stamp)  # full-res, uncropped image of obstacle points
+
 
         # # debug images
         # rsz_factor = 2
         # cv2.namedWindow("obstacles_full", cv2.WINDOW_NORMAL)
-        # cv2.resizeWindow("obstacles_full", img.shape[1]*rsz_factor, img.shape[0]*rsz_factor)
-        # img_debug = np.repeat(img[:, :, np.newaxis], 3, axis=2)
+        # cv2.resizeWindow("obstacles_full", img_roi.shape[1]*rsz_factor, img_roi.shape[0]*rsz_factor)
+        # img_debug = np.repeat(img_roi[:, :, np.newaxis], 3, axis=2)
         # self.implant.draw_roi_on_image(img_debug)
         # cv2.imshow("obstacles_full", img_debug)
         # rsz_factor = 20
@@ -293,7 +320,7 @@ class VisualFeedback:
         # cv2.waitKey(1)
 
         # # debug print
-        # img_roi = self.implant.crop_to_roi(img)
+        # img_roi = self.implant.crop_to_roi(img_roi)
         # roi_idx = np.where(img_roi > 0)
         # print("ROI Pixels:")   
         # print(img_roi[roi_idx])

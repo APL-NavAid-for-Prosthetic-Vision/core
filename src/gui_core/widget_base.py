@@ -41,19 +41,12 @@ class WidgetBase():
 
     def set_state(self, settings: GUISettingsRequest):
         """
-        This method calls set_state() for all children and returns a boolean for
-        whether or not any parameters were changed for all the children
-
-        Returns
-            True:   at least 1 setting was updated
-            False:  no settings changed
+        Update GUI to match the given settings;
+        this base method propagates this call down to all children
         """
         # propagate settings update down to children
-        state_change = False
         for child in self.widget_children:
-            if child.set_state(settings):
-                state_change = True
-        return state_change
+            child.set_state(settings)
 
 
     def set_implant_rotation(self, implant_rotation):
@@ -75,7 +68,7 @@ class WidgetBase():
     def get_state(self, settings: GUISettingsRequest):
 
         # propagate to widget children
-        settings = WidgetBase.get_state(settings)
+        settings = WidgetBase.get_state(self, settings)
 
         # process for this widget
         # ...
@@ -88,10 +81,8 @@ class WidgetBase():
     def set_state(self, settings: GUISettingsRequest):
 
         # propagate to widget children
-        state_change = WidgetBase.set_state(settings)
+        WidgetBase.set_state(self, settings)
 
         # process for this widget
         # ...
-
-        return state_change
     """
