@@ -13,11 +13,12 @@ import rospy
 from cv_bridge import CvBridge
 import tf
 from tf.transformations import quaternion_matrix
-from geometry_msgs.msg import PoseWithCovarianceStamped
+from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped
 from std_msgs.msg import Int32
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path as NavPath
 from std_msgs.msg import Bool as BoolMsg
+from ugv_msgs.msg import Goal, Goals, GoalStatus
 
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
@@ -40,6 +41,11 @@ class CoreNode:
 
         self.implant = Implant() 
         self.cfg = AppCfg()
+
+        # saving goal information
+        self.current_goal_name = ""
+        self.curr_rviz_goal_id = 0
+        
 
         # state information and processing routines for user feedback
         self.visual = VisualFeedback()
@@ -97,10 +103,13 @@ class CoreNode:
         rospy.Subscriber("/core/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
-        
+        rospy.Subscriber("/goal_manager/goals", Goals, self.goal_manager_callback, queue_size=1)
+        rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.rviz_goal_callback, queue_size=1)
+
         # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
         self.pub_pause_goal = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
+        self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
         rospy.spin()
@@ -574,6 +583,7 @@ class CoreNode:
         # lock: release
         self.path_lock.release()
 
+        
         # check that path was recently updated
         if self.cur_time - path_last_update_time > self.path_max_update_interval:
             # this condition is not an error as it will regularly occur if path goal is not set
@@ -588,7 +598,9 @@ class CoreNode:
             self.path = None
             self.haptic.play_goal_pattern()
             self.audio.play_goal_audio()
-            self.pub_pause_goal.publish(BoolMsg(True))
+            goal_satus_msg = GoalStatus(target_id=self.current_goal_name, status=GoalStatus.COMPLETE)
+            self.pub_goal_status.publish(goal_satus_msg)
+            #self.pub_pause_goal.publish(BoolMsg(True))
             return
 
         # haptic
@@ -599,14 +611,14 @@ class CoreNode:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, self.T_map2body)
 
-    def check_goal_reached(self, path, thresh= 0.25):
+    def check_goal_reached(self, path, thresh= 0.05):
         curr_pos_x_y = self.T_map2body[0:2, 3]
         end_path = path[0:2, -1]
 
         
         dir_to_end_path = end_path - curr_pos_x_y
         dist = np.linalg.norm(dir_to_end_path)
-        rospy.logerr(f"distance: {dist}")
+        # rospy.logerr(f"distance: {dist}")
         if dist <= thresh:
             rospy.logerr(f"reached!")
             return True
@@ -666,6 +678,17 @@ class CoreNode:
                     self.audio_last_update_time = self.cur_time      
                     self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
+    def goal_manager_callback(self, msg):
+        if "rviz" in self.current_goal_name:
+            return
+        else:
+            self.current_goal_name = msg.goals[0].target_id
+
+    def rviz_goal_callback(self, msg):
+        
+        self.current_goal_name = "rviz" + str(self.curr_rviz_goal_id)
+        self.curr_rviz_goal_id += 1
+        rospy.logerr(f"curr goal name: {self.current_goal_name}")
 
     def get_body_position_look_direction(self, Tnew2body):
         """

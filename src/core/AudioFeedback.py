@@ -72,7 +72,8 @@ class AudioFeedback:
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
     def play_goal_audio(self):
-        play_audio_msg = PlayAudio(0, True, ["goal reached!"], self.position)
+        play_goal_audio_msg = PlayAudio(0, True, ["goal reached!"], self.position)
+        self.pubPlayAudio.publish(play_goal_audio_msg)
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
         
