@@ -45,7 +45,7 @@ class CoreNode:
         # saving goal information
         self.current_goal_name = ""
         self.curr_rviz_goal_id = 0
-        
+        self.current_goal_pose = None
 
         # state information and processing routines for user feedback
         self.visual = VisualFeedback()
@@ -74,6 +74,7 @@ class CoreNode:
         self.path_lock = Lock()
         self.path = None
         self.path_last_update_time = None
+        self.path_segment_length_time = 0
         
         self.mapping_lock = Lock()
         self.mapping_msg = None
@@ -571,9 +572,10 @@ class CoreNode:
             return
             
         if self.path is None:
-            rospy.logwarn("There are currently no paths to follow")
+            #rospy.logwarn("There are currently no paths to follow")
             return
 
+        
         # lock: acquire
         self.path_lock.acquire()
 
@@ -591,6 +593,11 @@ class CoreNode:
             rospy.logdebug(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
+        
+        if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
+            self.path_segment_length_time = time.time()
+            self.audio.announce_segment_length(path, self.current_goal_pose)
+            
         
         goal_reached = self.check_goal_reached(path, thresh=0.5)    
 
@@ -613,7 +620,7 @@ class CoreNode:
 
     def check_goal_reached(self, path, thresh= 0.05):
         curr_pos_x_y = self.T_map2body[0:2, 3]
-        end_path = path[0:2, -1]
+        end_path = self.current_goal_pose
 
         
         dir_to_end_path = end_path - curr_pos_x_y
@@ -683,10 +690,12 @@ class CoreNode:
             return
         else:
             self.current_goal_name = msg.goals[0].target_id
+            self.current_goal_pose = np.array([msg.goals[0].pose.pose.position.x, msg.goals[0].pose.pose.position.y]) 
 
     def rviz_goal_callback(self, msg):
         
         self.current_goal_name = "rviz" + str(self.curr_rviz_goal_id)
+        self.current_goal_pose = np.array([msg.pose.position.x, msg.pose.position.y]) 
         self.curr_rviz_goal_id += 1
         rospy.logerr(f"curr goal name: {self.current_goal_name}")
 
