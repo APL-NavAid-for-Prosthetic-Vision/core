@@ -6,7 +6,7 @@ class AppCfg:
     def __init__(self):
 
         # camera info
-        self.get_camera_info_from_device = rospy.get_param('camera_cfg/get_camera_info_from_device', True)
+        self.get_camera_info_from_device = rospy.get_param('camera_cfg/get_camera_info_from_device', False)
         self.get_camera_info_from_device_topic = rospy.get_param('camera_cfg/get_camera_info_from_device_topic', '/d400/color/camera_info')
         
         self.caminfo_received_from_device = False
