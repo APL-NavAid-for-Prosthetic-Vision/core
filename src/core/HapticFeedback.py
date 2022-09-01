@@ -88,9 +88,10 @@ class HapticFeedback:
     def process_path(self, path, T_map2body):
         print(f"path: \n{path}")
         print(f"path shape: {path.shape}")
-        curr_pos = T_map2body[:3, 3]
+        curr_pos = T_map2body[0:2, 3]
         
         angle = -self.get_horiz_path_angle(path, curr_pos, 0.6096)
+        rospy.logerr(f"Angle: {angle}\nCurrent Pose: {curr_pos}")
         horiz_limits = [10, 45, 180]
         vert_limits = [self.vert_fov/2]
         self.play_directional_pattern(angle, 0, horiz_limits, vert_limits)
@@ -163,17 +164,11 @@ class HapticFeedback:
 
     def get_horiz_path_angle(self, path, body_pos, thresh):
 
-        #path0_pos = np.array([path[0, 0], path[1, 0]])
-        path1_pos = np.array([path[0, 1], path[1, 1]])
-        #path0_dist = np.linalg.norm(body_pos[0:2] - path0_pos)
+        # dx = path[0, 1] - path[0, 0]
+        # dy = path[1, 1] - path[1, 0]
 
-        # if path0_dist > thresh:
-        #     dx = path0_pos[0] - body_pos[0]
-        #     dy = path0_pos[1] - body_pos[1]
-        # else:
-        dx = path1_pos[0] - body_pos[0]
-        dy = path1_pos[1] - body_pos[1]
-
+        dx = path[0, 1] - body_pos[0]
+        dy = path[1, 1] - body_pos[1]
         # Get angle of path
         angle = int(math.atan2(dy, dx)/np.pi*180)
         return angle

@@ -602,11 +602,15 @@ class CoreNode:
         goal_reached = self.check_goal_reached(path, thresh=0.5)    
 
         if goal_reached:
+            goal_satus_msg = GoalStatus(target_id=self.current_goal_name, status=GoalStatus.COMPLETE)
+            self.pub_goal_status.publish(goal_satus_msg)
+            self.current_goal_name = ""
+            rospy.logerr("\n\n\n\nGoal Reached\n\n\n\n")
+            rospy.logerr(f"{self.current_goal_name}, {self.current_goal_pose}")
             self.path = None
             self.haptic.play_goal_pattern()
             self.audio.play_goal_audio()
-            goal_satus_msg = GoalStatus(target_id=self.current_goal_name, status=GoalStatus.COMPLETE)
-            self.pub_goal_status.publish(goal_satus_msg)
+            
             #self.pub_pause_goal.publish(BoolMsg(True))
             return
 
@@ -618,7 +622,7 @@ class CoreNode:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, self.T_map2body)
 
-    def check_goal_reached(self, path, thresh= 0.05):
+    def check_goal_reached(self, path, thresh= 0.10):
         curr_pos_x_y = self.T_map2body[0:2, 3]
         end_path = self.current_goal_pose
 
@@ -687,10 +691,12 @@ class CoreNode:
 
     def goal_manager_callback(self, msg):
         if "rviz" in self.current_goal_name:
+            rospy.logerr(self.current_goal_name)
             return
         else:
             self.current_goal_name = msg.goals[0].target_id
             self.current_goal_pose = np.array([msg.goals[0].pose.pose.position.x, msg.goals[0].pose.pose.position.y]) 
+        rospy.logerr(self.current_goal_name)
 
     def rviz_goal_callback(self, msg):
         
