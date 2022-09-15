@@ -14,7 +14,7 @@
     <arg name="rtabmap_mode"             default="mapping"/>
     <arg name="database_path"            default="~/user_workspace/rtabmap.db"/>
     <arg name="use_landmarks"            default="true"/>
-    <arg name="use_audio"                default="false"/>
+    <arg name="use_audio"                default="true"/>
     
     <arg name="rosbag_file_path"         default="/home/slamr01/user_workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"            default="false" />
@@ -85,14 +85,14 @@
     
     <!-- Haptic Feedback -->
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
-    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e" if="$(arg use_audio)"/>
+    
     
     
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
         output="screen" launch-prefix="xterm -e"/> -->
     
     <!-- Audio Feedback -->
-    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e"/>
+    <node pkg="core" type="audio_node.py" name="audio_node" output="screen"  if="$(arg use_audio)"/>
 
      <!-- RVIZ -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>

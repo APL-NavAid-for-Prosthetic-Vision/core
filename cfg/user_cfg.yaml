@@ -7,7 +7,7 @@ user_cfg:
   
     width: 10     # (pixels) width of visual feedback image
     height: 6     # (pixels) height of visual feedback image
-    fov_w: 17.9   # (degrees) FOV width mapped to visual feedback
+    fov_w: 18.0   # (degrees) FOV width mapped to visual feedback (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
     fov_h: 10.8   # (degrees) FOV height mapped to visual feedback
     argus_rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
     argus_offset_x: 0   # (pixels) horizontal offset of output FOV relative to the center of input image from the camera

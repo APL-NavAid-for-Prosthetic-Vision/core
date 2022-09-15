@@ -29,7 +29,6 @@ class AudioNode:
         # Start Node
         rospy.init_node('audio_node', anonymous=True)
         self.engine = TTSGoogle()
-        
         #setting up link to audio drivers
         self.sink = audio.SoundSink()
         self.sink.activate()
@@ -109,7 +108,11 @@ class AudioNode:
         
 
         self.playing = True
-       
+        if not msg.use_openal:
+            self.engine.speak_no_al(msg.words[0])
+            self.playing = False
+            return
+            
         positions = np.array(msg.positions).reshape(-1, 3) #reshape into multiple position arrays (because 2d arrays aren't compatible with ros messages)
         sources = []
         source_state_map = {} #a map of source and its current state (i.e. playing, complete, paused), for use with parrallel/sequential processing

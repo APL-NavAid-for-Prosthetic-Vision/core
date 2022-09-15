@@ -53,11 +53,13 @@ class CoreNode:
         self.audio = AudioFeedback()
 
         # Application parameters
-        self.landmark_visibility = 'selected'    # one of: {'all', 'selected'}
+        self.landmark_visibility = 'all'    # one of: {'all', 'selected'}
+        self.landmark_type = 'point' #one of: {'pillar', 'point'}
         self.landmark_update_rate = 1.0
         self.odom_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
+        
 
         # state parameters
         self.haptic_last_update_time = 0.0
@@ -65,11 +67,10 @@ class CoreNode:
 
         self.landmark_update_time = time.time()
         self.landmarks = []
-        self.landmark_map_locations = []    # landmark locations in map coordinates
-        
+        self.landmark_map_locations = []    # landmark locations in map coordinates        
         self.selected_landmark_id = None
-        self.selected_landmarks = []                # elements: 3D np.array
-        self.selected_landmark_map_locations = []   # implementation holds only one element for now
+        # self.selected_landmarks = []                # elements: 3D np.array
+        # self.selected_landmark_map_locations = []   # implementation holds only one element for now
 
         self.path_lock = Lock()
         self.path = None
@@ -131,6 +132,7 @@ class CoreNode:
 
         # core settings
         self.landmark_visibility = req.landmark_visibility
+        self.landmark_type = req.landmark_type
 
         # visual settings
         self.visual.setEnableFeedback(req.visual_enable)
@@ -187,6 +189,7 @@ class CoreNode:
 
         # core settings
         resp.landmark_visibility = self.landmark_visibility
+        resp.landmark_type = self.landmark_type
 
         # visual settings
         resp.visual_override = self.visual.enable_override
@@ -298,8 +301,11 @@ class CoreNode:
 
     def set_selected_landmark_callback(self, msg):
 
-        self.selected_landmark_id = msg.data
-        self.update_selected_landmark()
+        if msg.data <= 0:
+            self.selected_landmark_id = None
+        else:
+            self.selected_landmark_id = msg.data
+        #self.update_selected_landmark()
 
 
     def path_callback(self, msg):
@@ -531,30 +537,30 @@ class CoreNode:
             self.landmark_map_locations.append(landmark_location_map)
 
 
-    def update_selected_landmark(self):
+    # def update_selected_landmark(self):
         
-        if self.selected_landmark_id is None:
-            return
+    #     if self.selected_landmark_id is None:
+    #         return
 
-        # handle deselect landmark condition
-        if self.selected_landmark_id == -1:
-            self.selected_landmark_id = None
-            self.selected_landmarks = []
-            self.selected_landmark_map_locations = []
-            return
+    #     # handle deselect landmark condition
+    #     if self.selected_landmark_id == -1:
+    #         self.selected_landmark_id = None
+    #         self.selected_landmarks = []
+    #         self.selected_landmark_map_locations = []
+    #         return
 
-        # update selected landmark from landmark list
-        self.selected_landmarks = []
-        self.selected_landmark_map_locations = []
-        for i, landmark in enumerate(self.landmarks):
-            if landmark.landmarkId == self.selected_landmark_id:
-                self.selected_landmarks.append(landmark)
-                self.selected_landmark_map_locations.append(self.landmark_map_locations[i])
+    #     # update selected landmark from landmark list
+    #     self.selected_landmarks = []
+    #     self.selected_landmark_map_locations = []
+    #     for i, landmark in enumerate(self.landmarks):
+    #         if landmark.landmarkId == self.selected_landmark_id:
+    #             self.selected_landmarks.append(landmark)
+    #             self.selected_landmark_map_locations.append(self.landmark_map_locations[i])
 
-        # handle selected landmark not found condition
-        if len(self.selected_landmarks) == 0:
-            rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
-            self.selected_landmark_id = None
+    #     # handle selected landmark not found condition
+    #     if len(self.selected_landmarks) == 0:
+    #         rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
+    #         self.selected_landmark_id = None
 
 
     def update_user_feedback(self):
@@ -596,7 +602,7 @@ class CoreNode:
         
         if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
             self.path_segment_length_time = time.time()
-            self.audio.announce_segment_length(path, self.current_goal_pose)
+            self.audio.announce_segment_length(path, self.current_goal_pose, self.T_map2body[:3, 3])
             
         
         goal_reached = self.check_goal_reached(path, thresh=0.5)    
@@ -645,14 +651,28 @@ class CoreNode:
         # get landmark offsets in map frame
         #  specified as offset vector (x,y,z)
         landmark_offsets_map = []
-        for landmark_location in self.landmark_map_locations:
+        landmark_distances_map = []
+        for i, landmark_location in enumerate(self.landmark_map_locations):
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             landmark_offsets_map.append(landmark_offset)
-            
+            landmark_distances_map.append(np.linalg.norm(landmark_offset))
+        
+        # selected landmark
         selected_landmark_offsets_map = []
-        for landmark_location in self.selected_landmark_map_locations:
-            landmark_offset = np.subtract(landmark_location, body_pos_map)
-            selected_landmark_offsets_map.append(landmark_offset)
+        selected_landmark_distances_map = []
+        if self.selected_landmark_id is not None:
+            # find selected landmark in landmark list
+            for i, landmark in enumerate(self.landmarks):
+                if landmark.landmarkId == self.selected_landmark_id:
+                    landmark_location = self.landmark_map_locations[i]
+                    landmark_offset = np.subtract(landmark_location, body_pos_map)
+                    selected_landmark_offsets_map.append(landmark_offset)
+                    selected_landmark_distances_map.append(np.linalg.norm(landmark_offset))
+
+            # handle selected landmark not found condition
+            if len(selected_landmark_offsets_map) == 0:
+                rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
+                self.selected_landmark_id = None
 
         # visual
         if self.visual.enable_feedback and not self.visual.enable_override:
@@ -661,13 +681,15 @@ class CoreNode:
                 # select visible landmarks
                 if self.landmark_visibility == 'all':
                     tmp_landmark_offsets_map = landmark_offsets_map
+                    tmp_landmark_distances_map = landmark_distances_map
                 elif self.landmark_visibility == 'selected':
                     tmp_landmark_offsets_map = selected_landmark_offsets_map
+                    tmp_landmark_distances_map = selected_landmark_distances_map
                 elif self.landmark_visibility == 'none':
                     tmp_landmark_offsets_map = []
                 else: assert(False)
                 
-                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
+                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map, tmp_landmark_distances_map, [self.landmark_type])
 
         # haptic
         if self.haptic.enable_feedback:
@@ -680,7 +702,7 @@ class CoreNode:
             elif self.haptic.mode is HapticMode.PATH:
                 #rospy.logerr("Not Implemented: HapticMode.PATH")
                 pass
-            
+
         # audio
         if self.audio.enable_feedback:
             if len(self.landmark_map_locations) > 0:
