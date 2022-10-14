@@ -37,7 +37,7 @@ class VRNode:
         self.oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
         self.tcp_port = rospy.get_param('~tcp_port', 11000) # tcp port that will be used to send configurations
         self.udp_port = rospy.get_param('~udp_port', 9997)  # udp port that will be used to stream images
-        self.vr_update_rate = rospy.get_param('~vr_update_rate', 6)  # hz
+        self.vr_update_rate = rospy.get_param('~vr_update_rate', 100)  # hz
 
         rospy.loginfo(f"OCULUS IP: {self.oculus_ip_address}")
         
@@ -92,10 +92,11 @@ class VRNode:
     # Receive image to display
     def visual_callback(self, msg):
 
+        
         # limit VR update to specified rate
         msg_time = msg.header.stamp.to_sec()
         if msg_time - self.last_vr_update_time >= 1.0/self.vr_update_rate:
-
+            
             self.last_vr_update_time = msg_time
 
             # Convert message to CV image
@@ -104,7 +105,6 @@ class VRNode:
             # Resize Image
             #image = cv2.resize(image, (self.userinfo["implant"]["width"], self.userinfo["implant"]["height"]), interpolation=cv2.INTER_AREA)
             image_uint8 = image.astype(np.uint8)
-            print(image.shape)
 
             # Publish image for debug visualization
             if self.pubVisualDebug.get_num_connections() > 0:            
@@ -116,7 +116,8 @@ class VRNode:
             image_uint8 = np.flip(image_uint8, axis=0)
             image_uint8 = np.flip(image_uint8, axis=1)
             array = image_uint8.flatten()
-
+            
+            
             # Send array to VR headset
             self.grid_sender.send_grid(array)
 
