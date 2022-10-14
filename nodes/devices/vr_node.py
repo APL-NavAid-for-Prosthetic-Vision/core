@@ -37,7 +37,7 @@ class VRNode:
         self.oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
         self.tcp_port = rospy.get_param('~tcp_port', 11000) # tcp port that will be used to send configurations
         self.udp_port = rospy.get_param('~udp_port', 9997)  # udp port that will be used to stream images
-        self.vr_update_rate = rospy.get_param('~vr_update_rate', 6)  # hz
+        self.vr_update_rate = rospy.get_param('~vr_update_rate', 100)  # hz
 
         rospy.loginfo(f"OCULUS IP: {self.oculus_ip_address}")
         

@@ -1,5 +1,6 @@
 
 from core.srv import GUISettingsRequest
+from core.srv import GUISettingsResponse
 
 class WidgetBase():
     """
@@ -39,7 +40,7 @@ class WidgetBase():
         return settings
 
 
-    def set_state(self, settings: GUISettingsRequest):
+    def set_state(self, settings: GUISettingsResponse):
         """
         This method should uate the widget state corresponding to
         any fields of the settings argument and return a boolean for

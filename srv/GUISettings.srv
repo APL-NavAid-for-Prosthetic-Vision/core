@@ -17,6 +17,9 @@ bool audio_enable
 string audio_mode
 float32 audio_distance_threshold
 float32 audio_speech_period
+string landmark_type
+string landmark_scaling
+bool map_always_update
 
 ---
 string landmark_visibility
@@ -37,3 +40,6 @@ bool audio_enable
 string audio_mode
 float32 audio_distance_threshold
 float32 audio_speech_period
+string landmark_type
+string landmark_scaling
+bool map_always_update
