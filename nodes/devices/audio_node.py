@@ -29,20 +29,19 @@ class AudioNode:
         # Start Node
         rospy.init_node('audio_node', anonymous=True)
         self.engine = TTSGoogle()
-        
-
+        #setting up link to audio drivers
         self.sink = audio.SoundSink()
         self.sink.activate()
         self.text_source_map = {}   #Dictonary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
         self.init_sources()
 
-        self.playing = False        #audio_node is currently playing sounds
+        self.playing = False        #audio_node is currently playing sounds 
         
         # Subscribers
         #rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
         rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
         rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
-        rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=1)
+        rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=20)
         # Keep python alive
         rospy.spin()
 
@@ -63,7 +62,7 @@ class AudioNode:
             
     def audio_source_callback(self, msg):
         """
-        
+        Updates the position of a source for the corresponding text
         """
         if msg.text in self.text_source_map.keys():
             source, soundata = self.text_source_map[msg.text]
@@ -71,11 +70,17 @@ class AudioNode:
 
 
     def create_source_from_text(self, text, directory="objects"):
+        """
+        Creates a text to speech audio clip (sounddata) and source (position/orientation) from the tts engine
+        """
         source, sounddata = self.engine.create_source(text, directory=directory)
         self.text_source_map[text] = (source, sounddata)
         return self.text_source_map[text]
 
     def create_audio_source(self, text, position = None):
+        """
+        Creates a text to speech audio clip and source if it doesn't already exist
+        """
         if text not in self.text_source_map.keys():
             source, sounddata = self.create_source_from_text(text, "landmarks")
         else:
@@ -86,6 +91,9 @@ class AudioNode:
     
 
     def audio_listener_callback(self, msg):
+        """
+        Updates the current listener position
+        """
         self.sink.listener.position = msg.position
         self.sink.listener.orientation = msg.orientation
         self.sink.listener.velocity = msg.velocity
@@ -94,18 +102,22 @@ class AudioNode:
 
     def play_audio_callback(self, msg):
 
-
-        rospy.logerr(f"play_audio: {msg.seq_id}")
-        # if self.playing:
-        #     return
+        """
+        General audio playback callback, takes in a playaudio message with words to say, position and whether to play them sequentially or parallel
+        """
+        
 
         self.playing = True
-        #rospy.logerr(f"{msg.words}")
-        positions = np.array(msg.positions).reshape(-1, 3)
+        if not msg.use_openal:
+            self.engine.speak_no_al(msg.words[0])
+            self.playing = False
+            return
+            
+        positions = np.array(msg.positions).reshape(-1, 3) #reshape into multiple position arrays (because 2d arrays aren't compatible with ros messages)
         sources = []
-        source_state_map = {}
+        source_state_map = {} #a map of source and its current state (i.e. playing, complete, paused), for use with parrallel/sequential processing
         for i, text in enumerate(msg.words):
-            #rospy.logerr(f"{text}")
+            #if you provide no positions, it will use the current positions in text:source map
             if len(positions > 0):
                 self.create_audio_source(text, positions[i])
             else:
@@ -117,7 +129,7 @@ class AudioNode:
             source_state_map[source] = al.ALint(0)
 
 
-        self.wait_for_silence()
+        self.wait_for_silence() #block until silence TODO -> add priority, so that things with higher priority get played first (use priority queue for this)
 
         if msg.sequential:
             
@@ -132,9 +144,7 @@ class AudioNode:
                 while(state.value == al.AL_PLAYING):
                     self.update_source_state(source, state)
                     time.sleep(0.01)
-                
-                
-        
+                 
         else:
 
             self.sink.update()
@@ -201,17 +211,21 @@ class AudioNode:
             return
         state.value = al.AL_STOPPED
 
+
+    #TODO -> add priority, so that things with higher priority get played first (use priority queue for this)
     def wait_for_silence(self):
         
-        states = [al.ALint(0) for source in self.sink._sources]
-        for state in states:
-            state.value = al.AL_PLAYING
-        rospy.logerr(states)
-        while al.AL_PLAYING in [state.value for state in states]:
-            rospy.logerr(states)
-            for id, source in enumerate(self.sink._sources):
-                sid = self.sink._sources[source]
-                al.alGetSourcei(sid, al.AL_SOURCE_STATE, states[id])
+        """
+        Blocks until there are no sources that are currently playing in the soundsink
+        """
+        states = [al.ALint(0) for source in self.sink._sources] #create a list of ints representing state for each source
+        for state in states: #each state starts off with AL_PLAYING
+            state.value = al.AL_PLAYING 
+        
+        while al.AL_PLAYING in [state.value for state in states]: #loop until there are no AL_PLAYING states in the list
+            for id, source in enumerate(self.sink._sources): #update the current state for each source
+                sid = self.sink._sources[source] #get the sid for a source (for use in al functions [because al likes referencing things by id for some reason])
+                al.alGetSourcei(sid, al.AL_SOURCE_STATE, states[id]) #python pass by reference: states[id] (ALint) is passed by reference and is updated with the current source's (sid) state. AL_SOURCE_STATE tells al which type of data to get
             time.sleep(0.01)
  
 

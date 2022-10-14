@@ -92,10 +92,11 @@ class VRNode:
     # Receive image to display
     def visual_callback(self, msg):
 
+        
         # limit VR update to specified rate
         msg_time = msg.header.stamp.to_sec()
         if msg_time - self.last_vr_update_time >= 1.0/self.vr_update_rate:
-
+            
             self.last_vr_update_time = msg_time
 
             # Convert message to CV image
@@ -104,7 +105,6 @@ class VRNode:
             # Resize Image
             #image = cv2.resize(image, (self.userinfo["implant"]["width"], self.userinfo["implant"]["height"]), interpolation=cv2.INTER_AREA)
             image_uint8 = image.astype(np.uint8)
-            print(image.shape)
 
             # Publish image for debug visualization
             if self.pubVisualDebug.get_num_connections() > 0:            
@@ -116,7 +116,8 @@ class VRNode:
             image_uint8 = np.flip(image_uint8, axis=0)
             image_uint8 = np.flip(image_uint8, axis=1)
             array = image_uint8.flatten()
-
+            
+            
             # Send array to VR headset
             self.grid_sender.send_grid(array)
 

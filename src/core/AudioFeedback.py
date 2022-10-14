@@ -37,10 +37,10 @@ class AudioFeedback:
         self.mode = AudioMode.LANDMARK
         self.enable_feedback = True
         self.feedback_update_rate = 6
-        self.dist_threshold = 30 #in feet
-        self.secondary_dist_threshold = 5.0 #in feet
-        self.speech_period = 1.0
-    
+        self.dist_threshold = 5.0 #in feet
+        self.secondary_dist_threshold = 20.0 #in feet
+        self.speech_period = 3.0
+        self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
 
         self.announce_percent_change = 0.4 #how much percentage change to announce distance
         self.audio_cnt = 0
@@ -72,10 +72,11 @@ class AudioFeedback:
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
     def play_goal_audio(self):
-        play_audio_msg = PlayAudio(0, True, ["goal reached!"], self.position)
+        play_goal_audio_msg = PlayAudio(0, True, ["goal reached!"], self.position)
+        self.pubPlayAudio.publish(play_goal_audio_msg)
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
-        rospy.logerr("PROCESSED")
+        
         listener_msg = AudioListener()
         self.position = np.copy(body_pos_map)
         
@@ -141,10 +142,10 @@ class AudioFeedback:
 
         #print(self.object_distance_saved_map)
         positions = np.array(positions).flatten()
-
         play_audio_msg = PlayAudio()
         self.audio_cnt += 1
         play_audio_msg.seq_id = self.audio_cnt
+        play_audio_msg.use_openal = True
         play_audio_msg.sequential = sequential
         play_audio_msg.words = words
         play_audio_msg.positions = positions
@@ -160,3 +161,20 @@ class AudioFeedback:
         # while(state.value == al.AL_PLAYING):
         #     self.update_source_state(sources[0], state)
         #     time.sleep(0.01)
+
+    def announce_segment_length(self, path, goal_pose, position):
+        
+        total_seg_length = 0.0
+        for i in range(1, path.shape[1]):
+            total_seg_length += np.linalg.norm(path[0:3, i] - path[0:3, i - 1])
+        
+        words = []         
+        words.append(f"path distance remaining {round(3.28084 * total_seg_length)} feet")
+        play_audio_msg = PlayAudio()
+        play_audio_msg.use_openal = False
+        play_audio_msg.seq_id = 0
+        play_audio_msg.sequential = False
+        play_audio_msg.words = words
+        play_audio_msg.positions = position + np.array([1, 0, 0])
+        self.pubPlayAudio.publish(play_audio_msg)
+            

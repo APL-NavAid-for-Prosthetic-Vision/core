@@ -14,7 +14,7 @@
     <arg name="rtabmap_mode"             default="mapping"/>
     <arg name="database_path"            default="~/user_workspace/rtabmap.db"/>
     <arg name="use_landmarks"            default="true"/>
-    <arg name="use_audio"                default="false"/>
+    <arg name="use_audio"                default="true"/>
     
     <arg name="rosbag_file_path"         default="/home/slamr01/user_workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"            default="false" />
@@ -57,8 +57,9 @@
             <remap from="/camera_info"          to="/d400/color/camera_info"/>
             <param name="image_is_rectified"    value="true"/>
             <param name="marker_size"           value="0.2195"/> <!-- "0.914" --> 
-            <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/>
-            <param name="reference_frame"       value="device_base/base_link"/>
+            <!-- <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/> -->
+            <param name="marker_id"             value="17 18"/>
+            <param name="reference_frame"       value="base_link"/>
             <param name="camera_frame"          value="d400_color_optical_frame"/>
             <param name="marker_frame"          value="aruco_marker_frame"/>
             <param name="auto_export_landmarks" value="true"/>
@@ -85,14 +86,14 @@
     
     <!-- Haptic Feedback -->
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
-    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e" if="$(arg use_audio)"/>
+    
     
     
     <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
         output="screen" launch-prefix="xterm -e"/> -->
     
     <!-- Audio Feedback -->
-    <node pkg="core" type="audio_node.py" name="audio_node" output="screen" launch-prefix="xterm -e"/>
+    <node pkg="core" type="audio_node.py" name="audio_node" output="screen"  if="$(arg use_audio)"/>
 
      <!-- RVIZ -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>

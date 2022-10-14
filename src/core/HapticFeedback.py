@@ -37,12 +37,11 @@ class HapticFeedback:
         user_cfg = cfg.get_user_cfg()
         self.horiz_fov = user_cfg['implant']["fov_w"]
         self.vert_fov = user_cfg['implant']["fov_h"]
+        self.invert_y = user_cfg['haptic']["invert_y"]
 
         # Application parameters
         self.mode = HapticMode.PATH
         self.enable_feedback = True
-        self.invert_y = True
-
         self.feedback_update_rate = 4
         self.actuation_duration = 0.02
         
@@ -51,12 +50,9 @@ class HapticFeedback:
         lr_factor = 0.75
         u_factor = 1.0
         d_factor = 1.0
-
         self.actuation_intensities = []
-
         for i in range(0,8):
             self.actuation_intensities.append(int(base_intensity))
-
         for str in ['far_left','left','right','far_right']:
             self.actuation_intensities[self.tactor_functional_indexes[str]] = int(lr_factor * base_intensity)
         self.actuation_intensities[self.tactor_functional_indexes['up']] = int(u_factor * base_intensity)
@@ -70,31 +66,30 @@ class HapticFeedback:
 
     def play_goal_pattern(self):
         haptic_pattern = HapticPatternMsg()
-        haptic_pattern.actuations.extend([HapticActuationMsg(0, 0, 0.2, 127),
-                                          HapticActuationMsg(0, 0.4, 0.6, 127), 
-                                          HapticActuationMsg(1, 0, 0.2, 127),
-                                          HapticActuationMsg(1, 0.4, 0.6, 127),
-                                          HapticActuationMsg(2, 0, 0.2, 127),
-                                          HapticActuationMsg(2, 0.4, 0.6, 127),
-                                          HapticActuationMsg(3, 0, 0.2, 127),
-                                          HapticActuationMsg(3, 0.4, 0.6, 127),
-                                          HapticActuationMsg(4, 0, 0.2, 127),
-                                          HapticActuationMsg(4, 0.4, 0.6, 127),
-                                          HapticActuationMsg(5, 0, 0.2, 127),
-                                          HapticActuationMsg(5, 0.4, 0.6, 127),
-                                          HapticActuationMsg(6, 0, 0.2, 127),
-                                          HapticActuationMsg(6, 0.4, 0.6, 127),
-                                          HapticActuationMsg(7, 0, 0.2, 127),
-                                          HapticActuationMsg(7, 0.4, 0.6, 127)])
+        haptic_pattern.actuations.extend([HapticActuationMsg(0, 0, 0.2, 63),
+                                          HapticActuationMsg(0, 0.4, 0.6, 63), 
+                                          HapticActuationMsg(1, 0, 0.2, 63),
+                                          HapticActuationMsg(1, 0.4, 0.6, 63),
+                                          HapticActuationMsg(2, 0, 0.2, 63),
+                                          HapticActuationMsg(2, 0.4, 0.6, 63),
+                                          HapticActuationMsg(3, 0, 0.2, 63),
+                                          HapticActuationMsg(3, 0.4, 0.6, 63),
+                                          HapticActuationMsg(4, 0, 0.2, 63),
+                                          HapticActuationMsg(4, 0.4, 0.6, 63),
+                                          HapticActuationMsg(5, 0, 0.2, 63),
+                                          HapticActuationMsg(5, 0.4, 0.6, 63),
+                                          HapticActuationMsg(6, 0, 0.2, 63),
+                                          HapticActuationMsg(6, 0.4, 0.6, 63),
+                                          HapticActuationMsg(7, 0, 0.2, 63),
+                                          HapticActuationMsg(7, 0.4, 0.6, 63)])
 
         self.pubHapticFeedback.publish(haptic_pattern)
 
     def process_path(self, path, T_map2body):
-        print(f"path: \n{path}")
-        print(f"path shape: {path.shape}")
-        curr_pos = T_map2body[:3, 3]
+        curr_pos = T_map2body[0:2, 3]
         
         angle = -self.get_horiz_path_angle(path, curr_pos, 0.6096)
+        
         horiz_limits = [10, 45, 180]
         vert_limits = [self.vert_fov/2]
         self.play_directional_pattern(angle, 0, horiz_limits, vert_limits)
@@ -167,19 +162,24 @@ class HapticFeedback:
 
     def get_horiz_path_angle(self, path, body_pos, thresh):
 
-        #path0_pos = np.array([path[0, 0], path[1, 0]])
-        path1_pos = np.array([path[0, 1], path[1, 1]])
-        #path0_dist = np.linalg.norm(body_pos[0:2] - path0_pos)
 
-        # if path0_dist > thresh:
-        #     dx = path0_pos[0] - body_pos[0]
-        #     dy = path0_pos[1] - body_pos[1]
-        # else:
-        dx = path1_pos[0] - body_pos[0]
-        dy = path1_pos[1] - body_pos[1]
+        rospy.logerr(f"body pos: {body_pos}, path[0]: {path[:, 0]} path[1]: {path[:, 1]}")
 
+        dir_towards_path = path[:2, 1]
+        ang = np.degrees(np.arctan(dir_towards_path[1]/dir_towards_path[0]))
+        
+
+        dx = path[0, 1] - path[0, 0]
+        dy = path[1, 1] - path[1, 0]
+
+        # dx = path[0, 1] - body_pos[0]
+        # dy = path[1, 1] - body_pos[1]
+
+        
         # Get angle of path
         angle = int(math.atan2(dy, dx)/np.pi*180)
+      
+        rospy.logerr(f"new angle: {ang}\nold angle: {angle}")
         return angle
 
 

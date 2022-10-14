@@ -48,10 +48,11 @@ class MainWindow(WidgetBase, QMainWindow):
         self.setCentralWidget(self.tabs)
         self.show()
 
+
     def closeEvent(self, event):
         print('Closing Qt App')
         sys.exit(0)
-
+  
 
 # For Debug
 # if __name__ == '__main__':

@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from typing import List, Tuple
 from openal import audio, al
 from pydub import AudioSegment
+from pydub.playback import play
 import time
 
 ################################################################################
@@ -49,7 +50,11 @@ class TTSEngine(ABC):
         while(state.value == al.AL_PLAYING):
             al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
             time.sleep(0.1)
-        
+    
+    def speak_no_al(self, text: str):
+        sound = self.convert(text, True, "objects")
+        play(sound)
+
         
 
     def append_new_source(self, source_text, text):

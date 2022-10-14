@@ -5,8 +5,10 @@ import rospy
 
 # Custom Imports
 from core.msg import HapticPattern as HapticPatternMsg
+from core.msg import HapticStop as HapticStopMsg
 from haptic_device.HapticDevice import HapticDevice
 from haptic_device.HapticPattern import HapticPattern
+
 
 
 ################################################################################
@@ -33,6 +35,7 @@ class HapticNode:
 
         # Subscribers
         rospy.Subscriber("/feedback/haptic", HapticPatternMsg, self.haptic_callback, queue_size=1)
+        rospy.Subscriber("/feedback/haptic_stop", HapticStopMsg, self.haptic_stop_callback, queue_size=1)
 
         # Keep python alive
         rospy.spin()
@@ -67,6 +70,8 @@ class HapticNode:
         pattern.addActuations(tactorIndexes, startTimes, endTimes, intensities)
         pattern.playPattern(self.device)
 
+    def haptic_stop_callback(self, msg):
+        self.device.stop_all_tactors()
 
 # main function
 if __name__ == '__main__':
