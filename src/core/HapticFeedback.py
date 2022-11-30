@@ -163,24 +163,19 @@ class HapticFeedback:
     def get_horiz_path_angle(self, path, body_pos, thresh):
 
 
-        rospy.logerr(f"body pos: {body_pos}, path[0]: {path[:, 0]} path[1]: {path[:, 1]}")
-
+        #from current location to 2nd node in path (path coordinates are given in local coordinates NOT WORLD)
+        #print(path[:2, 0])
         dir_towards_path = path[:2, 1]
-        ang = np.degrees(np.arctan(dir_towards_path[1]/dir_towards_path[0]))
-        
+        ang = int(math.atan2(dir_towards_path[1], dir_towards_path[0])/np.pi*180)
 
-        dx = path[0, 1] - path[0, 0]
-        dy = path[1, 1] - path[1, 0]
-
-        # dx = path[0, 1] - body_pos[0]
-        # dy = path[1, 1] - body_pos[1]
-
-        
-        # Get angle of path
-        angle = int(math.atan2(dy, dx)/np.pi*180)
+        #from first node in path to 2nd node in path, this is the old way, new way is less prone to jumping
+        # dx = path[0, 1] - path[0, 0]
+        # dy = path[1, 1] - path[1, 0]
+        # angle = int(math.atan2(dy, dx)/np.pi*180)
       
-        rospy.logerr(f"new angle: {ang}\nold angle: {angle}")
-        return angle
+        #rospy.logerr(f"new angle: {ang}\nold angle: {angle}")
+
+        return ang
 
 
     def HapticPatternMsg_AppendActuation(self, msg: HapticPatternMsg, tactorIndex, startTime, endTime, intensity):

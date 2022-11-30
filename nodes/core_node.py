@@ -79,6 +79,9 @@ class CoreNode:
         self.path = None
         self.path_last_update_time = None
         self.path_segment_length_time = 0
+        self.path_seg_length = 0 
+        self.seg_length_fixed_change = 0.3
+        self.path_announce_time = 0
         
         self.mapping_lock = Lock()
         self.mapping_msg = None
@@ -98,6 +101,7 @@ class CoreNode:
         
         # ROS services
         self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.update_settings_request_callback)
+        rospy.logerr("UPDATE SETTINGS SERVICE RAN")
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
 
         # ROS subscribers
@@ -628,11 +632,24 @@ class CoreNode:
             return
 
         
+        path_seg_length = self.audio.get_segment_length(path)
+        if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
+            self.path_seg_length = path_seg_length
+            self.audio.announce_path(path, self.T_map2body[:3, 3])
+            rospy.logerr("ANNOUNCE PATH OCLOCK FROM SEGMENTLENGTH CHANGE")
+            self.path_announce_time = time.time()
+        
         if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
             self.path_segment_length_time = time.time()
-            self.audio.announce_segment_length(path, self.current_goal_pose, self.T_map2body[:3, 3])
-            
-        
+            self.audio.announce_segment_length(path_seg_length, self.T_map2body[:3, 3])
+    
+        if time.time() - self.path_announce_time > 5:
+            self.path_announce_time = time.time()
+            self.audio.announce_path(path, self.T_map2body[:3, 3])
+            rospy.logerr("ANNOUNCE PATH OCLOCK FROM PATHANNOUNCE TIME")
+
+
+
         goal_reached = self.check_goal_reached(path, thresh=0.5)    
 
         if goal_reached:

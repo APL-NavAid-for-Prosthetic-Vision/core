@@ -162,14 +162,15 @@ class AudioFeedback:
         #     self.update_source_state(sources[0], state)
         #     time.sleep(0.01)
 
-    def announce_segment_length(self, path, goal_pose, position):
-        
+    def get_segment_length(self, path):
         total_seg_length = 0.0
         for i in range(1, path.shape[1]):
             total_seg_length += np.linalg.norm(path[0:3, i] - path[0:3, i - 1])
-        
+        return total_seg_length
+
+    def announce_segment_length(self, segment_length, position):    
         words = []         
-        words.append(f"path distance remaining {round(3.28084 * total_seg_length)} feet")
+        words.append(f"Total distance remaining {round(3.28084 * segment_length)} feet")
         play_audio_msg = PlayAudio()
         play_audio_msg.use_openal = False
         play_audio_msg.seq_id = 0
@@ -177,4 +178,27 @@ class AudioFeedback:
         play_audio_msg.words = words
         play_audio_msg.positions = position + np.array([1, 0, 0])
         self.pubPlayAudio.publish(play_audio_msg)
+
+
+    
+    def announce_path(self, path, position):
+        dir_towards_path = path[:2, 1]
+        next_node_distance = np.linalg.norm(dir_towards_path)
+        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0])/np.pi*180) // 30) % 12)
+        if ang_oclock == 0:
+            ang_oclock = 12
+        rospy.logerr(f"{ang_oclock} o'clock. {round(3.28084 * next_node_distance)} feet")
+        words = []         
+        words.append(f"{ang_oclock} o'clock. {round(3.28084 * next_node_distance)} feet")
+        play_audio_msg = PlayAudio()
+        play_audio_msg.use_openal = False
+        play_audio_msg.seq_id = 0
+        play_audio_msg.sequential = False
+        play_audio_msg.words = words
+        play_audio_msg.positions = position + np.array([1, 0, 0])
+        self.pubPlayAudio.publish(play_audio_msg)
+
+        
+
+
             
