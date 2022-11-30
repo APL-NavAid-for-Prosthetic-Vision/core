@@ -42,20 +42,52 @@ class LandmarkSelector(WidgetBase, QGroupBox):
 
     def build_widget(self):
 
-        # Landmark Info Group
-        info_group = QGroupBox("Landmark Info")
-        # self.info = QLabel("Landmark 0 of 0")
+        # initialized variable prevents sending GUI state changes for value initialization
+        # while building GUI
+        self.widget_initialized = False
+
+        # Landmark Settings Group
+        landmark_settings_group = QGroupBox("Landmark Settings")
+        # landmark type
+        self.landmark_types = [            
+            'Point',
+            'Pillar'
+        ]
+
+        self.landmark_scaling_options = [
+            'Fixed', 
+            'Dynamic'
+        ]
+
+        landmark_type_label = QLabel("Landmark Type: ")
+        self.landmark_type_combo = QComboBox()
+        self.landmark_type_combo.insertItems(0, self.landmark_types)
+        self.landmark_type_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.landmark_type_combo.setCurrentIndex(0)
+
+        landmark_scaling_label = QLabel("Landmark Scaling: ")
+        self.landmark_scaling_combo = QComboBox()
+        self.landmark_scaling_combo.insertItems(0, self.landmark_scaling_options)
+        self.landmark_scaling_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.landmark_scaling_combo.setCurrentIndex(0)
+
+        landmark_settings_layout = QGridLayout()
+        landmark_settings_layout.addWidget(landmark_type_label, 0, 0, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_type_combo, 0, 1, 1, 1)
+        landmark_settings_layout.addWidget(landmark_scaling_label, 1, 0, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_scaling_combo, 1, 1, 1, 1)
+        landmark_settings_group.setLayout(landmark_settings_layout)
+
+        # Landmark Selector Group
+        # landmark name widget
+        landmark_selector_group = QGroupBox("Landmark Selector")
         self.landmark_line_edit = QLineEdit("")
         change_frame_button = QPushButton("Change Name")
         change_frame_button.clicked.connect(self.changeFrameNameClicked)
-        info_layout = QGridLayout()
-        info_layout.addWidget(self.landmark_line_edit, 0, 0, 1, 1)
-        info_layout.addWidget(change_frame_button, 0, 1, 1, 1)
-        # info_layout.addWidget(self.info, 1, 0, 1, 2)
-        info_group.setLayout(info_layout)
-
-        # Landmark Selector Group
-        landmark_selector_group = QGroupBox("Landmark Selector")
+        landmark_selector_layout = QGridLayout()
+        landmark_selector_layout.addWidget(self.landmark_line_edit, 0, 0, 1, 1)
+        landmark_selector_layout.addWidget(change_frame_button, 0, 1, 1, 1)
+        # landmark selector widget
         self.widget_list = QListWidget()
         #self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
         self.widget_list.setIconSize(QSize(100, 100))
@@ -64,15 +96,16 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         #self.widget_list.currentItemChanged.connect(self.currentItemChanged)
         self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
         self.widget_list.model().rowsMoved.connect(self.rowsMoved)
-        landmark_selector_layout = QVBoxLayout()
-        landmark_selector_layout.addWidget(self.widget_list)
+        landmark_selector_layout.addWidget(self.widget_list, 1, 0, 1, 2)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
         # widget layout
         layout = QVBoxLayout()
-        layout.addWidget(info_group, 1)
+        layout.addWidget(landmark_settings_group, 1)
         layout.addWidget(landmark_selector_group, 6)
         self.setLayout(layout)
+
+        self.widget_initialized = True
 
 
     ### List callbacks
@@ -196,3 +229,49 @@ class LandmarkSelector(WidgetBase, QGroupBox):
             if landmark.landmarkId not in self.landmarks.keys():
                 self.addAruco(f"Aruco {str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
+    
+    def set_state(self, settings):
+        
+        state_change = WidgetBase.set_state(self, settings)
+        if settings.landmark_type == 'point':
+            self.landmark_type_combo.setCurrentIndex(0)
+            state_change = True
+        elif settings.landmark_type == 'pillar':
+            self.landmark_type_combo.setCurrentIndex(1)
+            state_change = True
+
+        if settings.landmark_scaling == 'fixed':
+            self.landmark_scaling_combo.setCurrentIndex(0)
+            state_change = True
+        elif settings.landmark_scaling == 'dynamic':
+            self.landmark_scaling_combo.setCurrentIndex(1)
+            state_change = True
+
+        return state_change
+
+    def get_state(self, settings):
+
+        settings = WidgetBase.get_state(self, settings)
+        if self.landmark_type_combo.currentIndex() == 0:
+            settings.landmark_type = 'point'
+        elif self.landmark_type_combo.currentIndex() == 1:
+            settings.landmark_type = 'pillar'
+        if self.landmark_scaling_combo.currentIndex() == 0:
+            settings.landmark_scaling = 'fixed'
+        elif self.landmark_scaling_combo.currentIndex() == 1:
+            settings.landmark_scaling = 'dynamic'
+        
+        return settings
+
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    @pyqtSlot()
+    def gui_state_changed(self):
+        if self.widget_initialized:
+            self.state_changed()

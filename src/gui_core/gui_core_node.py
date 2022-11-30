@@ -276,7 +276,6 @@ class GUICoreNode(WidgetBase, QObject):
             request_settings    False: set the settings in Core to match the current GUI values
                                 True:  get the current settings from Core
         """
-
         if request_settings:
             settings_request = GUISettingsRequest(request_settings=request_settings)
         else:
