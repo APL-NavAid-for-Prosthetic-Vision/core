@@ -161,8 +161,7 @@ class HapticFeedback:
 
 
     def get_horiz_path_angle(self, path, body_pos, thresh):
-
-
+        
         #from current location to 2nd node in path (path coordinates are given in local coordinates NOT WORLD)
         #print(path[:2, 0])
         dir_towards_path = path[:2, 1]

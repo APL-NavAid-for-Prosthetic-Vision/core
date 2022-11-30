@@ -101,7 +101,6 @@ class CoreNode:
         
         # ROS services
         self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.update_settings_request_callback)
-        rospy.logerr("UPDATE SETTINGS SERVICE RAN")
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
 
         # ROS subscribers

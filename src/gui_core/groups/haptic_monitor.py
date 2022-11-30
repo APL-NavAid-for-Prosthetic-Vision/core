@@ -76,7 +76,6 @@ class HapticMonitor(WidgetBase, QGroupBox):
         """
 
         functional_tactor_states = {}
-        for i, key in enumerate(self.tactor_functional_indexes):
-            tactor_index = self.tactor_functional_indexes[key]
+        for key, tactor_index in self.tactor_functional_indexes.items():
             functional_tactor_states[key] = tactor_states[tactor_index]
         self.haptic_grid.set_functional_tactor_states(functional_tactor_states)

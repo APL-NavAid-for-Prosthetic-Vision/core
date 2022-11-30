@@ -109,7 +109,7 @@ class SensorWindow(WidgetBase, QWidget):
         self.semantic_img_label.setPixmap(QPixmap.fromImage(self.semantic_qimg))
 
     def set_haptic_state(self, actuator_states):
-        self.haptic_monitor.set_actuator_states(actuator_states)
+        self.haptic_monitor.set_tactor_index_states(actuator_states)
 
 
     def get_debug_window_enabled(self):

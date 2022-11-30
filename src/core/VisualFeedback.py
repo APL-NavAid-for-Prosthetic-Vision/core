@@ -453,4 +453,3 @@ class VisualFeedback:
 
         # publish image
         self.sendVisualFeedback(implantImg, rospy.Time.now())        
-

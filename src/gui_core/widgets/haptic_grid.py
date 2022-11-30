@@ -114,8 +114,7 @@ class HapticGrid(QWidget):
         """
 
         # update the state of each functional grid index
-        for key in self.functional_grid_indexes:
-            grid_idx = self.functional_grid_indexes[key]
+        for key, grid_idx in self.functional_grid_indexes.items():
             if key in functional_tactor_states:
                 tactor_state = functional_tactor_states[key]
                 if tactor_state > 0:
