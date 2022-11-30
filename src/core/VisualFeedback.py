@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # Python Imports
+from cmath import pi
 import numpy as np
 import math
 import time
@@ -21,6 +22,11 @@ from core.VisualProcessing import VisualProcessing
 from core.VisualProcessing_Argus import VisualProcessing_Argus
 
 
+##############################################################
+#                                                            #
+#              Landmark scaling: fixed vs dynamic            #
+#                                                            #
+##############################################################
 class VisualMode(Enum):
     ARGUS = 1
     OBSTACLE = 2
@@ -45,8 +51,8 @@ class VisualFeedback:
         app_cfg = AppCfg()
 
         userinfo = app_cfg.get_user_cfg()
-        self.horiz_fov = userinfo['implant']["fov_w"]
-        self.vert_fov = userinfo['implant']["fov_h"]
+        self.implant_horiz_fov = userinfo['implant']["fov_w"]
+        self.implant_vert_fov = userinfo['implant']["fov_h"]
 
         self.caminfo = app_cfg.get_cam_cfg()
         self.fx = self.caminfo.K[0]
@@ -66,7 +72,7 @@ class VisualFeedback:
         #        to the node running the VR headset, which will not impact the
         #        feedback rate when using the Argus device.
         #
-        self.mode = VisualMode.OBSTACLE
+        self.mode = VisualMode.LANDMARK
         self.enable_feedback = True
         self.enable_override = False
         self.feedback_update_rate = 12
@@ -77,6 +83,8 @@ class VisualFeedback:
         self.landmark_size = 1
         self.max_depth = 5.0    # meters
         self.depth_filter_invert = False
+        
+    
         
         # state parameters
         self.blink_state = True
@@ -129,7 +137,7 @@ class VisualFeedback:
             self.pubDebugObstacleImg1.publish(msg)
 
 
-    def process_landmarks(self, body_look_dir, dirs_towards_landmarks):
+    def process_landmarks(self, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_type=['point'], landmark_scaling='fixed'):
         
         if self.blink_enable and self.blink_rate > 0:
             if time.time() - self.blink_time > 1 / (2*self.blink_rate):
@@ -138,50 +146,110 @@ class VisualFeedback:
         else:
             self.blink_state = True
 
+        if len(landmark_type) == 0:
+            rospy.logerr('critical error: landmark_type is empty; killing program')
+            assert(False)
+        if len(landmark_type) == 1:
+            landmark_type = landmark_type * len(dirs_towards_landmarks)
+
+        elif len(landmark_type) != len(dirs_towards_landmarks):
+            rospy.logerr('lenth of landmark type input does not match length of dirs_towards_landmarks; defaulting to first landmark type')
+            landmark_type = [landmark_type[0]] * len(dirs_towards_landmarks)
+
         # compute pixel locations for landmarks within the FOV        
-        pixel_locations = []
-        half_horiz_fov = self.horiz_fov / 2.0
-        half_vert_fov = self.vert_fov / 2.0        
-        for landmark_direction in dirs_towards_landmarks:
+        display_locations = []
+        display_distances = []
+        half_horiz_fov = self.implant_horiz_fov / 2.0
+        half_vert_fov = self.implant_vert_fov / 2.0        
+        for i, landmark_direction in enumerate(dirs_towards_landmarks):
+            
+            # compute angular offset from center of FOV
             angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
             angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
+            
+            # skip landmarks that are not forward of camera
+            if abs(angle_horiz) > 90.0:
+                continue
+
+            # convert angular offset to pixel offset from FOV origin
+            # use a linear angular <-> pixel offset relationship across FOV
+            #  Note: the conversion from angular offset to pixel offset is linear
+            #        since we are doing this converion for a rectified pixel space
+            #        (i.e., shifting by one pixel produces the same angular shift across
+            #         the entire image, which requires rectification and would not hold
+            #         for an unrectified pin-hole camera model)
             angle_norm_horiz = angle_horiz / half_horiz_fov
             angle_norm_vert = angle_vert / half_vert_fov
-
-            if angle_norm_horiz > -1 and angle_norm_horiz < 1 and angle_norm_vert > -1 and angle_norm_vert < 1:          
-                landmark_pixel_x = math.floor(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
-                landmark_pixel_y = math.floor(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
-
-                landmark_pixel_x = min(landmark_pixel_x, self.implant.implant_w - 1)
-                landmark_pixel_x = max(landmark_pixel_x, 0)
-                landmark_pixel_y = min(landmark_pixel_y, self.implant.implant_h - 1)
-                landmark_pixel_y = max(landmark_pixel_y, 0)            
-                pixel_locations.append((landmark_pixel_y, landmark_pixel_x))
+            landmark_pixel_x = round(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
+            landmark_pixel_y = round(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
+            display_locations.append((landmark_pixel_y, landmark_pixel_x))
+            display_distances.append(landmark_distances[i])
         
         # generate blank image with background intensity 
         image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
-        
+
         # add landmarks to image
         if self.blink_state:
-            for pixel_loc in pixel_locations:
-                if self.landmark_size == 1:
-                    image[pixel_loc[0], pixel_loc[1]] = self.foreground_intensity
-                elif self.landmark_size == 2:
-                    for i in range(pixel_loc[0], pixel_loc[0] + 2):
-                        for j in range(pixel_loc[1], pixel_loc[1] + 2):
-                            if i < image.shape[0] and i >= 0 and j < image.shape[1] and j >= 0:
-                                image[i, j] = self.foreground_intensity
-                elif self.landmark_size == 3:
-                    for i in range(pixel_loc[0] - 1, pixel_loc[0] + 2):
-                        for j in range(pixel_loc[1] - 1, pixel_loc[1] + 2):
-                            if i < image.shape[0] and i >= 0 and j < image.shape[1] and j >= 0:
-                                image[i, j] = self.foreground_intensity
+
+            for i, pixel_loc in enumerate(display_locations):
+
+                # compute landmark size in units of implant pixels
+                if landmark_scaling == 'fixed':
+                    landmark_size = self.landmark_size
+
+                elif landmark_scaling == 'dynamic':
+                    # calculate projected landmark size based on distance
+                    landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
+                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
+                    landmark_size = max(1,landmark_size)    # don't allow zero size
+                    
+                if landmark_type[i] == 'point': 
+
+                    # compute landmark extent
+                    landmark_half_size = landmark_size / 2.0
+                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
+                    x2 = x1 + landmark_size
+                    y1 = math.ceil(pixel_loc[0] - landmark_half_size)
+                    y2 = y1 + landmark_size
+                    
+                    # python round is screwed up!! :(((((
+                    # x2 = round(pixel_loc[1] + landmark_half_size)
+                    # y2 = round(pixel_loc[0] + landmark_half_size)
+
+                    # check if any part of landmark extent overlaps the FOV
+                    if (x1 <= self.implant.implant_w-1 and x2 >= 0 and y1 <= self.implant.implant_h-1 and y2 >= 0):
+
+                        # limit extent to portion within FOV
+                        x1 = int(max(0,x1))
+                        x2 = int(min(self.implant.implant_w,x2))
+                        y1 = int(max(0,y1))
+                        y2 = int(min(self.implant.implant_h,y2))
+
+                        # draw landmark in FOV
+                        image[y1:y2, x1:x2] = self.foreground_intensity
+
+                elif landmark_type[i] == 'pillar':
+                    
+                    # compute landmark extent
+                    landmark_half_size = landmark_size / 2.0
+                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
+                    x2 = x1 + landmark_size
+
+                    # check if any part of landmark extent overlaps the FOV
+                    if (x1 <= self.implant.implant_w-1 and x2 >= 0):
+
+                        # limit extent to portion within FOV
+                        x1 = int(max(0,x1))
+                        x2 = int(min(self.implant.implant_w,x2))
+
+                        # draw landmark in FOV
+                        image[:, x1:x2] = self.foreground_intensity
+
                 else:
-                    rospy.logerr(f"VisualFeedback: unsupported landmark size {self.landmark_size}")
-                    return
+                    rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
         # publish image
-        self.sendVisualFeedback(image)
+        self.sendVisualFeedback(image, rospy.Time.now())
 
     
     def process_argus_filter(self, rgbImg):
@@ -195,7 +263,7 @@ class VisualFeedback:
         stim_img = self.argus_pipeline.RunVisionPipeline(rgbImg)
 
         # publish image
-        self.sendVisualFeedback(stim_img)
+        self.sendVisualFeedback(stim_img, rospy.Time.now())
 
 
     def process_obstacle_filter(self, depthImg, semanticImg):
@@ -216,7 +284,7 @@ class VisualFeedback:
             use_connected_components, depth_intensity_scaling)
 
         # publish image
-        self.sendVisualFeedback(img)
+        self.sendVisualFeedback(img, rospy.Time.now())
 
 
     def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
@@ -296,11 +364,13 @@ class VisualFeedback:
         img_out2 = cv2.morphologyEx(img_out1, cv2.MORPH_CLOSE, kernel)
 
         # publish image
-        self.sendVisualFeedback(img_out2, msg.header.stamp)
+        self.sendVisualFeedback(img_out2, rospy.Time.now())
+        #self.sendVisualFeedback(img_out2, msg.header.stamp)
 
         # publish debug images
         img_debug = self.implant.draw_roi_on_image(img)
-        self.publishDebugObstacleImg1(img_debug, msg.header.stamp)  # full-res, uncropped image of obstacle points
+        # full-res, uncropped image of obstacle points
+        self.publishDebugObstacleImg1(img_debug, msg.header.stamp)  
 
 
         # # debug images
@@ -367,7 +437,7 @@ class VisualFeedback:
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
         # publish image
-        self.sendVisualFeedback(implantImg)
+        self.sendVisualFeedback(implantImg, rospy.Time.now())
 
 
     def process_passthrough(self, rgbImg):
@@ -382,5 +452,4 @@ class VisualFeedback:
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
         # publish image
-        self.sendVisualFeedback(implantImg)        
-
+        self.sendVisualFeedback(implantImg, rospy.Time.now())        

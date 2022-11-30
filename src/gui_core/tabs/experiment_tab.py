@@ -43,6 +43,7 @@ class ExperimentTab(WidgetBase, QWidget):
         self.nav_control = NavControl(self)
         self.audio_control = AudioControl(self)
         self.map_control = MapControl(self)
+        self.feedback_settings_group = FeedbackSettingsGroup(self) 
 
         # WidgetBase
         self.widget_children.append(self.visual_override)
@@ -50,10 +51,6 @@ class ExperimentTab(WidgetBase, QWidget):
         self.widget_children.append(self.nav_control)
         self.widget_children.append(self.map_control)
         self.widget_children.append(self.audio_control)
-
-        # child widgets
-        self.feedback_settings_group = FeedbackSettingsGroup(self)        
-        # WidgetBase
         self.widget_children.append(self.feedback_settings_group)
 
         # widget layout

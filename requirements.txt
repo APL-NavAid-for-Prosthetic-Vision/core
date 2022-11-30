@@ -1,6 +1,7 @@
 numpy
 screeninfo
 scikit_image
-json
-yaml
 python-openal
+pyttsx3
+pydub
+gTTS

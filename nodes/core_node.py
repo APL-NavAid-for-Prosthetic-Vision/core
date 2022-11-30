@@ -23,8 +23,9 @@ from ugv_msgs.msg import Goal, Goals, GoalStatus
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
-from core.srv import GUISettings, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
+from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
 from core import utility
+from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
@@ -54,10 +55,14 @@ class CoreNode:
 
         # Application parameters
         self.landmark_visibility = 'selected'    # one of: {'all', 'selected'}
+        self.landmark_type = 'point' #one of: {'pillar', 'point'}
+        self.landmark_scaling = 'dynamic' #one of {'fixed', 'dynamic'}
         self.landmark_update_rate = 1.0
         self.odom_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
+        self.map_always_update = True
+        self.update_map_always_update(self.map_always_update)
 
         # state parameters
         self.haptic_last_update_time = 0.0
@@ -65,11 +70,10 @@ class CoreNode:
 
         self.landmark_update_time = time.time()
         self.landmarks = []
-        self.landmark_map_locations = []    # landmark locations in map coordinates
-        
+        self.landmark_map_locations = []    # landmark locations in map coordinates        
         self.selected_landmark_id = None
-        self.selected_landmarks = []                # elements: 3D np.array
-        self.selected_landmark_map_locations = []   # implementation holds only one element for now
+        # self.selected_landmarks = []                # elements: 3D np.array
+        # self.selected_landmark_map_locations = []   # implementation holds only one element for now
 
         self.path_lock = Lock()
         self.path = None
@@ -94,9 +98,8 @@ class CoreNode:
         
         # ROS services
         self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.update_settings_request_callback)
-        rospy.logwarn("REACHED UPDATE SERVICE")
-        self.update_settings_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
-        
+        self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
+
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
@@ -113,11 +116,13 @@ class CoreNode:
         self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
+
+        
         rospy.spin()
 
 
     # handling service call to change settings
-    def update_settings_request_callback(self, req: GUISettings):
+    def update_settings_request_callback(self, req: GUISettingsRequest):
         """
         Callback for ROS service to modify dynamic application settings
         (may be initiated by GUI, etc.)
@@ -131,6 +136,8 @@ class CoreNode:
 
         # core settings
         self.landmark_visibility = req.landmark_visibility
+        self.landmark_type = req.landmark_type
+        self.landmark_scaling = req.landmark_scaling
 
         # visual settings
         self.visual.setEnableFeedback(req.visual_enable)
@@ -178,7 +185,8 @@ class CoreNode:
             rospy.logerr("Invalid audio_mode; mode not changed!")    
         self.audio.dist_threshold = req.audio_distance_threshold
         self.audio.speech_period = req.audio_speech_period
-
+        self.update_map_always_update(req.map_always_update)
+        
         return self.build_update_settings_response()
 
 
@@ -187,6 +195,8 @@ class CoreNode:
 
         # core settings
         resp.landmark_visibility = self.landmark_visibility
+        resp.landmark_type = self.landmark_type
+        resp.landmark_scaling = self.landmark_scaling
 
         # visual settings
         resp.visual_override = self.visual.enable_override
@@ -228,9 +238,31 @@ class CoreNode:
         else: assert(False)
         resp.audio_distance_threshold = self.audio.dist_threshold
         resp.audio_speech_period = self.audio.speech_period
-
+        resp.map_always_update = self.map_always_update
         return resp
 
+    def update_map_always_update(self, setting: bool = None):
+        
+        if setting == None:
+            try:
+                update_map_query = rospy.ServiceProxy('/rtabmap/get_map_always_update', Trigger)
+                resp = update_map_query(TriggerRequest())
+                self.map_always_update = resp.success
+                return
+            except:
+                rospy.logerr("rtabmap get always update service call failed: %s"%e)
+                return
+
+        try:
+            
+            update_map_query = rospy.ServiceProxy('/rtabmap/map_always_update', SetBool)
+            resp =  update_map_query(SetBoolRequest(setting))      
+            self.map_always_update = resp.success
+
+
+        except rospy.ServiceException as e:
+            rospy.logerr("rtabmap always update service call failed: %s"%e)
+            return
 
     def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
         """
@@ -298,8 +330,11 @@ class CoreNode:
 
     def set_selected_landmark_callback(self, msg):
 
-        self.selected_landmark_id = msg.data
-        self.update_selected_landmark()
+        if msg.data <= 0:
+            self.selected_landmark_id = None
+        else:
+            self.selected_landmark_id = msg.data
+        #self.update_selected_landmark()
 
 
     def path_callback(self, msg):
@@ -340,8 +375,6 @@ class CoreNode:
         Updates user orientation with last registration update from mapping
         Also updates landmark positions at the defined landmark update rate
         """
-       
-        #rospy.logdebug("mapping_callback()")
 
         # Map pose
         # save pose for mapping update
@@ -383,8 +416,6 @@ class CoreNode:
         """
         Updates user orientation and calls update function for user feedback
         """
-        
-        #rospy.logdebug("odom_callback()")
 
         # save odom data to queue for matching to next mapping update time
         self.odom_queue.appendleft((msg.header.stamp.to_sec(), msg.pose.pose))
@@ -486,6 +517,8 @@ class CoreNode:
             # use odometry to compute change in pose since the last mapping update
             # and apply the change in pose to update the current map pose estimate
             T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
+
+            old_T_map2body = np.copy(self.T_map2body)
             self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
 
             # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
@@ -499,7 +532,7 @@ class CoreNode:
             self.update_user_feedback()
 
 
-    def update_landmark_map_locations(self):
+    def update_landmark_map_locations(self, distance_threshold = 0.2):
         """
         Query the map for all landmarks and update the map location stored
         for each landmark
@@ -510,6 +543,7 @@ class CoreNode:
             # all landmarks
             query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)           
             resp1 = query_service(LandmarksQueryRequest(False, 20.0))
+            
             self.landmarks = resp1.landmarks
 
             landmarks_msg = Landmarks()
@@ -531,30 +565,30 @@ class CoreNode:
             self.landmark_map_locations.append(landmark_location_map)
 
 
-    def update_selected_landmark(self):
+    # def update_selected_landmark(self):
         
-        if self.selected_landmark_id is None:
-            return
+    #     if self.selected_landmark_id is None:
+    #         return
 
-        # handle deselect landmark condition
-        if self.selected_landmark_id == -1:
-            self.selected_landmark_id = None
-            self.selected_landmarks = []
-            self.selected_landmark_map_locations = []
-            return
+    #     # handle deselect landmark condition
+    #     if self.selected_landmark_id == -1:
+    #         self.selected_landmark_id = None
+    #         self.selected_landmarks = []
+    #         self.selected_landmark_map_locations = []
+    #         return
 
-        # update selected landmark from landmark list
-        self.selected_landmarks = []
-        self.selected_landmark_map_locations = []
-        for i, landmark in enumerate(self.landmarks):
-            if landmark.landmarkId == self.selected_landmark_id:
-                self.selected_landmarks.append(landmark)
-                self.selected_landmark_map_locations.append(self.landmark_map_locations[i])
+    #     # update selected landmark from landmark list
+    #     self.selected_landmarks = []
+    #     self.selected_landmark_map_locations = []
+    #     for i, landmark in enumerate(self.landmarks):
+    #         if landmark.landmarkId == self.selected_landmark_id:
+    #             self.selected_landmarks.append(landmark)
+    #             self.selected_landmark_map_locations.append(self.landmark_map_locations[i])
 
-        # handle selected landmark not found condition
-        if len(self.selected_landmarks) == 0:
-            rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
-            self.selected_landmark_id = None
+    #     # handle selected landmark not found condition
+    #     if len(self.selected_landmarks) == 0:
+    #         rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
+    #         self.selected_landmark_id = None
 
 
     def update_user_feedback(self):
@@ -596,17 +630,21 @@ class CoreNode:
         
         if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
             self.path_segment_length_time = time.time()
-            self.audio.announce_segment_length(path, self.current_goal_pose)
+            self.audio.announce_segment_length(path, self.current_goal_pose, self.T_map2body[:3, 3])
             
         
         goal_reached = self.check_goal_reached(path, thresh=0.5)    
 
         if goal_reached:
+            goal_satus_msg = GoalStatus(target_id=self.current_goal_name, status=GoalStatus.COMPLETE)
+            self.pub_goal_status.publish(goal_satus_msg)
+            self.current_goal_name = ""
+            rospy.logerr("\n\n\n\nGoal Reached\n\n\n\n")
+            rospy.logerr(f"{self.current_goal_name}, {self.current_goal_pose}")
             self.path = None
             self.haptic.play_goal_pattern()
             self.audio.play_goal_audio()
-            goal_satus_msg = GoalStatus(target_id=self.current_goal_name, status=GoalStatus.COMPLETE)
-            self.pub_goal_status.publish(goal_satus_msg)
+            
             #self.pub_pause_goal.publish(BoolMsg(True))
             return
 
@@ -618,7 +656,7 @@ class CoreNode:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, self.T_map2body)
 
-    def check_goal_reached(self, path, thresh= 0.05):
+    def check_goal_reached(self, path, thresh= 0.10):
         curr_pos_x_y = self.T_map2body[0:2, 3]
         end_path = self.current_goal_pose
 
@@ -641,14 +679,28 @@ class CoreNode:
         # get landmark offsets in map frame
         #  specified as offset vector (x,y,z)
         landmark_offsets_map = []
-        for landmark_location in self.landmark_map_locations:
+        landmark_distances_map = []
+        for i, landmark_location in enumerate(self.landmark_map_locations):
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             landmark_offsets_map.append(landmark_offset)
-            
+            landmark_distances_map.append(np.linalg.norm(landmark_offset))
+        
+        # selected landmark
         selected_landmark_offsets_map = []
-        for landmark_location in self.selected_landmark_map_locations:
-            landmark_offset = np.subtract(landmark_location, body_pos_map)
-            selected_landmark_offsets_map.append(landmark_offset)
+        selected_landmark_distances_map = []
+        if self.selected_landmark_id is not None:
+            # find selected landmark in landmark list
+            for i, landmark in enumerate(self.landmarks):
+                if landmark.landmarkId == self.selected_landmark_id:
+                    landmark_location = self.landmark_map_locations[i]
+                    landmark_offset = np.subtract(landmark_location, body_pos_map)
+                    selected_landmark_offsets_map.append(landmark_offset)
+                    selected_landmark_distances_map.append(np.linalg.norm(landmark_offset))
+
+            # handle selected landmark not found condition
+            if len(selected_landmark_offsets_map) == 0:
+                rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
+                self.selected_landmark_id = None
 
         # visual
         if self.visual.enable_feedback and not self.visual.enable_override:
@@ -657,13 +709,15 @@ class CoreNode:
                 # select visible landmarks
                 if self.landmark_visibility == 'all':
                     tmp_landmark_offsets_map = landmark_offsets_map
+                    tmp_landmark_distances_map = landmark_distances_map
                 elif self.landmark_visibility == 'selected':
                     tmp_landmark_offsets_map = selected_landmark_offsets_map
+                    tmp_landmark_distances_map = selected_landmark_distances_map
                 elif self.landmark_visibility == 'none':
                     tmp_landmark_offsets_map = []
                 else: assert(False)
                 
-                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map)
+                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map, tmp_landmark_distances_map, [self.landmark_type], self.landmark_scaling)
 
         # haptic
         if self.haptic.enable_feedback:
@@ -676,7 +730,7 @@ class CoreNode:
             elif self.haptic.mode is HapticMode.PATH:
                 #rospy.logerr("Not Implemented: HapticMode.PATH")
                 pass
-            
+
         # audio
         if self.audio.enable_feedback:
             if len(self.landmark_map_locations) > 0:
@@ -687,10 +741,12 @@ class CoreNode:
 
     def goal_manager_callback(self, msg):
         if "rviz" in self.current_goal_name:
+            rospy.logerr(self.current_goal_name)
             return
         else:
             self.current_goal_name = msg.goals[0].target_id
             self.current_goal_pose = np.array([msg.goals[0].pose.pose.position.x, msg.goals[0].pose.pose.position.y]) 
+        rospy.logerr(self.current_goal_name)
 
     def rviz_goal_callback(self, msg):
         

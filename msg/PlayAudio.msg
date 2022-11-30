@@ -1,3 +1,4 @@
+bool use_openal
 int32 seq_id
 bool sequential
 string[] words

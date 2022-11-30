@@ -142,10 +142,10 @@ class AudioFeedback:
 
         #print(self.object_distance_saved_map)
         positions = np.array(positions).flatten()
-
         play_audio_msg = PlayAudio()
         self.audio_cnt += 1
         play_audio_msg.seq_id = self.audio_cnt
+        play_audio_msg.use_openal = True
         play_audio_msg.sequential = sequential
         play_audio_msg.words = words
         play_audio_msg.positions = positions
@@ -162,7 +162,7 @@ class AudioFeedback:
         #     self.update_source_state(sources[0], state)
         #     time.sleep(0.01)
 
-    def announce_segment_length(self, path, goal_pose):
+    def announce_segment_length(self, path, goal_pose, position):
         
         total_seg_length = 0.0
         for i in range(1, path.shape[1]):
@@ -171,9 +171,10 @@ class AudioFeedback:
         words = []         
         words.append(f"path distance remaining {round(3.28084 * total_seg_length)} feet")
         play_audio_msg = PlayAudio()
+        play_audio_msg.use_openal = False
         play_audio_msg.seq_id = 0
         play_audio_msg.sequential = False
         play_audio_msg.words = words
-        play_audio_msg.positions = self.position + np.array([1, 0, 0])
+        play_audio_msg.positions = position + np.array([1, 0, 0])
         self.pubPlayAudio.publish(play_audio_msg)
             
