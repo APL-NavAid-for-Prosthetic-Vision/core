@@ -52,9 +52,13 @@ class VRNode:
         self.app_cfg = AppCfg()
         self.userinfo = self.app_cfg.get_user_cfg()
         self.json_output_file = os.path.join(os.path.dirname(self.json_cfg_file), 'vr_cfg_last_run_output.json')
+        if os.path.exists(self.json_output_file):
+            input_cfg_path = self.json_output_file
+        else:
+            input_cfg_path = self.json_cfg_file
 
         # GridSender
-        self.grid_sender = GridSender(self.oculus_ip_address , self.tcp_port, self.udp_port, self.json_output_file)
+        self.grid_sender = GridSender(self.oculus_ip_address , self.tcp_port, self.udp_port, input_cfg_path)
         self.update_cfg()
 
         # CV Bridge
