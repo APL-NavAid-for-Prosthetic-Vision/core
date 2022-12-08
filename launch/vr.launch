@@ -1,6 +1,6 @@
 <launch>
 
-<!-- Arguments -->
+    <!-- Arguments -->
     <arg name="visual_mode"         default="argus"/>
     <arg name="user_cfg"            default="$(find core)/cfg/implant_crop_highres.yaml"/>
     <arg name="vis_proc_cfg"        default="$(find core)/cfg/visual_processing_cfg.yaml"/>
@@ -9,16 +9,11 @@
     <arg name="oculus_ip_address"   default="192.168.3.3"/>
     <arg name="user_feedback_cfg"   default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
-
-
-<!-- Visual Feedback -->
+    <!-- Launch VR Node -->
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
           if="$(eval arg('visual_mode') == 'vr')">
         <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>
-
-       
-
 
 </launch>
