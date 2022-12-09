@@ -3,6 +3,36 @@
 ## Description
 Contains main launch files
 
+## Dependencies
+
+### Bug Fix For OpenAL
+
+If you encounter the following error while running:
+
+
+```bash
+[ERROR] [1670431770.604798]: bad callback: <bound method AudioNode.play_audio_callback of <__main__.AudioNode object at 0xffffaa875df0>>
+Traceback (most recent call last):
+  File "/opt/ros/noetic/lib/python3/dist-packages/rospy/topics.py", line 750, in _invoke_callback
+    cb(msg)
+  File "/mnt/slamr01_sd/workspace/catkin_ws/src/core/nodes/devices/audio_node.py", line 151, in play_audio_callback
+    self.sink.play(sources)
+  File "/home/slamr01/.local/lib/python3.8/site-packages/openal/audio.py", line 518, in play
+    al.alSourcePlayv(_to_ctypes(sids, al.ALuint), len(sids))
+ctypes.ArgumentError: argument 1: <class 'TypeError'>: wrong type
+```
+
+This is caused by a bug in OpenAL.  The fix is as follows (in openal/audio.py):
+
+```bash
+def play(self, sources):
+...
+# bug: inputs reversed
+#al.alSourcePlayv(_to_ctypes(sids, al.ALuint), len(sids))
+# fix:
+al.alSourcePlayv(len(sids), _to_ctypes(sids, al.ALuint))
+```
+
 
 ## Launch files
 

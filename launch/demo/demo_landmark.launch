@@ -5,7 +5,7 @@
 
     <!-- Arguments -->
     <arg name="use_gui_core" default="false"/>
-    <arg name="use_rviz" default="true"/>
+    <arg name="use_rviz" default="false"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <arg name="launch_prefix_str" default=""/>
     <!-- vr or argus -->
@@ -26,7 +26,7 @@
     <arg name="vis_proc_cfg"          default="$(find core)/cfg/visual_processing_cfg.yaml"/>
     <arg name="semantic_seg_labels_file"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
     <arg name="tts_engine"            default="google"/>
-    <arg name="oculus_ip_address"     default="192.168.3.100"/>
+    <arg name="oculus_ip_address"     default="192.168.3.101"/>
     <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
     <!-- Launch rtabmap -->
@@ -57,8 +57,8 @@
             <remap from="/camera_info"          to="/d400/color/camera_info"/>
             <param name="image_is_rectified"    value="true"/>
             <param name="marker_size"           value="0.2195"/> <!-- "0.914" --> 
-            <!-- <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/> -->
-            <param name="marker_id"             value="17 18"/>
+            <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/>
+            <!-- <param name="marker_id"             value="17 18"/> -->
             <param name="reference_frame"       value="base_link"/>
             <param name="camera_frame"          value="d400_color_optical_frame"/>
             <param name="marker_frame"          value="aruco_marker_frame"/>

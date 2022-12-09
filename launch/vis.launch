@@ -1,7 +1,7 @@
 <launch>
 
 <!-- Arguments -->
-    <arg name="visual_mode"         default="argus"/>
+    <arg name="visual_mode"         default="vr"/>
     <arg name="user_cfg"            default="$(find core)/cfg/implant_crop_highres.yaml"/>
     <arg name="vis_proc_cfg"        default="$(find core)/cfg/visual_processing_cfg.yaml"/>
     <arg name="semantic_seg_labels_file"   default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
