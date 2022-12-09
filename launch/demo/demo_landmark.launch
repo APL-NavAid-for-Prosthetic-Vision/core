@@ -87,11 +87,6 @@
     <!-- Haptic Feedback -->
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
     
-    
-    
-    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
-        output="screen" launch-prefix="xterm -e"/> -->
-    
     <!-- Audio Feedback -->
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen"  if="$(arg use_audio)"/>
 

@@ -1,0 +1,102 @@
+<launch>
+
+<!-- set logging level -->
+<!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
+
+    <!-- Arguments -->
+
+    <arg name="launch_prefix_str" default=""/>
+
+    <!-- runtime modes -->
+    <arg name="use_gui_core"    default="false"/>
+    <arg name="use_rviz"        default="true"/>
+    <arg name="use_landmarks"   default="true"/>
+    <arg name="use_audio"       default="true"/>
+
+    <arg name="visual_mode"    default="vr"/>  <!-- vr or argus -->
+    <arg name="rtabmap_mode"   default="mapping"/> <!-- mapping or localization -->
+
+    <!-- rosbags -->
+    <arg name="rosbag_file_path"         default="/home/slamr01/workspace/rosbags/test.bag"/>
+    <arg name="record_rosbag"            default="false" />
+
+    <!-- Configuration -->
+    <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
+    <arg name="database_path"  default="/home/slamr01/workspace/rtabmap/rtabmap.db"/>
+    <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
+    <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
+    <arg name="user_cfg"              default="$(find core)/cfg/user_cfg.yaml"/>
+    <arg name="vis_proc_cfg"          default="$(find core)/cfg/visual_processing_cfg.yaml"/>
+    <arg name="semantic_seg_labels_file"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
+    <arg name="tts_engine"            default="google"/>
+    <arg name="oculus_ip_address"     default="192.168.3.100"/>
+    <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
+
+    <!-- Launch rtabmap -->
+    <group if="$(eval arg('rtabmap_mode') == 'mapping')">
+        <include file="$(find navmap_core)/launch/rtk_rtabmap_mapping.launch">
+            <arg name="serial_no_camera1"   value=""/>
+            <arg name="serial_no_camera2"   value=""/>
+            <arg name="model_ckpt"          value="$(env HOME)/workspace/models_weights/MobilenetV2_LateDropout"/>
+            <arg name="database_path"       value="$(arg database_path)"/>
+            <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
+            <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
+        </include>  
+    </group>
+    <group if="$(eval arg('rtabmap_mode') == 'localization')">
+        <include file="$(find navmap_core)/launch/rtk_rtabmap_localization.launch">
+            <arg name="serial_no_camera1"   value=""/>
+            <arg name="serial_no_camera2"   value=""/>
+            <arg name="model_ckpt"          value="$(env HOME)/workspace/models_weights/MobilenetV2_LateDropout"/>
+            <arg name="database_path"       value="$(arg database_path)"/>
+            <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
+            <arg name="record_rosbag"       value="$(arg record_rosbag)"/>  
+        </include>  
+    </group>
+    
+    <!-- AR Tag Detection -->
+    <group if="$(arg use_landmarks)">
+        <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">
+            <remap from="/camera_info"          to="/d400/color/camera_info"/>
+            <param name="image_is_rectified"    value="true"/>
+            <param name="marker_size"           value="0.2195"/> <!-- "0.914" --> 
+            <!-- <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/> -->
+            <param name="marker_id"             value="17 18"/>
+            <param name="reference_frame"       value="base_link"/>
+            <param name="camera_frame"          value="d400_color_optical_frame"/>
+            <param name="marker_frame"          value="aruco_marker_frame"/>
+            <param name="auto_export_landmarks" value="true"/>
+        </node>
+    </group>
+
+    <!-- Core -->
+    <node pkg="core" name="core_node" type="core_node.py" output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
+
+    <!-- GUI Core -->
+    <node pkg="core" name="gui_core_node" type="gui_core_node.py" output="screen" required="true" if="$(arg use_gui_core)"/>
+
+    <!-- Visual Feedback -->
+    <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
+          if="$(eval arg('visual_mode') == 'vr')" >
+        <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
+        <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
+    </node>
+    <node pkg="core" type="argus_node.py"
+          name="argus_node" output="screen" 
+          if="$(eval arg('visual_mode') == 'argus')">
+        <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
+    </node>
+    
+    <!-- Haptic Feedback -->
+    <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" />
+    
+    <!-- Audio Feedback -->
+    <node pkg="core" type="audio_node.py" name="audio_node" output="screen"  if="$(arg use_audio)"/>
+
+     <!-- RVIZ -->
+    <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
+
+    <!-- <node pkg="rtabmap_ros" name="landmark_selector_node" type="landmark_selector_node.py"
+        output="screen" launch-prefix="xterm -e"/> -->
+
+</launch>
