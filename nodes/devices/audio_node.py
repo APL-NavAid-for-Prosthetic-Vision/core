@@ -159,7 +159,7 @@ class AudioNode:
                 
     
         self.playing = False
-        rospy.logerr(f"  done: {msg.seq_id}")
+
 
     # Audio Callback
     # def audio3d_callback(self, msg: Audio3D):

@@ -78,14 +78,14 @@ class GridSender:
         # Create a tcp socket at client side
         TCPClientSocket = socket.socket(family=socket.AF_INET, type=socket.SOCK_STREAM)
         try:
-            timeout = 3
-            #set timeout for 3 seconds
+            #set timeout period (sec)
+            timeout = 5            
             TCPClientSocket.settimeout(timeout)
             #connect to Unity server on Oculus Go
             TCPClientSocket.connect(serverSocket)
             print(f"GridSender: Connected to {self.ip_address}:{self.tcp_port}")
         except socket.timeout:
-            print(f"GridSender: Connection timed out after {timeout} seconds...")
+            print(f"GridSender: Error: Connection timed out after {timeout} seconds...")
             # sys.exit(1)
             #close connection
             TCPClientSocket.close()
@@ -94,7 +94,6 @@ class GridSender:
             #send json to Unity server on Oculus Go
             bytes_sent = TCPClientSocket.send(bytes(json.dumps(self.configurations), 'utf-8'))
             print("GridSender: Sent configurations...")
-
             #close connection
             TCPClientSocket.close()
         except:

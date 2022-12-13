@@ -98,7 +98,6 @@ class CoreNode:
         self.T_map2body_mapping_for_odom = None  # copy of map pose for odometry callback so we don't need to lock as frequently
         self.T_body2odom_last_mapping_update = None   # odometry pose from last mapping update
 
-        
         # ROS services
         self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.update_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
@@ -120,7 +119,6 @@ class CoreNode:
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
 
-        
         rospy.spin()
 
 
@@ -257,12 +255,9 @@ class CoreNode:
                 return
 
         try:
-            
             update_map_query = rospy.ServiceProxy('/rtabmap/map_always_update', SetBool)
             resp =  update_map_query(SetBoolRequest(setting))      
             self.map_always_update = resp.success
-
-
         except rospy.ServiceException as e:
             rospy.logerr("rtabmap always update service call failed: %s"%e)
             return
