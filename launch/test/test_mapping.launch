@@ -23,7 +23,7 @@
     <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
         <arg name="serial_no_camera1"   value=""/>
         <arg name="serial_no_camera2"   value=""/>
-        <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
+        <arg name="model_ckpt"          value="$(env HOME)/workspace/models_weights/MobilenetV2_LateDropout"/>
     </include>  
     
     <!-- RTK -->

@@ -5,7 +5,7 @@
     <arg name="rviz_config"              default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <arg name="use_haptics"              default="false"/>
     <arg name="use_landmarks"            default="true"/>
-    <arg name="database_path"            default="~/user_workspace/rtabmap.db"/>
+    <arg name="database_path"            default="~/workspace/rtabmap/rtabmap.db"/>
     
     
     <!-- Configuration -->
@@ -20,14 +20,14 @@
     <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
 
     <!-- Rosbag -->
-    <arg name="rosbag_file_path"         default="/home/slamr01/user_workspace/rosbags/test.bag"/>
+    <arg name="rosbag_file_path"         default="/home/slamr01/workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"            default="false" />
 
     <!-- Launch rtabmap -->
     <include file="$(find navmap_core)/launch/rtabmap_mapping_rs.launch">
         <arg name="serial_no_camera1"   value=""/>
         <arg name="serial_no_camera2"   value=""/>
-        <arg name="model_ckpt"          value="$(env HOME)/models_weights/MobilenetV2_LateDropout"/>
+        <arg name="model_ckpt"          value="$(env HOME)/workspace/models_weights/MobilenetV2_LateDropout"/>
         <arg name="database_path"       value="$(arg database_path)"/>
         <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
         <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
