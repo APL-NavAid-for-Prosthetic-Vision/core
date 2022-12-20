@@ -62,7 +62,6 @@ class CoreNode:
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
         self.map_always_update = True
-        self.update_map_always_update(self.map_always_update)
 
         # state parameters
         self.haptic_last_update_time = 0.0
@@ -118,6 +117,11 @@ class CoreNode:
         self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
+
+        # Call ROS services
+        # setting this won't work unless we wait for ROS service to be available 
+        #rospy.wait_for_service('/rtabmap/map_always_update')
+        self.update_map_always_update(self.map_always_update)
 
         rospy.spin()
 
