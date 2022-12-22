@@ -67,7 +67,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /d400/aligned_depth_to_color/image_rect
+      Image Topic: /d400/aligned_depth_to_color/image_raw
       Max Value: 20000
       Median window: 5
       Min Value: 0
