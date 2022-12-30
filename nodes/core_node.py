@@ -26,7 +26,7 @@ from sensor_msgs.msg import Image
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
     BaseToCamTransform, BaseToCamTransformRequest
-from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesData, MapManagerStats, TrackedVisibilityPt, TrackedVisibilityPts
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesData, MapManagerStats #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
 from core.msg import StringArray, SetGuiSettings, VRCfg
@@ -45,6 +45,7 @@ class CoreNode:
     def __init__(self):
         
         rospy.init_node('core_node', anonymous=False)
+
         self.cv_bridge = CvBridge()
         self.listener = tf.TransformListener()
 
@@ -52,6 +53,7 @@ class CoreNode:
         self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
 
         self.publish_debug_images = False
+        self.pub_debug_count1 = 0
 
         # pass stim image object from here so that updates to
         # stim image parameters propogate throughout the application
@@ -180,7 +182,7 @@ class CoreNode:
         rospy.Subscriber("/rtabmap/obstacles_data", ObstaclesData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         rospy.Subscriber("/rviz_plugin_waypoint_selector/rviz_waypoints", Waypoints, self.rviz_waypoints_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/map_manager_stats", MapManagerStats, self.ground_height_callback, queue_size=1)
-        rospy.Subscriber("rtabmap/object_of_interest_map", TrackedVisibilityPts, self.tracked_visibility_pts_callback, queue_size=1)
+        #rospy.Subscriber("rtabmap/object_of_interest_map", TrackedVisibilityPts, self.tracked_visibility_pts_callback, queue_size=1)
         # gui
         rospy.Subscriber("/core_gui/set_goal_coordinate", Point, self.set_goal_coordinate_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
@@ -404,8 +406,8 @@ class CoreNode:
         # stimulation parameters
         resp.vision_width = self.stimROI.stim_width 
         resp.vision_height = self.stimROI.stim_height
-        resp.vision_fov_width = self.stimROI.stim_fov_w
-        resp.vision_fov_height = self.stimROI.stim_fov_h
+        resp.vision_fov_width = self.stimROI.stim_fow_w_deg
+        resp.vision_fov_height = self.stimROI.stim_fow_h_deg
         resp.vision_rotation = self.stimROI.stim_rotation_deg
         resp.argus_offset_x = self.stimROI.argus_offset_x
         resp.argus_offset_y = self.stimROI.argus_offset_y
@@ -561,12 +563,11 @@ class CoreNode:
             self.update_nav_goal()
 
 
-    def tracked_visibility_pts_callback(self, msg: TrackedVisibilityPts):
-        """
-        Update the visibility status of visible-point tracking
-        """
-        pass
-
+    # def tracked_visibility_pts_callback(self, msg: TrackedVisibilityPts):
+    #     """
+    #     Update the visibility status of visible-point tracking
+    #     """
+    #     pass
 
 
     def rgbds_callback(self, msg: RGBDSemanticDetection):
@@ -576,63 +577,61 @@ class CoreNode:
 
         #rospy.logdebug("rgbds_callback()")
 
-        # Generate Base Stim Image
-
+        # transforms
         # get static camera to body transformation
         T_body2cam = self.get_T_body2cam()
-            
-        # get time-synchronized pose for this data
+        # get time-synchronized camera pose for this data
         rgbd_time = msg.header.stamp.to_sec()
         T_map2body = None
         with self.Tmap2body_queue_rgbd_lock:
             while self.Tmap2body_queue_rgbd and self.Tmap2body_queue_rgbd[0][0] < rgbd_time + self.rgbd_odom_time_offset:
                 pose_time, T_map2body = self.Tmap2body_queue_rgbd.popleft()
+        # compute camera to map transformation
+        T_map2cam = None
+        if T_body2cam is not None and T_map2body is not None:
+            T_map2cam = np.matmul(T_map2body, T_body2cam)
+
+        # ground / ceiling height
+        with self.gnd_height_lock:
+            gnd_height = self.gnd_reference_height
+
+
+        image_precropped = False
 
         # Mode: ARGUS
         if self.vision.mode is VisionMode.ARGUS:
-
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run Argus pipeline
-            image = self.vision.process_argus_filter(rgbImg)
+            procImg = self.vision.process_argus_filter(rgbImg)
+
+            image_precropped = True
 
         # Mode: DEPTH
         elif self.vision.mode is VisionMode.DEPTH:
             # get image
             depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
             # run image pipeline
-            with self.gnd_height_lock:
-                gnd_height = self.gnd_reference_height
-            # find the transformation camera to map frame
-            T_map2cam = None
-            if T_body2cam is not None and T_map2body is not None:
-                T_map2cam = np.matmul(T_map2body, T_body2cam)
-
-            if self.publish_debug_images:
-                debug_publisher = self.pubDebugImg1
-            else:
-                debug_publisher = None
-            image = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam, debug_publisher)
+            procImg = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam) #, debug_publisher)
 
         # Mode: PASSTHROUGH
         elif self.vision.mode is VisionMode.PASSTHROUGH:
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run image pipeline
-            image = self.vision.process_passthrough(rgbImg)
+            procImg = self.vision.process_passthrough(rgbImg)
 
         # Mode: NONE
         elif self.vision.mode is VisionMode.NONE:
             # generate blank image with background intensity 
-            image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
+            procImg = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
         
         else:
-            # NOTE:
-            #
-            # Mode: MAP_OBSTACLE is handled in obstacle_data_feedback
-            #
             return
 
+        #
+        # NOTE: MAP_OBSTACLE is handled in obstacle_data_feedback
+        #
         # # Mode: OBSTACLE
         # elif self.vision.mode is VisionMode.OBSTACLE:
         #     # # get images
@@ -641,13 +640,31 @@ class CoreNode:
         #     # # run image pipeline
         #     # self.vision.process_obstacle_filter(depthImg, semanticImg)
 
+        if not image_precropped:
 
-        # process landmark and goal overlays
-        # modifies image in-place
-        self.processVisionFeedbackOverlays(image)
+            # process vision overlays on the full-res image
+            # (image modified in-place)
+            if T_map2cam is not None:
+                self.processVisionFeedbackOverlays2(procImg, T_map2cam, gnd_height)
+
+            # now crop to ROI
+            roiImg = self.stimROI.crop_to_roi(procImg, interp=cv2.INTER_NEAREST)
+
+            # downsample to implant resolution
+            stimImg = cv2.resize(roiImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
+            
+            # debug publishing
+            if self.publish_debug_images:
+                # publish full-res processed image as debug
+                debugImg = self.stimROI.draw_roi_on_image(procImg)
+                debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
+                self.publishDebugImg1(debugImg)
+
+        else:
+            stimImg = procImg   
 
         # publish vision feedback image
-        self.vision.sendVisionFeedback(image, rospy.Time.now())
+        self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
 
 
     def obstacle_data_callback(self, msg):
@@ -656,7 +673,7 @@ class CoreNode:
         if self.vision.mode is VisionMode.MAP_OBSTACLE:
             
             # compute obstacle image from map data
-            image = self.vision.process_obstacle_filter2(msg)
+            image = self.vision.process_map_obstacles_filter(msg)
 
             # process landmark and goal overlays
             self.processVisionFeedbackOverlays(image)
@@ -665,7 +682,67 @@ class CoreNode:
             self.vision.sendVisionFeedback(image, rospy.Time.now())
 
 
+    def processVisionFeedbackOverlays2(self, image, T_map2cam, gnd_height):
+        """
+        This routine processes vision feedback overlays for a full-resolution image
+
+        Params
+            procImage    full-resolution processed image prior to crop and downscaling for ROI
+        """
+
+        # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
+        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range
+
+        T_cam2map = tf.transformations.inverse_matrix(T_map2cam)
+
+        # ---------------
+        # Nav Goal
+
+        if self.vision.show_goal is True:
+            # get the nav overlay position
+            nav_goal = self.get_nav_goal()
+            
+            if nav_goal is not None:
+                nav_pt = np.array([
+                    nav_goal.position.x,
+                    nav_goal.position.y,
+                    nav_goal.position.z
+                ])
+                # with self.path_lock:
+                #     path = np.copy(self.path)  # path[0:3,:]
+                # process nav overlay
+            
+                self.vision.overlay_nav_goal2(image, nav_pt, T_cam2map, gnd_height, gnd_height+2.3, show_goal_at_unlimited_range=None)
+
+        # # ---------------
+        # # Landmarks
+
+        # # get landmark offsets relative to map
+        # landmark_offsets_map, landmark_distances_map, \
+        # selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
+
+        # # select visible landmarks
+        # if self.vision.show_landmark_mode == 'All':
+        #     landmark_offsets = landmark_offsets_map
+        #     landmark_distances = landmark_distances_map
+        # elif self.vision.show_landmark_mode == 'Selected':
+        #     landmark_offsets = selected_landmark_offsets_map
+        #     landmark_distances = selected_landmark_distances_map
+        # elif self.vision.show_landmark_mode == 'None':
+        #     landmark_offsets = []
+        #     landmark_distances = []
+        # else: assert(False)
+        # # process landmarks overlay
+        # self.vision.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances)
+
+
     def processVisionFeedbackOverlays(self, image):
+        """
+        This routine processes vision feedback overlays for a pre-cropped ROI image
+
+        Params
+            image   stimulation image cropped and downscaled 
+        """
 
         # TODO: handle special case where tha nav goal is also a visible landmark?
         # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
@@ -898,7 +975,7 @@ class CoreNode:
             ]
             R_odom2body_mapping = tf.transformations.quaternion_matrix(q_odom2body_mapping)
             self.T_odom2body_last_mapping_update = utility.buildXfm3D(R_odom2body_mapping[:3,:3], t_odom2body_mapping)
-            self.T_body2odom_last_mapping_update = utility.invertXfm3D(self.T_odom2body_last_mapping_update)
+            self.T_body2odom_last_mapping_update = tf.transformations.inverse_matrix(self.T_odom2body_last_mapping_update)
 
             # rospy.logwarn(f"=========  odom mapping update  (time: {q_time})")
             # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
@@ -952,6 +1029,19 @@ class CoreNode:
         """
         with self.gnd_height_lock:
             self.gnd_reference_height = msg.octomap_gnd_height
+
+
+    def publishDebugImg1(self, img, stamp=None):
+        """
+        Publish debug image if any subscribers exist
+        """
+        if self.pubDebugImg1.get_num_connections() > 0:
+            self.pub_debug_count1 += 1
+            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+            msg.header.seq = self.pub_debug_count1
+            if stamp:
+                msg.header.stamp = stamp
+            self.pubDebugImg1.publish(msg)
 
 
     def publish_gui_waypoints(self):

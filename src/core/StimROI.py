@@ -57,8 +57,8 @@ class StimROI:
         # initialize stimulation image parameters
         self.stim_width = userinfo['vision']['width']
         self.stim_height = userinfo['vision']['height']
-        self.stim_fov_w = userinfo['vision']['fov_width']
-        self.stim_fov_h = userinfo['vision']['fov_height']
+        self.stim_fow_w_deg = userinfo['vision']['fov_width']
+        self.stim_fow_h_deg = userinfo['vision']['fov_height']
         self.stim_rotation_deg = userinfo['vision']['rotation']
         # initialize patient-specific Argus parameters
         #  x/y offset:  (pixels)  offset of FOV from the center of an Argus camera frame
@@ -92,9 +92,9 @@ class StimROI:
         if 'height' in kwargs:
             self.stim_height = kwargs['height']
         if 'fov_width' in kwargs:
-            self.stim_fov_w = kwargs['fov_width']
+            self.stim_fow_w_deg = kwargs['fov_width']
         if 'fov_height' in kwargs:
-            self.stim_fov_h = kwargs['fov_height']
+            self.stim_fow_h_deg = kwargs['fov_height']
         if 'rotation_deg' in kwargs:
             self.stim_rotation_deg = kwargs['rotation_deg']
         if 'argus_offset_x' in kwargs:
@@ -123,8 +123,8 @@ class StimROI:
         fy = self.caminfo.P[5]
         self.cam_fov_w_rad = 2. * np.arctan2(self.caminfo.width, 2.*fx)
         self.cam_fov_h_rad = 2. * np.arctan2(self.caminfo.height, 2.*fy)
-        self.cam_fov_w = np.rad2deg(self.cam_fov_w_rad)
-        self.cam_fov_h = np.rad2deg(self.cam_fov_h_rad)
+        self.cam_fox_w_deg = np.rad2deg(self.cam_fov_w_rad)
+        self.cam_fox_h_deg = np.rad2deg(self.cam_fov_h_rad)
         
         # roi rotation
         #
@@ -151,11 +151,11 @@ class StimROI:
             #       (AFOV per pixel is greatest at the optical center and 
             #       decreases toward the image border)
             #
-            image_pix_per_deg_x = self.caminfo.width / self.cam_fov_w
-            image_pix_per_deg_y = self.caminfo.height / self.cam_fov_h
+            image_pix_per_deg_x = self.caminfo.width / self.cam_fox_w_deg
+            image_pix_per_deg_y = self.caminfo.height / self.cam_fox_h_deg
             # roi size
-            self.roi_w = int(self.stim_fov_w * image_pix_per_deg_x)
-            self.roi_h = int(self.stim_fov_h * image_pix_per_deg_y)
+            self.roi_w = int(self.stim_fow_w_deg * image_pix_per_deg_x)
+            self.roi_h = int(self.stim_fow_h_deg * image_pix_per_deg_y)
             # roi offset
             argus_offset_deg_x = (self.argus_cam_fov_w / self.argus_cam_img_width) * self.argus_offset_x
             argus_offset_deg_y = (self.argus_cam_fov_h / self.argus_cam_img_height) * self.argus_offset_y
@@ -167,8 +167,8 @@ class StimROI:
             #
 
             # roi size
-            self.roi_w = 2.*fx*np.tan(np.deg2rad(self.stim_fov_w)/2.)
-            self.roi_h = 2.*fy*np.tan(np.deg2rad(self.stim_fov_h)/2.)
+            self.roi_w = 2.*fx*np.tan(np.deg2rad(self.stim_fow_w_deg)/2.)
+            self.roi_h = 2.*fy*np.tan(np.deg2rad(self.stim_fow_h_deg)/2.)
 
             # Argus camera
             # compute Argus focal length
@@ -242,8 +242,8 @@ class StimROI:
         # # padding
         # self.padding = self.square_crop_size / 2 - (self.caminfo.width / 2 - self.max_offset_x)
         # # center
-        # self.self.argus_offset_x = self.patient_fov_offset_x * (self.caminfo.width / self.cam_fov_w)
-        # self.self.argus_offset_y = self.patient_fov_offset_y * (self.caminfo.height / self.cam_fov_h)
+        # self.self.argus_offset_x = self.patient_fov_offset_x * (self.caminfo.width / self.cam_fox_w_deg)
+        # self.self.argus_offset_y = self.patient_fov_offset_y * (self.caminfo.height / self.cam_fox_h_deg)
         # self.u_center = int(self.caminfo.width/2 + self.self.argus_offset_x + self.padding)
         # self.v_center = int(self.caminfo.height/2 + self.self.argus_offset_y + self.padding)
 

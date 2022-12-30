@@ -20,9 +20,9 @@ class VisionProcessing:
 
         # Get camera configuration
         app_cfg = AppCfg()
-        caminfo = app_cfg.get_cam_cfg()
+        self.caminfo = app_cfg.get_cam_cfg()        
         cam_model = PinholeCameraModel()
-        cam_model.fromCameraInfo(caminfo)
+        cam_model.fromCameraInfo(self.caminfo)
         self.projMat = cam_model.projectionMatrix()
 
         self.stimROI = stimROI
@@ -267,6 +267,8 @@ class VisionProcessing:
         Param
             xyz     3D point [x,y,z] in camera coordinates
             P       PinholeCameraModel (consolidated projection and intrinsic parameter 3x4 matrix)
+
+        Returns     (u,v) coordinate of pixel (ordered as x,y not row,col)
         """
         fx = P[0,0]
         fy = P[1,1]
@@ -362,28 +364,102 @@ class VisionProcessing:
         #                 depth_img[row_idx, col_idx] = 0
 
 
-    def compute_vertical_pillar_pixels(self, pillarPt, gnd_height, ceil_height, T_cam2map, P: PinholeCameraModel.projectionMatrix=None):
+    def compute_vertical_pillar_pixels(self, pillarPt_map, T_cam2map, gnd_height, ceil_height, P: PinholeCameraModel.projectionMatrix=None):
         """
         Compute the image coordinates for the top and bottom points of a
-        pillar that extends from ground level to ceiling level through
-        a given point on the pillar.
+        pillar that extends from ground to ceiling through a given point
+        on the pillar.
 
-            pillarPt    3D position of a point on the pillar in map coordinates
-            T_cam2map   transformation from map coordinates to camera coordinates
+        NOTE: to simplify the implementation this routine assumes that the
+              camera is oriented level with respect to roll axis (i.e.
+              that the vertical direction is up in image coordinates)
+
+            pillarPt_map    3D position of a point on the pillar in map coordinates
+            T_cam2map       transformation from map coordinates to camera coordinates
         """
 
+        if P is None:
+            P = self.projMat
+
         # compute the top and bottom of the pillar in map coordinates
-        bottom_map = np.array([pillarPt[0], pillarPt[1], gnd_height])
-        top_map = np.array([pillarPt[0], pillarPt[1], ceil_height])
+        bottom_map = np.array([pillarPt_map[0], pillarPt_map[1], gnd_height])
+        top_map = np.array([pillarPt_map[0], pillarPt_map[1], ceil_height])
 
         # convert to camera coordinates
         bottom_cam = np.matmul(T_cam2map[0:3,0:3], bottom_map) + T_cam2map[0:3,3]
         top_cam = np.matmul(T_cam2map[0:3,0:3], top_map) + T_cam2map[0:3,3]
 
-        # convert to image coordinates
-        if P is None:
-            P = self.projMat
-        bottom_pix = self.project3dToPixel(bottom_cam, P)
-        top_pix = self.project3dToPixel(top_cam, P)
-        return (bottom_pix, top_pix)
+        # compute the pixel coordinates of the top and bottom of the pillar
+        #
+        #  NOTE: if the camera pitches sufficiently up or down, the top or bottom
+        #        points on the pillar may become parallel or behind the camera
+        #        image plane, which will mess up the projection, so we check for
+        #        this condition
+        # 
+        #  NOTE: it is the bottom pixel not the top pixel that has the 
+        #        largest pixel value since the y-axis is inverted in the image
+        #
+        if bottom_cam[2] < 0.1 and top_cam[2] < 0.1:
+            # pillar effectively lies fully behind the camera
+            return (None, None)
+            
+        elif bottom_cam[2] < 0.1:
+            # bottom point of pillar is close to parallel with image plane 
+            # => we may assume the pillar extends below the image
+            v_bottom = self.caminfo.height-1
+
+            top_pix = self.project3dToPixel(top_cam, P)
+            v_top = top_pix[1]
+            u = top_pix[0]
+            rospy.logwarn('bottom behind image')
+
+        elif top_cam[2] < 0.1:
+            # top point of pillar is close to parallel with image plane 
+            # => we may assume the pillar extends above the image
+            v_top = 0
+
+            bottom_pix = self.project3dToPixel(bottom_cam, P)
+            v_bottom = bottom_pix[1]
+            u = bottom_pix[0]
+            rospy.logwarn('top behind image')
+
+        else:
+            bottom_pix = self.project3dToPixel(bottom_cam, P)
+            top_pix = self.project3dToPixel(top_cam, P)
+
+            v_bottom = int(bottom_pix[1])
+            v_top = int(top_pix[1])
+
+            # if either the top or bottom pixel extend far above or below
+            # the image then use the other to estimate the x-position
+            if v_bottom > self.caminfo.height * 2 and v_top < -self.caminfo.height:
+                # both top and bottom points lie far outside image
+                # => use both top and bottom points to estimate x position
+                u = (bottom_pix[0] + top_pix[0]) // 2                
+            if v_bottom > self.caminfo.height * 2:
+                # only bottom point lies far outside image 
+                # => use top point to estimate x position
+                u = top_pix[0]
+            elif v_top < -self.caminfo.height:
+                # only top point lies far outside image 
+                # => use bottom point to estimate x position
+                u = bottom_pix[0]
+            else:
+                # both top and bottom lie close within the image boundary
+                # => use both top and bottom points to estimate x position
+                u = (bottom_pix[0] + top_pix[0]) // 2
+            
+        with np.printoptions(precision=1, suppress=True):
+            rospy.logwarn(f"bottom {bottom_cam}  top {top_cam}  u {u}  vt {v_top}  vb {v_bottom}")
+
+        # ensure pixel values lie within the image bounds
+        if u < 0 or u >= self.caminfo.width or \
+                v_bottom < 0 or v_top > self.caminfo.height:
+            # pillar lies fully outside the bounds of the image
+            rospy.logerr(f"piller out of bounds:  u {u}  v_bottom {v_bottom}  v_top {v_top}")
+            return (None, None)
+        v_bottom = min(self.caminfo.height-1, v_bottom)
+        v_top = max(0, v_top)
+
+        return (np.array([u, v_bottom]), np.array([u, v_top]))
     
