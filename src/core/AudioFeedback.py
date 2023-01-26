@@ -187,7 +187,6 @@ class AudioFeedback:
         ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0])/np.pi*180) // 30) % 12)
         if ang_oclock == 0:
             ang_oclock = 12
-        rospy.logerr(f"{ang_oclock} o'clock. {round(3.28084 * next_node_distance)} feet")
         words = []         
         words.append(f"{ang_oclock} o'clock. {round(3.28084 * next_node_distance)} feet")
         play_audio_msg = PlayAudio()

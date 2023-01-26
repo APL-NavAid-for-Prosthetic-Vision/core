@@ -13,7 +13,7 @@ import rospy
 from cv_bridge import CvBridge
 import tf
 from tf.transformations import quaternion_matrix
-from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped
+from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped, Point
 from std_msgs.msg import Int32
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path as NavPath
@@ -23,9 +23,10 @@ from ugv_msgs.msg import Goal, Goals, GoalStatus
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
+from rviz_plugin_waypoint_selector.msg import PointArray
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
 from core import utility
-from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse
+from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
@@ -44,9 +45,9 @@ class CoreNode:
         self.cfg = AppCfg()
 
         # saving goal information
-        self.current_goal_name = ""
-        self.curr_rviz_goal_id = 0
-        self.current_goal_pose = None
+        self.current_goal = None
+        self.waypoints = []
+
 
         # state information and processing routines for user feedback
         self.visual = VisualFeedback()
@@ -61,7 +62,7 @@ class CoreNode:
         self.odom_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
-        self.map_always_update = True
+        self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
 
         # state parameters
         self.haptic_last_update_time = 0.0
@@ -108,19 +109,25 @@ class CoreNode:
         rospy.Subscriber("/core/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
-        rospy.Subscriber("/goal_manager/goals", Goals, self.goal_manager_callback, queue_size=1)
-        rospy.Subscriber("/move_base_simple/goal", PoseStamped, self.rviz_goal_callback, queue_size=1)
+        rospy.Subscriber("/device_base/goal", Goal, self.device_base_goal_callback, queue_size=1)
+        rospy.Subscriber("/rviz_plugin_waypoint_selector/waypoints", PointArray, self.waypoints_callback, queue_size=1)
+
+
 
         # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
         self.pub_pause_goal = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
         self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
+        self.goals_publisher = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
+        self.plan_publisher = rospy.Publisher("/ugv/plan", BoolMsg, queue_size=1)
+        self.launch_publisher = rospy.Publisher("/ugv/launch", BoolMsg, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
 
         # Call ROS services
         # setting this won't work unless we wait for ROS service to be available 
         #rospy.wait_for_service('/rtabmap/map_always_update')
+        #self.map_always_update = self.update_map_always_update()
         self.update_map_always_update(self.map_always_update)
 
         rospy.spin()
@@ -252,11 +259,10 @@ class CoreNode:
             try:
                 update_map_query = rospy.ServiceProxy('/rtabmap/get_map_always_update', Trigger)
                 resp = update_map_query(TriggerRequest())
-                self.map_always_update = resp.success
-                return
+                return resp.success
             except:
                 rospy.logerr("rtabmap get always update service call failed: %s"%e)
-                return
+                return False
 
         try:
             rospy.logwarn(f"Calling srv 'map_always_update' with setting: {setting}")
@@ -345,27 +351,21 @@ class CoreNode:
         Updates path from path planner
         """
         
-        # Get TF tranform from world to cameras
+        # Get TF tranform from base_link to world coordinates
         try:
             (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
         except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
             rospy.logerr("CoreNode: TF lookup failed")
             return
-        F = quaternion_matrix(rot)
-        F[0:3, 3] = np.array(trans)
 
         # extract path from message
-        path = np.zeros((4, len(msg.poses)))
-        path[3, :] = np.ones(len(msg.poses))
+        path = np.zeros((3, len(msg.poses)))
         for (i, pose_stamped) in enumerate(msg.poses):
             path[0, i] = pose_stamped.pose.position.x
             path[1, i] = pose_stamped.pose.position.y
         
         # lock: acquire
         self.path_lock.acquire()
-
-        # Transform path to body frame
-        self.path = np.dot(F, path)
         self.path = self.path[0:3,:]
         self.path_last_update_time = rospy.get_time()
 
@@ -635,7 +635,6 @@ class CoreNode:
         if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
             self.path_seg_length = path_seg_length
             self.audio.announce_path(path, self.T_map2body[:3, 3])
-            rospy.logerr("ANNOUNCE PATH OCLOCK FROM SEGMENTLENGTH CHANGE")
             self.path_announce_time = time.time()
         
         if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
@@ -645,18 +644,12 @@ class CoreNode:
         if time.time() - self.path_announce_time > 5:
             self.path_announce_time = time.time()
             self.audio.announce_path(path, self.T_map2body[:3, 3])
-            rospy.logerr("ANNOUNCE PATH OCLOCK FROM PATHANNOUNCE TIME")
 
-
-
-        goal_reached = self.check_goal_reached(path, thresh=0.5)    
+        goal_reached = self.check_goal_reached(thresh=0.5)    
 
         if goal_reached:
-            goal_satus_msg = GoalStatus(target_id=self.current_goal_name, status=GoalStatus.COMPLETE)
+            goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
             self.pub_goal_status.publish(goal_satus_msg)
-            self.current_goal_name = ""
-            rospy.logerr("\n\n\n\nGoal Reached\n\n\n\n")
-            rospy.logerr(f"{self.current_goal_name}, {self.current_goal_pose}")
             self.path = None
             self.haptic.play_goal_pattern()
             self.audio.play_goal_audio()
@@ -672,16 +665,13 @@ class CoreNode:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, self.T_map2body)
 
-    def check_goal_reached(self, path, thresh= 0.10):
+    def check_goal_reached(self, thresh= 0.10):
         curr_pos_x_y = self.T_map2body[0:2, 3]
-        end_path = self.current_goal_pose
+        current_goal_pose = np.array([self.current_goal.pose.pose.position.x, self.current_goal.pose.pose.position.y]) 
 
-        
-        dir_to_end_path = end_path - curr_pos_x_y
-        dist = np.linalg.norm(dir_to_end_path)
-        # rospy.logerr(f"distance: {dist}")
+        dir_to_end_goal= current_goal_pose - curr_pos_x_y
+        dist = np.linalg.norm(dir_to_end_goal)
         if dist <= thresh:
-            rospy.logerr(f"reached!")
             return True
         else:
             return False
@@ -693,7 +683,7 @@ class CoreNode:
         body_pos_map, body_look_dir_map = self.get_body_position_look_direction(self.T_map2body)
         
         # get landmark offsets in map frame
-        #  specified as offset vector (x,y,z)
+        # specified as offset vector (x,y,z)
         landmark_offsets_map = []
         landmark_distances_map = []
         for i, landmark_location in enumerate(self.landmark_map_locations):
@@ -744,7 +734,6 @@ class CoreNode:
                         self.haptic_last_update_time = self.cur_time                
                         self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
             elif self.haptic.mode is HapticMode.PATH:
-                #rospy.logerr("Not Implemented: HapticMode.PATH")
                 pass
 
         # audio
@@ -755,21 +744,50 @@ class CoreNode:
                     self.audio_last_update_time = self.cur_time      
                     self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
 
-    def goal_manager_callback(self, msg):
-        if "rviz" in self.current_goal_name:
-            rospy.logerr(self.current_goal_name)
-            return
-        else:
-            self.current_goal_name = msg.goals[0].target_id
-            self.current_goal_pose = np.array([msg.goals[0].pose.pose.position.x, msg.goals[0].pose.pose.position.y]) 
-        rospy.logerr(self.current_goal_name)
-
-    def rviz_goal_callback(self, msg):
+    def device_base_goal_callback(self, msg: Goal):
+        self.current_goal = msg
+    
         
-        self.current_goal_name = "rviz" + str(self.curr_rviz_goal_id)
-        self.current_goal_pose = np.array([msg.pose.position.x, msg.pose.position.y]) 
-        self.curr_rviz_goal_id += 1
-        rospy.logerr(f"curr goal name: {self.current_goal_name}")
+    def waypoints_callback(self, msg: PointArray):
+        #call clear landmarks service call
+        try:
+            clear_landmarks_query = rospy.ServiceProxy('/ugv/clear_all_goals', Empty)
+            resp = clear_landmarks_query(EmptyRequest())
+        except rospy.ServiceException as e:
+            rospy.logerr("ugv clear all goals service call failed: %s"%e)
+            return False
+        
+        #overwrite the current goals/waypoints with the incoming waypoints
+        self.waypoints = msg.points
+
+        waypoint_idx = 0
+        goal_manager_goals = Goals()
+        #send a goal manager msg
+        for waypoint in self.waypoints:
+            goal = Goal()
+            goal.target_id = "waypoint" + str(waypoint_idx)
+            goal.pose.pose.position.x = float(waypoint.x)
+            goal.pose.pose.position.y = float(waypoint.y)
+            goal.pose.pose.position.z = float(waypoint.z)
+
+            waypoint_idx += 1
+
+            goal_manager_goals.goals.append(goal)
+
+        
+        goal_manager_goals.platform_name = "device_base"
+        goal_manager_goals.execute_all_goals = True
+
+        self.goals_publisher.publish(goal_manager_goals)
+        #plan and launch
+        launch = BoolMsg()
+        launch.data = True
+        self.launch_publisher.publish(launch)
+        
+    
+
+
+
 
     def get_body_position_look_direction(self, Tnew2body):
         """

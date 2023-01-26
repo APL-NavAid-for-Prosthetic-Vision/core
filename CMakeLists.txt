@@ -26,6 +26,7 @@ find_package(catkin REQUIRED COMPONENTS
   rviz
   navmap_core
   haptic_device
+  rviz_plugin_waypoint_selector
 )
 
 # find_package(OpenAL REQUIRED)
