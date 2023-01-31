@@ -8,7 +8,7 @@
     <arg name="launch_prefix_str" default=""/>
 
     <!-- runtime modes -->
-    <arg name="use_gui_core"    default="false"/>
+    <arg name="use_core_gui"    default="false"/>
     <arg name="use_rviz"        default="true"/>
     <arg name="use_landmarks"   default="true"/>
     <arg name="use_audio"       default="true"/>
@@ -73,7 +73,7 @@
     <node pkg="core" name="core_node" type="core_node.py" output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
 
     <!-- GUI Core
-    <node pkg="core" name="gui_core_node" type="gui_core_node.py" output="screen" required="true" if="$(arg use_gui_core)"/> -->
+    <node pkg="core" name="core_gui_node" type="core_gui_node.py" output="screen" required="true" if="$(arg use_core_gui)"/> -->
 
     <!-- Visual Feedback
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 

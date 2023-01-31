@@ -11,7 +11,7 @@ from std_msgs.msg import Int32
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks
 from widget_base import WidgetBase
-
+from core.msg import StringArray
 
 
 ################################################################################
@@ -37,7 +37,8 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         self.landmarks = {}
 
         # ROS publishers 
-        self.pub_selected_landmark = rospy.Publisher("/core/set_selected_landmark", Int32, queue_size=1)
+        self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark", Int32, queue_size=1)
+        self.pub_add_to_nav_goals = rospy.Publisher("/core_gui/add_landmarks_to_nav_goals", StringArray, queue_size=1)
 
 
     def build_widget(self):
@@ -48,61 +49,106 @@ class LandmarkSelector(WidgetBase, QGroupBox):
 
         # Landmark Settings Group
         landmark_settings_group = QGroupBox("Landmark Settings")
-        # landmark type
-        self.landmark_types = [            
+        # visible
+        self.landmark_visible_options = [            
+            'All',
+            'Selected',
+            'None'
+        ]
+        visible_label = QLabel("Visible")
+        self.landmark_visible_combo = QComboBox()
+        self.landmark_visible_combo.insertItems(0, self.landmark_visible_options)
+        self.landmark_visible_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.landmark_visible_combo.setCurrentIndex(0)
+        self.landmark_visible_combo.setMaximumWidth(70)
+        # shape
+        self.landmark_shapes = [            
             'Point',
             'Pillar'
         ]
-
+        shape_label = QLabel("Shape")
+        self.landmark_shape_combo = QComboBox()
+        self.landmark_shape_combo.insertItems(0, self.landmark_shapes)
+        self.landmark_shape_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.landmark_shape_combo.setCurrentIndex(0)
+        self.landmark_shape_combo.setMaximumWidth(75)
+        # blink
+        self.blink_checkbox = QCheckBox("Blink")
+        self.blink_checkbox.clicked.connect(self.gui_state_changed)
+        self.blink_checkbox.setChecked(True)
+        # blink rate
+        blink_rate_label = QLabel("Rate (Hz)")
+        self.blink_rate_dspinbox = QDoubleSpinBox()
+        self.blink_rate_dspinbox.setKeyboardTracking(False)
+        self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
+        self.blink_rate_dspinbox.setRange(0.1, 5.)
+        self.blink_rate_dspinbox.setSingleStep(0.1)
+        self.blink_rate_dspinbox.setValue(1.0)
+        # scaling        
         self.landmark_scaling_options = [
             'Fixed', 
             'Dynamic'
         ]
-
-        landmark_type_label = QLabel("Landmark Type: ")
-        self.landmark_type_combo = QComboBox()
-        self.landmark_type_combo.insertItems(0, self.landmark_types)
-        self.landmark_type_combo.currentIndexChanged.connect(self.gui_state_changed)
-        self.landmark_type_combo.setCurrentIndex(0)
-
-        landmark_scaling_label = QLabel("Landmark Scaling: ")
+        scaling_label = QLabel("Scaling")
         self.landmark_scaling_combo = QComboBox()
         self.landmark_scaling_combo.insertItems(0, self.landmark_scaling_options)
         self.landmark_scaling_combo.currentIndexChanged.connect(self.gui_state_changed)
         self.landmark_scaling_combo.setCurrentIndex(0)
-
+        self.landmark_scaling_combo.setMaximumWidth(75)
+        # size
+        size_label = QLabel("Size")
+        self.landmark_size_spinbox = QSpinBox()
+        self.landmark_size_spinbox.setKeyboardTracking(False)
+        self.landmark_size_spinbox.valueChanged.connect(self.gui_state_changed)
+        self.landmark_size_spinbox.setMaximum(3.)
+        self.landmark_size_spinbox.setMinimum(1.)
+        self.landmark_size_spinbox.setSingleStep(1.)
+        self.landmark_size_spinbox.setValue(1.)    
+        # layout
         landmark_settings_layout = QGridLayout()
-        landmark_settings_layout.addWidget(landmark_type_label, 0, 0, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_type_combo, 0, 1, 1, 1)
-        landmark_settings_layout.addWidget(landmark_scaling_label, 1, 0, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_scaling_combo, 1, 1, 1, 1)
+        landmark_settings_layout.addWidget(visible_label,               0, 0, 1, 1)
+        landmark_settings_layout.addWidget(self.landmark_visible_combo, 0, 1, 1, 1)
+        landmark_settings_layout.addWidget(shape_label,                 0, 2, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_shape_combo,   0, 3, 1, 1)
+        landmark_settings_layout.addWidget(self.blink_checkbox,         1, 0, 1, 2)
+        landmark_settings_layout.addWidget(blink_rate_label,            1, 2, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.blink_rate_dspinbox,    1, 3, 1, 1)
+        landmark_settings_layout.addWidget(size_label,                  2, 0, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_size_spinbox,  2, 1, 1, 1)
+        landmark_settings_layout.addWidget(scaling_label,               2, 2, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_scaling_combo, 2, 3, 1, 1)
         landmark_settings_group.setLayout(landmark_settings_layout)
 
         # Landmark Selector Group
-        # landmark name widget
         landmark_selector_group = QGroupBox("Landmark Selector")
+        # add nav goal button
+        add_nav_goal_button = QPushButton("Add to Nav Goals")
+        add_nav_goal_button.clicked.connect(self.add_to_nav_goals_clicked_callback)
+        # rename button
         self.landmark_line_edit = QLineEdit("")
-        change_frame_button = QPushButton("Change Name")
-        change_frame_button.clicked.connect(self.changeFrameNameClicked)
-        landmark_selector_layout = QGridLayout()
-        landmark_selector_layout.addWidget(self.landmark_line_edit, 0, 0, 1, 1)
-        landmark_selector_layout.addWidget(change_frame_button, 0, 1, 1, 1)
-        # landmark selector widget
+        rename_button = QPushButton("Rename")
+        rename_button.clicked.connect(self.rename_clicked_callback)
+        # selector widget
         self.widget_list = QListWidget()
-        #self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
         self.widget_list.setIconSize(QSize(100, 100))
         self.widget_list.itemClicked.connect(self.item_clicked)
-        #self.widget_list.itemDoubleClicked.connect(self.deselect)
-        #self.widget_list.currentItemChanged.connect(self.currentItemChanged)
         self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
         self.widget_list.model().rowsMoved.connect(self.rowsMoved)
-        landmark_selector_layout.addWidget(self.widget_list, 1, 0, 1, 2)
+        #self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
+        #self.widget_list.itemDoubleClicked.connect(self.deselect)
+        #self.widget_list.currentItemChanged.connect(self.currentItemChanged)
+        # layout
+        landmark_selector_layout = QGridLayout()
+        landmark_selector_layout.addWidget(add_nav_goal_button,     0, 0, 1, 2)
+        landmark_selector_layout.addWidget(self.landmark_line_edit, 1, 0, 1, 1)
+        landmark_selector_layout.addWidget(rename_button,           1, 1, 1, 1)
+        landmark_selector_layout.addWidget(self.widget_list,        2, 0, 1, 2)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
         # widget layout
         layout = QVBoxLayout()
-        layout.addWidget(landmark_settings_group, 1)
-        layout.addWidget(landmark_selector_group, 6)
+        layout.addWidget(landmark_settings_group)
+        layout.addWidget(landmark_selector_group)
         self.setLayout(layout)
 
         self.widget_initialized = True
@@ -158,11 +204,25 @@ class LandmarkSelector(WidgetBase, QGroupBox):
 
 
     ### Button Callbacks
-    # change name button 
-    def changeFrameNameClicked(self):
+
+    def add_to_nav_goals_clicked_callback(self):
+
+        # Get selected landmarks
+        selected_landmarks = self.widget_list.selectedItems()
+        if len(selected_landmarks) == 0:
+            return
+
+        # publish selected landmarks
+        msg = StringArray()
+        for landmark in selected_landmarks:
+            landmark_id = landmark.getText.split(": ",1)[1]
+            msg.data.append(landmark_id)
+        self.pub_add_to_nav_goals(msg)
+
+
+    def rename_clicked_callback(self):
 
         # Get current row and item
-        row = self.widget_list.currentRow()
         items = self.widget_list.selectedItems()
         if len(items) == 0:
             return
@@ -180,7 +240,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         row = self.widget_list.currentRow()
 
         #Create icon from aruco tag
-        aruco_dir = os.path.join(self.get_gui_src_dir(), 'aruco_tags')
+        aruco_dir = os.path.join(self.get_gui_src_dir(), 'icons')
         aruco_file = f'aruco-{str(id)}.jpg'
         with open(os.path.join(aruco_dir, aruco_file), 'rb') as f:
             img = f.read()
@@ -227,17 +287,17 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         
         for landmark in msg.landmarks:
             if landmark.landmarkId not in self.landmarks.keys():
-                self.addAruco(f"Aruco {str(landmark.landmarkId)}", landmark.landmarkId)
+                self.addAruco(f"aruco_{str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
     
     def set_state(self, settings):
         
         state_change = WidgetBase.set_state(self, settings)
-        if settings.landmark_type == 'point':
-            self.landmark_type_combo.setCurrentIndex(0)
+        if settings.landmark_shape == 'point':
+            self.landmark_shape_combo.setCurrentIndex(0)
             state_change = True
-        elif settings.landmark_type == 'pillar':
-            self.landmark_type_combo.setCurrentIndex(1)
+        elif settings.landmark_shape == 'pillar':
+            self.landmark_shape_combo.setCurrentIndex(1)
             state_change = True
 
         if settings.landmark_scaling == 'fixed':
@@ -252,10 +312,10 @@ class LandmarkSelector(WidgetBase, QGroupBox):
     def get_state(self, settings):
 
         settings = WidgetBase.get_state(self, settings)
-        if self.landmark_type_combo.currentIndex() == 0:
-            settings.landmark_type = 'point'
-        elif self.landmark_type_combo.currentIndex() == 1:
-            settings.landmark_type = 'pillar'
+        if self.landmark_shape_combo.currentIndex() == 0:
+            settings.landmark_shape = 'point'
+        elif self.landmark_shape_combo.currentIndex() == 1:
+            settings.landmark_shape = 'pillar'
         if self.landmark_scaling_combo.currentIndex() == 0:
             settings.landmark_scaling = 'fixed'
         elif self.landmark_scaling_combo.currentIndex() == 1:

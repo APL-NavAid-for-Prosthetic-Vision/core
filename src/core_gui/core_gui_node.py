@@ -33,7 +33,7 @@ from widget_base import WidgetBase
 # signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
-class GUICoreNode(WidgetBase, QObject):
+class CoreGuiNode(WidgetBase, QObject):
 
     # Qt signals must be defined as class variables
     haptic_feedback_signal = pyqtSignal(list)
@@ -50,7 +50,7 @@ class GUICoreNode(WidgetBase, QObject):
         QObject.__init__(self)
         
         # state params
-        rospy.init_node('gui_core_node', anonymous=False)
+        rospy.init_node('core_gui_node', anonymous=False)
         self.implant = Implant()
         self.implant_rotation = 0.0  # degrees
         self.max_depth = 8  # meters
@@ -98,22 +98,25 @@ class GUICoreNode(WidgetBase, QObject):
         values in core that are controlled by the GUI
 
         Parameters:
-            request_settings    False: set the settings in Core to match the current GUI values
-                                True:  get the current settings from Core
+            request_settings    True:  send message to get settings from Core
+                                False: send message to set settings in Core to match the GUI values    
         """
         if request_settings:
+            # build message to get current settings from core
             settings_request = GUISettingsRequest(request_settings=request_settings)
         else:
+            # build message to set current settings in core
             settings_request = self.get_state(GUISettingsRequest())
 
         try:
+            # send message to core
             settings_response = self.gui_settings_query(settings_request)
             
         except rospy.ServiceException as e:
             print("GUISettings service call failed: %s"%e)
             return
 
-        # update GUI settings with response from Core
+        # update GUI to match the settings response from Core
         self.main_window.set_state(settings_response)
 
 
@@ -138,6 +141,9 @@ class GUICoreNode(WidgetBase, QObject):
     #---------------------
     # ROS Callbacks
     #---------------------
+
+    def goals_callback(self, msg):
+        pass
 
     def landmarks_callback(self, msg):
 
@@ -367,7 +373,7 @@ if __name__ == '__main__':
     # Qt Application
     App = QApplication(sys.argv)
     
-    gui = GUICoreNode()
+    gui = CoreGuiNode()
     
     # start the Qt App 
     rospy.logwarn("Starting Qt App")

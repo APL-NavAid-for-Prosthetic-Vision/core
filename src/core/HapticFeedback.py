@@ -85,10 +85,8 @@ class HapticFeedback:
 
         self.pubHapticFeedback.publish(haptic_pattern)
 
-    def process_path(self, path, T_map2body):
-        curr_pos = T_map2body[0:2, 3]
-        
-        angle = -self.get_horiz_path_angle(path, curr_pos, 0.6096)
+    def process_path(self, path, body_pos_map, body_look_dir):
+        angle = -self.get_horiz_path_angle(path, body_pos_map, body_look_dir, 0.6096)
         
         horiz_limits = [10, 45, 180]
         vert_limits = [self.vert_fov/2]
@@ -160,12 +158,38 @@ class HapticFeedback:
         self.pubHapticFeedback.publish(patternMsg)
 
 
-    def get_horiz_path_angle(self, path, body_pos, thresh):
+    def get_horiz_path_angle(self, path, body_pos, body_look_dir, thresh):
         
+
+        path_offset = path[:3, 1] - body_pos
+
+        path_offset[2] = 0
+        body_look_dir[2] = 0
+
+        path_offset = path_offset/np.linalg.norm(path_offset)
+        body_look_dir = body_look_dir/np.linalg.norm(body_look_dir)
+
+        theta = np.degrees(np.arccos(np.dot(path_offset, body_look_dir)))
+        cross = np.cross(path_offset, body_look_dir)
+
+        if cross[2] < 0:
+            theta = -theta
+        
+        rospy.logerr(f"theta is {theta}")
+
         #from current location to 2nd node in path (path coordinates are given in local coordinates NOT WORLD)
         #print(path[:2, 0])
-        dir_towards_path = path[:2, 1]
-        ang = int(math.atan2(dir_towards_path[1], dir_towards_path[0])/np.pi*180)
+
+        # path_2nd_node = path[:2, 1]
+        # path_pos_body = np.array([path_2nd_node[1] - body_pos[1], path_2nd_node[0] - body_pos[0]])
+        # dy = body_look_dir[1] - path_pos_body[1]
+        # dx = body_look_dir[0] - path_pos_body[0] 
+
+        # rospy.logerr(path_2nd_node)
+        # rospy.logerr(body_pos)
+        
+        # ang = int(math.atan2(dy, dx) * (180/np.pi))
+        # rospy.logerr(f"current angle: {ang}")
 
         #from first node in path to 2nd node in path, this is the old way, new way is less prone to jumping
         # dx = path[0, 1] - path[0, 0]
@@ -174,7 +198,7 @@ class HapticFeedback:
       
         #rospy.logerr(f"new angle: {ang}\nold angle: {angle}")
 
-        return ang
+        return theta
 
 
     def HapticPatternMsg_AppendActuation(self, msg: HapticPatternMsg, tactorIndex, startTime, endTime, intensity):

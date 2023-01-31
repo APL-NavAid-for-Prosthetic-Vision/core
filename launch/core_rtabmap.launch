@@ -8,7 +8,7 @@
     <arg name="launch_prefix_str" default=""/>
     
     <!-- visualization -->
-    <arg name="use_gui_core"    default="false"/>
+    <arg name="use_core_gui"    default="false"/>
     <arg name="use_rviz"        default="false"/>
     <!-- mapping -->
     <arg name="rtabmap_mode"    default="mapping"/> <!-- mapping or localization -->
@@ -104,8 +104,8 @@
 
     <!-- Visualization -->
 
-    <!-- GUI Core -->
-    <node pkg="core" name="gui_core" type="gui_core_node.py" output="screen" required="true" if="$(arg use_gui_core)"/>
+    <!-- Core GUI -->
+    <node pkg="core" name="core_gui" type="core_gui_node.py" output="screen" required="true" if="$(arg use_core_gui)"/>
 
      <!-- RVIZ -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>

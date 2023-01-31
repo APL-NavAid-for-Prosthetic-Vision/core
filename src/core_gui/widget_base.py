@@ -42,7 +42,7 @@ class WidgetBase():
 
     def set_state(self, settings: GUISettingsResponse):
         """
-        This method should uate the widget state corresponding to
+        This method should upate the widget state corresponding to
         any fields of the settings argument and return a boolean for
         whether or not any changes were actually made to the widget.
 
@@ -69,7 +69,7 @@ class WidgetBase():
 
 
     # -------------------------
-    # Derived Class Templates
+    # Derived Class Method Templates
     # -------------------------
 
     # Derived classes should use the following template for get_state():

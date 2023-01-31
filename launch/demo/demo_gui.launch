@@ -25,6 +25,6 @@
     <node pkg="core" name="core_node" type="core_node.py"
         output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
     
-    <node name="gui_core" pkg="core" type="gui_core_node.py" output="screen"/>
+    <node name="core_gui" pkg="core" type="core_gui_node.py" output="screen"/>
 
 </launch>

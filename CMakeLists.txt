@@ -78,6 +78,8 @@ add_message_files(
     HapticStop.msg
     ListLandmarks.msg
     PlayAudio.msg
+    NavGoals.msg
+    StringArray.msg
 )
 
 ## Generate services in the 'srv' folder

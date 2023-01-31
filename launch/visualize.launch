@@ -1,7 +1,7 @@
 <launch>
 
     <arg name="use_rviz" default="true"/>
-    <arg name="use_gui_core" default="true"/>
+    <arg name="use_core_gui" default="true"/>
     <arg name="selector" default="true"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/demo_config.rviz"/>
     
@@ -9,6 +9,6 @@
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
     
     <!-- Launch Core GUI -->
-    <node name="gui_core" pkg="core" type="gui_core_node.py" output="screen" required="true" if="$(arg use_gui_core)"/> 
+    <node name="core_gui" pkg="core" type="core_gui_node.py" output="screen" required="true" if="$(arg use_core_gui)"/> 
 
 </launch>

@@ -137,7 +137,7 @@ class VisualFeedback:
             self.pubDebugObstacleImg1.publish(msg)
 
 
-    def process_landmarks(self, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_type=['point'], landmark_scaling='fixed'):
+    def process_landmarks(self, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['point'], landmark_scaling='fixed'):
         
         if self.blink_enable and self.blink_rate > 0:
             if time.time() - self.blink_time > 1 / (2*self.blink_rate):
@@ -146,15 +146,15 @@ class VisualFeedback:
         else:
             self.blink_state = True
 
-        if len(landmark_type) == 0:
-            rospy.logerr('critical error: landmark_type is empty; killing program')
+        if len(landmark_shape) == 0:
+            rospy.logerr('critical error: landmark_shape is empty; killing program')
             assert(False)
-        if len(landmark_type) == 1:
-            landmark_type = landmark_type * len(dirs_towards_landmarks)
+        if len(landmark_shape) == 1:
+            landmark_shape = landmark_shape * len(dirs_towards_landmarks)
 
-        elif len(landmark_type) != len(dirs_towards_landmarks):
+        elif len(landmark_shape) != len(dirs_towards_landmarks):
             rospy.logerr('lenth of landmark type input does not match length of dirs_towards_landmarks; defaulting to first landmark type')
-            landmark_type = [landmark_type[0]] * len(dirs_towards_landmarks)
+            landmark_shape = [landmark_shape[0]] * len(dirs_towards_landmarks)
 
         # compute pixel locations for landmarks within the FOV        
         display_locations = []
@@ -203,7 +203,7 @@ class VisualFeedback:
                     landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
                     landmark_size = max(1,landmark_size)    # don't allow zero size
                     
-                if landmark_type[i] == 'point': 
+                if landmark_shape[i] == 'point': 
 
                     # compute landmark extent
                     landmark_half_size = landmark_size / 2.0
@@ -228,7 +228,7 @@ class VisualFeedback:
                         # draw landmark in FOV
                         image[y1:y2, x1:x2] = self.foreground_intensity
 
-                elif landmark_type[i] == 'pillar':
+                elif landmark_shape[i] == 'pillar':
                     
                     # compute landmark extent
                     landmark_half_size = landmark_size / 2.0
