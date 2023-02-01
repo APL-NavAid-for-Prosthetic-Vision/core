@@ -26,7 +26,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
 from rviz_plugin_waypoint_selector.msg import PointArray
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
-from core.msg import NavGoals
+from core.msg import NavGoals, StringArray
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
@@ -36,9 +36,9 @@ from core.Implant import Implant
 from core.AppCfg import AppCfg
 
 class NavGoal:
-    def __init__(self, map_location: np.ndarray, id: str) -> None:
+    def __init__(self, map_location: np.ndarray, name: str) -> None:
         self.location = map_location
-        self.id = id
+        self.name = name
 
 class CoreNode:
 
@@ -117,13 +117,13 @@ class CoreNode:
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", NavPath, self.path_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/goals_update", NavGoals, self.update_nav_goals_callback)
         rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         rospy.Subscriber("/device_base/goal", Goal, self.device_base_goal_callback, queue_size=1)
         rospy.Subscriber("/rviz_plugin_waypoint_selector/waypoints", PointArray, self.waypoints_callback, queue_size=1)
-        
+        rospy.Subscriber("/core_gui/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/set_nav_goals", NavGoals, self.set_nav_goals_callback)
+        rospy.Subscriber("/core_gui/add_landmarks_to_nav_goals", StringArray, self.add_landmarks_to_nav_goals_callback)
 
         # ROS publishers
         self.pub_gui_landmarks = rospy.Publisher("/core/gui_landmarks", Landmarks, queue_size=1)
@@ -131,7 +131,7 @@ class CoreNode:
         self.pub_launch = rospy.Publisher("/ugv/launch", BoolMsg, queue_size=1)
         self.pub_pause = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
         self.pub_ugv_goals = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
-        self.pub_nav_goals = rospy.Publisher("/core/nav_goals", NavGoals, queue_size=1)
+        self.pub_nav_goals = rospy.Publisher("/core/set_nav_goals", NavGoals, queue_size=1)
         self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
@@ -180,12 +180,12 @@ class CoreNode:
             rospy.logerr("Invalid visual_mode; mode not changed!")
         self.visual.foreground_intensity = req.visual_foreground_intensity
         self.visual.background_intensity = req.visual_background_intensity
-        if req.visual_blink_enable:
+        if req.landmark_blink_enable:
             self.visual.blink_enable = True
         else:
             self.visual.blink_enable = False
-        self.visual.blink_rate = req.visual_blink_rate
-        self.visual.landmark_size = req.visual_landmark_size
+        self.visual.blink_rate = req.landmark_blink_rate
+        self.visual.landmark_size = req.landmark_size
         self.visual.max_depth = req.visual_max_depth
 
         # haptic settings
@@ -240,9 +240,9 @@ class CoreNode:
         else: assert(False)
         resp.visual_foreground_intensity = self.visual.foreground_intensity
         resp.visual_background_intensity = self.visual.background_intensity
-        resp.visual_blink_enable = self.visual.blink_enable
-        resp.visual_blink_rate = self.visual.blink_rate
-        resp.visual_landmark_size = self.visual.landmark_size
+        resp.landmark_blink_enable = self.visual.blink_enable
+        resp.landmark_blink_rate = self.visual.blink_rate
+        resp.landmark_size = self.visual.landmark_size
         resp.visual_max_depth = self.visual.max_depth
 
         # haptic settings
@@ -596,7 +596,7 @@ class CoreNode:
         
         self.nav_goals.clear()
         self.current_goal_idx = -1
-        self.is_navigating = False
+
 
     def clear_ugv_goals(self):
         #call clear landmarks service call
@@ -609,19 +609,24 @@ class CoreNode:
         
         return True
 
-    def update_nav_goals_callback(self, msg: NavGoals):
-        #if the current landmark changes, and we're currently navigating, send a ugv goals message
-        if msg.current_goal_index != self.current_goal_idx:
-            self.current_goal_idx = msg.current_goal_index
+    def set_nav_goals_callback(self, msg: NavGoals):
+        
+        self.current_goal_idx = msg.current_goal_index
+            
         changed = False
-        for i, nav_goal_id in enumerate(msg.goal_ids):
-            if nav_goal_id != self.nav_goals[i].id:
-                changed = True
+        if len(msg.goal_names) != len(self.nav_goals):
+            changed=True
+        else:
+            for i, goal_name in enumerate(msg.goal_names):
+                if goal_name != self.nav_goals[i].name:
+                    changed = True
+                    break
         
         if changed:
+            rospy.logerr("NAV GOALS DIFFER!")
             self.clear_nav_goals()
-            for goal_id, goal_position in zip(msg.goal_ids, msg.goal_positions):
-                nav_goal = NavGoal(np.array([goal_position.x, goal_position.y, goal_position.z]), goal_id)
+            for goal_name, goal_position in zip(msg.goal_names, msg.goal_positions):
+                nav_goal = NavGoal(np.array([goal_position.x, goal_position.y, goal_position.z]), goal_name)
                 self.nav_goals.append(nav_goal)
 
         if self.is_navigating:
@@ -629,15 +634,15 @@ class CoreNode:
 
     def publish_nav_goals(self, current_goal_idx=-1):
         goal_positions = []
-        goal_ids= []
+        goal_names= []
 
         for goal in self.nav_goals:
             goal_positions.append(Point(goal.location[0], goal.location[1], goal.location[2]))
-            goal_ids.append(goal.id)
+            goal_names.append(goal.name)
 
         nav_goals = NavGoals()
         nav_goals.goal_positions = goal_positions
-        nav_goals.goal_ids
+        nav_goals.goal_names = goal_names
         nav_goals.current_goal_index = current_goal_idx
         self.pub_nav_goals.publish(nav_goals)
     
@@ -647,7 +652,7 @@ class CoreNode:
         for i in range(self.current_goal_idx, len(self.nav_goals)):
 
             goal = Goal()
-            goal.target_id = self.nav_goals[i].id
+            goal.target_id = self.nav_goals[i].name
 
             position = Point(self.nav_goals[i].location[0], self.nav_goals[i].location[1], self.nav_goals[i].location[2]) 
             goal.pose.pose.position = position
@@ -658,9 +663,11 @@ class CoreNode:
             goal.velocity = 0.0
             goal.pause_time = 1.0
 
+            goals.goals.append(goal)
+
         goals.platform_name = "device_base"
         goals.execute_all_goals = True
-
+        
         self.pub_ugv_goals.publish(goals)
 
 
@@ -671,7 +678,7 @@ class CoreNode:
             self.waypoint_idx += 1
             
         self.publish_nav_goals(self.current_goal_idx)
-
+        
     def navigate(self, request_navigation: bool):
         if request_navigation and not self.is_navigating:
             self.start_navigation()
@@ -692,14 +699,28 @@ class CoreNode:
         
         clear_successful = self.clear_ugv_goals()
         if clear_successful:
-            self.publish_nav_goals()
+            self.publish_nav_goals(self.current_goal_idx)
+            self.publish_ugv_goals()
+            self.pub_launch.publish(BoolMsg(True))
+            self.is_navigating = True
 
-
+    #clears all ugv goals and stops navigation, keeping the current goal index
     def stop_navigation(self):
         self.clear_ugv_goals()
         self.is_navigating = False
 
 
+    def add_landmarks_to_nav_goals_callback(self, msg: StringArray):
+        
+        landmarkId = None
+        for gui_landmark_name in msg.data:
+            id = int(gui_landmark_name.split("_")[1])
+            for landmark in self.landmarks:
+                if landmark.landmarkId == id:
+                    self.nav_goals.append(NavGoal(np.array([landmark.landmarkPose_WorldCoords.translation.x, landmark.landmarkPose_WorldCoords.translation.y, landmark.landmarkPose_WorldCoords.translation.z]), gui_landmark_name))
+                    break
+        
+        self.publish_nav_goals(self.current_goal_idx)
 
     # def update_selected_landmark(self):
         
@@ -778,14 +799,15 @@ class CoreNode:
             self.path_announce_time = time.time()
             self.audio.announce_path(path, self.T_map2body[:3, 3])
 
-        goal_reached = self.check_goal_reached(thresh=0.5)    
+        goal_reached = self.check_goal_reached(thresh=0.6)    
 
         if goal_reached:
             goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
             self.pub_goal_status.publish(goal_satus_msg)
             self.path = None
-            self.haptic.play_goal_pattern()
-            self.audio.play_goal_audio()
+            if self.current_goal_idx == len(self.nav_goals) - 1:
+                self.haptic.play_goal_pattern()
+                self.audio.play_goal_audio()
             self.current_goal_idx += 1
             self.publish_nav_goals(current_goal_idx=self.current_goal_idx)
             

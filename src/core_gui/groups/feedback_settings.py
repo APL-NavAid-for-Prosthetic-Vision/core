@@ -226,13 +226,13 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         settings.visual_background_intensity = self.background_intensity_spinbox.value()
         # blink enable
         if self.blink_enable_checkbox.isChecked():
-            settings.visual_blink_enable = True
+            settings.landmark_blink_enable = True
         else:
-            settings.visual_blink_enable = False
+            settings.landmark_blink_enable = False
         # blink rate
-        settings.visual_blink_rate = self.blink_rate_dspinbox.value()
+        settings.landmark_blink_rate = self.blink_rate_dspinbox.value()
         # landmark size
-        settings.visual_landmark_size = self.landmark_size_spinbox.value()
+        settings.landmark_size = self.landmark_size_spinbox.value()
         # max deth
         settings.visual_max_depth = self.max_depth_dspinbox.value()
 
@@ -325,19 +325,19 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             self.background_intensity_spinbox.setValue(settings.visual_background_intensity)
             state_change = True
         # blink enable
-        if settings.visual_blink_enable and not self.blink_enable_checkbox.isChecked():
+        if settings.landmark_blink_enable and not self.blink_enable_checkbox.isChecked():
             self.blink_enable_checkbox.setChecked(True)
             state_change = True
-        elif not settings.visual_blink_enable and self.blink_enable_checkbox.isChecked():
+        elif not settings.landmark_blink_enable and self.blink_enable_checkbox.isChecked():
             self.blink_enable_checkbox.setChecked(False)
             state_change = True
         # blink rate
-        if settings.visual_blink_rate != self.blink_rate_dspinbox.value():
-            self.blink_rate_dspinbox.setValue(settings.visual_blink_rate)
+        if settings.landmark_blink_rate != self.blink_rate_dspinbox.value():
+            self.blink_rate_dspinbox.setValue(settings.landmark_blink_rate)
             state_change = True
         # landmark size
-        if settings.visual_landmark_size != self.landmark_size_spinbox.value():
-            self.landmark_size_spinbox.setValue(settings.visual_landmark_size)
+        if settings.landmark_size != self.landmark_size_spinbox.value():
+            self.landmark_size_spinbox.setValue(settings.landmark_size)
             state_change = True
         # max depth
         if settings.visual_max_depth != self.max_depth_dspinbox.value():
