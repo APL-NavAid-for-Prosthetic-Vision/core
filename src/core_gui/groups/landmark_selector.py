@@ -212,7 +212,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         selected_widgets = self.widget_list.selectedItems()
         if len(selected_widgets) == 0:
             return
-
+ 
         # publish selected landmarks
         msg = StringArray()
         for widget in selected_widgets:
@@ -292,6 +292,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
             if landmark.landmarkId not in self.landmarks.keys():
                 self.addAruco(f"aruco_{str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
+    
     
     def set_state(self, settings):
         

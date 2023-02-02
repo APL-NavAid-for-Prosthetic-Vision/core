@@ -35,10 +35,12 @@ from core.AudioFeedback import AudioMode, AudioFeedback
 from core.Implant import Implant
 from core.AppCfg import AppCfg
 
+
 class NavGoal:
     def __init__(self, map_location: np.ndarray, name: str) -> None:
         self.location = map_location
         self.name = name
+
 
 class CoreNode:
 
@@ -68,7 +70,7 @@ class CoreNode:
         self.is_navigating = False
 
         # static settings
-        self.landmark_update_rate = 1.0
+        self.landmark_update_period = 1.0   # seconds
         self.odom_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
@@ -135,7 +137,7 @@ class CoreNode:
         self.pub_launch = rospy.Publisher("/ugv/launch", BoolMsg, queue_size=1)
         self.pub_pause = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
         self.pub_ugv_goals = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
-        self.pub_nav_goals = rospy.Publisher("/core/set_nav_goals", NavGoals, queue_size=1)
+        self.pub_gui_goals = rospy.Publisher("/core/set_nav_goals", NavGoals, queue_size=1)
         self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
@@ -149,11 +151,11 @@ class CoreNode:
         rospy.spin()
 
 
-    # handling service call to change settings
+    ### ROS Callbacks
+    
     def gui_settings_request_callback(self, req: GUISettingsRequest):
         """
-        ROS service callback to modify dynamic application settings
-        (may be initiated by GUI, etc.)
+        Handle ROS service to apply new settings from GUI
         """
     
         #rospy.loginfo(f"\n\n==============\nGUI Settings Request\n{req}")
@@ -326,8 +328,10 @@ class CoreNode:
         return resp
 
 
-    # Callback for RGB Depth Semantic images
     def rgbds_callback(self, msg: RGBDSemanticDetection):
+        """
+        Callback for RGB Depth Semantic images
+        """
 
         #
         # Mode: LANDMARK
@@ -450,12 +454,44 @@ class CoreNode:
         self.mapping_lock.release()
 
         # Landmarks
-        if time.time() - self.landmark_update_time > 1./self.landmark_update_rate:                        
+        if time.time() - self.landmark_update_time > self.landmark_update_period:                        
             # update landmark postions and selected landmark
             self.update_landmark_map_locations()
             self.landmark_update_time = time.time()
 
+
+    def update_landmark_map_locations(self, distance_threshold = 0.2):
+        """
+        Query the map for all landmarks and update the map location stored
+        for each landmark
+        """
+
+        # query landmarks from mapping
+        try:
+            # all landmarks
+            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)           
+            resp1 = query_service(LandmarksQueryRequest(False, 20.0))
+        
+            self.landmarks = resp1.landmarks
+
+            landmarks_msg = Landmarks()
+            landmarks_msg.landmarks = self.landmarks
+            self.pub_gui_landmarks.publish(landmarks_msg)
+
+        except rospy.ServiceException as e:
+            rospy.logerr("Service call failed: %s"%e)
+            return
     
+        # update map locations for all landmarks
+        self.landmark_map_locations = []
+        for landmark in self.landmarks:
+            landmark_location_map = np.array([
+                landmark.landmarkPose_WorldCoords.translation.x,
+                landmark.landmarkPose_WorldCoords.translation.y,
+                landmark.landmarkPose_WorldCoords.translation.z])
+            self.landmark_map_locations.append(landmark_location_map)
+
+
     def odom_callback(self, msg):
         """
         Updates user orientation and calls update function for user feedback
@@ -561,9 +597,6 @@ class CoreNode:
             # use odometry to compute change in pose since the last mapping update
             # and apply the change in pose to update the current map pose estimate
             T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
-
-
-            old_T_map2body = np.copy(self.T_map2body)
             self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
 
             # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
@@ -577,88 +610,64 @@ class CoreNode:
             self.update_user_feedback()
 
 
-    def update_landmark_map_locations(self, distance_threshold = 0.2):
-        """
-        Query the map for all landmarks and update the map location stored
-        for each landmark
-        """
-
-        # query landmarks from mapping
-        try:
-            # all landmarks
-            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)           
-            resp1 = query_service(LandmarksQueryRequest(False, 20.0))
-        
-            self.landmarks = resp1.landmarks
-
-            landmarks_msg = Landmarks()
-            landmarks_msg.landmarks = self.landmarks
-            self.pub_gui_landmarks.publish(landmarks_msg)
-
-        except rospy.ServiceException as e:
-            rospy.logerr("Service call failed: %s"%e)
-            return
-    
-        # update map locations for all landmarks
-        # TODO: landmark_location_map should be a np array
-        self.landmark_map_locations = []
-        for landmark in self.landmarks:
-            landmark_location_map = [
-                landmark.landmarkPose_WorldCoords.translation.x,
-                landmark.landmarkPose_WorldCoords.translation.y,
-                landmark.landmarkPose_WorldCoords.translation.z
-            ]
-            self.landmark_map_locations.append(landmark_location_map)
-
-
     def device_base_goal_callback(self, msg: Goal):
-        self.current_goal = msg            
+        self.current_goal = msg
 
-    def clear_nav_goals(self):
-        #call clear landmarks service call
-        clear_successful = self.clear_ugv_goals()
-        if not clear_successful:
-            return
-        
-        self.nav_goals.clear()
-        self.current_goal_idx = -1
-
-
-    def clear_ugv_goals(self):
-        #call clear landmarks service call
-        try:
-            clear_landmarks_query = rospy.ServiceProxy('/ugv/clear_all_goals', Empty)
-            resp = clear_landmarks_query(EmptyRequest())
-        except rospy.ServiceException as e:
-            rospy.logerr("ugv clear all goals service call failed: %s"%e)
-            return False
-        
-        return True
 
     def set_nav_goals_callback(self, msg: NavGoals):
-        
-        self.current_goal_idx = msg.current_goal_index
-            
+        """
+        Set nav goals from GUI
+        """
+        # TODO: if goal is a tracked landmark, use the tracked position
+        #       rather than the position provided by the GUI
         changed = False
-        if len(msg.goal_names) != len(self.nav_goals):
+        if self.current_goal_idx != msg.current_goal_index:
+            self.current_goal_idx = msg.current_goal_index
+            changed = True
+        elif len(msg.goal_names) != len(self.nav_goals):
             changed=True
         else:
             for i, goal_name in enumerate(msg.goal_names):
                 if goal_name != self.nav_goals[i].name:
                     changed = True
                     break
-        
         if changed:
-            rospy.logerr("NAV GOALS DIFFER!")
             self.clear_nav_goals()
             for goal_name, goal_position in zip(msg.goal_names, msg.goal_positions):
                 nav_goal = NavGoal(np.array([goal_position.x, goal_position.y, goal_position.z]), goal_name)
                 self.nav_goals.append(nav_goal)
+            self.publish_nav_goals()
 
         if self.is_navigating:
             self.start_navigation()
 
-    def publish_nav_goals(self, current_goal_idx=-1):
+
+    def waypoints_callback(self, msg: PointArray):
+        """
+        Append new waypoints from RTK to the nav goals
+        """
+        for waypoint in msg.points:
+            nav_goal = NavGoal(np.array([waypoint.x, waypoint.y, waypoint.z]), f"waypoint_{self.waypoint_idx}")
+            self.nav_goals.append(nav_goal)
+            self.waypoint_idx += 1
+            
+        self.publish_nav_goals()
+
+
+    ### ROS Publishers
+
+    def publish_nav_goals(self):
+        """
+        Publish updated nav goals
+        """
+        self.publish_gui_goals()
+        self.publish_ugv_goals()
+
+
+    def publish_gui_goals(self):
+        """
+        Publish nav goals to GUI
+        """
         goal_positions = []
         goal_names= []
 
@@ -669,50 +678,69 @@ class CoreNode:
         nav_goals = NavGoals()
         nav_goals.goal_positions = goal_positions
         nav_goals.goal_names = goal_names
-        nav_goals.current_goal_index = current_goal_idx
-        self.pub_nav_goals.publish(nav_goals)
+        nav_goals.current_goal_index = self.current_goal_idx
+        self.pub_gui_goals.publish(nav_goals)
     
+
     def publish_ugv_goals(self):
+        """
+        Publish nav goals to path planning
+        """
         goals = Goals()
+        goals.platform_name = "device_base"
+        goals.execute_all_goals = True
 
-        for i in range(self.current_goal_idx, len(self.nav_goals)):
-
+        start_idx = self.current_goal_idx if self.current_goal_idx >= 0 else 0
+        for i in range(start_idx, len(self.nav_goals)):
             goal = Goal()
             goal.target_id = self.nav_goals[i].name
 
             position = Point(self.nav_goals[i].location[0], self.nav_goals[i].location[1], self.nav_goals[i].location[2]) 
             goal.pose.pose.position = position
-            goal.pose.pose.orientation.x = 0.0
-            goal.pose.pose.orientation.y = 0.0
-            goal.pose.pose.orientation.z = 0.0
-            goal.pose.pose.orientation.w = 0.0
-            goal.velocity = 0.0
-            goal.pause_time = 1.0
+            #goal.pause_time = 1.0
 
             goals.goals.append(goal)
-
-        goals.platform_name = "device_base"
-        goals.execute_all_goals = True
         
         self.pub_ugv_goals.publish(goals)
-
-
-    def waypoints_callback(self, msg: PointArray):
-        for waypoint in msg.points:
-            nav_goal = NavGoal(np.array([waypoint.x, waypoint.y, waypoint.z]), f"waypoint_{self.waypoint_idx}")
-            self.nav_goals.append(nav_goal)
-            self.waypoint_idx += 1
-            
-        self.publish_nav_goals(self.current_goal_idx)
         
+
+    ### Other Methods
+
+    def clear_nav_goals(self):
+
+        self.nav_goals.clear()
+        self.current_goal_idx = -1
+
+        clear_successful = self.clear_ugv_goals()
+        if not clear_successful:
+            rospy.logerr("Failed to clear nav goals in ugv, nav goals not fully cleared")
+
+
+    def clear_ugv_goals(self):
+        
+        try:
+            # call clear landmarks service call
+            clear_landmarks_query = rospy.ServiceProxy('/ugv/clear_all_goals', Empty)
+            resp = clear_landmarks_query(EmptyRequest())
+        except rospy.ServiceException as e:
+            rospy.logerr("/ugv/clear_all_goals service call failed: %s"%e)
+            return False
+        
+        return True
+
+
     def navigate(self, request_navigation: bool):
         if request_navigation and not self.is_navigating:
             self.start_navigation()
         elif not request_navigation and self.is_navigating:
             self.stop_navigation()
         
-    #clears all ugv goals and starts/continues navigation based on the current goal index
+
     def start_navigation(self):
+        """
+        Starts/continues navigation based on the current goal index
+        """
+
         if len(self.nav_goals) == 0:
             rospy.logwarn("There are no navigation goals")
             return
@@ -720,25 +748,31 @@ class CoreNode:
             rospy.logwarn("All navigation goals have been completed")
             return
 
-        if self.current_goal_idx == -1:
-            self.current_goal_idx = 0
-        
-        clear_successful = self.clear_ugv_goals()
-        if clear_successful:
-            self.publish_nav_goals(self.current_goal_idx)
-            self.publish_ugv_goals()
-            self.pub_launch.publish(BoolMsg(True))
-            self.is_navigating = True
+        # if self.current_goal_idx == -1:
+        #     self.current_goal_idx = 0
+        # clear_successful = self.clear_ugv_goals()
+        # if not clear_successful:
+        #     rospy.logerr("Failed to clear nav goals in ugv for start navigation, navigation not starting")        
+        # else:
+        #     self.publish_ugv_goals()
+        #     self.pub_launch.publish(BoolMsg(True))
+        #     self.is_navigating = True
 
-    #clears all ugv goals and stops navigation, keeping the current goal index
+        self.pub_launch.publish(BoolMsg(True))
+        self.is_navigating = True
+
+
     def stop_navigation(self):
+        """
+        Clears all ugv goals and stops navigation, keeping the current goal index
+        """
+        # TODO: Stop without clearing ugv goals
         self.clear_ugv_goals()
         self.is_navigating = False
 
 
     def add_landmarks_to_nav_goals_callback(self, msg: StringArray):
         
-        landmarkId = None
         for gui_landmark_name in msg.data:
             id = int(gui_landmark_name.split("_")[1])
             for landmark in self.landmarks:
@@ -746,7 +780,8 @@ class CoreNode:
                     self.nav_goals.append(NavGoal(np.array([landmark.landmarkPose_WorldCoords.translation.x, landmark.landmarkPose_WorldCoords.translation.y, landmark.landmarkPose_WorldCoords.translation.z]), gui_landmark_name))
                     break
         
-        self.publish_nav_goals(self.current_goal_idx)
+        self.publish_nav_goals()
+
 
     # def update_selected_landmark(self):
         
@@ -810,7 +845,6 @@ class CoreNode:
             rospy.logdebug(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
-        
         path_seg_length = self.audio.get_segment_length(path)
         if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
             self.path_seg_length = path_seg_length
@@ -835,7 +869,7 @@ class CoreNode:
                 self.haptic.play_goal_pattern()
                 self.audio.play_goal_audio()
             self.current_goal_idx += 1
-            self.publish_nav_goals(current_goal_idx=self.current_goal_idx)
+            self.publish_nav_goals()
             
             return
 
@@ -846,6 +880,7 @@ class CoreNode:
             if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
                 self.haptic_last_update_time = self.cur_time
                 self.haptic.process_path(path, body_pos_map, body_look_dir_map)
+
 
     def check_goal_reached(self, thresh= 0.10):
         curr_pos_x_y = self.T_map2body[0:2, 3]
@@ -926,6 +961,7 @@ class CoreNode:
                 if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
                     self.audio_last_update_time = self.cur_time      
                     self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
+
 
     def get_body_position_look_direction(self, Tnew2body):
         """
