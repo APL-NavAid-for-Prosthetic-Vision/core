@@ -51,41 +51,45 @@ class CoreNode:
         self.implant = Implant() 
         self.cfg = AppCfg()
 
-        # saving goal information
-        self.current_goal = None
-        self.waypoints = []
-        self.waypoint_idx = 0
-        self.nav_goals = []
-        self.current_goal_idx = -1
-
         # state information and processing routines for user feedback
         self.visual = VisualFeedback()
         self.haptic = HapticFeedback()
         self.audio = AudioFeedback()
 
-        # Application parameters
-        self.landmark_visibility = 'selected'    # one of: {'all', 'selected'}
-        self.landmark_shape = 'point' #one of: {'pillar', 'point'}
-        self.landmark_scaling = 'dynamic' #one of {'fixed', 'dynamic'}
+        # dynamic settings
+        # landmarks
+        self.landmark_visibility = 'Selected'    # one of: {'All', 'Selected', 'None'}
+        self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
+        # nav goals
+        self.goal_visibility = True    # one of: {True, False}
+        self.goal_shape = 'Point' #one of: {'Pillar', 'Point'}
+
+        self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
+        self.is_navigating = False
+
+        # static settings
         self.landmark_update_rate = 1.0
         self.odom_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
-        self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
-        self.is_navigating = False
 
         # state parameters
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
-
+        # landmarks
         self.landmark_update_time = time.time()
         self.landmarks = []
         self.landmark_map_locations = []    # landmark locations in map coordinates        
         self.selected_landmark_id = None
-        
         # self.selected_landmarks = []                # elements: 3D np.array
         # self.selected_landmark_map_locations = []   # implementation holds only one element for now
-
+        # nav goals
+        self.nav_goals = []
+        self.current_goal = None
+        self.current_goal_idx = -1
+        self.waypoints = []
+        self.waypoint_idx = 0
+        # path planning
         self.path_lock = Lock()
         self.path = None
         self.path_last_update_time = None
@@ -110,7 +114,7 @@ class CoreNode:
         self.T_body2odom_last_mapping_update = None   # odometry pose from last mapping update
 
         # ROS services
-        self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.update_settings_request_callback)
+        self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
 
         # ROS subscribers
@@ -146,22 +150,23 @@ class CoreNode:
 
 
     # handling service call to change settings
-    def update_settings_request_callback(self, req: GUISettingsRequest):
+    def gui_settings_request_callback(self, req: GUISettingsRequest):
         """
-        Callback for ROS service to modify dynamic application settings
+        ROS service callback to modify dynamic application settings
         (may be initiated by GUI, etc.)
         """
     
+        #rospy.loginfo(f"\n\n==============\nGUI Settings Request\n{req}")
+
         if req.request_settings:
-            quick_resp = self.build_update_settings_response()
+            quick_resp = self.build_gui_settings_response()
             return quick_resp
-        
-        #rospy.loginfo(f"REQUEST TO UPDATE SETTINGS\n{req}")
 
         # core settings
         self.landmark_visibility = req.landmark_visibility
         self.landmark_shape = req.landmark_shape
-        self.landmark_scaling = req.landmark_scaling
+        self.goal_visibility = req.goal_visibility
+        self.goal_shape = req.goal_shape
 
         # visual settings
         self.visual.setEnableFeedback(req.visual_enable)
@@ -177,17 +182,21 @@ class CoreNode:
         elif req.visual_mode == "Passthrough":
             self.visual.mode = VisualMode.PASSTHROUGH
         else:
-            rospy.logerr("Invalid visual_mode; mode not changed!")
+            rospy.logerr("Invalid visual_mode, mode not changed!")
         self.visual.foreground_intensity = req.visual_foreground_intensity
         self.visual.background_intensity = req.visual_background_intensity
-        if req.landmark_blink_enable:
-            self.visual.blink_enable = True
-        else:
-            self.visual.blink_enable = False
-        self.visual.blink_rate = req.landmark_blink_rate
-        self.visual.landmark_size = req.landmark_size
         self.visual.max_depth = req.visual_max_depth
-
+        # landmarks
+        self.visual.landmark_size = req.landmark_size
+        self.visual.landmark_scaling = req.landmark_scaling
+        self.visual.landmark_blink_enable = req.landmark_blink_enable
+        self.visual.landmark_blink_rate = req.landmark_blink_rate
+        # goals
+        self.visual.goal_size = req.goal_size
+        self.visual.goal_scaling = req.goal_scaling
+        self.visual.goal_blink_enable = req.goal_blink_enable
+        self.visual.goal_blink_rate = req.goal_blink_rate
+        
         # haptic settings
         self.haptic.enable_feedback = req.haptic_enable
         if req.haptic_mode == "Path":
@@ -213,16 +222,21 @@ class CoreNode:
         self.navigate(req.is_navigating)
         self.update_map_always_update(req.map_always_update)
         
-        return self.build_update_settings_response()
+        return self.build_gui_settings_response()
 
 
-    def build_update_settings_response(self):
+    def build_gui_settings_response(self):
+        """
+        Build response message to ROS service callback to modify dynamic application settings;
+        Returns the current application settings
+        """        
         resp = GUISettingsResponse()
 
         # core settings
         resp.landmark_visibility = self.landmark_visibility
         resp.landmark_shape = self.landmark_shape
-        resp.landmark_scaling = self.landmark_scaling
+        resp.goal_visibility = self.goal_visibility
+        resp.goal_shape = self.goal_shape
 
         # visual settings
         resp.visual_override = self.visual.enable_override
@@ -240,10 +254,17 @@ class CoreNode:
         else: assert(False)
         resp.visual_foreground_intensity = self.visual.foreground_intensity
         resp.visual_background_intensity = self.visual.background_intensity
-        resp.landmark_blink_enable = self.visual.blink_enable
-        resp.landmark_blink_rate = self.visual.blink_rate
-        resp.landmark_size = self.visual.landmark_size
         resp.visual_max_depth = self.visual.max_depth
+        # landmark settings
+        resp.landmark_size = self.visual.landmark_size
+        resp.landmark_scaling = self.visual.landmark_scaling
+        resp.landmark_blink_enable = self.visual.landmark_blink_enable
+        resp.landmark_blink_rate = self.visual.landmark_blink_rate
+        # goal settings
+        resp.goal_size = self.visual.goal_size
+        resp.goal_scaling = self.visual.goal_scaling
+        resp.goal_blink_enable = self.visual.goal_blink_enable
+        resp.goal_blink_rate = self.visual.goal_blink_rate
 
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
@@ -266,7 +287,11 @@ class CoreNode:
         resp.audio_speech_period = self.audio.speech_period
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
+
+        #rospy.loginfo(f"\n\nGUI Settings Response\n{resp}")
+
         return resp
+
 
     def update_map_always_update(self, setting: bool = None):
         
@@ -287,6 +312,7 @@ class CoreNode:
         except rospy.ServiceException as e:
             rospy.logerr("rtabmap always update service call failed: %s"%e)
             return
+
 
     def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
         """
@@ -869,17 +895,18 @@ class CoreNode:
 
             if self.visual.mode is VisualMode.LANDMARK:
                 # select visible landmarks
-                if self.landmark_visibility == 'all':
+                if self.landmark_visibility == 'All':
                     tmp_landmark_offsets_map = landmark_offsets_map
                     tmp_landmark_distances_map = landmark_distances_map
-                elif self.landmark_visibility == 'selected':
+                elif self.landmark_visibility == 'Selected':
                     tmp_landmark_offsets_map = selected_landmark_offsets_map
                     tmp_landmark_distances_map = selected_landmark_distances_map
-                elif self.landmark_visibility == 'none':
+                elif self.landmark_visibility == 'None':
                     tmp_landmark_offsets_map = []
+                    tmp_landmark_distances_map = []
                 else: assert(False)
                 
-                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map, tmp_landmark_distances_map, [self.landmark_shape], self.landmark_scaling)
+                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map, tmp_landmark_distances_map, [self.landmark_shape])
 
         # haptic
         if self.haptic.enable_feedback:

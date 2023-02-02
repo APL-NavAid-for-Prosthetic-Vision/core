@@ -2,7 +2,6 @@
 
     <arg name="use_rviz" default="true"/>
     <arg name="use_core_gui" default="true"/>
-    <arg name="selector" default="true"/>
     <arg name="rviz_config" default="$(find core)/launch/include/rviz/demo_config.rviz"/>
     
     <!-- Launch rviz -->

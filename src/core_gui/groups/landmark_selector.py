@@ -52,9 +52,9 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         landmark_settings_group = QGroupBox("Landmark Settings")
         # visible
         self.landmark_visible_options = [            
-            'all',
-            'selected',
-            'none'
+            'All',
+            'Selected',
+            'None'
         ]
         visible_label = QLabel("Visible")
         self.landmark_visible_combo = QComboBox()
@@ -64,8 +64,8 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         self.landmark_visible_combo.setMaximumWidth(70)
         # shape
         self.landmark_shape_options = [            
-            'point',
-            'pillar'
+            'Point',
+            'Pillar'
         ]
         shape_label = QLabel("Shape")
         self.landmark_shape_combo = QComboBox()
@@ -96,8 +96,8 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         self.landmark_size_spinbox.setValue(1.)   
         # scaling        
         self.landmark_scaling_options = [
-            'fixed', 
-            'dynamic'
+            'Fixed', 
+            'Dynamic'
         ]
         scaling_label = QLabel("Scaling")
         self.landmark_scaling_combo = QComboBox()

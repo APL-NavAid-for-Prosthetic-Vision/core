@@ -45,33 +45,11 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # max depth
         max_depth_label = QLabel("Max Depth (m):")
         self.max_depth_dspinbox = QDoubleSpinBox()
-        # don't emit change signals while typing (i.e., wait for "enter" or focus change)
-        self.max_depth_dspinbox.setKeyboardTracking(False)
+        self.max_depth_dspinbox.setKeyboardTracking(False) # don't emit change signals while typing (i.e., wait for "enter" or focus change)
         self.max_depth_dspinbox.valueChanged.connect(self.gui_state_changed)
         self.max_depth_dspinbox.setRange(1., 20.)
         self.max_depth_dspinbox.setSingleStep(0.1)
         self.max_depth_dspinbox.setValue(5.)
-        # landmark size
-        landmark_size_label = QLabel("Landmark Size:")
-        self.landmark_size_spinbox = QSpinBox()
-        self.landmark_size_spinbox.setKeyboardTracking(False)
-        self.landmark_size_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.landmark_size_spinbox.setMaximum(3.)
-        self.landmark_size_spinbox.setMinimum(1.)
-        self.landmark_size_spinbox.setSingleStep(1.)
-        self.landmark_size_spinbox.setValue(1.)
-        # blink target
-        self.blink_enable_checkbox = QCheckBox("Blink Enable")
-        self.blink_enable_checkbox.clicked.connect(self.gui_state_changed)
-        self.blink_enable_checkbox.setChecked(False)
-        # blink rate
-        blink_rate_label = QLabel("Blink Rate (Hz):")
-        self.blink_rate_dspinbox = QDoubleSpinBox()
-        self.blink_rate_dspinbox.setKeyboardTracking(False)
-        self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
-        self.blink_rate_dspinbox.setRange(0.1, 5.)
-        self.blink_rate_dspinbox.setSingleStep(0.1)
-        self.blink_rate_dspinbox.setValue(1.0)
         # foreground intensity
         foreground_intensity_label = QLabel("Foreground Intensity:")
         self.foreground_intensity_spinbox = QSpinBox()
@@ -88,20 +66,15 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.background_intensity_spinbox.setValue(13)        
         # layout
         visual_layout = QGridLayout()
-        visual_layout.addWidget(self.visual_enable_checkbox, 0, 0, 1, 1)
-        visual_layout.addWidget(visual_mode_label, 0, 1, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.visual_mode_combo, 0, 2, 1, 1)
-        visual_layout.addWidget(max_depth_label, 0, 3, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.max_depth_dspinbox, 0, 4, 1, 1)
-        visual_layout.addWidget(landmark_size_label, 0, 5, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.landmark_size_spinbox, 0, 6, 1, 1)
-        visual_layout.addWidget(self.blink_enable_checkbox, 1, 0, 1, 1)
-        visual_layout.addWidget(blink_rate_label, 1, 1, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.blink_rate_dspinbox, 1, 2, 1, 1)
-        visual_layout.addWidget(foreground_intensity_label, 1, 3, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.foreground_intensity_spinbox, 1, 4, 1, 1)
-        visual_layout.addWidget(background_intensity_label, 1, 5, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.background_intensity_spinbox, 1, 6, 1, 1)
+        visual_layout.addWidget(self.visual_enable_checkbox,        0, 0, 1, 1)
+        visual_layout.addWidget(visual_mode_label,                  0, 1, 1, 1, Qt.AlignRight)
+        visual_layout.addWidget(self.visual_mode_combo,             0, 2, 1, 1)
+        visual_layout.addWidget(max_depth_label,                    0, 3, 1, 1, Qt.AlignRight)
+        visual_layout.addWidget(self.max_depth_dspinbox,            0, 4, 1, 1)
+        visual_layout.addWidget(foreground_intensity_label,         1, 1, 1, 1, Qt.AlignRight)
+        visual_layout.addWidget(self.foreground_intensity_spinbox,  1, 2, 1, 1)
+        visual_layout.addWidget(background_intensity_label,         1, 3, 1, 1, Qt.AlignRight)
+        visual_layout.addWidget(self.background_intensity_spinbox,  1, 4, 1, 1)
         visual_group = QGroupBox("Vision Feedback")
         visual_group.setLayout(visual_layout)
 
@@ -220,20 +193,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif self.visual_mode_combo.currentText() == "Passthrough":
             settings.visual_mode = "Passthrough"
         else: assert(False)
-        # foreground intensity
         settings.visual_foreground_intensity = self.foreground_intensity_spinbox.value()
-        # background intensity
         settings.visual_background_intensity = self.background_intensity_spinbox.value()
-        # blink enable
-        if self.blink_enable_checkbox.isChecked():
-            settings.landmark_blink_enable = True
-        else:
-            settings.landmark_blink_enable = False
-        # blink rate
-        settings.landmark_blink_rate = self.blink_rate_dspinbox.value()
-        # landmark size
-        settings.landmark_size = self.landmark_size_spinbox.value()
-        # max deth
         settings.visual_max_depth = self.max_depth_dspinbox.value()
 
         # haptic
@@ -268,9 +229,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif self.audio_mode_combo.currentText() == "Landmark":
             settings.audio_mode = "Landmark"     
         else: assert(False)
-        # distance threshold
         settings.audio_distance_threshold = self.audio_distance_threshold_qspinbox.value()
-        # speech period
         settings.audio_speech_period = self.speech_period_qspinbox.value()
 
         return settings
@@ -323,21 +282,6 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # background intensity
         if settings.visual_background_intensity != self.background_intensity_spinbox.value():
             self.background_intensity_spinbox.setValue(settings.visual_background_intensity)
-            state_change = True
-        # blink enable
-        if settings.landmark_blink_enable and not self.blink_enable_checkbox.isChecked():
-            self.blink_enable_checkbox.setChecked(True)
-            state_change = True
-        elif not settings.landmark_blink_enable and self.blink_enable_checkbox.isChecked():
-            self.blink_enable_checkbox.setChecked(False)
-            state_change = True
-        # blink rate
-        if settings.landmark_blink_rate != self.blink_rate_dspinbox.value():
-            self.blink_rate_dspinbox.setValue(settings.landmark_blink_rate)
-            state_change = True
-        # landmark size
-        if settings.landmark_size != self.landmark_size_spinbox.value():
-            self.landmark_size_spinbox.setValue(settings.landmark_size)
             state_change = True
         # max depth
         if settings.visual_max_depth != self.max_depth_dspinbox.value():

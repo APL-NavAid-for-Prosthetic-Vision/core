@@ -61,40 +61,52 @@ class VisualFeedback:
         self.cy = self.caminfo.K[5]
 
 
-        # feedback parameters
+        # visual feedback parameters
         #
-        #  Note: There is no update rate on visual feedback which should
+        #  Note: There is no update rate on visual feedback since this should
         #        be processed immediately to prevent adding visual latency on
         #        top of the Argus device's already limited visual update rate.
         #
         #        In order to simulate the limited visual update rate of the Argus
         #        when using the VR headset, a visual update rate may be added
-        #        to the node running the VR headset, which will not impact the
-        #        feedback rate when using the Argus device.
+        #        to the node running the VR headset if desired, which will not impact 
+        #        the feedback rate when using the Argus device.
         #
         self.mode = VisualMode.LANDMARK
         self.enable_feedback = True
         self.enable_override = False
-        self.feedback_update_rate = 12
         self.foreground_intensity = 255
         self.background_intensity = 13
-        self.blink_enable = False
-        self.blink_rate = 1.0
-        self.landmark_size = 1
         self.max_depth = 5.0    # meters
         self.depth_filter_invert = False
         
-    
+        # settings
+
+        # landmarks
+        self.landmark_size = 1
+        self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
+        self.landmark_blink_enable = False
+        self.landmark_blink_rate = 1.0
+        # nav goals
+        self.goal_size = 1
+        self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
+        self.goal_blink_enable = False
+        self.goal_blink_rate = 1.0
+
+        # state
         
-        # state parameters
-        self.blink_state = True
-        self.blink_time = time.time()
+        # landmarks
+        self.landmark_blink_state = True
+        self.landmark_blink_time = time.time()
+        # nav goals
+        self.goal_blink_state = True
+        self.goal_blink_time = time.time()
         
         # ROS Publishers
         self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image, queue_size=1)
         self.pub_visual_feedback_count = 0
-
-        # Debug Publishers
+        
+        # debug
         self.pubDebugObstacleImg1 = rospy.Publisher("/core_debug/obstacle_image1", Image, queue_size=1)
         self.pub_debug_obstacle_img1_count = 0
 
@@ -137,14 +149,14 @@ class VisualFeedback:
             self.pubDebugObstacleImg1.publish(msg)
 
 
-    def process_landmarks(self, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['point'], landmark_scaling='fixed'):
+    def process_landmarks(self, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['Point']):
         
-        if self.blink_enable and self.blink_rate > 0:
-            if time.time() - self.blink_time > 1 / (2*self.blink_rate):
-                self.blink_state = not self.blink_state
-                self.blink_time = time.time()
+        if self.landmark_blink_enable and self.landmark_blink_rate > 0:
+            if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
+                self.landmark_blink_state = not self.landmark_blink_state
+                self.landmark_blink_time = time.time()
         else:
-            self.blink_state = True
+            self.landmark_blink_state = True
 
         if len(landmark_shape) == 0:
             rospy.logerr('critical error: landmark_shape is empty; killing program')
@@ -153,7 +165,7 @@ class VisualFeedback:
             landmark_shape = landmark_shape * len(dirs_towards_landmarks)
 
         elif len(landmark_shape) != len(dirs_towards_landmarks):
-            rospy.logerr('lenth of landmark type input does not match length of dirs_towards_landmarks; defaulting to first landmark type')
+            rospy.logerr('lenth of landmark shape input does not match length of dirs_towards_landmarks; defaulting to first landmark shape')
             landmark_shape = [landmark_shape[0]] * len(dirs_towards_landmarks)
 
         # compute pixel locations for landmarks within the FOV        
@@ -189,21 +201,21 @@ class VisualFeedback:
         image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
 
         # add landmarks to image
-        if self.blink_state:
+        if self.landmark_blink_state:
 
             for i, pixel_loc in enumerate(display_locations):
 
                 # compute landmark size in units of implant pixels
-                if landmark_scaling == 'fixed':
+                if self.landmark_scaling == 'Fixed':
                     landmark_size = self.landmark_size
 
-                elif landmark_scaling == 'dynamic':
+                elif self.landmark_scaling == 'Dynamic':
                     # calculate projected landmark size based on distance
                     landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
                     landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
                     landmark_size = max(1,landmark_size)    # don't allow zero size
                     
-                if landmark_shape[i] == 'point': 
+                if landmark_shape[i] == 'Point': 
 
                     # compute landmark extent
                     landmark_half_size = landmark_size / 2.0
@@ -228,7 +240,7 @@ class VisualFeedback:
                         # draw landmark in FOV
                         image[y1:y2, x1:x2] = self.foreground_intensity
 
-                elif landmark_shape[i] == 'pillar':
+                elif landmark_shape[i] == 'Pillar':
                     
                     # compute landmark extent
                     landmark_half_size = landmark_size / 2.0

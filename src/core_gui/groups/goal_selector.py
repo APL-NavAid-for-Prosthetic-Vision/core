@@ -26,7 +26,7 @@ class GoalSelector(WidgetBase, QGroupBox):
     def __init__(self, parent):
 
         WidgetBase.__init__(self, parent)
-        QGroupBox.__init__(self, "Goal Control")
+        QGroupBox.__init__(self, "Waypoint Control")
 
         self.build_widget()
 
@@ -53,8 +53,8 @@ class GoalSelector(WidgetBase, QGroupBox):
         self.visible_checkbox.setChecked(True)
         # shape
         self.goal_shape_options = [            
-            'point',
-            'pillar'
+            'Point',
+            'Pillar'
         ]        
         shape_label = QLabel("Shape")
         self.goal_shape_combo = QComboBox()
@@ -84,8 +84,8 @@ class GoalSelector(WidgetBase, QGroupBox):
         self.goal_size_spinbox.setValue(1.)
         # scaling
         self.goal_scaling_options = [
-            'fixed', 
-            'dynamic'
+            'Fixed', 
+            'Dynamic'
         ]
         scaling_label = QLabel("Scaling")
         self.goal_scaling_combo = QComboBox()
