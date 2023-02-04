@@ -175,7 +175,7 @@ class HapticFeedback:
         if cross[2] < 0:
             theta = -theta
         
-        rospy.logerr(f"theta is {theta}")
+        #rospy.logerr(f"theta is {theta}")
 
         #from current location to 2nd node in path (path coordinates are given in local coordinates NOT WORLD)
         #print(path[:2, 0])
