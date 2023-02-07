@@ -113,7 +113,7 @@ class CoreGuiNode(WidgetBase, QObject):
             settings_response = self.gui_settings_query(settings_request)
             
         except rospy.ServiceException as e:
-            print("GUISettings service call failed: %s"%e)
+            rospy.logerr("GUISettings service call failed: %s"%e)
             return
 
         # update GUI to match the settings response from Core
@@ -126,7 +126,7 @@ class CoreGuiNode(WidgetBase, QObject):
         try:
             resp = self.tactor_index_functions_query(request)
         except rospy.ServiceException as e:
-            print("TactorIndexFunctions service call failed: %s" % e)
+            rospy.logerr("TactorIndexFunctions service call failed: %s" % e)
             return
 
         # update GUI with query response

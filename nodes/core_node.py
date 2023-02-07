@@ -166,7 +166,7 @@ class CoreNode:
         Handle ROS service to apply new settings from GUI
         """
     
-        rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
+        #rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
 
         if req.request_settings:
             quick_resp = self.build_gui_settings_response()
@@ -298,7 +298,7 @@ class CoreNode:
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
 
-        rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
+        #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
         return resp
 
@@ -625,7 +625,7 @@ class CoreNode:
         # TODO: if goal is a tracked landmark, use the tracked position
         #       rather than the position provided by the GUI
         
-        rospy.loginfo(f"set_nav_goals_callback\n{msg}")
+        #rospy.loginfo(f"set_nav_goals_callback\n{msg}")
 
         # check if goals changed
         changed = False
@@ -698,7 +698,7 @@ class CoreNode:
         nav_goals.current_goal_index = self.current_goal_idx
         self.pub_gui_goals.publish(nav_goals)
 
-        rospy.loginfo(f"publish_gui_goals\n{nav_goals}")
+        #rospy.loginfo(f"publish_gui_goals\n{nav_goals}")
 
 
     def publish_rviz_goals(self):
@@ -716,12 +716,12 @@ class CoreNode:
 
         self.pub_set_rviz_waypoints.publish(msg)
 
-        rospy.loginfo(f"publish_rviz_goals\n{msg}")
+        #rospy.loginfo(f"publish_rviz_goals\n{msg}")
         
 
     def ugv_goal_status_callback(self, msg: GoalStatus):
 
-        rospy.loginfo(f"ugv_goal_status_callback\n{msg}")
+        #rospy.loginfo(f"ugv_goal_status_callback\n{msg}")
 
         if msg.status == msg.COMPLETE or \
                 msg.status == msg.MOVED_GOAL_COMPLETE:
@@ -821,7 +821,7 @@ class CoreNode:
             #goal.pause_time = 1.0
             self.pub_ugv_goal.publish(goal)
 
-            rospy.loginfo(f"publish_ugv_goal\n{goal}")
+            #rospy.loginfo(f"publish_ugv_goal\n{goal}")
 
 
     def publish_stop_ugv_goal(self):
@@ -832,12 +832,12 @@ class CoreNode:
         goal.target_id = "-1"
         self.pub_ugv_goal.publish(goal)
 
-        rospy.loginfo(f"publish_stop_ugv_goal\n{goal}")
+        #rospy.loginfo(f"publish_stop_ugv_goal\n{goal}")
 
 
     def add_landmarks_to_nav_goals_callback(self, msg: StringArray):
         
-        rospy.loginfo(f"add_landmarks_to_nav_goals_callback\n{msg}")
+        #rospy.loginfo(f"add_landmarks_to_nav_goals_callback\n{msg}")
 
         for gui_landmark_name in msg.data:
             id = int(gui_landmark_name.split("_")[1])
