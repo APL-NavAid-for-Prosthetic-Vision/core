@@ -8,7 +8,6 @@
     <arg name="launch_prefix_str" default=""/>
     
     <!-- visualization -->
-    <arg name="use_core_gui"    default="false"/>
     <arg name="use_rviz"        default="true"/>
     <!-- mapping -->
     <arg name="rtabmap_mode"    default="mapping"/> <!-- mapping or localization -->

@@ -11,7 +11,7 @@ import numpy as np
 from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
 from groups.landmark_selector import LandmarkSelector
-from groups.goal_selector import GoalSelector
+from groups.nav_control import NavControl
 from groups.feedback_settings import FeedbackSettingsGroup
 from groups.visual_override import VisualOverride
 from groups.nav_control import NavControl
@@ -41,7 +41,6 @@ class ExperimentTab(WidgetBase, QWidget):
         #self.camera_view = CameraView(self)
         self.visual_override = VisualOverride(self)
         self.landmark_selector = LandmarkSelector(self)
-        self.goal_selector = GoalSelector(self)
         self.nav_control = NavControl(self)
         self.audio_control = AudioControl(self)
         self.map_control = MapControl(self)
@@ -50,7 +49,6 @@ class ExperimentTab(WidgetBase, QWidget):
         # WidgetBase
         self.widget_children.append(self.visual_override)
         self.widget_children.append(self.landmark_selector)
-        self.widget_children.append(self.goal_selector)
         self.widget_children.append(self.nav_control)
         self.widget_children.append(self.map_control)
         self.widget_children.append(self.audio_control)
@@ -60,10 +58,10 @@ class ExperimentTab(WidgetBase, QWidget):
         main_layout = QGridLayout()
         main_layout.setAlignment(Qt.AlignTop)
         main_layout.addWidget(self.landmark_selector, 0, 2, 3, 1)
-        main_layout.addWidget(self.goal_selector, 0, 3, 3, 1)
+        main_layout.addWidget(self.nav_control, 0, 3, 3, 1)
         main_layout.addWidget(self.visual_override, 0, 0, 3, 1)
-        main_layout.addWidget(self.nav_control, 0, 1, 1, 1)
-        main_layout.addWidget(self.map_control, 1, 1, 1, 1)
+        #main_layout.addWidget(self.nav_control, 0, 1, 1, 1)
+        main_layout.addWidget(self.map_control, 0, 1, 1, 1)
         main_layout.addWidget(self.audio_control, 2, 1, 1, 1)
         main_layout.addWidget(self.feedback_settings_group, 3, 0, 1, 4)
 

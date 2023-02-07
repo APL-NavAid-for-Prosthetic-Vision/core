@@ -315,7 +315,6 @@ class CoreNode:
                 return False
 
         try:
-            rospy.logwarn(f"Calling srv 'map_always_update' with setting: {setting}")
             update_map_query = rospy.ServiceProxy('/rtabmap/map_always_update', SetBool)
             resp =  update_map_query(SetBoolRequest(setting))
             self.map_always_update = resp.success
