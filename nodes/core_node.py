@@ -59,16 +59,20 @@ class CoreNode:
         self.audio = AudioFeedback()
 
         # dynamic settings
+
         # landmarks
         self.landmark_visibility = 'Selected'    # one of: {'All', 'Selected', 'None'}
         self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
+        
         # nav goals
+        self.goal_type = 'Waypoints'
         self.goal_visibility = True    # one of: {True, False}
         self.goal_shape = 'Point' #one of: {'Pillar', 'Point'}
 
         self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
         self.is_navigating = False
 
+        
         # static settings
         self.landmark_update_period = 1.0   # seconds
         self.odom_update_rate = 20
@@ -128,7 +132,7 @@ class CoreNode:
         # gui
         rospy.Subscriber("/core_gui/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_nav_goals", NavGoals, self.set_nav_goals_callback)
-        rospy.Subscriber("/core_gui/add_landmarks_to_nav_goals", StringArray, self.add_landmarks_to_nav_goals_callback)
+        rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", StringArray, self.add_landmarks_to_waypoints_callback)
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
 
@@ -166,17 +170,28 @@ class CoreNode:
         Handle ROS service to apply new settings from GUI
         """
     
-        #rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
+        rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
 
         if req.request_settings:
             quick_resp = self.build_gui_settings_response()
             return quick_resp
 
-        # core settings
+        # goal control
+        self.goal_type = req.goal_type
+        self.goal_visibility = req.goal_visibility
+        self.goal_shape = req.goal_shape        
+        self.visual.goal_size = req.goal_size
+        self.visual.goal_scaling = req.goal_scaling
+        self.visual.goal_blink_enable = req.goal_blink_enable
+        self.visual.goal_blink_rate = req.goal_blink_rate
+
+        # landmark control
         self.landmark_visibility = req.landmark_visibility
         self.landmark_shape = req.landmark_shape
-        self.goal_visibility = req.goal_visibility
-        self.goal_shape = req.goal_shape
+        self.visual.landmark_size = req.landmark_size
+        self.visual.landmark_scaling = req.landmark_scaling
+        self.visual.landmark_blink_enable = req.landmark_blink_enable
+        self.visual.landmark_blink_rate = req.landmark_blink_rate
 
         # visual settings
         self.visual.setEnableFeedback(req.visual_enable)
@@ -196,16 +211,6 @@ class CoreNode:
         self.visual.foreground_intensity = req.visual_foreground_intensity
         self.visual.background_intensity = req.visual_background_intensity
         self.visual.max_depth = req.visual_max_depth
-        # landmarks
-        self.visual.landmark_size = req.landmark_size
-        self.visual.landmark_scaling = req.landmark_scaling
-        self.visual.landmark_blink_enable = req.landmark_blink_enable
-        self.visual.landmark_blink_rate = req.landmark_blink_rate
-        # goals
-        self.visual.goal_size = req.goal_size
-        self.visual.goal_scaling = req.goal_scaling
-        self.visual.goal_blink_enable = req.goal_blink_enable
-        self.visual.goal_blink_rate = req.goal_blink_rate
         
         # haptic settings
         self.haptic.enable_feedback = req.haptic_enable
@@ -242,11 +247,22 @@ class CoreNode:
         """        
         resp = GUISettingsResponse()
 
-        # core settings
-        resp.landmark_visibility = self.landmark_visibility
-        resp.landmark_shape = self.landmark_shape
+        # goal control
+        resp.goal_type = self.goal_type
         resp.goal_visibility = self.goal_visibility
         resp.goal_shape = self.goal_shape
+        resp.goal_size = self.visual.goal_size
+        resp.goal_scaling = self.visual.goal_scaling
+        resp.goal_blink_enable = self.visual.goal_blink_enable
+        resp.goal_blink_rate = self.visual.goal_blink_rate
+
+        # landmark control
+        resp.landmark_visibility = self.landmark_visibility
+        resp.landmark_shape = self.landmark_shape
+        resp.landmark_size = self.visual.landmark_size
+        resp.landmark_scaling = self.visual.landmark_scaling
+        resp.landmark_blink_enable = self.visual.landmark_blink_enable
+        resp.landmark_blink_rate = self.visual.landmark_blink_rate
 
         # visual settings
         resp.visual_override = self.visual.enable_override
@@ -265,16 +281,6 @@ class CoreNode:
         resp.visual_foreground_intensity = self.visual.foreground_intensity
         resp.visual_background_intensity = self.visual.background_intensity
         resp.visual_max_depth = self.visual.max_depth
-        # landmark settings
-        resp.landmark_size = self.visual.landmark_size
-        resp.landmark_scaling = self.visual.landmark_scaling
-        resp.landmark_blink_enable = self.visual.landmark_blink_enable
-        resp.landmark_blink_rate = self.visual.landmark_blink_rate
-        # goal settings
-        resp.goal_size = self.visual.goal_size
-        resp.goal_scaling = self.visual.goal_scaling
-        resp.goal_blink_enable = self.visual.goal_blink_enable
-        resp.goal_blink_rate = self.visual.goal_blink_rate
 
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
@@ -298,7 +304,7 @@ class CoreNode:
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
 
-        #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
+        rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
         return resp
 
@@ -834,9 +840,9 @@ class CoreNode:
         #rospy.loginfo(f"publish_stop_ugv_goal\n{goal}")
 
 
-    def add_landmarks_to_nav_goals_callback(self, msg: StringArray):
+    def add_landmarks_to_waypoints_callback(self, msg: StringArray):
         
-        #rospy.loginfo(f"add_landmarks_to_nav_goals_callback\n{msg}")
+        #rospy.loginfo(f"add_landmarks_to_waypoints_callback\n{msg}")
 
         for gui_landmark_name in msg.data:
             id = int(gui_landmark_name.split("_")[1])

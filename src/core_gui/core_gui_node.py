@@ -157,7 +157,7 @@ class CoreGuiNode(WidgetBase, QObject):
         #       complicated custom data type to hold the landmark message which
         #       would take some time to implement.
         #
-        self.main_window.experiment_tab.landmark_selector.set_landmarks(msg)
+        self.main_window.experiment_tab.landmark_control.set_landmarks(msg)
 
     
     def haptic_callback(self, msg: HapticActuationState):

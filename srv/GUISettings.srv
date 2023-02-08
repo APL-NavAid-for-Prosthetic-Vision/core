@@ -19,6 +19,7 @@ int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
+string goal_type
 bool goal_visibility
 string goal_shape
 int32 goal_size
@@ -49,6 +50,7 @@ int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
+string goal_type
 bool goal_visibility
 string goal_shape
 int32 goal_size

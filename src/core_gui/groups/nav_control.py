@@ -8,13 +8,12 @@ import rospy
 import traceback
 
 # ROS
-from std_msgs.msg import Int32
+from geometry_msgs.msg import Point
 
 # custom modules
 from rtabmap_ros.srv import *
-from rtabmap_ros.msg import Landmark, Landmarks
 from widget_base import WidgetBase
-from core.msg import NavGoals
+#from core.msg import NavGoals
 
 
 
@@ -26,17 +25,17 @@ class NavControl(WidgetBase, QGroupBox):
     def __init__(self, parent):
 
         WidgetBase.__init__(self, parent)
-        QGroupBox.__init__(self, "Waypoint Control")
+        QGroupBox.__init__(self, "Nav Control")
 
         self.build_widget()
 
         self.current_waypoint_index = None
 
         # ROS publishers 
-        self.pub_nav_goals = rospy.Publisher("/core_gui/set_nav_goals", NavGoals, queue_size=1)
+        self.pub_goal_coordinate = rospy.Publisher("/core_gui/set_goal_coordinate", Point, queue_size=1)
 
         # ROS subscribers
-        rospy.Subscriber("/core/set_nav_goals", NavGoals, self.set_nav_goals_callback)
+        rospy.Subscriber("/core/set_goal_coordinate", Point, self.set_goal_coordinate_callback)
 
 
     def build_widget(self):
@@ -50,24 +49,26 @@ class NavControl(WidgetBase, QGroupBox):
         self.stop_nav_button.setEnabled(False)
 
         # Goal Coordinate Group
+        goal_coord_group = QGroupBox()
         self.goal_coord_label = QLabel("Goal Coord ")
-        self.coordinateX_label = QLabel("X: ")
-        self.coordinateY_label = QLabel("Y: ")
-        self.coordinateX_line_edit = QLineEdit("0")
-        self.coordinateX_line_edit.setSingleStep(0.5)
-        self.coordinateY_line_edit = QLineEdit("0")
-        self.coordinateY_line_edit.setSingleStep(0.5)
-        self.set_coord_button = QPushButton("Set Coord")
-        self.set_coord_button.clicked.connect(self.set_coord_button_callback)
-        self.set_coord_button.setEnabled(False)
+        self.goalCoordX_Label = QLabel("X: ")
+        self.goalCoordY_Label = QLabel("Y: ")
+        self.goalCoordX_LineEdit = QLineEdit("0")
+        self.goalCoordX_LineEdit.setEnabled(False)
+        self.goalCoordY_LineEdit = QLineEdit("0")
+        self.goalCoordY_LineEdit.setEnabled(False)
+        self.set_goal_coord_button = QPushButton("Set Goal Coord")
+        self.set_goal_coord_button.clicked.connect(self.set_goal_coord_button_callback)
+        self.set_goal_coord_button.setEnabled(False)
         # layout
         goal_coord_layout = QGridLayout()
-        goal_coord_layout.addWidget(self.goal_coord_label,         0, 0, 1, 1)
-        goal_coord_layout.addWidget(self.coordinateX_label,        0, 1, 1, 1, Qt.AlignRight)
-        goal_coord_layout.addWidget(self.coordinateX_line_edit,    0, 2, 1, 1)
-        goal_coord_layout.addWidget(self.coordinateY_label,        0, 3, 1, 1, Qt.AlignRight)
-        goal_coord_layout.addWidget(self.coordinateY_line_edit,    0, 4, 1, 1)
-        goal_coord_layout.addWidget(self.set_coord_button,         1, 0, 1, 5)        
+        goal_coord_layout.addWidget(self.goal_coord_label,      0, 0, 1, 1)
+        goal_coord_layout.addWidget(self.goalCoordX_Label,      0, 1, 1, 1, Qt.AlignRight)
+        goal_coord_layout.addWidget(self.goalCoordX_LineEdit,   0, 2, 1, 1)
+        goal_coord_layout.addWidget(self.goalCoordY_Label,      0, 3, 1, 1, Qt.AlignRight)
+        goal_coord_layout.addWidget(self.goalCoordY_LineEdit,   0, 4, 1, 1)
+        goal_coord_layout.addWidget(self.set_goal_coord_button, 1, 0, 1, 5)
+        goal_coord_group.setLayout(goal_coord_layout)        
 
         # initialized variable prevents sending GUI state changes for value initialization
         # while building GUI
@@ -76,12 +77,12 @@ class NavControl(WidgetBase, QGroupBox):
         # Goal Settings Group
         goal_settings_group = QGroupBox("Goal Settings")
         # goal type
-        self.goal_type_options = [            
+        self.goal_type_options = [
             'Waypoint',
             'Landmark',
             'Coordinate',
             'None'
-        ]        
+        ]
         goal_type_label = QLabel("Goal Type")
         self.goal_type_combo = QComboBox()
         self.goal_type_combo.insertItems(0, self.goal_type_options)
@@ -92,10 +93,10 @@ class NavControl(WidgetBase, QGroupBox):
         self.visible_checkbox.clicked.connect(self.gui_state_changed)
         self.visible_checkbox.setChecked(True)
         # shape
-        self.goal_shape_options = [            
+        self.goal_shape_options = [
             'Point',
             'Pillar'
-        ]        
+        ]
         shape_label = QLabel("Shape")
         self.goal_shape_combo = QComboBox()
         self.goal_shape_combo.insertItems(0, self.goal_shape_options)
@@ -134,8 +135,8 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_scaling_combo.setCurrentIndex(0)    
         # layout
         goal_settings_layout = QGridLayout()
-        goal_settings_layout.addWidget(self.goal_type_label,    0, 0, 1, 2)
-        goal_settings_layout.addWidget(self.goal_type_combo,    0, 0, 1, 2)
+        goal_settings_layout.addWidget(goal_type_label,         0, 0, 1, 2)
+        goal_settings_layout.addWidget(self.goal_type_combo,    0, 2, 1, 2)
         goal_settings_layout.addWidget(self.visible_checkbox,   1, 0, 1, 2)
         goal_settings_layout.addWidget(shape_label,             1, 2, 1, 1, Qt.AlignRight)
         goal_settings_layout.addWidget(self.goal_shape_combo,   1, 3, 1, 1)
@@ -148,40 +149,12 @@ class NavControl(WidgetBase, QGroupBox):
         goal_settings_layout.addWidget(self.goal_scaling_combo, 3, 3, 1, 1)
         goal_settings_group.setLayout(goal_settings_layout)
 
-        # Waypoint Selector Group
-        waypoint_selector_group = QGroupBox("Waypoint Selector")
-        # clear goals button
-        clear_button = QPushButton("Clear All")
-        clear_button.clicked.connect(self.clear_all_clicked_callback)     
-        # delete goal button
-        delete_button = QPushButton("Clear Selected")
-        delete_button.clicked.connect(self.clear_selected_clicked_callback)        
-        # rename widget
-        self.goal_line_edit = QLineEdit("")
-        rename_button = QPushButton("Rename")
-        rename_button.clicked.connect(self.rename_clicked_callback)
-        # selector widget
-        self.waypoint_list = QListWidget()
-        self.waypoint_list.setIconSize(QSize(100, 100))
-        self.waypoint_list.itemClicked.connect(self.item_clicked_callback)
-        self.waypoint_list.setDragDropMode(QAbstractItemView.InternalMove)
-        self.waypoint_list.model().rowsMoved.connect(self.rows_moved_callback)
-        #self.waypoint_list.setSelectionMode(QAbstractItemView.MultiSelection)
-        #self.waypoint_list.itemDoubleClicked.connect(self.deselect)
-        #self.waypoint_list.currentItemChanged.connect(self.currentItemChanged)        
-        # layout
-        waypoint_selector_layout = QGridLayout()
-        waypoint_selector_layout.addWidget(clear_button,        0, 0, 1, 1)
-        waypoint_selector_layout.addWidget(delete_button,       0, 1, 1, 1)
-        waypoint_selector_layout.addWidget(self.goal_line_edit, 1, 0, 1, 1)
-        waypoint_selector_layout.addWidget(rename_button,       1, 1, 1, 1)  
-        waypoint_selector_layout.addWidget(self.waypoint_list,    2, 0, 1, 2)
-        waypoint_selector_group.setLayout(waypoint_selector_layout)
-
         # widget layout
-        layout = QVBoxLayout()
-        layout.addWidget(goal_settings_group)
-        layout.addWidget(waypoint_selector_group)
+        layout = QGridLayout()
+        layout.addWidget(self.start_nav_button, 0, 0, 1, 1)
+        layout.addWidget(self.stop_nav_button,  0, 1, 1, 1)
+        layout.addWidget(goal_coord_group,      1, 0, 1, 2)
+        layout.addWidget(goal_settings_group,   2, 0, 1, 2)
         self.setLayout(layout)
 
         self.widget_initialized = True
@@ -189,274 +162,52 @@ class NavControl(WidgetBase, QGroupBox):
 
     ### ROS Callbacks
 
-    def set_nav_goals_callback(self, msg: NavGoals):
-
-        self.set_waypoints(msg, append=False)
-        self.set_current_waypoint(msg.current_waypoint_index)
+    def set_goal_coordinate_callback(self, msg: Point):
+        self.goalCoordX_LineEdit.setText(str(msg.x))
+        self.goalCoordY_LineEdit.setText(str(msg.y))
 
 
     ### GUI Callbacks
 
-    def rows_moved_callback(self, sourceParent, sourceStart, sourceEnd, destinationParent, destinationRow):
-        """
-        Rows moved due to drag-and-drop
-        Note: a drag-and-drop action does not invoke the item clicked callback
-        """
-
-        # Modify widget indexing in the display names
-        start = min(sourceStart, destinationRow)
-        end = max(sourceStart, destinationRow)
-        if destinationRow < sourceStart: end += 1
-        self.reindex_waypoint_display_names(start, end)
-
-        # update current goal index
-        selected_index = self.get_selected_waypoint_index()
-        self.current_waypoint_index = selected_index
-
-        # publish the goal change
-        self.publish_goals()
+    def start_nav_clicked_callback(self):
+        self.set_navigating(True)
+        self.state_changed()
 
 
-    def item_clicked_callback(self, item: QListWidgetItem):
-        """
-        This returns the waypoint item that was clicked.
-        The GUI automatically selects the clicked item prior to this callback.
-        The GUI does not automatically deselect the clicked item if it was already selected.
-        """
+    def stop_nav_clicked_callback(self):
+        self.set_navigating(False)
+        self.state_changed()
 
-        selected_index = int(self.get_selected_waypoint_index())
+
+    def set_goal_coord_button_callback(self):
+        # Convert to a goal message
         
-        # item deselect
-        # if current goal index matches the selected index then that means the 
-        # selected index was clicked a second time so deselect it
-        if selected_index >= 0 and self.current_waypoint_index == selected_index:
-            item.setSelected(False)
-            self.current_waypoint_index = -1
-        # item select
-        # just update current goal index; clicked item is already selected by GUI
-        else:
-            self.current_waypoint_index = selected_index
-
-        # publish the goal change
-        self.publish_goals()
-
-
-    def clear_all_clicked_callback(self):
-        
-        self.clear_waypoints()
-
-        # publish the goal change
-        self.publish_goals()
-
-
-    def clear_selected_clicked_callback(self):
-        """
-        Delete selected goal(s)
-        """
-
-        # delete selected items
-        for item in self.waypoint_list.selectedItems():
-            item_index = self.waypoint_list.indexFromItem(item).row()
-            self.waypoint_list.takeItem(item_index)
-        # set no current goal, since nothing is now selected
-        self.current_waypoint_index = -1
-
-        # reindex widget names
-        self.reindex_waypoint_display_names()
-        
-        # publish the goal change
-        self.publish_goals()
-
-
-    def rename_clicked_callback(self):
-        """
-        Change the display name on the GUI
-        (but do not change the stored name since the stored name is also
-        referenced externally by core)
-        """
-
-        # update selected item names in widget list
-        for item in self.waypoint_list.selectedItems():
-            item.setText(item.text().split(": ",1)[0] + ": " + self.goal_line_edit.text())
-
-
-    def set_goal_coord_callback(self):
-         # Convert to a goal message
-
-        if not self.goal_coordinate_radio.isChecked():
-            return
-        
-        goal = Goal()
-        goal.target_id = "navmap" + str(self.cnt)
-        self.cnt = self.cnt + 1
-        goal.pose.pose.position.x = float(self.coordinateX_line_edit.text())
-        goal.pose.pose.position.y = float(self.coordinateY_line_edit.text())
-        goal.pose.pose.position.z = 0
-        goal.pose.pose.orientation.x = 0
-        goal.pose.pose.orientation.y = 0
-        goal.pose.pose.orientation.z = 0
-        goal.pose.pose.orientation.w = 1.0
-        goal.velocity = 0.0
-        goal.pause_time = 1.0
-
-        # Add to goals
-        goals = Goals()
-        goals.platform_name = "device_base"
-        execute_all_goals = False
-        goals.goals.append(goal)
+        msg = Point()
+        msg.x = float(self.goalCoordX_LineEdit.text())
+        msg.y = float(self.goalCoordY_LineEdit.text())
+        msg.z = 0
 
         # Publish goals
-        self.goals_publisher.publish(goals)
-
-        # Publish plan and launch signals
-        if not self.launched:
-            plan = Bool()
-            plan.data = True
-            self.plan_publisher.publish(plan)
-            time.sleep(0.5)
-            launch = Bool()
-            launch.data = True
-            self.launch_publisher.publish(launch)
-            self.launched = True
-
+        self.pub_goal_coordinate.publish(msg)
 
 
     ### Other Methods
 
-    def publish_goals(self):
+    def is_navigating(self):
 
-        if self.goal_type_combo.currentText() == 'Waypoint':
-        
-        elif self.goal_type_combo.currentText() == 'Landmark':
-            
-
-        self.goal_type_options = [            
-            'Waypoint',
-            'Landmark',
-            'Coordinate',
-            'None'
-        ]        
-        goal_type_label = QLabel("Goal Type")
-        self.goal_type_combo = QComboBox()
-
-        msg = NavGoals()
-        for i in range(0,self.waypoint_list.count()):
-            msg.goal_positions.append(self.waypoint_list.item(i).goalPos)
-            msg.goal_names.append(self.waypoint_list.item(i).goalId)
-        msg.current_waypoint_index = self.get_selected_waypoint_index()
-
-        self.pub_nav_goals.publish(msg)
-
-
-    def clear_waypoints(self):
-        
-        # clear current set of goals
-        self.waypoint_list.clear()
-        # clear current goal index
-        self.current_waypoint_index = -1
-
-
-    def set_waypoints(self, msg: NavGoals, append=False):
-        """
-        Set the list of goals
-        
-        Parameters:
-            append  False: overwrite current list of goals
-                    True: append to current list of goals
-        """
-        if not append:
-            # clear current set of goals
-            self.clear_waypoints()
-
-        for goalId, goalPos in zip(msg.goal_names, msg.goal_positions):
-            self.add_waypoint(goalId, goalPos)
-
-
-    def set_current_waypoint(self, new_goal_index): # msg: NavGoals):
-        """
-        Set the current goal index and make it the selected item in the list;
-        an index value of -1 means no goal is selected
-        """
-        
-        # validate goal index
-        if new_goal_index + 1 > self.waypoint_list.count():
-            rospy.logerr(f"No goal exists at list index {new_goal_index}")
+        if self.start_nav_button.isEnabled():
             return False
-
-        # deselect old current goal
-        for item in self.waypoint_list.selectedItems():
-            item.setSelected(False)
-        # select and set new current goal
-        if new_goal_index >= 0:
-            self.waypoint_list.item(new_goal_index).setSelected(True)
-        self.current_waypoint_index = new_goal_index
-
-
-    def get_selected_waypoint_index(self):
-        """
-        Return the index to the first selected item or -1 if no item is selected
-        """
-        selected_indexes = self.waypoint_list.selectedIndexes()
-        if selected_indexes:
-            # return first selected index
-            return selected_indexes[0].row()
         else:
-            return -1
+            return True
 
-
-    def add_waypoint(self, waypointId, goalPos):
-        """
-        Append waypoint to the end of the waypoint list
-        """
-        # # Get current row
-        # row = self.waypoint_list.currentRow()
-
-        # Create widget icon
-        icon_path = None
-        icon_dir = os.path.join(self.get_gui_src_dir(), 'icons')
-        # aruco tags
-        if waypointId.startswith('aruco_'):
-            str_parts = waypointId.split('_')
-            id = int(str_parts[1])
-            icon_path = os.path.join(icon_dir, f'aruco-{str(id)}.jpg')
-        # waypoint tags
-        if waypointId.startswith('waypoint_'):
-            icon_path = os.path.join(icon_dir, 'flag.png')
-        if icon_path:
-            with open(icon_path, 'rb') as f:
-                img = f.read()
-            qimg = QImage()
-            qimg.loadFromData(img)
-            qpix = QPixmap.fromImage(qimg)
-            qpix = qpix.scaled(75, 75, Qt.KeepAspectRatio)
-            qicon = QIcon(qpix)
-            item = QListWidgetItem(qicon, str(self.waypoint_list.count()+1) + ": " + waypointId)
+    def set_navigating(self, enable_nav):
+        
+        if enable_nav:
+            self.start_nav_button.setEnabled(False)
+            self.stop_nav_button.setEnabled(True)
         else:
-            item = QListWidgetItem(str(self.waypoint_list.count()+1) + ": " + waypointId)
-
-        # Add new item to end of widget list
-        item.waypointId = waypointId
-        item.goalPos = goalPos
-        self.waypoint_list.addItem(item)
-
-
-    def reindex_waypoint_display_names(self, startIndex=None, endIndex=None):
-        """
-        Rename widget indexes in the display names
-        """
-
-        # Modify widget indexing in the display names
-        if self.waypoint_list.count() > 0:
-            
-            if not startIndex:
-                startIndex = 0
-            if not endIndex:
-                endIndex = self.waypoint_list.count()
-            
-            # update display name indexes to count from 0 to num_items - 1
-            for i in range(startIndex, endIndex):
-                item = self.waypoint_list.item(i)
-                item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])    
+            self.start_nav_button.setEnabled(True)
+            self.stop_nav_button.setEnabled(False)
 
 
     ### Widget Base Methods
@@ -464,6 +215,25 @@ class NavControl(WidgetBase, QGroupBox):
     def set_state(self, settings):
         
         state_change = WidgetBase.set_state(self, settings)
+
+        # nav state
+        if settings.is_navigating != self.is_navigating():
+            self.set_navigating(settings.is_navigating)
+            state_change = True
+
+        # goal type
+        if settings.goal_type != self.goal_type_combo.currentText():
+            self.goal_type_combo.setCurrentText(settings.goal_type)
+            state_change = True
+
+            if settings.goal_type == 'Coordinate':
+                self.goalCoordX_LineEdit.setEnabled(True)
+                self.goalCoordY_LineEdit.setEnabled(True)
+                self.set_goal_coord_button.setEnabled(True)
+            else:
+                self.goalCoordX_LineEdit.setEnabled(False)
+                self.goalCoordY_LineEdit.setEnabled(False)
+                self.set_goal_coord_button.setEnabled(False)
 
         # goal visibility
         if settings.goal_visibility != self.visible_checkbox.isChecked():
@@ -510,6 +280,11 @@ class NavControl(WidgetBase, QGroupBox):
 
         settings = WidgetBase.get_state(self, settings)
         
+        # nav state
+        settings.is_navigating = self.is_navigating()
+
+        # goal type
+        settings.goal_type = self.goal_type_combo.currentText()
         # goal visibility
         settings.goal_visibility = self.visible_checkbox.isChecked()
         # goal shape

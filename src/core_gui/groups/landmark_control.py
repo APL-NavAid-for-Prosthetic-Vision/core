@@ -39,7 +39,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
 
         # ROS publishers 
         self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark", Int32, queue_size=1)
-        self.pub_add_to_nav_goals = rospy.Publisher("/core_gui/add_landmarks_to_nav_goals", StringArray, queue_size=1)
+        self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", StringArray, queue_size=1)
 
 
     def build_widget(self):
@@ -123,8 +123,8 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         # Landmark Selector Group
         landmark_selector_group = QGroupBox("Landmark Selector")
         # add nav goal button
-        add_nav_goal_button = QPushButton("Add to Nav Goals")
-        add_nav_goal_button.clicked.connect(self.add_to_nav_goals_clicked_callback)
+        add_to_waypoints_button = QPushButton("Add to Waypoints")
+        add_to_waypoints_button.clicked.connect(self.add_to_waypoints_clicked_callback)
         # rename button
         self.landmark_line_edit = QLineEdit("")
         rename_button = QPushButton("Rename")
@@ -140,7 +140,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         #self.widget_list.currentItemChanged.connect(self.currentItemChanged)
         # layout
         landmark_selector_layout = QGridLayout()
-        landmark_selector_layout.addWidget(add_nav_goal_button,     0, 0, 1, 2)
+        landmark_selector_layout.addWidget(add_to_waypoints_button, 0, 0, 1, 2)
         landmark_selector_layout.addWidget(self.landmark_line_edit, 1, 0, 1, 1)
         landmark_selector_layout.addWidget(rename_button,           1, 1, 1, 1)
         landmark_selector_layout.addWidget(self.widget_list,        2, 0, 1, 2)
@@ -170,8 +170,8 @@ class LandmarkSelector(WidgetBase, QGroupBox):
 
     def item_clicked(self, item: QListWidgetItem):
         
-        if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
-            self.experiment_tab.nav_control.set_goal(item)
+        # if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
+        #     self.experiment_tab.nav_control.set_goal(item)
         
         # select item
         if self.prior_selection is None or self.prior_selection != item.landmarkId:
@@ -197,16 +197,14 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         row = self.widget_list.row(curr_item)
         if row == -1: return
 
-        if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
-            self.experiment_tab.nav_control.set_goal()
+        # if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
+        #     self.experiment_tab.nav_control.set_goal()
         
-        #TODO edit name of landmark that shows up in landmark name edit area
-        #self.landmark_line_edit.setText(self.frame_sequence[row]["frame_name"])
 
 
     ### Button Callbacks
 
-    def add_to_nav_goals_clicked_callback(self):
+    def add_to_waypoints_clicked_callback(self):
 
         # Get selected landmarks
         selected_widgets = self.widget_list.selectedItems()
@@ -217,7 +215,7 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         msg = StringArray()
         for widget in selected_widgets:
             msg.data.append(widget.landmarkName)
-        self.pub_add_to_nav_goals.publish(msg)
+        self.pub_add_to_waypoints.publish(msg)
 
 
     def rename_clicked_callback(self):
