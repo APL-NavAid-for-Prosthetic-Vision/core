@@ -10,7 +10,7 @@ import numpy as np
 # custom modules
 from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
-from groups.landmark_control import LandmarkSelector
+from groups.landmark_control import LandmarkControl
 from groups.nav_control import NavControl
 from groups.waypoint_selector import WaypointSelector
 from groups.feedback_settings import FeedbackSettingsGroup
@@ -40,7 +40,7 @@ class ExperimentTab(WidgetBase, QWidget):
         # child widgets
         #self.camera_view = CameraView(self)
         self.visual_override = VisualOverride(self)
-        self.landmark_control = LandmarkSelector(self)
+        self.landmark_control = LandmarkControl(self)
         self.nav_control = NavControl(self)
         self.waypoint_selector = WaypointSelector(self)
         self.audio_control = AudioControl(self)

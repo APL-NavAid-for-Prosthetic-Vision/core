@@ -47,7 +47,18 @@ class NavControl(WidgetBase, QGroupBox):
         self.stop_nav_button = QPushButton("Stop Nav")
         self.stop_nav_button.clicked.connect(self.stop_nav_clicked_callback)
         self.stop_nav_button.setEnabled(False)
-
+        # goal type
+        self.goal_type_options = [
+            'Waypoint',
+            'Landmark',
+            'Coordinate',
+            'None'
+        ]
+        goal_type_label = QLabel("Goal Type")
+        self.goal_type_combo = QComboBox()
+        self.goal_type_combo.insertItems(0, self.goal_type_options)
+        self.goal_type_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.goal_type_combo.setCurrentIndex(0)
         # Goal Coordinate Group
         goal_coord_group = QGroupBox()
         self.goal_coord_label = QLabel("Goal Coord ")
@@ -76,18 +87,6 @@ class NavControl(WidgetBase, QGroupBox):
 
         # Goal Settings Group
         goal_settings_group = QGroupBox("Goal Settings")
-        # goal type
-        self.goal_type_options = [
-            'Waypoint',
-            'Landmark',
-            'Coordinate',
-            'None'
-        ]
-        goal_type_label = QLabel("Goal Type")
-        self.goal_type_combo = QComboBox()
-        self.goal_type_combo.insertItems(0, self.goal_type_options)
-        self.goal_type_combo.currentIndexChanged.connect(self.gui_state_changed)
-        self.goal_type_combo.setCurrentIndex(0)
         # visible
         self.visible_checkbox = QCheckBox("Visible")
         self.visible_checkbox.clicked.connect(self.gui_state_changed)
@@ -135,8 +134,6 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_scaling_combo.setCurrentIndex(0)    
         # layout
         goal_settings_layout = QGridLayout()
-        goal_settings_layout.addWidget(goal_type_label,         0, 0, 1, 2)
-        goal_settings_layout.addWidget(self.goal_type_combo,    0, 2, 1, 2)
         goal_settings_layout.addWidget(self.visible_checkbox,   1, 0, 1, 2)
         goal_settings_layout.addWidget(shape_label,             1, 2, 1, 1, Qt.AlignRight)
         goal_settings_layout.addWidget(self.goal_shape_combo,   1, 3, 1, 1)
@@ -153,8 +150,10 @@ class NavControl(WidgetBase, QGroupBox):
         layout = QGridLayout()
         layout.addWidget(self.start_nav_button, 0, 0, 1, 1)
         layout.addWidget(self.stop_nav_button,  0, 1, 1, 1)
-        layout.addWidget(goal_coord_group,      1, 0, 1, 2)
-        layout.addWidget(goal_settings_group,   2, 0, 1, 2)
+        layout.addWidget(goal_type_label,       1, 0, 1, 1)
+        layout.addWidget(self.goal_type_combo,  1, 1, 1, 1)
+        layout.addWidget(goal_coord_group,      2, 0, 1, 2)
+        layout.addWidget(goal_settings_group,   3, 0, 1, 2)
         self.setLayout(layout)
 
         self.widget_initialized = True
@@ -163,25 +162,31 @@ class NavControl(WidgetBase, QGroupBox):
     ### ROS Callbacks
 
     def set_goal_coordinate_callback(self, msg: Point):
+        rospy.logdebug("NavControl::set_goal_coordinate_callback()")
         self.goalCoordX_LineEdit.setText(str(msg.x))
         self.goalCoordY_LineEdit.setText(str(msg.y))
+        rospy.logdebug(" return NavControl::set_goal_coordinate_callback()")
 
 
     ### GUI Callbacks
 
     def start_nav_clicked_callback(self):
+        rospy.logdebug("NavControl::start_nav_clicked_callback()")
         self.set_navigating(True)
         self.state_changed()
+        rospy.logdebug(" return NavControl::start_nav_clicked_callback()")
 
 
     def stop_nav_clicked_callback(self):
+        rospy.logdebug("NavControl::stop_nav_clicked_callback()")
         self.set_navigating(False)
         self.state_changed()
+        rospy.logdebug(" return NavControl::stop_nav_clicked_callback()")
 
 
     def set_goal_coord_button_callback(self):
         # Convert to a goal message
-        
+        rospy.logdebug("NavControl::set_goal_coord_button_callback()")
         msg = Point()
         msg.x = float(self.goalCoordX_LineEdit.text())
         msg.y = float(self.goalCoordY_LineEdit.text())
@@ -189,6 +194,7 @@ class NavControl(WidgetBase, QGroupBox):
 
         # Publish goals
         self.pub_goal_coordinate.publish(msg)
+        rospy.logdebug(" return NavControl::set_goal_coord_button_callback()")
 
 
     ### Other Methods
@@ -201,19 +207,21 @@ class NavControl(WidgetBase, QGroupBox):
             return True
 
     def set_navigating(self, enable_nav):
-        
+        rospy.logdebug("NavControl::set_navigating()")
         if enable_nav:
             self.start_nav_button.setEnabled(False)
             self.stop_nav_button.setEnabled(True)
         else:
             self.start_nav_button.setEnabled(True)
             self.stop_nav_button.setEnabled(False)
+        rospy.logdebug(" return NavControl::set_navigating()")
 
 
     ### Widget Base Methods
 
     def set_state(self, settings):
         
+        rospy.logdebug("NavControl::set_state()")
         state_change = WidgetBase.set_state(self, settings)
 
         # nav state
@@ -273,10 +281,13 @@ class NavControl(WidgetBase, QGroupBox):
             self.blink_rate_dspinbox.setValue(settings.goal_blink_rate)
             state_change = True
 
+        rospy.logdebug("return NavControl::set_state()")
         return state_change
 
 
     def get_state(self, settings):
+
+        rospy.logdebug("NavControl::get_state()")
 
         settings = WidgetBase.get_state(self, settings)
         
@@ -298,6 +309,8 @@ class NavControl(WidgetBase, QGroupBox):
         # goal blink rate
         settings.goal_blink_rate = self.blink_rate_dspinbox.value()
 
+        rospy.logdebug("return NavControl::set_state()")
+
         return settings
 
 
@@ -311,5 +324,7 @@ class NavControl(WidgetBase, QGroupBox):
 
     @pyqtSlot()
     def gui_state_changed(self):
+        rospy.logdebug("NavControl::gui_state_changed()")
         if self.widget_initialized:
             self.state_changed()
+        rospy.logdebug("return NavControl::gui_state_changed()")

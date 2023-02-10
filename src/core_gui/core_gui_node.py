@@ -55,12 +55,14 @@ class CoreGuiNode(WidgetBase, QObject):
         self.implant_rotation = 0.0  # degrees
         self.max_depth = 8  # meters
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
+        
         # Connect Qt Signals
         self.visual_feedback_image_signal.connect(self.visual_feedback_image_slot)
         self.rgb_image_signal.connect(self.rgb_image_slot)
         self.depth_image_signal.connect(self.depth_image_slot)        
         self.semantic_image_signal.connect(self.semantic_image_slot)
         self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
+        
         # GUI Main Window
         self.main_window = MainWindow(self)
         self.widget_children.append(self.main_window)    # WidgetBase
@@ -101,6 +103,8 @@ class CoreGuiNode(WidgetBase, QObject):
             request_settings    True:  send message to get settings from Core
                                 False: send message to set settings in Core to match the GUI values    
         """
+        rospy.logdebug("send_gui_settings_request()")
+        
         if request_settings:
             # build message to get current settings from core
             settings_request = GUISettingsRequest(request_settings=request_settings)
@@ -119,8 +123,12 @@ class CoreGuiNode(WidgetBase, QObject):
         # update GUI to match the settings response from Core
         self.main_window.set_state(settings_response)
 
+        rospy.logdebug("  return from send_gui_settings_request()")
+
 
     def send_tactor_index_functions_request(self):
+
+        rospy.logdebug("send_tactor_index_functions_request()")
 
         request = TactorIndexFunctionsRequest()
         try:
@@ -137,19 +145,19 @@ class CoreGuiNode(WidgetBase, QObject):
 
         self.sensor_window.set_tactor_functional_indexes(tactor_functional_indexes)
 
+        rospy.logdebug("return from send_tactor_index_functions_request()")
+
 
     #---------------------
     # ROS Callbacks
     #---------------------
-
-    def goals_callback(self, msg):
-        pass
-
     
     def haptic_callback(self, msg: HapticActuationState):
         """
         Callback for haptic actuation state
         """
+        #rospy.logdebug("haptic_callback()")
+
         if len(msg.intensities) != 8:
             rospy.logerr("expected 8-element intensities array for HapticActuationState message")
             return
@@ -160,22 +168,28 @@ class CoreGuiNode(WidgetBase, QObject):
         for intensity in msg.intensities:
             intensities.append(intensity)
         self.haptic_feedback_signal.emit(intensities)
+
+        #rospy.logdebug("return from haptic_callback()")
         
 
     def visual_feedback_callback(self, msg):
         """
         Callback for visual feedback
         """
+        #rospy.logdebug("visual_feedback_callback()")
         img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
         self.process_visual_feedback_image(img)
+        #rospy.logdebug("return from visual_feedback_callback()")
 
 
     def rgb_callback(self, msg):
         """
         Callback for rgb image from camera
         """
+        #rospy.logdebug("rgb_callback()")
         rgbImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
         self.process_rgb_image(rgbImg)
+        #rospy.logdebug("return from rgb_callback()")
 
 
     def depth_callback(self, msg):

@@ -18,7 +18,7 @@ from core.msg import StringArray
 ################################################################################
 # Group for frame sequence window
 ################################################################################
-class LandmarkSelector(WidgetBase, QGroupBox):
+class LandmarkControl(WidgetBase, QGroupBox):
 
     def __init__(self, parent):
 

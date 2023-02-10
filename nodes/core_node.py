@@ -87,8 +87,6 @@ class CoreNode:
         self.landmarks = []
         self.landmark_map_locations = []    # landmark locations in map coordinates        
         self.selected_landmark_id = None
-        # self.selected_landmarks = []                # elements: 3D np.array
-        # self.selected_landmark_map_locations = []   # implementation holds only one element for now
         # waypoints
         self.waypoints = []
         self.current_waypoint_index = -1
@@ -143,9 +141,9 @@ class CoreNode:
         # ROS publishers
         # gui
         self.pub_gui_goal_coord = rospy.Publisher("/core/set_goal_coordinate", Point, queue_size=1)
-        self.pub_set_gui_waypoints = rospy.Publisher("/core/set_waypoints", Waypoints, queue_size=1)
-        self.pub_set_gui_landmarks = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
-        self.pub_set_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/set_waypoints", Waypoints, queue_size=1)
+        self.pub_gui_waypoints = rospy.Publisher("/core/set_waypoints", Waypoints, queue_size=1)
+        self.pub_gui_landmarks = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
+        self.pub_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/set_waypoints", Waypoints, queue_size=1)
         self.pub_clear_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/clear_waypoints", EmptyMsg, queue_size=1)
         # path planner
         self.pub_ugv_launch = rospy.Publisher("/ugv/launch", BoolMsg, queue_size=1)
@@ -153,7 +151,7 @@ class CoreNode:
         self.pub_ugv_goal = rospy.Publisher("/device_base/goal", Goal, queue_size=1)
         self.pub_trajectory = rospy.Publisher("/republish/0_rrt_pre_smooth", Path, queue_size=1)
         #self.pub_trajectory = rospy.Publisher("/device_base/traj_vis", Path, queue_size=1)
-        #self.pub_plan = rospy.Publisher("/ugv/plan", BoolMsg, queue_size=1)
+        #self.pub_plan = rospy.Publisher("/ugv/plan", BoolMsg, queue._size=1)
         #self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
         #self.pub_ugv_goals = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
@@ -252,9 +250,14 @@ class CoreNode:
         self.audio.speech_period = req.audio_speech_period
 
         # mapping control
-        # if is_navigating request is true then start navigating (if current is_navigating state is false).
-        self.navigate(req.is_navigating)
         self.update_map_always_update(req.map_always_update)
+
+        # nav control
+        self.update_nav_goal()
+        if req.is_navigating and not self.is_navigating:
+            self.start_navigation()
+        elif not req.is_navigating and self.is_navigating:
+            self.stop_navigation()
         
         return self.build_gui_settings_response()
 
@@ -331,7 +334,7 @@ class CoreNode:
 
 
     def update_map_always_update(self, setting: bool = None):
-        
+
         if setting == None:
             try:
                 update_map_query = rospy.ServiceProxy('/rtabmap/get_map_always_update', Trigger)
@@ -353,7 +356,9 @@ class CoreNode:
     def set_goal_coordinate_callback(self, msg: Point):
 
         self.gui_goal_coordinate = msg
-        # TODO: update ugv goal / rviz visualization
+
+        if self.goal_type == "Coordinate":
+            self.update_nav_goal()
 
 
     def set_selected_landmark_callback(self, msg: Int32):
@@ -362,7 +367,9 @@ class CoreNode:
             self.selected_landmark_id = None
         else:
             self.selected_landmark_id = msg.data
-        #self.update_selected_landmark()
+
+        if self.goal_type == "Landmark":
+            self.update_nav_goal()
 
 
     def set_waypoints_callback(self, msg: Waypoints):
@@ -381,31 +388,8 @@ class CoreNode:
         self.publish_gui_waypoints()
         self.publish_nav_goals_visualization()
 
-        if self.is_navigating:
-            self.publish_ugv_goal()
-
-
-        # # check if goals changed
-        # changed = False
-        # if self.nav_goal_idx != msg.current_waypoint_index:
-        #     changed = True
-        # elif len(msg.waypoints) != len(self.waypoints):
-        #     changed=True
-        # else:
-        #     for i, waypoint.name in enumerate(msg.waypoint_names):
-        #         if goal_name != self.waypoints[i].name:
-        #             changed = True
-        #             break
-        # # apply changed goals
-        # if changed:
-        #     self.clear_nav_goals()
-        #     for waypoint in msg.waypoints:
-        #         nav_goal = NavGoal(np.array([waypoint.position.x, waypoint.position.y, waypoint.position.z]), waypoint.name)
-        #         self.nav_goals.append(nav_goal)
-        #    self.nav_goal_idx = msg.current_waypoint_index
-        #    self.publish_nav_goals_visualization()
-        # if self.is_navigating:
-        #     self.publish_ugv_goal()
+        if self.goal_type == "Waypoint":
+            self.update_nav_goal()
 
 
     def add_landmarks_to_waypoints_callback(self, msg: StringArray):
@@ -436,22 +420,14 @@ class CoreNode:
         Set waypoints from RVIZ as the new nav goals
         """
 
-        # clear current nav goals
-        self.clear_nav_goals()
-
-        # set new nav goals
-        for waypoint in msg.waypoints:
-            nav_goal = NavGoal(np.array([waypoint.position.x, waypoint.position.y, waypoint.position.z]), waypoint.id)
-            self.nav_goals.append(nav_goal)
+        self.waypoints = msg.waypoints
             
         # publish updates
-        self.publish_nav_goals_visualization()
+        self.publish_gui_waypoints()
 
-        if self.is_navigating:
-            self.publish_ugv_goal()
+        if self.goal_type == "Waypoint":
+            self.update_nav_goal()
 
-
-    # ROS Callbacks
 
     def rgbds_callback(self, msg: RGBDSemanticDetection):
         """
@@ -503,7 +479,7 @@ class CoreNode:
 
         # Mode: OBSTACLE
         if self.visual.mode is VisualMode.OBSTACLE:
-            self.visual.process_obstacle_filter2(msg
+            self.visual.process_obstacle_filter2(msg)
 
 
     def path_callback(self, msg):
@@ -591,7 +567,7 @@ class CoreNode:
 
             landmarks_msg = Landmarks()
             landmarks_msg.landmarks = self.landmarks
-            self.pub_set_gui_landmarks.publish(landmarks_msg)
+            self.pub_gui_landmarks.publish(landmarks_msg)
 
         except rospy.ServiceException as e:
             rospy.logerr("Service call failed: %s"%e)
@@ -736,30 +712,24 @@ class CoreNode:
 
 
     def publish_gui_goal_coord(self):
+        
         msg = Point()
+
         # publish the active goal
         if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
-            navGoal = self.nav_goals[self.nav_goal_idx]
-            msg.x = navGoal.location[0]
-            msg.y = navGoal.location[1]
-            msg.z = navGoal.location[2]
+            msg = self.nav_goals[self.nav_goal_idx].position
+
         # publish zero goal point if no active goal
-        self.pub_gui_goal_coord(msg)
+        self.pub_gui_goal_coord.publish(msg)
 
 
     def publish_rviz_goals(self):
 
         msg = Waypoints()
-        msg.waypoints.current_waypoint_index = self.nav_goal_idx
-        for goal in self.nav_goals:
-            waypoint = Waypoint()
-            waypoint.position.x = goal.location[0]
-            waypoint.position.y = goal.location[1]
-            waypoint.position.z = goal.location[2]
-            waypoint.name = goal.name
-            msg.waypoints.append(waypoint)
+        msg.waypoints = self.nav_goals
+        msg.current_waypoint_index = self.nav_goal_idx
 
-        self.pub_set_rviz_waypoints.publish(msg)
+        self.pub_rviz_waypoints.publish(msg)
 
 
     def publish_nav_goals_visualization(self):
@@ -768,6 +738,41 @@ class CoreNode:
         """
         self.publish_gui_goal_coord()
         self.publish_rviz_goals()
+
+
+    def publish_ugv_goal(self):
+        """
+        Publish next nav goal to ugv controller
+        """
+
+        if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
+            goal = Goal()
+            goal.target_id = self.nav_goals[self.nav_goal_idx].name
+            goal.pose.pose.position = self.nav_goals[self.nav_goal_idx].position
+            goal.is2D = True
+            #goal.pause_time = 1.0
+
+            self.pub_ugv_goal.publish(goal)
+            #rospy.loginfo(f"publish_ugv_goal\n{goal}")
+
+
+    def publish_stop_ugv_goal(self):
+        """
+        Tell UGV controller to stop navigating
+        """
+        goal = Goal()
+        goal.target_id = "-1"
+        goal.is2D = True
+        self.pub_ugv_goal.publish(goal)
+
+        #rospy.loginfo(f"publish_stop_ugv_goal\n{goal}")
+
+
+    def publish_clear_trajectory(self):
+        msg = Path()
+        msg.header.frame_id = 'world'
+        msg.poses.header.frame_id = 'world'
+        self.pub_trajectory.publish(msg)
 
 
     def ugv_goal_status_callback(self, msg: GoalStatus):
@@ -779,13 +784,14 @@ class CoreNode:
             
             # move to next goal
             self.nav_goal_idx += 1
+            if self.goal_type == "Waypoint":
+                self.current_waypoint_index += 1
+                self.publish_gui_waypoints()
+
             if self.nav_goal_idx < len(self.nav_goals):
-                self.publish_ugv_goal()
+                self.update_nav_goal()
             else:
                 self.final_goal_reached()
-            # update gui
-            self.publish_nav_goals_visualization()
-            
 
         elif msg.status == msg.FAILURE:
             rospy.logerr("ugv goal status returned FAILURE condition")
@@ -794,32 +800,56 @@ class CoreNode:
             pass
 
 
+    def update_nav_goal(self):
+
+        was_navigating = self.is_navigating
+        if self.is_navigating:
+            self.stop_navigation()
+
+        self.nav_goals = []
+        self.nav_goal_idx = -1
+
+        if self.goal_type == "Waypoint":
+            self.nav_goals = self.waypoints
+            self.nav_goal_idx = self.current_waypoint_index
+
+        elif self.goal_type == "Landmark":
+            goal = self.get_selected_landmark()
+            if goal is not None:
+                self.nav_goals = [goal]
+                self.nav_goal_idx = 0
+        
+        elif self.goal_type == "Coordinate":
+            goal = Waypoint()
+            goal.position = self.gui_goal_coordinate
+            goal.name = "coordinate_1"
+            self.nav_goals = [goal]
+            self.nav_goal_idx = 0
+
+        elif self.goal_type == "None":
+            pass
+
+        # update nav goal visualization
+        self.publish_nav_goals_visualization()
+
+        # update nav goal controller
+        if was_navigating:
+            self.start_navigation()
+
+
+    def clear_nav_goals(self):
+        self.nav_goals = []
+        self.nav_goal_idx = -1
+
+
     def final_goal_reached(self):
         self.haptic.play_goal_pattern()
         self.audio.play_goal_audio()
         
         self.is_navigating = False
+        self.publish_nav_goals_visualization()
+
         self.publish_clear_trajectory()
-
-
-    def clear_nav_goals(self):
-
-        self.nav_goals.clear()
-        self.nav_goal_idx = -1
-
-
-    def publish_clear_trajectory(self):
-        msg = Path()
-        msg.header.frame_id = 'world'
-        msg.poses.header.frame_id = 'world'
-        self.pub_trajectory.publish(msg)
-
-
-    def navigate(self, request_navigation: bool):
-        if request_navigation and not self.is_navigating:
-            self.start_navigation()
-        elif not request_navigation and self.is_navigating:
-            self.stop_navigation()
         
 
     def start_navigation(self):
@@ -835,11 +865,13 @@ class CoreNode:
             return
 
         if self.nav_goal_idx == -1:
-            self.nav_goal_idx = 0       # auto-select the first goal
-            self.publish_nav_goals_visualization()    # publish the change in selection
+            self.nav_goal_idx = 0                   # auto-select the first goal
+            self.publish_nav_goals_visualization()  # update nav goal visualization
 
-        # set current goal to ugv controller and launch controller
+        # send current goal to nav controller
         self.publish_ugv_goal()
+
+        # launch nav controller
         self.pub_ugv_launch.publish(BoolMsg(True))
         self.is_navigating = True
 
@@ -852,39 +884,14 @@ class CoreNode:
         self.publish_stop_ugv_goal()
         self.is_navigating = False
 
-        # time.sleep(0.1)
-        # self.publish_clear_trajectory()
 
+    def get_selected_landmark(self):
 
-    def publish_ugv_goal(self):
-        """
-        Publish next nav goal to ugv controller
-        """
-
-        if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
-            goal = Goal()
-            goal.target_id = self.nav_goals[self.nav_goal_idx].name
-            goal.pose.pose.position = Point(
-                self.nav_goals[self.nav_goal_idx].location[0], 
-                self.nav_goals[self.nav_goal_idx].location[1],
-                self.nav_goals[self.nav_goal_idx].location[2]
-            )
-            goal.is2D = True
-            #goal.pause_time = 1.0
-
-            self.pub_ugv_goal.publish(goal)
-            #rospy.loginfo(f"publish_ugv_goal\n{goal}")
-
-
-    def publish_stop_ugv_goal(self):
-        """
-        Tell UGV controller to stop navigating
-        """
-        goal = Goal()
-        goal.target_id = "-1"
-        self.pub_ugv_goal.publish(goal)
-
-        #rospy.loginfo(f"publish_stop_ugv_goal\n{goal}")
+        if self.selected_landmark_id is not None:
+            for landmark in self.landmarks:
+                if landmark.landmarkId == self.selected_landmark_id:
+                    return landmark
+        return None
 
 
     def update_user_feedback(self):
