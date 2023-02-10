@@ -13,7 +13,7 @@ from geometry_msgs.msg import Point
 # custom modules
 from rtabmap_ros.srv import *
 from widget_base import WidgetBase
-#from core.msg import NavGoals
+#from core.msg import Waypoints
 
 
 

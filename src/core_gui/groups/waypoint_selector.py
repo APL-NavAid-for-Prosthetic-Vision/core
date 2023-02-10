@@ -9,12 +9,15 @@ import traceback
 
 # ROS
 from std_msgs.msg import Int32
+from geometry_msgs.msg import Point
 
 # custom modules
 from rtabmap_ros.srv import *
-from rtabmap_ros.msg import Landmark, Landmarks
+from rviz_plugin_waypoint_selector.msg import Waypoints
+
 from widget_base import WidgetBase
-from core.msg import NavGoals
+
+
 
 
 
@@ -33,10 +36,10 @@ class WaypointSelector(WidgetBase, QGroupBox):
         self.current_waypoint_index = None
 
         # ROS publishers 
-        self.pub_waypoints = rospy.Publisher("/core_gui/set_waypoints", NavGoals, queue_size=1)
+        self.pub_waypoints = rospy.Publisher("/core_gui/set_waypoints", Waypoints, queue_size=1)
 
         # ROS subscribers
-        rospy.Subscriber("/core/set_waypoints", NavGoals, self.set_waypoints_callback)
+        rospy.Subscriber("/core/set_waypoints", Waypoints, self.set_waypoints_callback)
 
 
     def build_widget(self):
@@ -77,7 +80,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
     ### ROS Callbacks
 
-    def set_waypoints_callback(self, msg: NavGoals):
+    def set_waypoints_callback(self, msg: Waypoints):
 
         self.set_waypoints(msg, append=False)
         self.set_current_waypoint(msg.current_waypoint_index)
@@ -172,11 +175,12 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
     def publish_waypoints(self):
 
-        msg = NavGoals()
-
+        msg = Waypoints()
         for i in range(0,self.waypoint_list.count()):
-            msg.goal_positions.append(self.waypoint_list.item(i).waypointPos)
-            msg.goal_names.append(self.waypoint_list.item(i).waypointId)
+            wpt = Waypoints()
+            wpt.position = Point(self.waypoint_list.item(i).waypointPos)
+            wpt.name = self.waypoint_list.item(i).waypointId
+            msg.waypoints.append(wpt)
         msg.current_waypoint_index = self.get_selected_waypoint_index()
 
         self.pub_waypoints.publish(msg)
@@ -190,7 +194,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
         self.current_waypoint_index = -1
 
 
-    def set_waypoints(self, msg: NavGoals, append=False):
+    def set_waypoints(self, msg: Waypoints, append=False):
         """
         Set the list of waypoints
         
@@ -202,11 +206,11 @@ class WaypointSelector(WidgetBase, QGroupBox):
             # clear current set of waypoints
             self.clear_waypoints()
 
-        for goalId, goalPos in zip(msg.goal_names, msg.goal_positions):
+        for goalId, goalPos in zip(msg.waypoint_names, msg.waypoint_positions):
             self.add_waypoint(goalId, goalPos)
 
 
-    def set_current_waypoint(self, new_waypoint_index): # msg: NavGoals):
+    def set_current_waypoint(self, new_waypoint_index): # msg: Waypoints):
         """
         Set the current waypoint index and make it the selected item in the list;
         an index value of -1 means no waypoint is selected

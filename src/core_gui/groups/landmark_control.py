@@ -41,6 +41,9 @@ class LandmarkSelector(WidgetBase, QGroupBox):
         self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark", Int32, queue_size=1)
         self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", StringArray, queue_size=1)
 
+        # ROS subscribers
+        rospy.Subscriber('/core/set_landmarks', Landmarks, self.set_landmarks, queue_size=1)
+
 
     def build_widget(self):
 
@@ -285,6 +288,16 @@ class LandmarkSelector(WidgetBase, QGroupBox):
                   added to the list even if they are not in the landmarks
                   argument.
         """
+        #
+        # NOTE: This callback modifies the GUI directly from the callback thread
+        #       rather than using a slot to modify the GUI from the GUI Main thread.
+        #       As a result, this could occasionally crash the Qt GUI. However, this
+        #       is a low-rate callback that in testing seems to be sufficiently stable
+        #       for practical use. The reason for modifying the GUI directly
+        #       from this thread is that using a slot would require defining a 
+        #       complicated custom data type to hold the landmark message which
+        #       would take some time to implement.
+        #
         
         for landmark in msg.landmarks:
             if landmark.landmarkId not in self.landmarks.keys():

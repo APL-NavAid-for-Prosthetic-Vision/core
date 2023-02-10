@@ -74,6 +74,7 @@ class CoreGuiNode(WidgetBase, QObject):
         # ROS Services
         self.gui_settings_query = rospy.ServiceProxy('/core/gui_settings', GUISettings)
         self.tactor_index_functions_query = rospy.ServiceProxy('/core/tactor_index_functions', TactorIndexFunctions)
+
         # wait for ROS service in order to query for initial settings
         rospy.loginfo("waiting for service: /core/gui_settings, /core/tactor_index_functions")
         rospy.wait_for_service('/core/gui_settings')
@@ -83,7 +84,6 @@ class CoreGuiNode(WidgetBase, QObject):
         self.send_tactor_index_functions_request()
 
         # ROS Subscribers
-        rospy.Subscriber('/core/gui_landmarks', Landmarks, self.landmarks_callback, queue_size=1)
         rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
         rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
@@ -144,20 +144,6 @@ class CoreGuiNode(WidgetBase, QObject):
 
     def goals_callback(self, msg):
         pass
-
-    def landmarks_callback(self, msg):
-
-        #
-        # NOTE: This callback modifies the GUI directly from the callback thread
-        #       rather than using a slot to modify the GUI from the GUI Main thread.
-        #       As a result, this could occasionally crash the Qt GUI. However, this
-        #       is a low-rate callback that in testing seems to be sufficiently stable
-        #       for practical use. The reason for modifying the GUI directly
-        #       from this thread is that using a slot would require defining a 
-        #       complicated custom data type to hold the landmark message which
-        #       would take some time to implement.
-        #
-        self.main_window.experiment_tab.landmark_control.set_landmarks(msg)
 
     
     def haptic_callback(self, msg: HapticActuationState):
