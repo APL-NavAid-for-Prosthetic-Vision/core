@@ -185,7 +185,7 @@ class CoreNode:
         Handle ROS service to apply new settings from GUI
         """
     
-        rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
+        #rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
 
         if req.request_settings:
             quick_resp = self.build_gui_settings_response()
@@ -328,7 +328,7 @@ class CoreNode:
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
 
-        rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
+        #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
         return resp
 
@@ -749,8 +749,16 @@ class CoreNode:
             goal = Goal()
             goal.target_id = self.nav_goals[self.nav_goal_idx].name
             goal.pose.pose.position = self.nav_goals[self.nav_goal_idx].position
+            # orientation must be set to a valid quaternion to prevent RTK from
+            # crashing, even though orientation in this case is unused
+            goal.pose.pose.orientation.x = 0
+            goal.pose.pose.orientation.y = 0
+            goal.pose.pose.orientation.z = 0
+            goal.pose.pose.orientation.w = 1
             goal.is2D = True
             #goal.pause_time = 1.0
+
+            rospy.logwarn(f"CoreNode::publish_ugv_goal\n{goal}")
 
             self.pub_ugv_goal.publish(goal)
             #rospy.loginfo(f"publish_ugv_goal\n{goal}")
@@ -763,6 +771,9 @@ class CoreNode:
         goal = Goal()
         goal.target_id = "-1"
         goal.is2D = True
+
+        rospy.logwarn(f"CoreNode::publish_stop_ugv_goal\n{goal}")
+
         self.pub_ugv_goal.publish(goal)
 
         #rospy.loginfo(f"publish_stop_ugv_goal\n{goal}")
@@ -772,12 +783,14 @@ class CoreNode:
         msg = Path()
         msg.header.frame_id = 'world'
         msg.poses.header.frame_id = 'world'
+
+        rospy.logwarn(f"CoreNode::publish_clear_trajectory\n{msg}")
         self.pub_trajectory.publish(msg)
 
 
     def ugv_goal_status_callback(self, msg: GoalStatus):
 
-        #rospy.loginfo(f"ugv_goal_status_callback\n{msg}")
+        rospy.logwarn(f"CoreNode::ugv_goal_status_callback...\n{msg}")
 
         if msg.status == msg.COMPLETE or \
                 msg.status == msg.MOVED_GOAL_COMPLETE:
@@ -789,14 +802,19 @@ class CoreNode:
                 self.publish_gui_waypoints()
 
             if self.nav_goal_idx < len(self.nav_goals):
+                rospy.logwarn(f"   ...moving to next goal")
+
                 self.update_nav_goal()
             else:
+
+                rospy.logwarn(f"   ...final goal reached")
                 self.final_goal_reached()
 
         elif msg.status == msg.FAILURE:
             rospy.logerr("ugv goal status returned FAILURE condition")
         
         elif msg.status == msg.MOVED_GOAL:
+            rospy.logwarn(f"   ...MOVED_GOAL (pass)")
             pass
 
 
@@ -872,6 +890,7 @@ class CoreNode:
         self.publish_ugv_goal()
 
         # launch nav controller
+        rospy.logwarn("CoreNode::pub_ugv_launch()")
         self.pub_ugv_launch.publish(BoolMsg(True))
         self.is_navigating = True
 

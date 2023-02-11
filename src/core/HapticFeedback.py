@@ -86,7 +86,7 @@ class HapticFeedback:
         self.pubHapticFeedback.publish(haptic_pattern)
 
     def process_path(self, path, body_pos_map, body_look_dir):
-        angle = -self.get_horiz_path_angle(path, body_pos_map, body_look_dir, 0.6096)
+        angle = self.get_horiz_path_angle(path, body_pos_map, body_look_dir, 0.6096)
         
         horiz_limits = [10, 45, 180]
         vert_limits = [self.vert_fov/2]
