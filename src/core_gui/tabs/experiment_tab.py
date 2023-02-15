@@ -16,7 +16,7 @@ from groups.waypoint_selector import WaypointSelector
 from groups.feedback_settings import FeedbackSettingsGroup
 from groups.visual_override import VisualOverride
 from groups.audio_control import AudioControl
-from groups.rtabmap_control import MapControl
+from groups.map_control import MapControl
 
 
 
@@ -40,11 +40,11 @@ class ExperimentTab(WidgetBase, QWidget):
         # child widgets
         #self.camera_view = CameraView(self)
         self.visual_override = VisualOverride(self)
+        self.map_control = MapControl(self)
+        self.audio_control = AudioControl(self)
         self.landmark_control = LandmarkControl(self)
         self.nav_control = NavControl(self)
         self.waypoint_selector = WaypointSelector(self)
-        self.audio_control = AudioControl(self)
-        self.map_control = MapControl(self)
         self.feedback_settings_group = FeedbackSettingsGroup(self) 
 
         # WidgetBase
@@ -59,12 +59,12 @@ class ExperimentTab(WidgetBase, QWidget):
         # widget layout
         main_layout = QGridLayout()
         main_layout.setAlignment(Qt.AlignTop)
-        main_layout.addWidget(self.visual_override,         0, 0, 3, 1)
+        main_layout.addWidget(self.visual_override,         0, 0, 4, 1)
         main_layout.addWidget(self.map_control,             0, 1, 1, 1)
         main_layout.addWidget(self.audio_control,           1, 1, 1, 1)
-        main_layout.addWidget(self.landmark_control,        0, 2, 3, 1)
-        main_layout.addWidget(self.nav_control,             0, 3, 2, 1)
-        main_layout.addWidget(self.waypoint_selector,       2, 3, 1, 1)
-        main_layout.addWidget(self.feedback_settings_group, 3, 0, 1, 4)
+        main_layout.addWidget(self.landmark_control,        2, 1, 2, 1)
+        main_layout.addWidget(self.nav_control,             0, 2, 3, 1)
+        main_layout.addWidget(self.waypoint_selector,       3, 2, 1, 1)
+        main_layout.addWidget(self.feedback_settings_group, 4, 0, 1, 3)
 
         self.setLayout(main_layout)

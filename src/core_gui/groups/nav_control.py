@@ -57,7 +57,7 @@ class NavControl(WidgetBase, QGroupBox):
         goal_type_label = QLabel("Goal Type")
         self.goal_type_combo = QComboBox()
         self.goal_type_combo.insertItems(0, self.goal_type_options)
-        self.goal_type_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.goal_type_combo.currentIndexChanged.connect(self.goal_type_changed)
         self.goal_type_combo.setCurrentIndex(0)
         # Goal Coordinate Group
         goal_coord_group = QGroupBox()
@@ -106,7 +106,7 @@ class NavControl(WidgetBase, QGroupBox):
         self.blink_checkbox.clicked.connect(self.gui_state_changed)
         self.blink_checkbox.setChecked(True)
         # blink rate
-        blink_rate_label = QLabel("Rate (Hz)")
+        blink_rate_label = QLabel("Blink (Hz)")
         self.blink_rate_dspinbox = QDoubleSpinBox()
         self.blink_rate_dspinbox.setKeyboardTracking(False)
         self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
@@ -157,6 +157,31 @@ class NavControl(WidgetBase, QGroupBox):
         self.setLayout(layout)
 
         self.widget_initialized = True
+
+
+    #---------------------
+    # Qt Slots
+    #---------------------
+
+    @pyqtSlot()
+    def gui_state_changed(self):
+        rospy.logdebug("NavControl::gui_state_changed()")
+        if self.widget_initialized:
+            self.state_changed()
+        rospy.logdebug("return NavControl::gui_state_changed()")
+
+
+    @pyqtSlot()
+    def goal_type_changed(self):
+        if self.goal_type_combo.currentText() == 'Coordinate':
+            self.goalCoordX_LineEdit.setEnabled(True)
+            self.goalCoordY_LineEdit.setEnabled(True)
+            self.set_goal_coord_button.setEnabled(True)
+        else:
+            self.goalCoordX_LineEdit.setEnabled(False)
+            self.goalCoordY_LineEdit.setEnabled(False)
+            self.set_goal_coord_button.setEnabled(False)
+        self.gui_state_changed()
 
 
     ### ROS Callbacks
@@ -312,19 +337,3 @@ class NavControl(WidgetBase, QGroupBox):
         rospy.logdebug("return NavControl::set_state()")
 
         return settings
-
-
-    #---------------------
-    # Qt Slots
-    #
-    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
-    #        and has the advantage of reducing the amount of memory used and is slightly faster
-    #
-    #---------------------
-
-    @pyqtSlot()
-    def gui_state_changed(self):
-        rospy.logdebug("NavControl::gui_state_changed()")
-        if self.widget_initialized:
-            self.state_changed()
-        rospy.logdebug("return NavControl::gui_state_changed()")

@@ -194,7 +194,11 @@ class CoreNode:
             return quick_resp
 
         # goal control
-        self.goal_type = req.goal_type
+        if self.goal_type != req.goal_type:
+            self.goal_type = req.goal_type
+            self.update_nav_goal()
+        else:
+            self.goal_type = req.goal_type
         self.goal_visibility = req.goal_visibility
         self.goal_shape = req.goal_shape        
         self.visual.goal_size = req.goal_size
@@ -218,7 +222,7 @@ class CoreNode:
         elif req.visual_mode == "Obstacle":
             self.visual.mode = VisualMode.OBSTACLE
         elif req.visual_mode == "Landmark":
-            self.visual.mode = VisualMode.LANDMARK            
+            self.visual.mode = VisualMode.LANDMARK
         elif req.visual_mode == "Depth":
             self.visual.mode = VisualMode.DEPTH      
         elif req.visual_mode == "Passthrough":
@@ -268,7 +272,7 @@ class CoreNode:
         """
         Build response message to ROS service callback to modify dynamic application settings;
         Returns the current application settings
-        """        
+        """
         resp = GUISettingsResponse()
 
         # goal control
@@ -502,14 +506,24 @@ class CoreNode:
             return
 
         # extract path from message
-        path = np.zeros((3, len(msg.poses)))
-        for (i, pose_stamped) in enumerate(msg.poses):
-            path[0, i] = pose_stamped.pose.position.x
-            path[1, i] = pose_stamped.pose.position.y
+        # a path msg from nav control will always have at least 2 poses:
+        #   [0] - your current position
+        #   [1] - the first waypoint
+        #
+        # a path msg with only 1 pose is used to clear to the path
+        # trajectory on rviz and should not be processed for user feedback
+        if len(msg.poses) <= 1:
+            path = None
+        else:   
+            path = np.zeros((3, len(msg.poses)))
+            for (i, pose_stamped) in enumerate(msg.poses):
+                path[0, i] = pose_stamped.pose.position.x
+                path[1, i] = pose_stamped.pose.position.y
 
         # lock: acquire
         self.path_lock.acquire()
-        self.path = path[0:3,:]
+
+        self.path = path # path[0:3,:]
         self.path_last_update_time = rospy.get_time()
 
         # lock: release
@@ -598,7 +612,7 @@ class CoreNode:
             self.publish_gui_waypoints()
             self.publish_nav_goals_visualization()
         elif self.goal_type == "Landmark" and self.get_selected_landmark() is not None:
-            self.nav_goals = [self.get_selected_landmark()]
+            self.nav_goals = [self.landmark_to_waypoint(self.get_selected_landmark())]
             self.publish_nav_goals_visualization()
         
         # publish new nav goal to nav controller if position has changed by a sizable amount
@@ -822,8 +836,9 @@ class CoreNode:
     def publish_clear_trajectory(self):
         msg = Path()
         msg.header.frame_id = 'world'
-        msg.poses.header.frame_id = 'world'
-
+        #pose = PoseStamped()
+        #pose.header.frame_id = 'world'
+        
         rospy.logwarn(f"CoreNode::publish_clear_trajectory\n{msg}")
         self.pub_trajectory.publish(msg)
 
@@ -869,23 +884,23 @@ class CoreNode:
             self.nav_goal_idx = self.current_waypoint_index
 
         elif self.goal_type == "Landmark":
-            goal = self.get_selected_landmark()
-            if goal is not None:
-                self.nav_goals = [goal]
+            selected_landmark = self.get_selected_landmark()
+            if selected_landmark is not None:
+                self.nav_goals = [self.landmark_to_waypoint(selected_landmark)]
                 self.nav_goal_idx = 0
             else:
-                self.nav_goals = []
-                self.nav_goal_idx = -1
+                self.clear_nav_goals()
         
         elif self.goal_type == "Coordinate":
             goal = Waypoint()
             goal.position = self.gui_goal_coordinate
-            goal.name = "manual_coordinate"
+            goal.name = "coordinate"
             self.nav_goals = [goal]
             self.nav_goal_idx = 0
 
         elif self.goal_type == "None":
-            pass
+            self.clear_nav_goals()
+            self.stop_navigation()
 
         # update nav goal visualization
         self.publish_nav_goals_visualization()
@@ -916,10 +931,10 @@ class CoreNode:
         self.haptic.play_goal_pattern()
         self.audio.play_goal_audio()
         
-        self.is_navigating = False
-        self.publish_nav_goals_visualization()
-
-        self.publish_clear_trajectory()
+        self.stop_navigation()
+        # self.is_navigating = False
+        # self.publish_nav_goals_visualization()
+        # self.publish_clear_trajectory()
         
 
     def start_navigation(self):
@@ -951,8 +966,10 @@ class CoreNode:
         Clears all ugv goals and stops navigation, keeping the current goal index
         """
 
-        self.publish_stop_ugv_goal()
         self.is_navigating = False
+        self.publish_stop_ugv_goal()
+        self.publish_nav_goals_visualization()
+        self.publish_clear_trajectory()
 
 
     def get_selected_landmark(self):
@@ -1010,7 +1027,7 @@ class CoreNode:
             
         if self.path is None:
             #rospy.logwarn("There are currently no paths to follow")
-            return
+            return  
 
         # lock: acquire
         self.path_lock.acquire()
@@ -1180,6 +1197,16 @@ class CoreNode:
             distance = np.linalg.norm(offset)
             landmark_offsets_body.append((horiz_angle, vert_angle, distance))
         return landmark_offsets_body
+
+
+    def landmark_to_waypoint(self, landmark):
+
+        waypoint = Waypoint()
+        waypoint.position.x = landmark.landmarkPose.translation.x
+        waypoint.position.y = landmark.landmarkPose.translation.y
+        waypoint.position.z = landmark.landmarkPose.translation.z
+        waypoint.name = f"landmark_{landmark.landmarkId}"
+        return waypoint
 
 
 if __name__ == '__main__':

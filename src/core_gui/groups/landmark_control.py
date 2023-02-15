@@ -81,7 +81,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.blink_checkbox.clicked.connect(self.gui_state_changed)
         self.blink_checkbox.setChecked(True)
         # blink rate
-        blink_rate_label = QLabel("Rate (Hz)")
+        blink_rate_label = QLabel("Blink (Hz)")
         self.blink_rate_dspinbox = QDoubleSpinBox()
         self.blink_rate_dspinbox.setKeyboardTracking(False)
         self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
@@ -156,6 +156,15 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.setLayout(layout)
 
         self.widget_initialized = True
+
+    #---------------------
+    # Qt Slots
+    #---------------------
+
+    @pyqtSlot()
+    def gui_state_changed(self):
+        if self.widget_initialized:
+            self.state_changed()
 
 
     ### List callbacks
@@ -304,6 +313,8 @@ class LandmarkControl(WidgetBase, QGroupBox):
                 self.addAruco(f"aruco_{str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
     
+
+    ### Widget Base Methods
     
     def set_state(self, settings):
         
@@ -372,17 +383,3 @@ class LandmarkControl(WidgetBase, QGroupBox):
         settings.landmark_blink_rate = self.blink_rate_dspinbox.value()
 
         return settings
-
-
-    #---------------------
-    # Qt Slots
-    #
-    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
-    #        and has the advantage of reducing the amount of memory used and is slightly faster
-    #
-    #---------------------
-
-    @pyqtSlot()
-    def gui_state_changed(self):
-        if self.widget_initialized:
-            self.state_changed()

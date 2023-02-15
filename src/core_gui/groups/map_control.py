@@ -47,14 +47,14 @@ class MapControl(WidgetBase, QGroupBox):
         self.widget_initialized = True
 
 
-
     #---------------------
     # Qt Slots
-    #
-    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
-    #        and has the advantage of reducing the amount of memory used and is slightly faster
-    #
     #---------------------
+
+    @pyqtSlot()
+    def gui_state_changed(self):
+        if self.widget_initialized:
+            self.state_changed()
 
     @pyqtSlot()
     def clear_map(self):
@@ -70,6 +70,9 @@ class MapControl(WidgetBase, QGroupBox):
             print("Service call failed: %s"%e)
             return
         
+
+    ### Widget Base Methods
+    
     def get_state(self, settings: GUISettingsRequest):
         settings.map_always_update = self.localization_mode_dynamic_update_check_box.isChecked()
         return settings
@@ -84,15 +87,4 @@ class MapControl(WidgetBase, QGroupBox):
             state_change = True
 
         return state_change
-    #---------------------
-    # Qt Slots
-    #
-    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
-    #        and has the advantage of reducing the amount of memory used and is slightly faster
-    #
-    #---------------------
-
-    @pyqtSlot()
-    def gui_state_changed(self):
-        if self.widget_initialized:
-            self.state_changed()
+ 

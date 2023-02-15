@@ -21,14 +21,14 @@ class AudioControl(WidgetBase, QGroupBox):
         self.build_widget()
 
         # ROS publishers
-        self.list_landmarks_publisher = rospy.Publisher("/core/list_landmarks", ListLandmarks, queue_size=1)
+        self.list_landmarks_publisher = rospy.Publisher("/core/announce_landmarks", ListLandmarks, queue_size=1)
 
 
     def build_widget(self):
 
         # list landmarks button
         self.list_landmarks_button = QPushButton("List Landmarks")
-        self.list_landmarks_button.clicked.connect(self.list_landmarks)
+        self.list_landmarks_button.clicked.connect(self.announce_landmarks)
         
         # widget layout
         audio_control_layout = QHBoxLayout()
@@ -45,7 +45,7 @@ class AudioControl(WidgetBase, QGroupBox):
     #---------------------
 
     @pyqtSlot()
-    def list_landmarks(self):
+    def announce_landmarks(self):
         """
         Send ListLandmarks message to trigger audio event
         """

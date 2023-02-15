@@ -159,7 +159,6 @@ class HapticFeedback:
 
 
     def get_horiz_path_angle(self, path, body_pos, body_look_dir, thresh):
-        
 
         path_offset = path[:3, 1] - body_pos
 
