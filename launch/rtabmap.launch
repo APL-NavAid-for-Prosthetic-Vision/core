@@ -9,30 +9,18 @@
     
     <!-- visualization -->
     <arg name="use_rviz"        default="true"/>
+    <arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <!-- mapping -->
     <arg name="rtabmap_mode"    default="mapping"/> <!-- mapping or localization -->
     <arg name="use_landmarks"   default="true"/>
-    <!-- core -->
-    <arg name="visual_mode"     default="vr"/>  <!-- vr or argus -->
-    <arg name="use_vision"      default="true"/>
-    <arg name="use_audio"       default="false"/>
-    <arg name="use_haptics"     default="true"/>
+    <arg name="database_path"   default="/home/slamr01/workspace/rtabmap/rtabmap.db"/>
 
     <!-- rosbags -->
     <arg name="rosbag_file_path"         default="/home/slamr01/workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"            default="false" />
 
-    <!-- Configuration -->
-    <arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
-    <arg name="database_path"  default="/home/slamr01/workspace/rtabmap/rtabmap.db"/>
-    <arg name="ugv_config_file_path"  default="$(find navmap_core)/config/biped_rs_platform_environment.yaml"/>
-    <arg name="ugv_env_file_path"     default="$(find navmap_core)/config/biped_interface_environment.yaml"/>
-    <arg name="user_cfg"              default="$(find core)/cfg/user_cfg.yaml"/>
-    <arg name="vis_proc_cfg"          default="$(find core)/cfg/visual_processing_cfg.yaml"/>
-    <arg name="semantic_seg_labels_file"     default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
-    <arg name="tts_engine"            default="google"/>
-    <arg name="oculus_ip_address"     default="192.168.3.100"/>
-    <arg name="user_feedback_cfg"     default="$(find core)/cfg/user_feedback_cfg.yaml"/>
+    <!-- Configurations -->
+    <include file="$(find core)/launch/include/common.launch">
 
 
     <!-- Mapping -->
