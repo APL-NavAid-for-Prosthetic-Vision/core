@@ -136,7 +136,10 @@ class HapticFeedback:
         elif horiz_angle >= horiz_limits[1] and horiz_angle < horiz_limits[2]:
             tactor_idx = self.tactor_functional_indexes['far_right']
             self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration, self.actuation_intensities[tactor_idx])
-            #print("add pattern far-right")        
+            #print("add pattern far-right")   
+        elif horiz_angle < horiz_limits[0] and horiz_angle > -horiz_limits[0] and 'forward' in self.tactor_functional_indexes:
+            tactor_idx = self.tactor_functional_indexes['forward']
+            self.HapticPatternMsg_AppendActuation(patternMsg, tactor_idx, 0, self.actuation_duration/2, 127)
 
         if vert_angle >= vert_limits[0] and vert_angle < 180:
             if self.invert_y:

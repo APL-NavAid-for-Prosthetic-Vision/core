@@ -6,8 +6,8 @@ haptic:
   # should contain 8 string elements ordered by tactor index position
   # comprised of the following string options:
   #
-  #   {'far_left,'left','right','far_right','up','down','reserved'}
+  #   {'far_left,'left','right','far_right','up','down','reserved', 'reserved'}
   # 
   # where 'reserved' means the corresponding tactor index is not used  
-  tactor_index_functions: ['far_left','left','right','far_right','reserved','up','reserved','down']
+  tactor_index_functions: ['far_left','left','right','far_right','forward','up','reserved','down']
 
