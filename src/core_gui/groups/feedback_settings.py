@@ -33,9 +33,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.visual_modes = [            
             'Argus',
             'Obstacle',
-            'Landmark',
             'Depth',
-            'Passthrough'
+            'Passthrough',
+            'None'
         ]
         visual_mode_label = QLabel("Feedback Mode: ")
         self.visual_mode_combo = QComboBox()

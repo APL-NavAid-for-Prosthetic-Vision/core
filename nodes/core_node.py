@@ -8,6 +8,7 @@ from collections import deque
 import time
 from typing import List
 from math import sqrt
+import copy
 import cv2
 
 # ROS Imports
@@ -37,12 +38,6 @@ from core.Implant import Implant
 from core.AppCfg import AppCfg
 
 
-class NavGoal:
-    def __init__(self, map_location: np.ndarray, name: str) -> None:
-        self.location = map_location
-        self.name = name
-
-
 class CoreNode:
 
     def __init__(self):
@@ -60,42 +55,43 @@ class CoreNode:
         self.audio = AudioFeedback()
 
         # dynamic settings
-
         # landmarks
         self.landmark_visibility = 'Selected'    # one of: {'All', 'Selected', 'None'}
         self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
-        
         # nav goals
-        self.goal_type = 'Waypoints'
-        self.goal_visibility = True    # one of: {True, False}
-        self.goal_shape = 'Point' #one of: {'Pillar', 'Point'}
-
+        self.goal_visibility = True
+        self.goal_type = 'Waypoint' #one of: {'Waypoint','Landmark','Coordinate','None'}
+        self.goal_shape = 'Point'   #one of: {'Pillar', 'Point'}
+        # mapping
         self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
         self.is_navigating = False
 
-        
         # static settings
         self.landmark_update_period = 1.0   # seconds
         self.odom_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
-
         # state parameters
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
         # landmarks
+        self.landmarks_lock = Lock()
         self.landmark_update_time = time.time()
         self.landmarks = []
         self.landmark_map_locations = []    # landmark locations in map coordinates        
         self.selected_landmark_id = None
         # waypoints
+        self.waypoints_lock = Lock()
         self.waypoints = []
         self.current_waypoint_index = -1
         # gui goal coordinate
+        self.gui_goal_coordinate_lock = Lock()
         self.gui_goal_coordinate = Point()
         # nav goals
+        self.nav_goals_lock = Lock()
         self.nav_goals = []
         self.nav_goal_idx = -1
+        self.last_pub_nav_goal_lock = Lock()
         self.last_pub_nav_goal = None
         # path planning
         self.path_lock = Lock()
@@ -105,22 +101,27 @@ class CoreNode:
         self.path_seg_length = 0 
         self.seg_length_fixed_change = 0.3
         self.path_announce_time = 0
-        
+
+        # state
+        # mapping
         self.mapping_lock = Lock()
         self.mapping_msg = None
-        self.mapping_time = 0
-        self.mapping_updated = False
-
-        self.odom_queue = deque(maxlen=1000)
-        self.last_odom_mapping_time = 0     # time of the odometry message matched to last mapping message
-        self.last_odom_update_time = 0  # time of last user feedback update from odometry
-
-        # matrices for pose tracking
-        self.T_map2body = None            # current map pose estimate (including updates from odometry)
         self.T_map2body_mapping = None    # map pose from last mapping update
-        self.T_map2body_mapping_for_odom = None  # copy of map pose for odometry callback so we don't need to lock as frequently
-        self.T_body2odom_last_mapping_update = None   # odometry pose from last mapping update
-
+        # create global copies of mapping variables for the odometry callback only 
+        # since odometry is a high rate callback and this will help minimize the
+        # number of lock and copy operations for odometry
+        self.mapping_time_for_odom = 0
+        self.mapping_updated_for_odom = False
+        self.T_map2body_mapping_for_odom = None
+        # odometry
+        self.odom_queue = deque(maxlen=1000)
+        self.T_body2odom_last_mapping_update = None     # odometry pose matched to last mapping update
+        self.last_odom_mapping_time = 0  # time of the odometry message matched to last mapping message
+        self.last_odom_update_time = 0   # time of last user feedback update from odometry
+        # pose tracking
+        self.T_map2body_lock = Lock()
+        self.T_map2body = None            # current map pose estimate (including updates from odometry)
+        
         # ROS services
         self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
@@ -219,14 +220,14 @@ class CoreNode:
         self.visual.enable_override = req.visual_override
         if req.visual_mode == "Argus":
             self.visual.mode = VisualMode.ARGUS
-        elif req.visual_mode == "Obstacle":
-            self.visual.mode = VisualMode.OBSTACLE
-        elif req.visual_mode == "Landmark":
-            self.visual.mode = VisualMode.LANDMARK
+        elif req.visual_mode == "MapObstacle":
+            self.visual.mode = VisualMode.MAP_OBSTACLE
         elif req.visual_mode == "Depth":
             self.visual.mode = VisualMode.DEPTH      
         elif req.visual_mode == "Passthrough":
             self.visual.mode = VisualMode.PASSTHROUGH
+        elif req.visual_mode == "None":
+            self.visual.mode = VisualMode.NONE
         else:
             rospy.logerr("Invalid visual_mode, mode not changed!")
         self.visual.foreground_intensity = req.visual_foreground_intensity
@@ -297,15 +298,17 @@ class CoreNode:
         resp.visual_enable = self.visual.enable_feedback
         if self.visual.mode is VisualMode.ARGUS:
             resp.visual_mode = "Argus"
-        elif self.visual.mode is VisualMode.OBSTACLE:
-            resp.visual_mode = "Obstacle"
-        elif self.visual.mode is VisualMode.LANDMARK:
-            resp.visual_mode = "Landmark"
+        elif self.visual.mode is VisualMode.MAP_OBSTACLE:
+            resp.visual_mode = "MapObstacle"
         elif self.visual.mode is VisualMode.DEPTH:
             resp.visual_mode = "Depth"
         elif self.visual.mode is VisualMode.PASSTHROUGH:
             resp.visual_mode = "Passthrough"
-        else: assert(False)
+        elif self.visual.mode is VisualMode.NONE:
+            resp.visual_mode = "None"
+        else: 
+            rospy.logerr("Invalid visual mode, terminating program")
+            assert(False)
         resp.visual_foreground_intensity = self.visual.foreground_intensity
         resp.visual_background_intensity = self.visual.background_intensity
         resp.visual_max_depth = self.visual.max_depth
@@ -361,7 +364,8 @@ class CoreNode:
 
     def set_goal_coordinate_callback(self, msg: Point):
 
-        self.gui_goal_coordinate = msg
+        with self.gui_goal_coordinate_lock:
+            self.gui_goal_coordinate = msg
 
         if self.goal_type == "Coordinate":
             self.update_nav_goal()
@@ -369,10 +373,11 @@ class CoreNode:
 
     def set_selected_landmark_callback(self, msg: Int32):
 
-        if msg.data <= 0:
-            self.selected_landmark_id = None
-        else:
-            self.selected_landmark_id = msg.data
+        with self.landmarks_lock:
+            if msg.data <= 0:
+                self.selected_landmark_id = None
+            else:
+                self.selected_landmark_id = msg.data
 
         if self.goal_type == "Landmark":
             self.update_nav_goal()
@@ -385,11 +390,12 @@ class CoreNode:
         #rospy.loginfo(f"nav_goal_idx\n{msg}")
 
         waypoints = msg.waypoints
-        self.update_waypoint_list_with_landmark_positions(waypoints)
+        self.update_waypoints_with_landmark_positions(waypoints)
         
-        self.waypoints = waypoints
-        self.current_waypoint_index = msg.current_waypoint_index
-
+        with self.waypoints_lock:
+            self.waypoints = waypoints
+            self.current_waypoint_index = msg.current_waypoint_index
+        
         # update visualizations
         self.publish_gui_waypoints()
         self.publish_nav_goals_visualization()
@@ -402,22 +408,25 @@ class CoreNode:
         
         #rospy.loginfo(f"add_landmarks_to_waypoints_callback\n{msg}")
 
-        # add the specified landmark ids to waypoints
-        for landmark_name in msg.data:
-            id = int(landmark_name.split("_")[1])
-            landmark = self.get_landmark_by_id(id)
-            if landmark is None:
-                rospy.logerr(f"Landmark {landmark_name} not found for adding to waypoints")
-                continue
-            else:
-                wpt = Waypoint()
-                wpt.position = Point(
-                    landmark.landmarkPose_WorldCoords.translation.x, 
-                    landmark.landmarkPose_WorldCoords.translation.y, 
-                    landmark.landmarkPose_WorldCoords.translation.z
-                )
-                wpt.name = landmark_name
-                self.waypoints.append(wpt)
+        with self.waypoints_lock:
+            with self.landmarks_lock:
+                # add the specified landmark ids to waypoints
+                for landmark_name in msg.data:
+                    id = int(landmark_name.split("_")[1])
+                    landmark = self.get_landmark_by_id(id)
+                    if landmark is None:
+                        rospy.logerr(f"Landmark {landmark_name} not found for adding to waypoints")
+                        continue
+                    else:
+                        wpt = Waypoint()
+                        wpt.position = Point(
+                            landmark.landmarkPose_WorldCoords.translation.x, 
+                            landmark.landmarkPose_WorldCoords.translation.y, 
+                            landmark.landmarkPose_WorldCoords.translation.z
+                        )
+                        wpt.name = landmark_name
+                        self.waypoints.append(wpt)
+
         self.publish_gui_waypoints()
 
         if self.goal_type == "Waypoint":
@@ -430,8 +439,10 @@ class CoreNode:
         """
 
         waypoints = msg.waypoints
-        self.update_waypoint_list_with_landmark_positions(waypoints)
-        self.waypoints = waypoints
+        self.update_waypoints_with_landmark_positions(waypoints)
+
+        with self.waypoints_lock:
+            self.waypoints = waypoints
             
         # publish updates
         self.publish_gui_waypoints()
@@ -445,30 +456,17 @@ class CoreNode:
         Callback for RGB Depth Semantic images
         """
 
-        #
-        # Mode: LANDMARK
-        #       
-        #       This mode is handled by update_user_feedback() rather than here since it 
-        #       generates a purely synthetic image that is not dependent on the camera input
-        #
-
         #rospy.logdebug("rgbds_callback()")
 
+        # Generate Base Stim Image
+        
         # Mode: ARGUS
         if self.visual.mode is VisualMode.ARGUS:
 
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run Argus pipeline
-            self.visual.process_argus_filter(rgbImg)
-
-        # # Mode: OBSTACLE
-        # elif self.visual.mode is VisualMode.OBSTACLE:
-        #     # get images
-        #     depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-        #     semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
-        #     # run image pipeline
-        #     self.visual.process_obstacle_filter(depthImg, semanticImg)
+            image = self.visual.process_argus_filter(rgbImg)
 
         # Mode: DEPTH
         elif self.visual.mode is VisualMode.DEPTH:
@@ -476,21 +474,93 @@ class CoreNode:
             # get image
             depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
             # run image pipeline
-            self.visual.process_depth_filter(depthImg)
+            image = self.visual.process_depth_filter(depthImg)
 
         # Mode: PASSTHROUGH
         elif self.visual.mode is VisualMode.PASSTHROUGH:
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run image pipeline
-            self.visual.process_passthrough(rgbImg)
+            image = self.visual.process_passthrough(rgbImg)
+
+        # Mode: NONE
+        elif self.visual.mode is VisualMode.NONE:
+            # generate blank image with background intensity 
+            image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
+        
+        else:
+            # NOTE:
+            #
+            # Mode: MAP_OBSTACLE is handled in obstacle_data_feedback
+            #
+            return
+
+        # # Mode: OBSTACLE
+        # elif self.visual.mode is VisualMode.OBSTACLE:
+        #     # # get images
+        #     # depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+        #     # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+        #     # # run image pipeline
+        #     # self.visual.process_obstacle_filter(depthImg, semanticImg)
+
+
+        # process landmark and goal overlays
+        # modifies image in-place
+        self.processVisualFeedbackOverlays(image)
+
+        # publish visual feedback image
+        self.visual.sendVisualFeedback(image, rospy.Time.now())
 
 
     def obstacle_data_callback(self, msg):
 
-        # Mode: OBSTACLE
-        if self.visual.mode is VisualMode.OBSTACLE:
-            self.visual.process_obstacle_filter2(msg)
+        # Mode: MAP_OBSTACLE
+        if self.visual.mode is VisualMode.MAP_OBSTACLE:
+            
+            # compute obstacle image from map data
+            image = self.visual.process_obstacle_filter2(msg)
+
+            # process landmark and goal overlays
+            self.processVisualFeedbackOverlays(image)
+
+            # publish visual feedback image
+            self.visual.sendVisualFeedback(image, rospy.Time.now())
+
+
+    def processVisualFeedbackOverlays(self, image):
+
+        T_map2body = self.get_T_map2body()
+
+        # get body position and look direction relative to map
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+        
+        # get nav goal offset relative to map
+        goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
+
+        # get landmark offsets relative to map
+        landmark_offsets_map, landmark_distances_map, \
+        selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
+
+        # select visible landmarks
+        if self.landmark_visibility == 'All':
+            landmark_offsets = landmark_offsets_map
+            landmark_distances = landmark_distances_map
+        elif self.landmark_visibility == 'Selected':
+            landmark_offsets = selected_landmark_offsets_map
+            landmark_distances = selected_landmark_distances_map
+        elif self.landmark_visibility == 'None':
+            landmark_offsets = []
+            landmark_distances = []
+        else: assert(False)
+
+        # process landmarks overlay
+        self.visual.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
+
+        # process nav goal overlay
+        if self.goal_visibility is True:
+            self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
+
+        # TODO: handle special case where tha nav goal is also a visible landmark?
 
 
     def path_callback(self, msg):
@@ -520,14 +590,9 @@ class CoreNode:
                 path[0, i] = pose_stamped.pose.position.x
                 path[1, i] = pose_stamped.pose.position.y
 
-        # lock: acquire
-        self.path_lock.acquire()
-
-        self.path = path # path[0:3,:]
-        self.path_last_update_time = rospy.get_time()
-
-        # lock: release
-        self.path_lock.release()
+        with self.path_lock:
+            self.path = path # path[0:3,:]
+            self.path_last_update_time = rospy.get_time()
 
 
     def mapping_callback(self, msg):
@@ -551,19 +616,15 @@ class CoreNode:
         ]
         R_map2body_mapping = tf.transformations.quaternion_matrix(q_map2body_mapping)
 
-        # lock: acquire
-        self.mapping_lock.acquire(True)
-        
-        self.T_map2body_mapping = utility.buildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
-        self.mapping_msg = msg
-        self.mapping_updated = True
+
+        with self.mapping_lock:
+            self.T_map2body_mapping = utility.buildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
+            self.mapping_msg = msg
+            self.mapping_updated_for_odom = True
 
         # rospy.logwarn(f"=========  mapping update  (time: {mapping_time})")
         # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
         # #rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")        
-
-        # lock: release
-        self.mapping_lock.release()
 
         # Landmarks
         if time.time() - self.landmark_update_time > self.landmark_update_period:                        
@@ -583,53 +644,28 @@ class CoreNode:
             # all landmarks
             query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)           
             resp1 = query_service(LandmarksQueryRequest(False, 20.0))
-        
-            self.landmarks = resp1.landmarks
-
-            landmarks_msg = Landmarks()
-            landmarks_msg.landmarks = self.landmarks
-            self.pub_gui_landmarks.publish(landmarks_msg)
 
         except rospy.ServiceException as e:
             rospy.logerr("Service call failed: %s"%e)
             return
-    
-        # update map locations for all landmarks
-        self.landmark_map_locations = []
-        for landmark in self.landmarks:
-            landmark_location_map = np.array([
-                landmark.landmarkPose_WorldCoords.translation.x,
-                landmark.landmarkPose_WorldCoords.translation.y,
-                landmark.landmarkPose_WorldCoords.translation.z])
-            self.landmark_map_locations.append(landmark_location_map)
 
-        # update landmark positions in waypoints
-        self.update_waypoint_list_with_landmark_positions(self.waypoints)
-        
-        # update landmark positions in nav goals
-        if self.goal_type == "Waypoint":
-            self.nav_goals = self.waypoints
-            self.publish_gui_waypoints()
-            self.publish_nav_goals_visualization()
-        elif self.goal_type == "Landmark" and self.get_selected_landmark() is not None:
-            self.nav_goals = [self.landmark_to_waypoint(self.get_selected_landmark())]
-            self.publish_nav_goals_visualization()
-        
-        # publish new nav goal to nav controller if position has changed by a sizable amount
-        # from the last published goal
-        if self.is_navigating:
-            new_nav_goal = self.get_nav_goal()
-            if self.last_pub_nav_goal is not None and new_nav_goal is not None:
-                nav_change = sqrt(
-                    (self.last_pub_nav_goal.position.x - new_nav_goal.position.x)**2 + 
-                    (self.last_pub_nav_goal.position.y - new_nav_goal.position.y)**2 + 
-                    (self.last_pub_nav_goal.position.z - new_nav_goal.position.z)**2
-                )
-                if nav_change > 0.3:
-                    self.publish_ugv_goal()
-            else:
-                self.publish_ugv_goal()
+        else:
+            with self.landmarks_lock:
+                # update global landmark variables
+                self.landmarks = resp1.landmarks
+                self.landmark_map_locations = []
+                for landmark in self.landmarks:
+                    landmark_location_map = np.array([
+                        landmark.landmarkPose_WorldCoords.translation.x,
+                        landmark.landmarkPose_WorldCoords.translation.y,
+                        landmark.landmarkPose_WorldCoords.translation.z])
+                    self.landmark_map_locations.append(landmark_location_map)
+                # update gui landmarks
+                self.pub_gui_landmarks.publish( Landmarks(self.landmarks) )
 
+        # update landmark-based positions stored elsewhere
+        self.update_nav_goals_and_waypoints_with_landmark_positions()
+        
 
     def odom_callback(self, msg):
         """
@@ -646,46 +682,42 @@ class CoreNode:
             return
 
         # copy data from last mapping update
-        if self.mapping_updated:
+        # create global copies of the mapping data for this odom callback
+        # so that we don't need to lock and copy the mapping data at every
+        # odom callback, but only when the mapping changed
+        if self.mapping_updated_for_odom:
 
-            # lock: acquire
-            self.mapping_lock.acquire(True)
-
-            # create local copy of mapping data for this callback so we don't need to lock as frequently
-            self.T_map2body_mapping_for_odom = np.copy(self.T_map2body_mapping)
-            self.mapping_time = self.mapping_msg.header.stamp.to_sec()
-            self.mapping_updated = False
-
-            # lock: release
-            self.mapping_lock.release()
-            #rospy.logdebug(f"odom_callback: mapping updated (time: {self.mapping_time})")
+            with self.mapping_lock:
+                self.T_map2body_mapping_for_odom = np.copy(self.T_map2body_mapping)
+                self.mapping_time_for_odom = self.mapping_msg.header.stamp.to_sec()
+                self.mapping_updated_for_odom = False
 
         # find odom message corresponding to the last mapping update
-        if self.last_odom_mapping_time < self.mapping_time:
+        if self.last_odom_mapping_time < self.mapping_time_for_odom:
 
             #rospy.logdebug("odom_callback: find odom for mapping update")
 
             if len(self.odom_queue) == 0:
-                rospy.logdebug(f"no odom msg in queue for mapping update time {self.mapping_time}")
+                rospy.logdebug(f"no odom msg in queue for mapping update time {self.mapping_time_for_odom}")
                 return
 
             # find odom message corresponding to the last mapping update
             q_item = None
             while len(self.odom_queue) > 0:
                 q_time, q_pose = self.odom_queue.pop()
-                if q_time >= self.mapping_time:
+                if q_time >= self.mapping_time_for_odom:
                     # add last item back to front of queue in case odom gets ahead of mapping
                     # we don't want to loop on the odom callback and continue removing messages
                     self.odom_queue.append((q_time, q_pose))
                     break
-            if q_time < self.mapping_time or abs(q_time - self.mapping_time) > self.max_odom_mapping_time_difference:
+            if q_time < self.mapping_time_for_odom or abs(q_time - self.mapping_time_for_odom) > self.max_odom_mapping_time_difference:
                 # no odom match found
                 # this can happen if an odom message is available but still in the ros queue
                 # if this callback isn't being called frequent enough; so return without warning
                 # to engage the callback again and read the next message held in queue
-                #rospy.logwarn(f"no odom msg matches mapping update time {self.mapping_time}, closest odom time {q_time}, difference {q_time - self.mapping_time} seconds")
+                #rospy.logwarn(f"no odom msg matches mapping update time {self.mapping_time_for_odom}, closest odom time {q_time}, difference {q_time - self.mapping_time_for_odom} seconds")
                 return
-            #rospy.logdebug(f"found odom msg {q_time} matching mapping update time {self.mapping_time}")
+            #rospy.logdebug(f"found odom msg {q_time} matching mapping update time {self.mapping_time_for_odom}")
 
             # store odom pose corresponding to the last mapping update
             t_odom2body_mapping = [
@@ -708,7 +740,7 @@ class CoreNode:
             # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
             # rospy.logwarn(f"T_odom2body_last_mapping_update: {self.T_odom2body_last_mapping_update[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_odom2body_last_mapping_update)}")
 
-            self.last_odom_mapping_time = self.mapping_time
+            self.last_odom_mapping_time = self.mapping_time_for_odom
 
 
         # apply incremental pose update from odometry and propogate the new pose 
@@ -735,8 +767,9 @@ class CoreNode:
 
             # use odometry to compute change in pose since the last mapping update
             # and apply the change in pose to update the current map pose estimate
-            T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
-            self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
+            with self.T_map2body_lock:
+                T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
+                self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
 
             # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
             # rospy.logwarn(f"T_odom2body:         {T_odom2body[:3,3]}  {tf.transformations.quaternion_from_matrix(T_odom2body)}")
@@ -746,7 +779,7 @@ class CoreNode:
             # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
 
             # update user feedback
-            self.update_user_feedback()
+            self.update_auxiliary_feedback()
 
 
     def publish_gui_waypoints(self):
@@ -754,8 +787,10 @@ class CoreNode:
         Publish waypoints to GUI
         """
         msg = Waypoints()
-        msg.waypoints = self.waypoints
-        msg.current_waypoint_index = self.current_waypoint_index
+        with self.waypoints_lock:
+            msg.waypoints = self.waypoints.copy()
+            msg.current_waypoint_index = self.current_waypoint_index
+
         self.pub_gui_waypoints.publish(msg)
 
 
@@ -765,7 +800,8 @@ class CoreNode:
 
         # publish the active goal
         if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
-            msg = self.nav_goals[self.nav_goal_idx].position
+            with self.nav_goals_lock:
+                msg = self.nav_goals[self.nav_goal_idx].position
 
         # publish zero goal point if no active goal
         self.pub_gui_goal_coord.publish(msg)
@@ -774,8 +810,9 @@ class CoreNode:
     def publish_rviz_goals(self):
 
         msg = Waypoints()
-        msg.waypoints = self.nav_goals
-        msg.current_waypoint_index = self.nav_goal_idx
+        with self.nav_goals_lock:
+            msg.waypoints = self.nav_goals.copy()
+            msg.current_waypoint_index = self.nav_goal_idx
 
         self.pub_rviz_waypoints.publish(msg)
 
@@ -793,28 +830,30 @@ class CoreNode:
         Publish next nav goal to ugv controller
         """
 
-        if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
-            if self.nav_goals[self.nav_goal_idx] is None:
-                return
+        with self.nav_goals_lock:
+            if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
+                if self.nav_goals[self.nav_goal_idx] is None:
+                    return
 
-            goal = Goal()
-            goal.target_id = self.nav_goals[self.nav_goal_idx].name
-            goal.pose.pose.position = self.nav_goals[self.nav_goal_idx].position
-            # orientation must be set to a valid quaternion to prevent RTK from
-            # crashing, even though orientation in this case is unused
-            goal.pose.pose.orientation.x = 0
-            goal.pose.pose.orientation.y = 0
-            goal.pose.pose.orientation.z = 0
-            goal.pose.pose.orientation.w = 1
-            goal.is2D = True
-            #goal.pause_time = 1.0
+                goal = Goal()
+                goal.target_id = self.nav_goals[self.nav_goal_idx].name
+                goal.pose.pose.position = self.nav_goals[self.nav_goal_idx].position
+                # orientation must be set to a valid quaternion to prevent RTK from
+                # crashing, even though orientation in this case is unused
+                goal.pose.pose.orientation.x = 0
+                goal.pose.pose.orientation.y = 0
+                goal.pose.pose.orientation.z = 0
+                goal.pose.pose.orientation.w = 1
+                goal.is2D = True
+                #goal.pause_time = 1.0
 
-            rospy.logwarn(f"CoreNode::publish_ugv_goal\n{goal}")
+                rospy.logwarn(f"CoreNode::publish_ugv_goal\n{goal}")
 
-            self.pub_ugv_goal.publish(goal)
-            #rospy.loginfo(f"publish_ugv_goal\n{goal}")
+                self.pub_ugv_goal.publish(goal)
+                #rospy.loginfo(f"publish_ugv_goal\n{goal}")
 
-            self.last_pub_nav_goal = self.nav_goals[self.nav_goal_idx]
+                with self.last_pub_nav_goal_lock:
+                    self.last_pub_nav_goal = self.nav_goals[self.nav_goal_idx]
 
 
     def publish_stop_ugv_goal(self):
@@ -828,7 +867,9 @@ class CoreNode:
         rospy.logwarn(f"CoreNode::publish_stop_ugv_goal\n{goal}")
 
         self.pub_ugv_goal.publish(goal)
-        self.last_pub_nav_goal = None
+
+        with self.last_pub_nav_goal_lock:
+            self.last_pub_nav_goal = None
 
         #rospy.loginfo(f"publish_stop_ugv_goal\n{goal}")
 
@@ -848,29 +889,35 @@ class CoreNode:
         rospy.logwarn(f"CoreNode::ugv_goal_status_callback...\n{msg}")
 
         if msg.status == msg.COMPLETE or \
-                msg.status == msg.MOVED_GOAL_COMPLETE:
-            
-            # move to next goal
-            self.nav_goal_idx += 1
-            if self.goal_type == "Waypoint":
-                self.current_waypoint_index += 1
-                self.publish_gui_waypoints()
+           msg.status == msg.MOVED_GOAL_COMPLETE:
 
-            if self.nav_goal_idx < len(self.nav_goals):
-                rospy.logwarn(f"   ...moving to next goal")
+            with self.nav_goals_lock:
+                if self.nav_goal_idx == len(self.nav_goals) - 1:
+                    final_goal_reached = True
+                else:
+                    final_goal_reached = False
 
-                self.update_nav_goal()
-            else:
-
-                rospy.logwarn(f"   ...final goal reached")
+            if final_goal_reached:
+                rospy.loginfo(f"   ...final goal reached")
                 self.final_goal_reached()
+
+            else:
+                rospy.loginfo(f"   ...moving to next waypoint")
+                if self.goal_type == "Waypoint":
+                    # select next goal
+                    with self.waypoints_lock:
+                        self.current_waypoint_index += 1
+                    self.publish_gui_waypoints()
+                    self.update_nav_goal()
+                else:
+                    rospy.logerr("Not using waypoints, yet final goal not reached, terminating program")
+                    assert(False)
 
         elif msg.status == msg.FAILURE:
             rospy.logerr("ugv goal status returned FAILURE condition")
         
         elif msg.status == msg.MOVED_GOAL:
             rospy.logwarn(f"   ...MOVED_GOAL (pass)")
-            pass
 
 
     def update_nav_goal(self):
@@ -880,23 +927,34 @@ class CoreNode:
         #     self.stop_navigation()
 
         if self.goal_type == "Waypoint":
-            self.nav_goals = self.waypoints
-            self.nav_goal_idx = self.current_waypoint_index
+
+            with self.waypoints_lock:
+                waypoints = self.waypoints.copy()
+                current_waypoint_index = self.current_waypoint_index
+            
+            with self.nav_goals_lock:
+                self.nav_goals = waypoints
+                self.nav_goal_idx = current_waypoint_index
 
         elif self.goal_type == "Landmark":
             selected_landmark = self.get_selected_landmark()
             if selected_landmark is not None:
-                self.nav_goals = [self.landmark_to_waypoint(selected_landmark)]
-                self.nav_goal_idx = 0
+                
+                with self.nav_goals_lock:
+                    self.nav_goals = [self.landmark_to_waypoint(selected_landmark)]
+                    self.nav_goal_idx = 0
             else:
                 self.clear_nav_goals()
-        
+    
         elif self.goal_type == "Coordinate":
             goal = Waypoint()
-            goal.position = self.gui_goal_coordinate
             goal.name = "coordinate"
-            self.nav_goals = [goal]
-            self.nav_goal_idx = 0
+            with self.gui_goal_coordinate_lock:
+                goal.position = self.gui_goal_coordinate.copy()
+
+            with self.nav_goals_lock:
+                self.nav_goals = [goal]
+                self.nav_goal_idx = 0
 
         elif self.goal_type == "None":
             self.clear_nav_goals()
@@ -915,16 +973,49 @@ class CoreNode:
 
 
     def get_nav_goal(self) -> Waypoint:
+        """
+        Returns the current nav goal (thread-safe)
+        """
+        with self.nav_goals_lock:
+            if self.nav_goal_idx < 0 or self.nav_goal_idx >= len(self.nav_goals):
+                nav_goal = None
+            else:
+                nav_goal = copy.copy(self.nav_goals[self.nav_goal_idx])
 
-        if self.nav_goal_idx < 0 or self.nav_goal_idx >= len(self.nav_goals):
-            return None
-        else:
-            return self.nav_goals[self.nav_goal_idx]
+        return nav_goal
+
+
+    def get_last_pub_nav_goal(self) -> Waypoint:
+        """
+        Returns the last published nav goal (thread-safe)
+        """
+        with self.last_pub_nav_goal_lock:
+            nav_goal = copy.copy(self.last_pub_nav_goal)
+        return nav_goal
+
+
+    def get_waypoints(self) -> List[Waypoint]:
+        """
+        Returns a shallow copied list of the current waypoints (thread-safe)
+        """
+        with self.waypoints_lock:
+            waypoints = self.waypoints.copy()
+        return waypoints
+
+
+    def get_landmarks(self):
+        """
+        Returns a shallow copied list of the current landmarks (thread-safe)
+        """
+        with self.landmarks_lock:
+            landmarks = self.landmarks.copy()
+        return landmarks
 
 
     def clear_nav_goals(self):
-        self.nav_goals = []
-        self.nav_goal_idx = -1
+        with self.nav_goals_lock:
+            self.nav_goals = []
+            self.nav_goal_idx = -1
 
 
     def final_goal_reached(self):
@@ -941,24 +1032,25 @@ class CoreNode:
         """
         Starts/continues navigation based on the current goal index
         """
+        if self.goal_type == "Waypoint":
+            # auto-select first waypoint if no waypoint selected
+            with self.waypoints_lock:
+                if self.current_waypoint_index == -1:
+                    self.current_waypoint_index = 0
+                    waypoint_updated = True
+                else:
+                    waypoint_updated = False
+            if waypoint_updated:
+                self.publish_gui_waypoints()
 
-        if len(self.nav_goals) == 0:
-            rospy.logwarn("There are no navigation goals")
-            return
-        elif self.nav_goal_idx >= len(self.nav_goals):
-            rospy.logwarn("All navigation goals have been completed")
-            return
-
-        if self.nav_goal_idx == -1:
-            self.nav_goal_idx = 0                   # auto-select the first goal
-            self.publish_nav_goals_visualization()  # update nav goal visualization
+        # enable navigation
+        self.is_navigating = True
 
         # send current goal to nav controller
-        self.publish_ugv_goal()
+        self.update_nav_goal()
 
         # launch nav controller
         self.pub_ugv_launch.publish(BoolMsg(True))
-        self.is_navigating = True
 
 
     def stop_navigation(self):
@@ -974,23 +1066,38 @@ class CoreNode:
 
     def get_selected_landmark(self):
 
-        if self.selected_landmark_id is not None:
-            for landmark in self.landmarks:
-                if landmark.landmarkId == self.selected_landmark_id:
-                    return landmark
+        with self.landmarks_lock:
+            if self.selected_landmark_id is not None:
+                for landmark in self.landmarks:
+                    if landmark.landmarkId == self.selected_landmark_id:
+                        return landmark
         return None
 
 
     def get_landmark_by_id(self, id):
 
-        for landmark in self.landmarks:
-            if landmark.landmarkId == id:
-                return landmark
+        with self.landmarks_lock:
+            for landmark in self.landmarks:
+                if landmark.landmarkId == id:
+                    return landmark
         return None
 
 
-    def update_waypoint_list_with_landmark_positions(self, waypoints: List[Waypoint]):
+    def get_T_map2body(self):
 
+        with self.T_map2body_lock:
+            T_map2body = self.T_map2body.copy()
+        return T_map2body
+
+
+    def update_waypoints_with_landmark_positions(self, waypoints: List[Waypoint], lock=None, update_gui=False):
+        """
+        Modifies the provided waypoints list in place
+        """
+        if lock:
+            lock.acquire()
+
+        waypoints_updated = False
         for waypoint in waypoints:
             if waypoint.name.startswith('landmark_'): 
                 # find the landmark corresponding to this waypoint
@@ -1003,24 +1110,71 @@ class CoreNode:
                     if landmark is None:
                         rospy.logwarn(f"Waypoint {waypoint.name} not found among landmarks")
                     else:
+
                         # change the waypoint position to the last tracked position for this landmark
                         waypoint.position = Point(
                             landmark.landmarkPose_WorldCoords.translation.x, 
                             landmark.landmarkPose_WorldCoords.translation.y, 
                             landmark.landmarkPose_WorldCoords.translation.z
                         )
+                        waypoints_updated = True
+        if lock:
+            lock.release()
+
+        if update_gui and waypoints_updated:
+            self.publish_gui_waypoints()
+    
+    
+    def update_nav_goals_and_waypoints_with_landmark_positions(self):
+
+        # update landmark positions in waypoints
+        self.update_waypoints_with_landmark_positions(self.waypoints, self.waypoints_lock) #, update_gui=True)
+
+        # update landmark positions in nav goals
+        if self.goal_type == "Waypoint":
+            waypoints = self.get_waypoints()
+            
+            with self.nav_goals_lock:
+                self.nav_goals = waypoints
+            self.publish_nav_goals_visualization()
+
+        elif self.goal_type == "Landmark" and self.get_selected_landmark() is not None:
+            selected_landmark = self.get_selected_landmark()
+            
+            with self.nav_goals_lock:
+                self.nav_goals = [self.landmark_to_waypoint(selected_landmark)]
+            self.publish_nav_goals_visualization()
+        
+        # publish new nav goal to nav controller if position has changed by a sizable amount
+        # from the last time the nav goal was published
+        if self.is_navigating:
+            new_nav_goal = self.get_nav_goal()
+            last_pub_nav_goal = self.get_last_pub_nav_goal()
+            if last_pub_nav_goal is not None and new_nav_goal is not None:
+                nav_change = sqrt(
+                    (last_pub_nav_goal.position.x - new_nav_goal.position.x)**2 + 
+                    (last_pub_nav_goal.position.y - new_nav_goal.position.y)**2 + 
+                    (last_pub_nav_goal.position.z - new_nav_goal.position.z)**2
+                )
+                if nav_change > 0.15:
+                    self.publish_ugv_goal()
 
 
-    def update_user_feedback(self):
+    def update_auxiliary_feedback(self):
         """
-        Update user feedback for visual, haptic, and audio
+        Update user auxiliary feedback for haptic and audio
         """
-        self.cur_time = rospy.get_time()
-        self.update_path_feedback()
-        self.update_landmark_feedback()
+
+        # get local copy of map to body transform
+        T_map2body = self.get_T_map2body()
+
+        current_time = rospy.get_time()
+
+        self.update_path_auxiliary_feedback(T_map2body, current_time)
+        self.update_landmark_auxiliary_feedback(T_map2body, current_time)
 
 
-    def update_path_feedback(self):
+    def update_path_auxiliary_feedback(self, T_map2body, current_time):
 
         if not self.path_last_update_time:
             return
@@ -1029,37 +1183,33 @@ class CoreNode:
             #rospy.logwarn("There are currently no paths to follow")
             return  
 
-        # lock: acquire
-        self.path_lock.acquire()
+        with self.path_lock:
+            # copy path values asynchronously modified by other routines
+            path = np.copy(self.path)
+            path_last_update_time = self.path_last_update_time
 
-        # copy path values asynchronously modified by other routines
-        path = np.copy(self.path)
-        path_last_update_time = self.path_last_update_time
-        # lock: release
-        self.path_lock.release()
-
-        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(self.T_map2body)
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
 
         # check that path was recently updated
-        if self.cur_time - path_last_update_time > self.path_max_update_interval:
+        if current_time - path_last_update_time > self.path_max_update_interval:
             # this condition is not an error as it will regularly occur if path goal is not set
             # but we should not keep sending path guidance in this case
-            rospy.logdebug(f"CoreNode: last path update occurred {self.cur_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+            rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
             return
 
         path_seg_length = self.audio.get_segment_length(path)
         if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
             self.path_seg_length = path_seg_length
-            self.audio.announce_path(path, self.T_map2body[:3, 3])
+            self.audio.announce_path(path, T_map2body[:3, 3])
             self.path_announce_time = time.time()
         
         if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
             self.path_segment_length_time = time.time()
-            self.audio.announce_segment_length(path_seg_length, self.T_map2body[:3, 3])
+            self.audio.announce_segment_length(path_seg_length, T_map2body[:3, 3])
     
         if time.time() - self.path_announce_time > 5:
             self.path_announce_time = time.time()
-            self.audio.announce_path(path, self.T_map2body[:3, 3])
+            self.audio.announce_path(path, T_map2body[:3, 3])
 
         #goal_reached = self.check_goal_reached(thresh=0.6) 
         # if goal_reached:
@@ -1077,90 +1227,59 @@ class CoreNode:
         if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH:
 
             # limit update rate to the haptic update period
-            if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
-                self.haptic_last_update_time = self.cur_time
+            if current_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
+                self.haptic_last_update_time = current_time
                 self.haptic.process_path(path, body_pos_map, body_look_dir_map)
 
 
-    # def check_goal_reached(self, thresh= 0.10):
-    #     curr_pos_x_y = self.T_map2body[0:2, 3]
-    #     current_goal_pose = np.array([self.current_goal.pose.pose.position.x, self.current_goal.pose.pose.position.y]) 
-
-    #     dir_to_end_goal= current_goal_pose - curr_pos_x_y
-    #     dist = np.linalg.norm(dir_to_end_goal)
-    #     if dist <= thresh:
-    #         return True
-    #     else:
-    #         return False
-        
-
-    def update_landmark_feedback(self):
+    def update_landmark_auxiliary_feedback(self, T_map2body, current_time):
 
         # get body position and look direction relative to map
-        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(self.T_map2body)
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
         
-        # get landmark offsets in map frame
-        # specified as offset vector (x,y,z)
-        landmark_offsets_map = []
-        landmark_distances_map = []
-        for i, landmark_location in enumerate(self.landmark_map_locations):
-            landmark_offset = np.subtract(landmark_location, body_pos_map)
-            landmark_offsets_map.append(landmark_offset)
-            landmark_distances_map.append(np.linalg.norm(landmark_offset))
-        
-        # selected landmark
-        selected_landmark_offsets_map = []
-        selected_landmark_distances_map = []
-        if self.selected_landmark_id is not None:
-            # find selected landmark in landmark list
-            for i, landmark in enumerate(self.landmarks):
-                if landmark.landmarkId == self.selected_landmark_id:
-                    landmark_location = self.landmark_map_locations[i]
-                    landmark_offset = np.subtract(landmark_location, body_pos_map)
-                    selected_landmark_offsets_map.append(landmark_offset)
-                    selected_landmark_distances_map.append(np.linalg.norm(landmark_offset))
+        # get landmarks data
+        with self.landmarks_lock:
+            landmarks = self.landmarks
+            landmark_map_locations = self.landmark_map_locations
 
-            # handle selected landmark not found condition
-            if len(selected_landmark_offsets_map) == 0:
-                rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {self.selected_landmark_id}, resetting selected landmark to None")
-                self.selected_landmark_id = None
+        landmark_offsets_map, landmark_distances_map, \
+        selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
-        # visual
-        if self.visual.enable_feedback and not self.visual.enable_override:
-
-            if self.visual.mode is VisualMode.LANDMARK:
-                # select visible landmarks
-                if self.landmark_visibility == 'All':
-                    tmp_landmark_offsets_map = landmark_offsets_map
-                    tmp_landmark_distances_map = landmark_distances_map
-                elif self.landmark_visibility == 'Selected':
-                    tmp_landmark_offsets_map = selected_landmark_offsets_map
-                    tmp_landmark_distances_map = selected_landmark_distances_map
-                elif self.landmark_visibility == 'None':
-                    tmp_landmark_offsets_map = []
-                    tmp_landmark_distances_map = []
-                else: assert(False)
-                
-                self.visual.process_landmarks(body_look_dir_map, tmp_landmark_offsets_map, tmp_landmark_distances_map, [self.landmark_shape])
+        # # visual
+        # if self.visual.enable_feedback and not self.visual.enable_override:
+        #     if self.visual.mode is VisualMode.LANDMARK:
+        #         # select visible landmarks
+        #         if self.landmark_visibility == 'All':
+        #             landmark_offsets = landmark_offsets_map
+        #             landmark_distances = landmark_distances_map
+        #         elif self.landmark_visibility == 'Selected':
+        #             landmark_offsets = selected_landmark_offsets_map
+        #             landmark_distances = selected_landmark_distances_map
+        #         elif self.landmark_visibility == 'None':
+        #             landmark_offsets = []
+        #             landmark_distances = []
+        #         else: assert(False)
+        #         self.visual.process_landmarks(body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
 
         # haptic
         if self.haptic.enable_feedback:
             if self.haptic.mode is HapticMode.LANDMARK:
                 if len(selected_landmark_offsets_map) > 0:
                     # limit update rate to the haptic update period
-                    if self.cur_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
-                        self.haptic_last_update_time = self.cur_time                
+                    if current_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
+                        self.haptic_last_update_time = current_time                
                         self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
             elif self.haptic.mode is HapticMode.PATH:
                 pass
 
         # audio
+        landmarks = self.get_landmarks()
         if self.audio.enable_feedback:
-            if len(self.landmark_map_locations) > 0:
+            if len(landmark_map_locations) > 0:
                 # limit update rate to the audio update period
-                if self.cur_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
-                    self.audio_last_update_time = self.cur_time      
-                    self.audio.process_landmarks(body_pos_map, body_look_dir_map, self.landmarks)
+                if current_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
+                    self.audio_last_update_time = current_time      
+                    self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
 
 
     def get_body_position_look_direction(self, Tnew2body):
@@ -1208,6 +1327,71 @@ class CoreNode:
         waypoint.name = f"landmark_{landmark.landmarkId}"
         return waypoint
 
+
+    def get_landmark_offsets_in_map_frame(self, body_pos_map):
+
+        # copy landmark data
+        with self.landmarks_lock:
+            landmarks = self.landmarks
+            landmark_map_locations = self.landmark_map_locations
+            selected_landmark_id = self.selected_landmark_id
+
+        # get landmark offsets in map frame
+        # specified as offset vector (x,y,z)
+        landmark_offsets_map = []
+        landmark_distances_map = []
+        for i, landmark_location in enumerate(landmark_map_locations):
+            landmark_offset = np.subtract(landmark_location, body_pos_map)
+            landmark_offsets_map.append(landmark_offset)
+            landmark_distances_map.append(np.linalg.norm(landmark_offset))
+        
+        # selected landmark
+        selected_landmark_offsets_map = []
+        selected_landmark_distances_map = []
+        if selected_landmark_id is not None:
+            # find selected landmark in landmark list
+            for i, landmark in enumerate(landmarks):
+                if landmark.landmarkId == selected_landmark_id:
+                    landmark_location = landmark_map_locations[i]
+                    landmark_offset = np.subtract(landmark_location, body_pos_map)
+                    selected_landmark_offsets_map.append(landmark_offset)
+                    selected_landmark_distances_map.append(np.linalg.norm(landmark_offset))
+            # handle selected landmark not found condition
+            if len(selected_landmark_offsets_map) == 0:
+                rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {selected_landmark_id}")
+
+        return (landmark_offsets_map, landmark_distances_map, selected_landmark_offsets_map, selected_landmark_distances_map)
+
+
+    def get_nav_goal_offset_in_map_frame(self, body_pos_map):
+
+        # get current nav goal
+        nav_goal = self.get_nav_goal()
+
+        # get goal offset in map frame
+        # specified as offset vector (x,y,z)
+        goal_map_location = np.array(
+            nav_goal.position.x,
+            nav_goal.position.y,
+            nav_goal.position.z
+        )
+        goal_offset_map = np.subtract(goal_map_location, body_pos_map)
+        goal_distance_map = np.linalg.norm(goal_offset_map)
+
+        return (goal_offset_map, goal_distance_map)
+
+
+    # def check_goal_reached(self, thresh= 0.10):
+    #     curr_pos_x_y = T_map2body[0:2, 3]
+    #     current_goal_pose = np.array([self.current_goal.pose.pose.position.x, self.current_goal.pose.pose.position.y]) 
+
+    #     dir_to_end_goal= current_goal_pose - curr_pos_x_y
+    #     dist = np.linalg.norm(dir_to_end_goal)
+    #     if dist <= thresh:
+    #         return True
+    #     else:
+    #         return False
+        
 
 if __name__ == '__main__':
     #rospy.wait_for_service('/rtabmap/selected_landmarks')

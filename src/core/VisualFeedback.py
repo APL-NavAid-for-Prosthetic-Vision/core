@@ -29,10 +29,10 @@ from core.VisualProcessing_Argus import VisualProcessing_Argus
 ##############################################################
 class VisualMode(Enum):
     ARGUS = 1
-    OBSTACLE = 2
-    LANDMARK = 3
-    DEPTH = 4
-    PASSTHROUGH = 5
+    MAP_OBSTACLE = 2
+    DEPTH = 3
+    PASSTHROUGH = 4
+    NONE = 5
 
 class VisualFeedback:
     """
@@ -60,7 +60,7 @@ class VisualFeedback:
         self.cx = self.caminfo.K[2]
         self.cy = self.caminfo.K[5]
 
-
+        # settings
         # visual feedback parameters
         #
         #  Note: There is no update rate on visual feedback since this should
@@ -79,9 +79,6 @@ class VisualFeedback:
         self.background_intensity = 13
         self.max_depth = 5.0    # meters
         self.depth_filter_invert = False
-        
-        # settings
-
         # landmarks
         self.landmark_size = 1
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
@@ -94,7 +91,6 @@ class VisualFeedback:
         self.goal_blink_rate = 1.0
 
         # state
-        
         # landmarks
         self.landmark_blink_state = True
         self.landmark_blink_time = time.time()
@@ -105,7 +101,6 @@ class VisualFeedback:
         # ROS Publishers
         self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image, queue_size=1)
         self.pub_visual_feedback_count = 0
-        
         # debug
         self.pubDebugObstacleImg1 = rospy.Publisher("/core_debug/obstacle_image1", Image, queue_size=1)
         self.pub_debug_obstacle_img1_count = 0
@@ -149,14 +144,118 @@ class VisualFeedback:
             self.pubDebugObstacleImg1.publish(msg)
 
 
-    def process_landmarks(self, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['Point']):
+    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, goal_shape='Point'):
         
+        # blink state
+        if self.goal_blink_enable and self.goal_blink_rate > 0:
+            if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
+                self.goal_blink_state = not self.goal_blink_state
+                self.goal_blink_time = time.time()
+            show_goal = self.goal_blink_state
+        else:
+            show_goal = True
+
+        if not show_goal:
+            return image
+
+        # compute pixel location of goal within the FOV
+        half_horiz_fov = self.implant_horiz_fov / 2.0
+        half_vert_fov = self.implant_vert_fov / 2.0
+        # compute angular offset of goal from center of FOV
+        angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
+        angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
+        # skip visualization if goal is behind camera
+        if abs(angle_horiz) > 90.0:
+            return image
+
+        # convert angular offset to pixel offset from FOV origin
+        # use a linear angular <-> pixel offset relationship across FOV
+        #  Note: the conversion from angular offset to pixel offset is linear
+        #        since we are doing this converion for a rectified pixel space
+        #        (i.e., shifting by one pixel produces the same angular shift across
+        #         the entire image, which requires rectification and would not hold
+        #         for an unrectified pin-hole camera model)
+        angle_norm_horiz = angle_horiz / half_horiz_fov
+        angle_norm_vert = angle_vert / half_vert_fov
+        goal_pixel_x = round(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
+        goal_pixel_y = round(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
+        
+        # generate blank image with background intensity 
+        #image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
+
+        # goal size (units: implant pixels)
+        if self.goal_scaling == 'Fixed':
+            goal_size = self.goal_size
+        elif self.goal_scaling == 'Dynamic':
+            # calculate projected goal size based on distance to goal
+            goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
+            goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
+            goal_size = max(1,goal_size)    # don't allow zero size
+        
+        # goal shape 
+        if goal_shape == 'Point': 
+            # compute goal extent
+            goal_half_size = goal_size / 2.0
+            x1 = math.ceil(goal_pixel_x - goal_half_size)
+            x2 = x1 + goal_size
+            y1 = math.ceil(goal_pixel_y - goal_half_size)
+            y2 = y1 + goal_size
+            
+            # python round is screwed up!! :(((((
+            # x2 = round(pixel_loc[1] + goal_half_size)
+            # y2 = round(pixel_loc[0] + goal_half_size)
+
+            # check if any part of goal extent overlaps the FOV
+            if (x1 <= self.implant.implant_w-1 and x2 >= 0 and y1 <= self.implant.implant_h-1 and y2 >= 0):
+
+                # limit extent to portion within FOV
+                x1 = int(max(0,x1))
+                x2 = int(min(self.implant.implant_w,x2))
+                y1 = int(max(0,y1))
+                y2 = int(min(self.implant.implant_h,y2))
+
+                # draw goal in FOV
+                image[y1:y2, x1:x2] = self.foreground_intensity
+
+        elif goal_shape == 'Pillar':
+            
+            # compute goal extent
+            goal_half_size = goal_size / 2.0
+            x1 = math.ceil(goal_pixel_x - goal_half_size)
+            x2 = x1 + goal_size
+
+            # check if any part of goal extent overlaps the FOV
+            if (x1 <= self.implant.implant_w-1 and x2 >= 0):
+
+                # limit extent to portion within FOV
+                x1 = int(max(0,x1))
+                x2 = int(min(self.implant.implant_w,x2))
+
+                # TODO: only draw portion of pillar above ground
+                # draw goal in FOV
+                image[:, x1:x2] = self.foreground_intensity
+
+        else:
+            rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
+            return image
+
+        # # publish image
+        # self.sendVisualFeedback(image, rospy.Time.now())
+
+    
+    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances, goal_shape=['Point']):
+
+        # blink state
         if self.landmark_blink_enable and self.landmark_blink_rate > 0:
             if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
                 self.landmark_blink_state = not self.landmark_blink_state
                 self.landmark_blink_time = time.time()
+            show_landmarks = self.landmark_blink_state
         else:
-            self.landmark_blink_state = True
+            show_landmarks = True
+
+        if not show_landmarks or len(dirs_towards_landmarks) == 0:
+            return image
 
         if len(landmark_shape) == 0:
             rospy.logerr('critical error: landmark_shape is empty; killing program')
@@ -198,7 +297,7 @@ class VisualFeedback:
             display_distances.append(landmark_distances[i])
         
         # generate blank image with background intensity 
-        image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
+        #image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
 
         # add landmarks to image
         if self.landmark_blink_state:
@@ -260,10 +359,10 @@ class VisualFeedback:
                 else:
                     rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
-        # publish image
-        self.sendVisualFeedback(image, rospy.Time.now())
+        # # publish image
+        # self.sendVisualFeedback(image, rospy.Time.now())
 
-    
+
     def process_argus_filter(self, rgbImg):
         """
         Run the Argus image pipeline and publish the 10x6 stimulation image
@@ -273,9 +372,10 @@ class VisualFeedback:
         """
         # process the Argus vision pipeline
         stim_img = self.argus_pipeline.RunVisionPipeline(rgbImg)
+        return stim_img
 
-        # publish image
-        self.sendVisualFeedback(stim_img, rospy.Time.now())
+        # # publish image
+        # self.sendVisualFeedback(stim_img, rospy.Time.now())
 
 
     def process_obstacle_filter(self, depthImg, semanticImg):
@@ -293,10 +393,11 @@ class VisualFeedback:
         use_connected_components = False
         depth_intensity_scaling = True
         img = self.visual_processing.find_obstacles(depthImg, semanticImg, self.max_depth, 
-            use_connected_components, depth_intensity_scaling)
+                    use_connected_components, depth_intensity_scaling)
+        return img
 
-        # publish image
-        self.sendVisualFeedback(img, rospy.Time.now())
+        # # publish image
+        # self.sendVisualFeedback(img, rospy.Time.now())
 
 
     def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
@@ -376,7 +477,7 @@ class VisualFeedback:
         img_out2 = cv2.morphologyEx(img_out1, cv2.MORPH_CLOSE, kernel)
 
         # publish image
-        self.sendVisualFeedback(img_out2, rospy.Time.now())
+        #self.sendVisualFeedback(img_out2, rospy.Time.now())
         #self.sendVisualFeedback(img_out2, msg.header.stamp)
 
         # publish debug images
@@ -384,6 +485,7 @@ class VisualFeedback:
         # full-res, uncropped image of obstacle points
         self.publishDebugObstacleImg1(img_debug, msg.header.stamp)  
 
+        return img_out2
 
         # # debug images
         # rsz_factor = 2
@@ -448,8 +550,10 @@ class VisualFeedback:
         # downsample to implant resolution
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
-        # publish image
-        self.sendVisualFeedback(implantImg, rospy.Time.now())
+        return implantImg
+
+        # # publish image
+        # self.sendVisualFeedback(implantImg, rospy.Time.now())
 
 
     def process_passthrough(self, rgbImg):
@@ -463,5 +567,7 @@ class VisualFeedback:
         # downsample to implant resolution
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
-        # publish image
-        self.sendVisualFeedback(implantImg, rospy.Time.now())        
+        return implantImg
+
+        # # publish image
+        # self.sendVisualFeedback(implantImg, rospy.Time.now())        

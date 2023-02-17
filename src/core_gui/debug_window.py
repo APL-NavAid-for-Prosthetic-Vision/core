@@ -48,24 +48,24 @@ class DebugWindow(WidgetBase, QWidget):
         self.debug_stackedWidgetDict = {
             'Argus': QWidget(),
             'Obstacle': QWidget(),
-            'Landmark': QWidget(),
             'Depth': QWidget(),
-            'Passthrough': QWidget()
+            'Passthrough': QWidget(),
+            'None': QWidget()
         }
         # must match the order in which widgets are added to stacked widget
         self.debug_stackedWidgetIndexDict = { 
             'Argus': 0,
             'Obstacle': 1,
-            'Landmark': 2,
-            'Depth': 3,
-            'Passthrough': 4
+            'Depth': 2,
+            'Passthrough': 3,
+            'None': 4,
         }        
         self.debug_stackedWidget = QStackedWidget()
         self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Argus'])
         self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Obstacle'])
-        self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Landmark'])
         self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Depth'])
         self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['Passthrough'])
+        self.debug_stackedWidget.addWidget(self.debug_stackedWidgetDict['None'])
         self.debug_stackedWidget.setCurrentIndex(self.debug_stackedWidgetIndexDict['Argus'])
 
         # Obstacle mode
