@@ -118,7 +118,7 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_size_spinbox = QSpinBox()
         self.goal_size_spinbox.setKeyboardTracking(False)
         self.goal_size_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.goal_size_spinbox.setMaximum(3.)
+        self.goal_size_spinbox.setMaximum(30.)
         self.goal_size_spinbox.setMinimum(1.)
         self.goal_size_spinbox.setSingleStep(1.)
         self.goal_size_spinbox.setValue(1.)

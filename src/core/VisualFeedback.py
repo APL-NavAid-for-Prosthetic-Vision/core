@@ -72,7 +72,7 @@ class VisualFeedback:
         #        to the node running the VR headset if desired, which will not impact 
         #        the feedback rate when using the Argus device.
         #
-        self.mode = VisualMode.LANDMARK
+        self.mode = VisualMode.DEPTH
         self.enable_feedback = True
         self.enable_override = False
         self.foreground_intensity = 255
@@ -243,7 +243,7 @@ class VisualFeedback:
         # self.sendVisualFeedback(image, rospy.Time.now())
 
     
-    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances, goal_shape=['Point']):
+    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['Point']):
 
         # blink state
         if self.landmark_blink_enable and self.landmark_blink_rate > 0:

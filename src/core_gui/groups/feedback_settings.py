@@ -186,12 +186,12 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             settings.visual_mode = "Argus"
         elif self.visual_mode_combo.currentText() == "Obstacle":
             settings.visual_mode = "Obstacle"
-        elif self.visual_mode_combo.currentText() == "Landmark":
-            settings.visual_mode = "Landmark"
         elif self.visual_mode_combo.currentText() == "Depth":
             settings.visual_mode = "Depth"            
         elif self.visual_mode_combo.currentText() == "Passthrough":
             settings.visual_mode = "Passthrough"
+        elif self.visual_mode_combo.currentText() == "None":
+            settings.visual_mode = "None"
         else: assert(False)
         settings.visual_foreground_intensity = self.foreground_intensity_spinbox.value()
         settings.visual_background_intensity = self.background_intensity_spinbox.value()
@@ -266,14 +266,14 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif settings.visual_mode == "Obstacle" and self.visual_mode_combo.currentText() != "Obstacle":
             self.visual_mode_combo.setCurrentText("Obstacle")
             state_change = True
-        elif settings.visual_mode == "Landmark" and self.visual_mode_combo.currentText() != "Landmark":
-            self.visual_mode_combo.setCurrentText("Landmark")
-            state_change = True
         elif settings.visual_mode == "Depth" and self.visual_mode_combo.currentText() != "Depth":
             self.visual_mode_combo.setCurrentText("Depth")
             state_change = True
         elif settings.visual_mode == "Passthrough" and self.visual_mode_combo.currentText() != "Passthrough":
             self.visual_mode_combo.setCurrentText("Passthrough")
+            state_change = True
+        elif settings.visual_mode == "None" and self.visual_mode_combo.currentText() != "None":
+            self.visual_mode_combo.setCurrentText("None")
             state_change = True
         # foreground intensity
         if settings.visual_foreground_intensity != self.foreground_intensity_spinbox.value():

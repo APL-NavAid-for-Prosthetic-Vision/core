@@ -96,9 +96,9 @@ class VisualProcessing_Argus:
             rospy.logerror(f'Argus_ContrastEnhancement: invalid invariant pixel count threshold {InvariantPixelCountThreshold}, valid range [1,240], setting InvariantPixelCountThreshold to default value 128')
             InvariantPixelCountThreshold = 128   
 
-        rows, cols = img.shape
-        if rows != 12 or cols != 20:
-            rospy.logwarn(f"Argus_ContrastEnhancement: input image size is {cols}x{rows}, but filter is designed for 20x12 input")
+        # rows, cols = img.shape
+        # if rows != 12 or cols != 20:
+        #     rospy.logwarn(f"Argus_ContrastEnhancement: input image size is {cols}x{rows}, but filter is designed for 20x12 input")
 
         maxBrightness = 255
         avgBrightness = np.mean(img)

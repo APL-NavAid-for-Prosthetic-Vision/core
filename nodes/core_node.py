@@ -188,7 +188,7 @@ class CoreNode:
         Handle ROS service to apply new settings from GUI
         """
     
-        #rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
+        rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
 
         if req.request_settings:
             quick_resp = self.build_gui_settings_response()
@@ -337,7 +337,7 @@ class CoreNode:
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
 
-        #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
+        rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
         return resp
 
@@ -409,23 +409,22 @@ class CoreNode:
         #rospy.loginfo(f"add_landmarks_to_waypoints_callback\n{msg}")
 
         with self.waypoints_lock:
-            with self.landmarks_lock:
-                # add the specified landmark ids to waypoints
-                for landmark_name in msg.data:
-                    id = int(landmark_name.split("_")[1])
-                    landmark = self.get_landmark_by_id(id)
-                    if landmark is None:
-                        rospy.logerr(f"Landmark {landmark_name} not found for adding to waypoints")
-                        continue
-                    else:
-                        wpt = Waypoint()
-                        wpt.position = Point(
-                            landmark.landmarkPose_WorldCoords.translation.x, 
-                            landmark.landmarkPose_WorldCoords.translation.y, 
-                            landmark.landmarkPose_WorldCoords.translation.z
-                        )
-                        wpt.name = landmark_name
-                        self.waypoints.append(wpt)
+            # add the specified landmark ids to waypoints
+            for landmark_name in msg.data:
+                id = int(landmark_name.split("_")[1])
+                landmark = self.get_landmark_by_id(id)
+                if landmark is None:
+                    rospy.logerr(f"Landmark {landmark_name} not found for adding to waypoints")
+                    continue
+                else:
+                    wpt = Waypoint()
+                    wpt.position = Point(
+                        landmark.landmarkPose_WorldCoords.translation.x, 
+                        landmark.landmarkPose_WorldCoords.translation.y, 
+                        landmark.landmarkPose_WorldCoords.translation.z
+                    )
+                    wpt.name = landmark_name
+                    self.waypoints.append(wpt)
 
         self.publish_gui_waypoints()
 
@@ -486,7 +485,7 @@ class CoreNode:
         # Mode: NONE
         elif self.visual.mode is VisualMode.NONE:
             # generate blank image with background intensity 
-            image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
+            image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.visual.background_intensity
         
         else:
             # NOTE:
@@ -529,13 +528,32 @@ class CoreNode:
 
     def processVisualFeedbackOverlays(self, image):
 
+        # TODO: handle special case where tha nav goal is also a visible landmark?
+        # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
+        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range
+
+
         T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
 
         # get body position and look direction relative to map
         body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-        
-        # get nav goal offset relative to map
-        goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
+
+        # ---------------
+        # Nav Goal
+
+        if self.goal_visibility is True:
+
+            # get nav goal offset relative to map
+            goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
+
+            # process nav goal overlay
+            if goal_distance_map is not None and goal_distance_map is not None:
+                self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
+
+        # ---------------
+        # Landmarks
 
         # get landmark offsets relative to map
         landmark_offsets_map, landmark_distances_map, \
@@ -555,12 +573,6 @@ class CoreNode:
 
         # process landmarks overlay
         self.visual.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
-
-        # process nav goal overlay
-        if self.goal_visibility is True:
-            self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
-
-        # TODO: handle special case where tha nav goal is also a visible landmark?
 
 
     def path_callback(self, msg):
@@ -661,7 +673,10 @@ class CoreNode:
                         landmark.landmarkPose_WorldCoords.translation.z])
                     self.landmark_map_locations.append(landmark_location_map)
                 # update gui landmarks
-                self.pub_gui_landmarks.publish( Landmarks(self.landmarks) )
+                landmarks = self.landmarks.copy()
+            msg = Landmarks()
+            msg.landmarks = landmarks
+            self.pub_gui_landmarks.publish(msg)
 
         # update landmark-based positions stored elsewhere
         self.update_nav_goals_and_waypoints_with_landmark_positions()
@@ -1086,7 +1101,10 @@ class CoreNode:
     def get_T_map2body(self):
 
         with self.T_map2body_lock:
-            T_map2body = self.T_map2body.copy()
+            if self.T_map2body is not None:
+                T_map2body = self.T_map2body.copy()
+            else:
+                T_map2body = None
         return T_map2body
 
 
@@ -1167,6 +1185,8 @@ class CoreNode:
 
         # get local copy of map to body transform
         T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
 
         current_time = rospy.get_time()
 
@@ -1367,14 +1387,16 @@ class CoreNode:
 
         # get current nav goal
         nav_goal = self.get_nav_goal()
+        if nav_goal is None:
+            return (None, None)
 
         # get goal offset in map frame
         # specified as offset vector (x,y,z)
-        goal_map_location = np.array(
+        goal_map_location = np.array([
             nav_goal.position.x,
             nav_goal.position.y,
             nav_goal.position.z
-        )
+        ])
         goal_offset_map = np.subtract(goal_map_location, body_pos_map)
         goal_distance_map = np.linalg.norm(goal_offset_map)
 

@@ -93,7 +93,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.landmark_size_spinbox = QSpinBox()
         self.landmark_size_spinbox.setKeyboardTracking(False)
         self.landmark_size_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.landmark_size_spinbox.setMaximum(3.)
+        self.landmark_size_spinbox.setMaximum(30.)
         self.landmark_size_spinbox.setMinimum(1.)
         self.landmark_size_spinbox.setSingleStep(1.)
         self.landmark_size_spinbox.setValue(1.)   
