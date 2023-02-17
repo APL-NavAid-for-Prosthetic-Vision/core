@@ -1,7 +1,7 @@
 <launch>
 
-<!-- set logging level -->
-<!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
+    <!-- set logging level -->
+    <!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
 
     <!-- Arguments -->
 
@@ -20,13 +20,16 @@
     <arg name="use_vision"      default="true"/>
     <arg name="use_audio"       default="false"/>
     <arg name="use_haptics"     default="true"/>
+    <!-- vr -->
+    <arg name="oculus_ip_address"     default="192.168.3.100"/>
 
     <!-- rosbags -->
     <arg name="rosbag_file_path"    default="/home/slamr01/workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"       default="false" />
 
     <!-- Configurations -->
-    <include file="$(find core)/launch/include/common.launch">
+    <include file="$(find core)/launch/include/common.launch"/>
+    
 
 
     <!-- Mapping -->

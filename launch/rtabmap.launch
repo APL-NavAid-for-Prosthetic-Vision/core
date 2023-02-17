@@ -20,7 +20,7 @@
     <arg name="record_rosbag"            default="false" />
 
     <!-- Configurations -->
-    <include file="$(find core)/launch/include/common.launch">
+    <include file="$(find core)/launch/include/common.launch"/>
 
 
     <!-- Mapping -->

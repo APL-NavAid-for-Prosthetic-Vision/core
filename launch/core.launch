@@ -18,7 +18,7 @@
     <arg name="use_haptics"     default="true"/>
 
     <!-- Configurations -->
-    <include file="$(find core)/launch/include/common.launch">
+    <include file="$(find core)/launch/include/common.launch"/>
 
 
     <!-- Core -->
