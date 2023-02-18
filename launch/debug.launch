@@ -4,7 +4,9 @@
     <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_debug.conf"/>
 
     <!-- Arguments -->
+    
     <arg name="launch_prefix_str" default=""/>
+    <arg name="jetson_platform"   default="Orin"/>  <!-- "Orin", "Xavier", or "None" -->
 
 
     <!-- Core -->

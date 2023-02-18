@@ -6,6 +6,7 @@
     <!-- Arguments -->
 
     <arg name="launch_prefix_str" default=""/>
+    <arg name="jetson_platform"   default="Orin"/>   <!-- "Orin", "Xavier", or "None" -->
     
     <!-- visualization -->
     <arg name="use_core_gui"    default="true"/>
@@ -20,7 +21,9 @@
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
     <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg.json"/>
 
-    <!-- Configurations -->
+
+    <!-- Global ROS Parameters -->
+    <param name="jetson_platform"   value="$(arg jetson_platform)"/>
     <include file="$(find core)/launch/include/common.launch"/>
 
 

@@ -6,7 +6,8 @@
     <!-- Arguments -->
 
     <arg name="launch_prefix_str" default=""/>
-    
+    <arg name="jetson_platform"   default="Orin"/>  <!-- "Orin", "Xavier", or "None" -->
+
     <!-- visualization -->
     <arg name="use_core_gui"    default="false"/>
     <arg name="use_rviz"        default="false"/>
@@ -33,9 +34,10 @@
     <arg name="rosbag_file_path"    default="/home/slamr01/workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"       default="false" />
 
-    <!-- Configurations -->
+
+    <!-- Global ROS Parameters -->
+    <param name="jetson_platform"   value="$(arg jetson_platform)"/>
     <include file="$(find core)/launch/include/common.launch"/>
-    
 
 
     <!-- Mapping -->
