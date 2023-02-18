@@ -1,19 +1,14 @@
 <launch>
 
-<!-- set logging level -->
-<!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
+    <!-- set logging level -->
+    <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_debug.conf"/>
 
     <!-- Arguments -->
-    <arg name="ugv_name"                    default="device_base"/>
-    <arg name="ctrl_prefix_args"            default=""/>
+    <arg name="launch_prefix_str" default=""/>
 
 
-    <!-- Controller Node -->
-
-    <node name="$(arg ugv_name)_controller_node" pkg="ugv_controller" type="ugv_controller_node"
-        output="screen" launch-prefix="$(arg ctrl_prefix_args)">
-        <param name="ugv_name"              value="$(arg ugv_name)"/>
-    </node>
+    <!-- Core -->
+    <node pkg="core" name="core_node" type="core_node.py" output="screen" launch-prefix="$(arg launch_prefix_str)"/> <!--launch-prefix="xterm -e"/>-->
 
 
 </launch>

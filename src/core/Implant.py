@@ -12,6 +12,7 @@ from core import utility
 # Routines for working with the region of interest
 # that is mapped to the Argus implant from the camera input images
 ################################################################################
+
 class Implant:
     '''
     Implant Info:
@@ -209,6 +210,7 @@ class Implant:
         # self.argus_offset_y = self.patient_fov_offset_y * (self.image_h / self.image_fov_h)
         # self.u_center = int(self.image_w/2 + self.argus_offset_x + self.padding)
         # self.v_center = int(self.image_h/2 + self.argus_offset_y + self.padding)
+
 
 
     # Return region of interest bounds for initial square crop containing the

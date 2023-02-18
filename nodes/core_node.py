@@ -63,7 +63,7 @@ class CoreNode:
         self.goal_type = 'Waypoint' #one of: {'Waypoint','Landmark','Coordinate','None'}
         self.goal_shape = 'Point'   #one of: {'Pillar', 'Point'}
         # mapping
-        self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
+        self.map_always_update = False #start with rtabmap localization map_always_update to be True/False
         self.is_navigating = False
 
         # static settings

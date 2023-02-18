@@ -1,7 +1,7 @@
 {
-   "fov_width":22,
+   "fov_width":18,
    "fov_width_comment": "The angle of horizontal spread the display has from the viewpoint of the user (Must be float between 0 and 180)",
-   "fov_height":15,
+   "fov_height":11,
    "fov_height_comment": "The angle of vertical spread the display has from the viewpoint of the user (Must be float between 0 and 180)",
    "depth":1,
    "depth_comment": "The distance in meters that the display is from the viewpoint of the user (Must be float greater than 0)",

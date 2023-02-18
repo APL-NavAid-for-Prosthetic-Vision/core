@@ -1,4 +1,7 @@
-
+#
+#  NOTE: we don't need separate parameters for the RGB and depth cameras
+#        because the depth images have been pre-aligned to the RGB images
+#
 camera_cfg:
   get_camera_info_from_device: False
   get_camera_info_from_device_topic: "/d400/color/camera_info"
@@ -6,12 +9,12 @@ camera_cfg:
   # The following settings directly correspond with the fields of a
   # sensor_msgs/CameraInfo ROS message
   height: 480
-  width: 848
+  width: 640
   distortion_model: "plumb_bob"
-  D: [-0.0556810162961483, 0.06488396972417831, -0.00011719269241439179, 0.0005798974307253957, -0.02030332386493683]
-  K: [417.6982421875, 0.0, 423.0746154785156, 0.0, 417.4208984375, 250.03692626953125, 0.0, 0.0, 1.0]
+  D: [-0.05584029480814934, 0.06994368135929108, 0.00037272030021995306, 0.0007582629914395511, -0.022625187411904335]
+  K: [382.69818115234375, 0.0, 325.4866027832031, 0.0, 382.1120910644531, 242.5453338623047, 0.0, 0.0, 1.0]
   R: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-  P: [417.6982421875, 0.0, 423.0746154785156, 0.0, 0.0, 417.4208984375, 250.03692626953125, 0.0, 0.0, 0.0, 1.0, 0.0]
+  P: [382.69818115234375, 0.0, 325.4866027832031, 0.0, 0.0, 382.1120910644531, 242.5453338623047, 0.0, 0.0, 0.0, 1.0, 0.0]
   binning_x: 0
   binning_y: 0
   roi: 

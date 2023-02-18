@@ -5,7 +5,11 @@ class AppCfg:
 
     def __init__(self):
 
-        # camera info
+        # camera
+        #
+        #  NOTE: we don't need separate parameters for the RGB and depth cameras
+        #        because the depth images have been pre-aligned to the RGB images
+        #
         self.get_camera_info_from_device = rospy.get_param('camera_cfg/get_camera_info_from_device', False)
         self.get_camera_info_from_device_topic = rospy.get_param('camera_cfg/get_camera_info_from_device_topic', '/d400/color/camera_info')
         
@@ -24,15 +28,15 @@ class AppCfg:
         else:
             # get camera info from ROS parameters
             self.caminfo = CameraInfo()
-            self.caminfo.D = rospy.get_param('camera_cfg/D', [-0.0556810162961483, 0.06488396972417831, -0.00011719269241439179, 0.0005798974307253957, -0.02030332386493683])
-            self.caminfo.K = rospy.get_param('camera_cfg/K', [417.6982421875, 0.0, 423.0746154785156, 0.0, 417.4208984375, 250.03692626953125, 0.0, 0.0, 1.0])
-            self.caminfo.P = rospy.get_param('camera_cfg/P', [417.6982421875, 0.0, 423.0746154785156, 0.0, 0.0, 417.4208984375, 250.03692626953125, 0.0, 0.0, 0.0, 1.0, 0.0])
+            self.caminfo.D = rospy.get_param('camera_cfg/D', [-0.05584029480814934, 0.06994368135929108, 0.00037272030021995306, 0.0007582629914395511, -0.022625187411904335])
+            self.caminfo.K = rospy.get_param('camera_cfg/K', [382.69818115234375, 0.0, 325.4866027832031, 0.0, 382.1120910644531, 242.5453338623047, 0.0, 0.0, 1.0])
             self.caminfo.R = rospy.get_param('camera_cfg/R', [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0])
+            self.caminfo.P = rospy.get_param('camera_cfg/P', [382.69818115234375, 0.0, 325.4866027832031, 0.0, 0.0, 382.1120910644531, 242.5453338623047, 0.0, 0.0, 0.0, 1.0, 0.0])
             self.caminfo.binning_x = rospy.get_param('camera_cfg/binning_x', 0)
             self.caminfo.binning_y = rospy.get_param('camera_cfg/binning_y', 0)
             self.caminfo.distortion_model = rospy.get_param('camera_cfg/distortion_model', "plumb_bob")
             self.caminfo.height = rospy.get_param('camera_cfg/height', 480)
-            self.caminfo.width = rospy.get_param('camera_cfg/width', 848)
+            self.caminfo.width = rospy.get_param('camera_cfg/width', 640)
             self.caminfo.roi.do_rectify = rospy.get_param('camera_cfg/roi/do_rectify', False)
             self.caminfo.roi.height = rospy.get_param('camera_cfg/roi/height', 0)
             self.caminfo.roi.width = rospy.get_param('camera_cfg/roi/width', 0)

@@ -1,14 +1,19 @@
 <launch>
 
-    <!-- Configuration -->
-    <arg name="app_cfg"               default="$(find core)/cfg/app_cfg.yaml"/>
-    <arg name="user_cfg"              default="$(find core)/cfg/user_cfg.yaml"/>
-    <arg name="camera_cfg"            default="$(find core)/cfg/camera_cfg.yaml"/>
-    <arg name="jetson_platform"       default="Orin"/> <!-- "Orin", "Jetson", or "None" -->
+    <!-- ROS Parameters -->
+    <param name="jetson_platform"   value="Orin"/>  <!-- "Orin", "Xavier", or "None" -->
 
-    <!-- ROS Parameter Loading -->
-    <rosparam file="$(arg app_cfg)"/>
-    <rosparam file="$(arg user_cfg)"/>
-    <rosparam file="$(arg camera_cfg)"/>
+
+    <!-- Config Files -->
+    <arg name="app_cfg_file"             default="$(find core)/cfg/app_cfg.yaml"/>
+    <arg name="user_cfg_file"            default="$(find core)/cfg/user_cfg.yaml"/>
+    <arg name="camera_cfg_file"          default="$(find core)/cfg/camera_cfg.yaml"/>
+   
+    <!-- Config Files Loading -->
+    <rosparam file="$(arg app_cfg_file)"/>
+    <rosparam file="$(arg user_cfg_file)"/>
+    <rosparam file="$(arg camera_cfg_file)"/>
+
+    
 
 </launch>
