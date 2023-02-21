@@ -2,10 +2,11 @@
 
 # Python Imports
 import os
-from turtle import shape
+
 from cv_bridge import CvBridge
 import numpy as np
 import json
+import time
 
 # ROS Imports
 import rospy
@@ -39,6 +40,7 @@ class VRNode:
         self.udp_port = rospy.get_param('~udp_port', 9997)  # udp port that will be used to stream images
         self.vr_update_rate = rospy.get_param('~vr_update_rate', 100)  # hz
 
+        self.initialized = False
         rospy.loginfo(f"OCULUS IP: {self.oculus_ip_address}")
         
         # state parameters
@@ -90,8 +92,17 @@ class VRNode:
         # Generate modified json file
         self.write_output_json()
         # Send modified json file to device
-        self.grid_sender.send_config()
-
+        curr_time = time.time()
+        while not self.initialized:
+            if time.time() - curr_time > 3:
+                try:
+                    self.grid_sender.send_config()
+                except OSError:
+                    rospy.logerr_once("Failed to send configs to Oculus. \nMaybe it isn't ON or isn't connected.")
+                    curr_time = time.time()
+                    continue
+    
+                self.initialized = True
 
     # Receive image to display
     def visual_callback(self, msg):

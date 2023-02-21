@@ -6,15 +6,16 @@ from openal import audio, al, loaders
 
 import rospy
 import time
-
 import math
+from typing import List
 
 import numpy as np
-
+from cv_bridge import CvBridge
 from core.msg import Audio3D, AudioListener, AudioSource, PlayAudio
 from rtabmap_ros.srv import *
 from geometry_msgs.msg import Point
-
+from rtabmap_ros.msg import ObstacleData
+from tf import transformations
 
 class AudioMode(Enum):
     OBSTACLE = 1
@@ -57,7 +58,7 @@ class AudioFeedback:
         }
 
         self.object_distance_saved_map = {}
-        
+        self.cv_bridge = CvBridge()
 
         #self.landmark_sources_map = self.create_sources_map(self.object_text_map)
 
@@ -70,6 +71,8 @@ class AudioFeedback:
         self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
         self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
+
+        rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
 
     def play_goal_audio(self):
         play_goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], self.position)
@@ -184,7 +187,7 @@ class AudioFeedback:
     def announce_path(self, path, position):
         dir_towards_path = path[:2, 1]
         next_node_distance = np.linalg.norm(dir_towards_path)
-        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0])/np.pi*180) // 30) % 12)
+        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi)) // 30) % 12)
         if ang_oclock == 0:
             ang_oclock = 12
         words = []         
@@ -197,7 +200,60 @@ class AudioFeedback:
         play_audio_msg.positions = position + np.array([1, 0, 0])
         self.pubPlayAudio.publish(play_audio_msg)
 
+    def obstacle_data_callback(self, msg: ObstacleData):
+        camPts = self.get_points_from_obstacle_data(msg)
+        distances = []
+        for cam_point in camPts:
+            distances.append(np.linalg.norm([cam_point[0], cam_point[1], cam_point[2]]))
         
+    def segment_points_by_angle(points: List[List]):
+        for camPt in points:
+            angle = math.atan2(camPt[1], camPt[0]) * (180/np.pi)
 
+
+
+        
+    def get_points_from_obstacle_data(self, msg: ObstacleData):
+        """
+        Compute an obstacle image using obstacle data from mapping (rather than
+        using image processing of the current sensor frame) and publish the
+        visual feedback image
+        """
+
+        #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
+        #print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
+
+        q = msg.T_cam_pts.orientation
+        T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
+        R_cam_pts = T[0:3,0:3]
+        p_cam_pts = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
+        #print(" T_cam_pts:")
+        #print(np.column_stack((T[0:3,:], p_cam_pts)))
+            
+        # parse data to extract 3D points
+        #print(f" pts frame points:")
+        dataImgs = []
+        numTotalPoints = 0
+        for data in msg.pointClouds:
+            dataImg = self.cv_bridge.imgmsg_to_cv2(data, desired_encoding="passthrough")
+            dataImgs.append(dataImg)
+            if dataImg.shape[0] != 1:
+                rospy.logerr("invalid obstacleData format")
+            numTotalPoints += dataImg.shape[1]
+        pts = np.empty([numTotalPoints, 3], dtype=np.float)
+        pt_idx = 0
+        for img_idx, dataImg in enumerate(dataImgs):
+            # if pt_idx < 3:
+            #     print(f" obstacleId: {msg.obstacleIds[img_idx]}")
+            numPoints = dataImg.shape[1]
+            for i in range(0,numPoints):
+                pts[pt_idx,:] = dataImg[0,i,0:3]   # x,y,z (skip rgb)
+                # if pt_idx < 3:
+                #     print(f"  {pts[pt_idx,0]} {pts[pt_idx,1]} {pts[pt_idx,2]}")
+                pt_idx += 1
+
+        # transform points from pts frame to camera frame
+        camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
+        return camPts
 
             
