@@ -14,6 +14,7 @@
     <arg name="rtabmap_mode"    default="mapping"/> <!-- mapping or localization -->
     <arg name="use_landmarks"   default="true"/>
     <arg name="database_path"   default="/home/slamr01/workspace/rtabmap/rtabmap.db"/>
+    <arg name="grid_octomap_ground_offset_height"   default="0.5"/>
 
     <!-- rosbags -->
     <arg name="rosbag_file_path"         default="/home/slamr01/workspace/rosbags/test.bag"/>
@@ -34,6 +35,7 @@
             <arg name="database_path"       value="$(arg database_path)"/>
             <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
+            <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
         </include>  
     </group>
     <group if="$(eval arg('rtabmap_mode') == 'localization')">
@@ -43,7 +45,8 @@
             <arg name="model_ckpt"          value="$(env HOME)/workspace/models_weights/MobilenetV2_LateDropout"/>
             <arg name="database_path"       value="$(arg database_path)"/>
             <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
-            <arg name="record_rosbag"       value="$(arg record_rosbag)"/>  
+            <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
+            <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
         </include>  
     </group>
     

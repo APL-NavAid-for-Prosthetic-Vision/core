@@ -965,7 +965,7 @@ class CoreNode:
             goal = Waypoint()
             goal.name = "coordinate"
             with self.gui_goal_coordinate_lock:
-                goal.position = self.gui_goal_coordinate.copy()
+                goal.position = copy.copy(self.gui_goal_coordinate)
 
             with self.nav_goals_lock:
                 self.nav_goals = [goal]
@@ -1102,7 +1102,7 @@ class CoreNode:
 
         with self.T_map2body_lock:
             if self.T_map2body is not None:
-                T_map2body = self.T_map2body.copy()
+                T_map2body = np.copy(self.T_map2body)
             else:
                 T_map2body = None
         return T_map2body
