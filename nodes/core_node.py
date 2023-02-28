@@ -220,7 +220,7 @@ class CoreNode:
         self.visual.enable_override = req.visual_override
         if req.visual_mode == "Argus":
             self.visual.mode = VisualMode.ARGUS
-        elif req.visual_mode == "MapObstacle":
+        elif req.visual_mode == "Obstacle":
             self.visual.mode = VisualMode.MAP_OBSTACLE
         elif req.visual_mode == "Depth":
             self.visual.mode = VisualMode.DEPTH      
@@ -299,7 +299,7 @@ class CoreNode:
         if self.visual.mode is VisualMode.ARGUS:
             resp.visual_mode = "Argus"
         elif self.visual.mode is VisualMode.MAP_OBSTACLE:
-            resp.visual_mode = "MapObstacle"
+            resp.visual_mode = "Obstacle"
         elif self.visual.mode is VisualMode.DEPTH:
             resp.visual_mode = "Depth"
         elif self.visual.mode is VisualMode.PASSTHROUGH:
