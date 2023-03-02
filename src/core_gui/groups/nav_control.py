@@ -68,6 +68,8 @@ class NavControl(WidgetBase, QGroupBox):
         self.goalCoordX_LineEdit.setEnabled(False)
         self.goalCoordY_LineEdit = QLineEdit("0")
         self.goalCoordY_LineEdit.setEnabled(False)
+        self.goalCoordX_LineEdit.setMaxLength(6)
+        self.goalCoordY_LineEdit.setMaxLength(6)
         self.set_goal_coord_button = QPushButton("Set Goal Coord")
         self.set_goal_coord_button.clicked.connect(self.set_goal_coord_button_callback)
         self.set_goal_coord_button.setEnabled(False)
@@ -188,8 +190,8 @@ class NavControl(WidgetBase, QGroupBox):
 
     def set_goal_coordinate_callback(self, msg: Point):
         rospy.logdebug("NavControl::set_goal_coordinate_callback()")
-        self.goalCoordX_LineEdit.setText(str(msg.x))
-        self.goalCoordY_LineEdit.setText(str(msg.y))
+        self.goalCoordX_LineEdit.setText(f'{msg.x:.2f}')
+        self.goalCoordY_LineEdit.setText(f'{msg.y:.2f}')
         rospy.logdebug(" return NavControl::set_goal_coordinate_callback()")
 
 

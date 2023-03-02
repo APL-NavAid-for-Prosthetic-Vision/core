@@ -28,7 +28,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
-from core.msg import StringArray
+from core.msg import StringArray, SetGUISettings
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
@@ -123,11 +123,12 @@ class CoreNode:
         self.T_map2body = None            # current map pose estimate (including updates from odometry)
         
         # ROS services
-        self.update_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
+        self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
 
         # ROS publishers
         # gui
+        self.pub_gui_settings = rospy.Service('/core/set_gui_settings', SetGUISettings, queue_size=1)
         self.pub_gui_goal_coord = rospy.Publisher("/core/set_goal_coordinate", Point, queue_size=1)
         self.pub_gui_waypoints = rospy.Publisher("/core/set_waypoints", Waypoints, queue_size=1)
         self.pub_gui_landmarks = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
@@ -899,6 +900,12 @@ class CoreNode:
         self.pub_trajectory.publish(msg)
 
 
+    def publish_set_gui_settings(self):
+        msg = SetGUISettings()
+        msg.is_navigating = self.is_navigating
+        self.publish_set_gui_settings(msg)
+
+
     def ugv_goal_status_callback(self, msg: GoalStatus):
 
         rospy.logwarn(f"CoreNode::ugv_goal_status_callback...\n{msg}")
@@ -937,10 +944,6 @@ class CoreNode:
 
     def update_nav_goal(self):
 
-        # was_navigating = self.is_navigating
-        # if self.is_navigating:
-        #     self.stop_navigation()
-
         if self.goal_type == "Waypoint":
 
             with self.waypoints_lock:
@@ -965,7 +968,7 @@ class CoreNode:
             goal = Waypoint()
             goal.name = "coordinate"
             with self.gui_goal_coordinate_lock:
-                goal.position = self.gui_goal_coordinate.copy()
+                goal.position = copy.copy(self.gui_goal_coordinate)
 
             with self.nav_goals_lock:
                 self.nav_goals = [goal]
@@ -981,10 +984,6 @@ class CoreNode:
         # update nav goal controller
         if self.is_navigating:
             self.publish_ugv_goal()
-
-        # # update nav goal controller
-        # if was_navigating:
-        #     self.start_navigation()
 
 
     def get_nav_goal(self) -> Waypoint:
@@ -1038,9 +1037,6 @@ class CoreNode:
         self.audio.play_goal_audio()
         
         self.stop_navigation()
-        # self.is_navigating = False
-        # self.publish_nav_goals_visualization()
-        # self.publish_clear_trajectory()
         
 
     def start_navigation(self):
@@ -1060,9 +1056,9 @@ class CoreNode:
 
         # enable navigation
         self.is_navigating = True
+        self.publish_set_gui_settings()     # update GUI state
 
-        # send current goal to nav controller
-        self.update_nav_goal()
+        self.update_nav_goal()              # update nav goal controller
 
         # launch nav controller
         self.pub_ugv_launch.publish(BoolMsg(True))
@@ -1074,9 +1070,11 @@ class CoreNode:
         """
 
         self.is_navigating = False
-        self.publish_stop_ugv_goal()
-        self.publish_nav_goals_visualization()
-        self.publish_clear_trajectory()
+        self.publish_set_gui_settings() # update GUI state
+        
+        self.publish_stop_ugv_goal()                # update nav goal controller
+        self.publish_nav_goals_visualization()      # update visualizations for nav goal
+        self.publish_clear_trajectory()             # update visualizations for path planning
 
 
     def get_selected_landmark(self):
@@ -1102,7 +1100,7 @@ class CoreNode:
 
         with self.T_map2body_lock:
             if self.T_map2body is not None:
-                T_map2body = self.T_map2body.copy()
+                T_map2body = np.copy(self.T_map2body)
             else:
                 T_map2body = None
         return T_map2body

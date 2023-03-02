@@ -3,9 +3,11 @@ Panels:
     Help Height: 0
     Name: Displays
     Property Tree Widget:
-      Expanded: ~
-      Splitter Ratio: 0.6054852604866028
-    Tree Height: 537
+      Expanded:
+        - /TF1/Tree1
+        - /TF1/Tree1/map1
+      Splitter Ratio: 0.8670886158943176
+    Tree Height: 356
   - Class: rviz/Selection
     Name: Selection
   - Class: rviz/Tool Properties
@@ -23,7 +25,7 @@ Panels:
   - Class: rviz/Time
     Name: Time
     SyncMode: 0
-    SyncSource: Image
+    SyncSource: Camera_image
   - Class: ugv_rviz_plugins/ControllerPanel
     Name: ControllerPanel
   - Class: rviz/Tool Properties
@@ -101,7 +103,7 @@ Visualization Manager:
         device_base/base_link:
           Value: true
         device_base/human_model:
-          Value: true
+          Value: false
         map:
           Value: true
         t265_link:
@@ -147,32 +149,8 @@ Visualization Manager:
       Topic: /rtabmap/info
       Unreliable: false
       Value: false
-    - Class: rviz/MarkerArray
-      Enabled: true
-      Marker Topic: /ugv/goal_vis
-      Name: Goals
-      Namespaces:
-        {}
-      Queue Size: 100
-      Value: true
-    - Alpha: 1
-      Axes Length: 1
-      Axes Radius: 0.10000000149011612
-      Class: rviz/Pose
-      Color: 245; 121; 0
-      Enabled: true
-      Head Length: 0.20000000298023224
-      Head Radius: 0.10000000149011612
-      Name: Pose
-      Queue Size: 10
-      Shaft Length: 0.4000000059604645
-      Shaft Radius: 0.05000000074505806
-      Shape: Arrow
-      Topic: /device_base/pose
-      Unreliable: false
-      Value: true
     - Class: rviz/Camera
-      Enabled: true
+      Enabled: false
       Image Rendering: background and overlay
       Image Topic: /d400/color/image_rect
       Name: Camera_overlay
@@ -180,15 +158,15 @@ Visualization Manager:
       Queue Size: 2
       Transport Hint: raw
       Unreliable: false
-      Value: true
+      Value: false
       Visibility:
-        Camera_overlay: true
         Depth_Image: true
         Goals: true
         Grid: true
         Ground_OccupancyGrid_Full: true
         Image: true
         MarkerArray: true
+        ObstaclesBoundedOccupancyGrid_full: true
         ObstaclesOccupancyGrid_Full: true
         Path: true
         Pose: true
@@ -214,17 +192,33 @@ Visualization Manager:
       Unreliable: false
       Value: false
     - Class: rviz/Image
-      Enabled: false
+      Enabled: true
       Image Topic: /d400/color/image_rect
       Max Value: 1
       Median window: 5
       Min Value: 0
-      Name: Image
+      Name: Camera_image
       Normalize Range: true
       Queue Size: 2
       Transport Hint: raw
       Unreliable: false
-      Value: false
+      Value: true
+    - Alpha: 1
+      Axes Length: 1
+      Axes Radius: 0.10000000149011612
+      Class: rviz/Pose
+      Color: 245; 121; 0
+      Enabled: true
+      Head Length: 0.20000000298023224
+      Head Radius: 0.10000000149011612
+      Name: Pose
+      Queue Size: 10
+      Shaft Length: 0.4000000059604645
+      Shaft Radius: 0.05000000074505806
+      Shape: Arrow
+      Topic: /device_base/pose
+      Unreliable: false
+      Value: true
     - Class: rviz/Image
       Enabled: true
       Image Topic: /rtabmap/semantic/image_mask
@@ -242,19 +236,6 @@ Visualization Manager:
       Max. Height Display: 3.4028234663852886e+38
       Max. Octree Depth: 16
       Min. Height Display: -3.4028234663852886e+38
-      Name: rtabmap_octomap_binary
-      OctoMap Msg Mode: BinaryMap_Mode
-      Octomap Topic: /rtabmap/octomap_binary
-      Queue Size: 5
-      Value: false
-      Voxel Alpha: 1
-      Voxel Coloring: Z-Axis
-      Voxel Rendering: Occupied Voxels
-    - Class: rtabmap_ros/rtabmapColorOccupancyGrid
-      Enabled: false
-      Max. Height Display: 3.4028234663852886e+38
-      Max. Octree Depth: 16
-      Min. Height Display: -3.4028234663852886e+38
       Name: semantic_octomap_full
       OctoMap Msg Mode: FullMap
       Octomap Topic: /rtabmap/octomap_full
@@ -265,9 +246,22 @@ Visualization Manager:
       Voxel Rendering: Occupied Voxels
     - Class: rtabmap_ros/rtabmapColorOccupancyGrid
       Enabled: false
-      Max. Height Display: inf
+      Max. Height Display: 3.4028234663852886e+38
       Max. Octree Depth: 16
-      Min. Height Display: -inf
+      Min. Height Display: -3.4028234663852886e+38
+      Name: ObstaclesOccupancyGrid_Full
+      OctoMap Msg Mode: FullMap
+      Octomap Topic: /rtabmap/octomap_full_obstacle
+      Queue Size: 5
+      Value: false
+      Voxel Alpha: 0.10000000149011612
+      Voxel Coloring: Semantic Mask
+      Voxel Rendering: Occupied Voxels
+    - Class: rtabmap_ros/rtabmapColorOccupancyGrid
+      Enabled: false
+      Max. Height Display: 3.4028234663852886e+38
+      Max. Octree Depth: 16
+      Min. Height Display: -3.4028234663852886e+38
       Name: Ground_OccupancyGrid_Full
       OctoMap Msg Mode: FullMap
       Octomap Topic: /rtabmap/octomap_full_ground
@@ -277,16 +271,29 @@ Visualization Manager:
       Voxel Coloring: Semantic Mask
       Voxel Rendering: Occupied Voxels
     - Class: rtabmap_ros/rtabmapColorOccupancyGrid
-      Enabled: true
+      Enabled: false
       Max. Height Display: 3.4028234663852886e+38
       Max. Octree Depth: 16
       Min. Height Display: -3.4028234663852886e+38
-      Name: ObstaclesOccupancyGrid_Full
+      Name: rtabmap_octomap_binary
+      OctoMap Msg Mode: BinaryMap_Mode
+      Octomap Topic: /rtabmap/octomap_binary
+      Queue Size: 5
+      Value: false
+      Voxel Alpha: 1
+      Voxel Coloring: Z-Axis
+      Voxel Rendering: Occupied Voxels
+    - Class: rtabmap_ros/rtabmapColorOccupancyGrid
+      Enabled: true
+      Max. Height Display: inf
+      Max. Octree Depth: 16
+      Min. Height Display: -inf
+      Name: ObstaclesBoundedOccupancyGrid_full
       OctoMap Msg Mode: FullMap
-      Octomap Topic: /rtabmap/octomap_full_obstacle
+      Octomap Topic: /rtabmap/octomap_bbx_obstacles
       Queue Size: 5
       Value: true
-      Voxel Alpha: 0.10000000149011612
+      Voxel Alpha: 0.30000001192092896
       Voxel Coloring: Semantic Mask
       Voxel Rendering: Occupied Voxels
     - Class: ugv_rviz_plugins/OccupancyOctoMapDisplay
@@ -307,13 +314,21 @@ Visualization Manager:
       Marker Topic: /rtabmap/landmarks_map
       Name: MarkerArray
       Namespaces:
-        landmarks: true
+        {}
+      Queue Size: 100
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /ugv/goal_vis
+      Name: Goals
+      Namespaces:
+        {}
       Queue Size: 100
       Value: true
     - Alpha: 1
       Buffer Length: 1
       Class: rviz/Path
-      Color: 239; 41; 41
+      Color: 245; 121; 0
       Enabled: true
       Head Diameter: 0.30000001192092896
       Head Length: 0.20000000298023224
@@ -364,7 +379,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz/Orbit
-      Distance: 10.51229190826416
+      Distance: 5.220800876617432
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -372,19 +387,21 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: 2.0105597972869873
-        Y: 0.5564708709716797
-        Z: -1.3422114849090576
+        X: 2.144038200378418
+        Y: -0.030338294804096222
+        Z: -0.7969583868980408
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.39979588985443115
+      Pitch: 0.6547960042953491
       Target Frame: <Fixed Frame>
-      Yaw: 2.520455837249756
+      Yaw: 2.845454454421997
     Saved: ~
 Window Geometry:
+  Camera_image:
+    collapsed: false
   Camera_overlay:
     collapsed: false
   ControllerPanel:
@@ -393,12 +410,10 @@ Window Geometry:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 1025
+  Height: 752
   Hide Left Dock: false
   Hide Right Dock: true
-  Image:
-    collapsed: false
-  QMainWindow State: 000000ff00000000fd0000000400000000000002bb00000273fc0200000009fb0000001200530065006c0065006300740069006f006e00000001e10000009b0000005c00fffffffb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afc0000013200000273000001be0100001cfa000000000100000003fb000000100044006900730070006c0061007900730100000000000002b60000015600fffffffb0000001e0043006f006e00740072006f006c006c0065007200500061006e0065006c0100000000ffffffff000001dc00fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730000000000ffffffff0000009d00fffffffb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261fb0000001e0043006f006e00740072006f006c006c0065007200500061006e0065006c00000001d9000001e7000001a100fffffffb0000001e0043006f006e00740072006f006c006c0065007200500061006e0065006c02000004ca0000025c000002b6000001a0000000010000010f000004cbfc0200000002fb0000000a00560069006500770073000000003d000004cb000000a400fffffffb0000001200530065006c0065006300740069006f006e010000025a000000b20000000000000000000000020000073d000000effc0100000007fc000000000000028d0000000000fffffffa000000000200000002fb0000000a0049006d0061006700650200000165000001a500000280000001e0fb0000000a0049006d006100670065000000003d000000ef0000000000000000fb0000000a0049006d0061006700650000000000000001730000000000000000fb0000001c005400610062006c006500530065006d0061006e0074006900630073010000000000000182000000e000fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000188000001ad0000009d00fffffffc0000033b0000021b000000a200fffffffa000000000200000002fb0000001c00430061006d006500720061005f006f007600650072006c006100790100000000ffffffff0000001600fffffffb0000000a0049006d006100670065010000003d000000ef0000001600fffffffc0000055c000001e1000000cc00fffffffa000000000200000002fb0000002600730065006d00610063007400690063005f006d00610073006b005f0049006d0061006700650100000000ffffffff0000001600fffffffb0000001600440065007000740068005f0049006d006100670065010000003d000000920000001600fffffffb0000000a00560069006500770073030000004e00000080000002e100000197000000030000073d00000039fc0100000002fb0000000800540069006d006501000000000000073d000003bc00fffffffb0000000800540069006d006501000000000000045000000000000000000000047c0000027300000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000400000000000001dc000001befc0200000009fb0000001200530065006c0065006300740069006f006e00000001e10000009b0000005c00fffffffb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afc000000d6000001be000001be0100001cfa000000000100000003fb000000100044006900730070006c0061007900730100000000000002b60000015600fffffffb0000001e0043006f006e00740072006f006c006c0065007200500061006e0065006c0100000000ffffffff000001dc00fffffffb0000001e0054006f006f006c002000500072006f00700065007200740069006500730000000000ffffffff0000009d00fffffffb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261fb0000001e0043006f006e00740072006f006c006c0065007200500061006e0065006c00000001d9000001e7000001a100fffffffb0000001e0043006f006e00740072006f006c006c0065007200500061006e0065006c02000004ca0000025c000002b6000001a0000000010000010f000004cbfc0200000002fb0000000a00560069006500770073000000003d000004cb000000a400fffffffb0000001200530065006c0065006300740069006f006e010000025a000000b20000000000000000000000020000056a00000093fc0100000007fc000000000000028d0000000000fffffffa000000000200000001fb0000000a0049006d006100670065000000003d000000ef0000000000000000fb0000000a0049006d0061006700650000000000000001730000000000000000fb0000001c005400610062006c006500530065006d0061006e0074006900630073010000000000000199000000e000fffffffc0000019f000001c70000009d00fffffffa000000000200000002fb0000001800430061006d006500720061005f0069006d0061006700650100000000ffffffff0000001600fffffffb0000001e0054006f006f006c002000500072006f0070006500720074006900650073010000003d000000930000005c00fffffffc0000026c000001910000000000fffffffa000000010200000002fb0000001c00430061006d006500720061005f006f007600650072006c006100790000000000ffffffff0000001600fffffffb0000000a0049006d006100670065010000003d000000ef0000000000000000fc0000036c000001fe000000cc00fffffffa000000000200000002fb0000002600730065006d00610063007400690063005f006d00610073006b005f0049006d0061006700650100000000ffffffff0000001600fffffffb0000001600440065007000740068005f0049006d006100670065010000003d000000920000001600fffffffb0000000a00560069006500770073030000004e00000080000002e100000197000000030000056a00000039fc0100000002fb0000000800540069006d006501000000000000056a000003bc00fffffffb0000000800540069006d0065010000000000000450000000000000000000000388000001be00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Selection:
     collapsed: false
   TableSemantics:
@@ -409,8 +424,8 @@ Window Geometry:
     collapsed: false
   Views:
     collapsed: true
-  Width: 1853
-  X: 574
-  Y: 302
+  Width: 1386
+  X: 303
+  Y: 114
   semactic_mask_Image:
     collapsed: false
