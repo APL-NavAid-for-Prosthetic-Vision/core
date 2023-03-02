@@ -8,6 +8,8 @@ import time
 from enum import Enum
 import cv2
 
+import copy
+
 import rospy
 from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
@@ -104,6 +106,8 @@ class VisualFeedback:
         # debug
         self.pubDebugObstacleImg1 = rospy.Publisher("/core_debug/obstacle_image1", Image, queue_size=1)
         self.pub_debug_obstacle_img1_count = 0
+
+        self.pubDebugObstacleImgOrig = rospy.Publisher("/core_debug/obstacle_image_orig", Image, queue_size=1)
 
 
     def setEnableFeedback(self, state):
@@ -410,6 +414,7 @@ class VisualFeedback:
         #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
         #print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
 
+        # transform from camera to base_link
         q = msg.T_cam_pts.orientation
         T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
         R_cam_base = T[0:3,0:3]
@@ -447,13 +452,13 @@ class VisualFeedback:
         u = uvdepth[:,0].astype(int)
         v = uvdepth[:,1].astype(int)
         depth = uvdepth[:,2]
-        
+
         # remove points outside the image border or beyond max depth
         skipIdx = np.where((u < 0) | (u > self.caminfo.width-1) | 
                             (v < 0) | (v > self.caminfo.height-1) | 
                             (depth > self.max_depth))
-        u = np.delete(u, skipIdx)
-        v = np.delete(v, skipIdx)
+        u = np.delete(u, skipIdx)  # x-axis
+        v = np.delete(v, skipIdx)  # y-axis
         depth = np.delete(depth, skipIdx)
 
         # generate visual feedback
@@ -464,28 +469,55 @@ class VisualFeedback:
             # build image of obstacle points
             img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
             img[v,u] = 255   
-
-        # crop to implant roi
+        
+        # crop to implant roi (FOV width/height mapped to visual feedback)
         img_roi = self.implant.crop_to_roi(img)
 
         # downsample to implant resolution
         img_out1 = self.visual_processing.downsample_image(img_roi, self.implant.implant_h, self.implant.implant_w, "max_value")
-        #img_out = self.implant.downsample_to_implant_resolution(img_roi)
+
+        # Canny edge detection
+        edges = cv2.Canny(img_out1, 30, 200)
+        
+        # Finding Contours
+        contours, hier = cv2.findContours(edges, cv2.RETR_TREE, cv2.CHAIN_APPROX_NONE)
+        
+        img_out2 = copy.deepcopy(img_out1)     
+        cv2.drawContours(img_out2, contours, -1, (200,0,0), 1)
         
         # close holes caused by sparse obstacle data
-        kernel = np.ones((3,3),np.uint8)
-        img_out2 = cv2.morphologyEx(img_out1, cv2.MORPH_CLOSE, kernel)
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT,(3,3))
+        img_out2 = cv2.morphologyEx(img_out2, cv2.MORPH_CLOSE, kernel, iterations = 1)
+        
+        # second pass to get centroids
+        #  threshold the diff image so that we get the foreground
+        thresholded = cv2.threshold(img_out2, 25, 255, cv2.THRESH_BINARY)[1]
+    
+        #  contours on updated 
+        contours, hier = cv2.findContours(thresholded, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 
-        # publish image
-        #self.sendVisualFeedback(img_out2, rospy.Time.now())
-        #self.sendVisualFeedback(img_out2, msg.header.stamp)
-
+        centers = []
+        for contour in contours:
+            moments = cv2.moments(contour)
+            area = moments['m00']
+            mean_x = moments['m10'] / (area + 1e-5)
+            mean_y = moments['m01'] / (area + 1e-5)
+            centers.append(np.array([math.floor(mean_x), math.floor(mean_y)], dtype=np.uint8))
+        
+        # intesity scaling based correction
+        img_out3 = utility.regionGrowningCorrection(img_out2, centers, 1)
+        
+        
         # publish debug images
         img_debug = self.implant.draw_roi_on_image(img)
         # full-res, uncropped image of obstacle points
-        self.publishDebugObstacleImg1(img_debug, msg.header.stamp)  
+        self.publishDebugObstacleImg1(img_debug, msg.header.stamp)
 
-        return img_out2
+        msgOut = self.cv_bridge.cv2_to_imgmsg(img_out3, encoding="passthrough")
+        msgOut.header.stamp = msg.header.stamp
+        self.pubDebugObstacleImgOrig.publish(msgOut)
+
+        return img_out1
 
         # # debug images
         # rsz_factor = 2
