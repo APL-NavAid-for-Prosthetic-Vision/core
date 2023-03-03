@@ -8,7 +8,6 @@ import sys
 import numpy as np
 
 # custom modules
-from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
 from groups.landmark_control import LandmarkControl
 from groups.nav_control import NavControl
@@ -39,7 +38,7 @@ class ExperimentTab(WidgetBase, QWidget):
 
         # child widgets
         #self.camera_view = CameraView(self)
-        self.visual_override = VisualOverride(self)
+        #self.visual_override = VisualOverride(self)
         self.map_control = MapControl(self)
         self.audio_control = AudioControl(self)
         self.landmark_control = LandmarkControl(self)
@@ -48,7 +47,7 @@ class ExperimentTab(WidgetBase, QWidget):
         self.feedback_settings_group = FeedbackSettingsGroup(self) 
 
         # WidgetBase
-        self.widget_children.append(self.visual_override)
+        #self.widget_children.append(self.visual_override)
         self.widget_children.append(self.landmark_control)
         self.widget_children.append(self.nav_control)
         self.widget_children.append(self.waypoint_selector)
@@ -59,12 +58,12 @@ class ExperimentTab(WidgetBase, QWidget):
         # widget layout
         main_layout = QGridLayout()
         main_layout.setAlignment(Qt.AlignTop)
-        main_layout.addWidget(self.visual_override,         0, 0, 4, 1)
-        main_layout.addWidget(self.map_control,             0, 1, 1, 1)
-        main_layout.addWidget(self.audio_control,           1, 1, 1, 1)
-        main_layout.addWidget(self.landmark_control,        2, 1, 2, 1)
-        main_layout.addWidget(self.nav_control,             0, 2, 3, 1)
-        main_layout.addWidget(self.waypoint_selector,       3, 2, 1, 1)
-        main_layout.addWidget(self.feedback_settings_group, 4, 0, 1, 3)
+        #main_layout.addWidget(self.visual_override,         0, 0, 4, 1)
+        main_layout.addWidget(self.map_control,             0, 0, 1, 1)
+        main_layout.addWidget(self.audio_control,           1, 0, 1, 1)
+        main_layout.addWidget(self.landmark_control,        2, 0, 2, 1)
+        main_layout.addWidget(self.nav_control,             0, 1, 3, 1)
+        main_layout.addWidget(self.waypoint_selector,       3, 1, 1, 1)
+        main_layout.addWidget(self.feedback_settings_group, 4, 0, 1, 2)
 
         self.setLayout(main_layout)

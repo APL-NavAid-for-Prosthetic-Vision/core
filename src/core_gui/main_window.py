@@ -17,6 +17,7 @@ from core.srv import *
 # custom gui modules
 from widget_base import WidgetBase
 from tabs.experiment_tab import ExperimentTab
+from tabs.visual_override_tab import VisualOverrideTab
 from tabs.settings_tab import SettingsTab
 
 
@@ -36,6 +37,7 @@ class MainWindow(WidgetBase, QMainWindow):
 
         # widget children
         self.experiment_tab = ExperimentTab(self)
+        self.visual_override_tab = VisualOverrideTab(self)
         #self.settings_tab = SettingsTab(self)
         # WidgetBase
         self.widget_children.append(self.experiment_tab)
@@ -44,6 +46,7 @@ class MainWindow(WidgetBase, QMainWindow):
         # widget layout
         self.tabs = QTabWidget()
         self.tabs.addTab(self.experiment_tab, "Experiment")
+        self.tabs.addTab(self.visual_override_tab, "Visual Override")
         #self.tabs.addTab(self.settings_tab, "Settings")
         self.setCentralWidget(self.tabs)
         self.show()
