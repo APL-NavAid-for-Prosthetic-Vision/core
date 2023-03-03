@@ -91,6 +91,8 @@ class VisualFeedback:
         self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = False
         self.goal_blink_rate = 1.0
+        self.goal_visible_outside_fov = True
+        self.goal_size_outside_fov = 2
 
         # state
         # landmarks
@@ -148,17 +150,20 @@ class VisualFeedback:
 
     def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, goal_shape='Point'):
         
-        # blink state
-        if self.goal_blink_enable and self.goal_blink_rate > 0:
-            if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
-                self.goal_blink_state = not self.goal_blink_state
-                self.goal_blink_time = time.time()
-            show_goal = self.goal_blink_state
-        else:
-            show_goal = True
+        # --- TODO REMOVE ________________________________________
+        # # blink state
+        # if self.goal_blink_enable and self.goal_blink_rate > 0:
+        #     if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
+        #         self.goal_blink_state = not self.goal_blink_state
+        #         self.goal_blink_time = time.time()
+        #     show_goal = self.goal_blink_state
+        # else:
+        #     show_goal = True
 
-        if not show_goal:
-            return image
+        # moved below
+        # if not show_goal:
+        #     return
+        # --- REMOVE END________________________________________
 
         # compute pixel location of goal within the FOV
         half_horiz_fov = self.implant_horiz_fov / 2.0
@@ -166,9 +171,18 @@ class VisualFeedback:
         # compute angular offset of goal from center of FOV
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
         angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
-        # skip visualization if goal is behind camera
-        if abs(angle_horiz) > 90.0:
-            return image
+
+        # --- TODO REMOVE ________________________________________
+        # skip visualization if goal is outside the camera's view
+        # unless the mode goal_visible_outside_fov is enable
+        # if abs(angle_horiz) > 90.0:
+        #     print("angle_horiz 90")
+        #     if self.goal_visible_outside_fov:
+        #         print("goal_visible_outside_fov True")
+        #         goal_outside_fov = True
+        #     else:
+        #         return
+        # --- REMOVE END________________________________________
 
         # convert angular offset to pixel offset from FOV origin
         # use a linear angular <-> pixel offset relationship across FOV
@@ -181,68 +195,138 @@ class VisualFeedback:
         angle_norm_vert = angle_vert / half_vert_fov
         goal_pixel_x = round(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
         goal_pixel_y = round(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
-        
-        # generate blank image with background intensity 
-        #image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
 
-        # goal size (units: implant pixels)
-        if self.goal_scaling == 'Fixed':
-            goal_size = self.goal_size
-        elif self.goal_scaling == 'Dynamic':
-            # calculate projected goal size based on distance to goal
-            goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-            goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
-            goal_size = max(1,goal_size)    # don't allow zero size
-        
-        # goal shape 
-        if goal_shape == 'Point': 
-            # compute goal extent
-            goal_half_size = goal_size / 2.0
-            x1 = math.ceil(goal_pixel_x - goal_half_size)
-            x2 = x1 + goal_size
-            y1 = math.ceil(goal_pixel_y - goal_half_size)
-            y2 = y1 + goal_size
+        goal_outside_fov = False
+        # skip visualization if goal is outside the camera's view
+        if goal_pixel_x > image.shape[1] or goal_pixel_x < 0:
+            if self.goal_visible_outside_fov:
+                goal_outside_fov = True
+            else:
+                return
             
-            # python round is screwed up!! :(((((
-            # x2 = round(pixel_loc[1] + goal_half_size)
-            # y2 = round(pixel_loc[0] + goal_half_size)
+        # blink state
+        #  goal outside FOV will always be displayed in a blinking state
+        if (goal_outside_fov or self.goal_blink_enable) and self.goal_blink_rate > 0:
+            if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
+                self.goal_blink_state = not self.goal_blink_state
+                self.goal_blink_time = time.time()
+            show_goal = self.goal_blink_state
+        else:
+            show_goal = True
 
-            # check if any part of goal extent overlaps the FOV
-            if (x1 <= self.implant.implant_w-1 and x2 >= 0 and y1 <= self.implant.implant_h-1 and y2 >= 0):
+        if not show_goal:
+            return
 
-                # limit extent to portion within FOV
-                x1 = int(max(0,x1))
-                x2 = int(min(self.implant.implant_w,x2))
-                y1 = int(max(0,y1))
-                y2 = int(min(self.implant.implant_h,y2))
+        # goal is overlay on the image
+        #    when goal is outside FOV range, It can overlayed on the image on the right or left extremety of image,
+        #    to indicate the angular direction where the goal lies
+        if not goal_outside_fov:
+            # --- TODO REMOVE ________________________________________
+            # convert angular offset to pixel offset from FOV origin
+            # use a linear angular <-> pixel offset relationship across FOV
+            #  Note: the conversion from angular offset to pixel offset is linear
+            #        since we are doing this converion for a rectified pixel space
+            #        (i.e., shifting by one pixel produces the same angular shift across
+            #         the entire image, which requires rectification and would not hold
+            #         for an unrectified pin-hole camera model)
+            # angle_norm_horiz = angle_horiz / half_horiz_fov
+            # angle_norm_vert = angle_vert / half_vert_fov
+            # goal_pixel_x = round(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
+            # goal_pixel_y = round(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
+            # --- REMOVE END________________________________________
+        
+            # TODO: WHAT IS THIS ??  
+            # ----
+            # generate blank image with background intensity 
+            #image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
+            # ----
+
+            # goal size (units: implant pixels)
+            if self.goal_scaling == 'Fixed':
+                goal_size = self.goal_size
+            elif self.goal_scaling == 'Dynamic':
+                # calculate projected goal size based on distance to goal
+                goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
+                goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
+            
+            goal_size = max(1,goal_size)    # don't allow zero size
+            
+            # goal shape
+            if goal_shape == 'Point': 
+                # compute goal extent
+                goal_half_size = goal_size / 2.0
+                x1 = math.ceil(goal_pixel_x - goal_half_size)
+                x2 = x1 + goal_size
+                y1 = math.ceil(goal_pixel_y - goal_half_size)
+                y2 = y1 + goal_size
+            
+                # TODO: WHAT IS THIS ??? 
+                #--------
+                # python round is screwed up!! :(((((
+                # x2 = round(pixel_loc[1] + goal_half_size)
+                # y2 = round(pixel_loc[0] + goal_half_size)
+                # ---------------
+
+                # check if any part of goal extent overlaps the FOV
+                if (x1 <= self.implant.implant_w-1 and x2 >= 0 and y1 <= self.implant.implant_h-1 and y2 >= 0):
+                    # limit extent to portion within FOV
+                    x1 = int(max(0,x1))
+                    x2 = int(min(self.implant.implant_w,x2))
+                    y1 = int(max(0,y1))
+                    y2 = int(min(self.implant.implant_h,y2))
 
                 # draw goal in FOV
                 image[y1:y2, x1:x2] = self.foreground_intensity
 
-        elif goal_shape == 'Pillar':
+            elif goal_shape == 'Pillar':
+                # compute goal extent
+                goal_half_size = goal_size / 2.0
+                x1 = math.ceil(goal_pixel_x - goal_half_size)
+                x2 = x1 + goal_size
+
+                # check if any part of goal extent overlaps the FOV
+                if (x1 <= self.implant.implant_w-1 and x2 >= 0):
+                    # limit extent to portion within FOV
+                    x1 = int(max(0,x1))
+                    x2 = int(min(self.implant.implant_w,x2))
+
+                    # TODO: only draw portion of pillar above ground
+                    # draw goal in FOV
+                    image[:, x1:x2] = self.foreground_intensity
+
+            else:
+                rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
+                
+        else:
+            # when goal outside FOV range is overlay at the extremety of the image as pilar
+            # angle_horiz sign direction {positive -> right side ; negative -> left side}
             
+            # determine pixel location on x-axis of the camera's (limited by image size)
+            if angle_horiz > 0:
+                # right side
+                goal_pixel_x = image.shape[1] - 1
+            else:
+                # left side
+                goal_pixel_x = 0
+            
+            goal_size = self.goal_size_outside_fov
+            goal_size = max(1,goal_size)    # don't allow zero size
+
             # compute goal extent
             goal_half_size = goal_size / 2.0
-            x1 = math.ceil(goal_pixel_x - goal_half_size)
+            if goal_pixel_x - goal_half_size < 0:
+                x1 = 0
+            else:
+                x1 = math.ceil(goal_pixel_x - goal_half_size) 
             x2 = x1 + goal_size
 
             # check if any part of goal extent overlaps the FOV
             if (x1 <= self.implant.implant_w-1 and x2 >= 0):
-
                 # limit extent to portion within FOV
                 x1 = int(max(0,x1))
                 x2 = int(min(self.implant.implant_w,x2))
 
-                # TODO: only draw portion of pillar above ground
-                # draw goal in FOV
                 image[:, x1:x2] = self.foreground_intensity
-
-        else:
-            rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
-            return image
-
-        # # publish image
-        # self.sendVisualFeedback(image, rospy.Time.now())
 
     
     def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['Point']):

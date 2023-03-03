@@ -544,12 +544,11 @@ class CoreNode:
         # Nav Goal
 
         if self.goal_visibility is True:
-
             # get nav goal offset relative to map
             goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
 
             # process nav goal overlay
-            if goal_distance_map is not None and goal_distance_map is not None:
+            if goal_distance_map is not None and goal_offset_map is not None:
                 self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
 
         # ---------------
