@@ -150,39 +150,12 @@ class VisualFeedback:
 
     def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, goal_shape='Point'):
         
-        # --- TODO REMOVE ________________________________________
-        # # blink state
-        # if self.goal_blink_enable and self.goal_blink_rate > 0:
-        #     if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
-        #         self.goal_blink_state = not self.goal_blink_state
-        #         self.goal_blink_time = time.time()
-        #     show_goal = self.goal_blink_state
-        # else:
-        #     show_goal = True
-
-        # moved below
-        # if not show_goal:
-        #     return
-        # --- REMOVE END________________________________________
-
         # compute pixel location of goal within the FOV
         half_horiz_fov = self.implant_horiz_fov / 2.0
         half_vert_fov = self.implant_vert_fov / 2.0
         # compute angular offset of goal from center of FOV
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
         angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
-
-        # --- TODO REMOVE ________________________________________
-        # skip visualization if goal is outside the camera's view
-        # unless the mode goal_visible_outside_fov is enable
-        # if abs(angle_horiz) > 90.0:
-        #     print("angle_horiz 90")
-        #     if self.goal_visible_outside_fov:
-        #         print("goal_visible_outside_fov True")
-        #         goal_outside_fov = True
-        #     else:
-        #         return
-        # --- REMOVE END________________________________________
 
         # convert angular offset to pixel offset from FOV origin
         # use a linear angular <-> pixel offset relationship across FOV
@@ -221,26 +194,6 @@ class VisualFeedback:
         #    when goal is outside FOV range, It can overlayed on the image on the right or left extremety of image,
         #    to indicate the angular direction where the goal lies
         if not goal_outside_fov:
-            # --- TODO REMOVE ________________________________________
-            # convert angular offset to pixel offset from FOV origin
-            # use a linear angular <-> pixel offset relationship across FOV
-            #  Note: the conversion from angular offset to pixel offset is linear
-            #        since we are doing this converion for a rectified pixel space
-            #        (i.e., shifting by one pixel produces the same angular shift across
-            #         the entire image, which requires rectification and would not hold
-            #         for an unrectified pin-hole camera model)
-            # angle_norm_horiz = angle_horiz / half_horiz_fov
-            # angle_norm_vert = angle_vert / half_vert_fov
-            # goal_pixel_x = round(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
-            # goal_pixel_y = round(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
-            # --- REMOVE END________________________________________
-        
-            # TODO: WHAT IS THIS ??  
-            # ----
-            # generate blank image with background intensity 
-            #image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
-            # ----
-
             # goal size (units: implant pixels)
             if self.goal_scaling == 'Fixed':
                 goal_size = self.goal_size
@@ -260,13 +213,6 @@ class VisualFeedback:
                 y1 = math.ceil(goal_pixel_y - goal_half_size)
                 y2 = y1 + goal_size
             
-                # TODO: WHAT IS THIS ??? 
-                #--------
-                # python round is screwed up!! :(((((
-                # x2 = round(pixel_loc[1] + goal_half_size)
-                # y2 = round(pixel_loc[0] + goal_half_size)
-                # ---------------
-
                 # check if any part of goal extent overlaps the FOV
                 if (x1 <= self.implant.implant_w-1 and x2 >= 0 and y1 <= self.implant.implant_h-1 and y2 >= 0):
                     # limit extent to portion within FOV
