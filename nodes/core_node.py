@@ -28,7 +28,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
-from core.msg import StringArray, SetGUISettings
+from core.msg import StringArray, SetGuiSettings
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisualFeedback import VisualMode, VisualFeedback
@@ -128,7 +128,7 @@ class CoreNode:
 
         # ROS publishers
         # gui
-        self.pub_gui_settings = rospy.Service('/core/set_gui_settings', SetGUISettings, queue_size=1)
+        self.pub_set_gui_settings = rospy.Publisher('/core/set_gui_settings', SetGuiSettings, queue_size=1)
         self.pub_gui_goal_coord = rospy.Publisher("/core/set_goal_coordinate", Point, queue_size=1)
         self.pub_gui_waypoints = rospy.Publisher("/core/set_waypoints", Waypoints, queue_size=1)
         self.pub_gui_landmarks = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
@@ -189,7 +189,7 @@ class CoreNode:
         Handle ROS service to apply new settings from GUI
         """
     
-        rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
+        #rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
 
         if req.request_settings:
             quick_resp = self.build_gui_settings_response()
@@ -338,7 +338,7 @@ class CoreNode:
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
 
-        rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
+        #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
         return resp
 
@@ -863,7 +863,7 @@ class CoreNode:
                 goal.is2D = True
                 #goal.pause_time = 1.0
 
-                rospy.logwarn(f"CoreNode::publish_ugv_goal\n{goal}")
+                #rospy.logwarn(f"CoreNode::publish_ugv_goal\n{goal}")
 
                 self.pub_ugv_goal.publish(goal)
                 #rospy.loginfo(f"publish_ugv_goal\n{goal}")
@@ -880,7 +880,7 @@ class CoreNode:
         goal.target_id = "-1"
         goal.is2D = True
 
-        rospy.logwarn(f"CoreNode::publish_stop_ugv_goal\n{goal}")
+        #rospy.logwarn(f"CoreNode::publish_stop_ugv_goal\n{goal}")
 
         self.pub_ugv_goal.publish(goal)
 
@@ -896,22 +896,24 @@ class CoreNode:
         #pose = PoseStamped()
         #pose.header.frame_id = 'world'
         
-        rospy.logwarn(f"CoreNode::publish_clear_trajectory\n{msg}")
+        #rospy.logwarn(f"CoreNode::publish_clear_trajectory\n{msg}")
         self.pub_trajectory.publish(msg)
 
 
     def publish_set_gui_settings(self):
-        msg = SetGUISettings()
+        msg = SetGuiSettings()
         msg.is_navigating = self.is_navigating
-        self.publish_set_gui_settings(msg)
+        self.pub_set_gui_settings.publish(msg)
 
 
     def ugv_goal_status_callback(self, msg: GoalStatus):
 
-        rospy.logwarn(f"CoreNode::ugv_goal_status_callback...\n{msg}")
+        #rospy.logwarn(f"CoreNode::ugv_goal_status_callback...\n{msg}")
 
         if msg.status == msg.COMPLETE or \
            msg.status == msg.MOVED_GOAL_COMPLETE:
+            
+            #rospy.logdebug(f"UGV Goal Status Callback: COMPLETE or MOVED_GOAL_COMPLETE")
 
             with self.nav_goals_lock:
                 if self.nav_goal_idx == len(self.nav_goals) - 1:
@@ -920,26 +922,27 @@ class CoreNode:
                     final_goal_reached = False
 
             if final_goal_reached:
-                rospy.loginfo(f"   ...final goal reached")
+                #rospy.logdebug(f"   ...final goal reached")
                 self.final_goal_reached()
 
             else:
-                rospy.loginfo(f"   ...moving to next waypoint")
                 if self.goal_type == "Waypoint":
+                    #rospy.logdebug(f"   ...moving to next waypoint")
                     # select next goal
                     with self.waypoints_lock:
                         self.current_waypoint_index += 1
                     self.publish_gui_waypoints()
                     self.update_nav_goal()
                 else:
-                    rospy.logerr("Not using waypoints, yet final goal not reached, terminating program")
-                    assert(False)
+                    rospy.logerr("UGV Goal Status Callback: COMPLETE -- not using waypoints, yet final goal not reached; this should never happen")
+                    #assert(False)
 
         elif msg.status == msg.FAILURE:
-            rospy.logerr("ugv goal status returned FAILURE condition")
+            rospy.logerr("UGV Goal Status Callback: FAILURE")
         
         elif msg.status == msg.MOVED_GOAL:
-            rospy.logwarn(f"   ...MOVED_GOAL (pass)")
+            #rospy.logdebug(f"UGV Goal Status Callback: MOVED_GOAL (pass)")
+            pass
 
 
     def update_nav_goal(self):

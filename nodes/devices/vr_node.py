@@ -88,26 +88,29 @@ class VRNode:
         with open(self.json_output_file, 'w') as outfile:
             json.dump(data, outfile)
 
+
     def update_cfg(self):
         # Generate modified json file
         self.write_output_json()
         # Send modified json file to device
-        curr_time = time.time()
         while not self.initialized:
-            if time.time() - curr_time > 3:
-                try:
-                    self.grid_sender.send_config()
-                except OSError:
-                    rospy.logerr_once("Failed to send configs to Oculus. \nMaybe it isn't ON or isn't connected.")
-                    curr_time = time.time()
-                    continue
-    
+            try:
+                self.grid_sender.send_config()
+            except OSError:
+                rospy.logerr_once("Failed to send configs to Oculus. \nMaybe it isn't ON or isn't connected. Will keep trying...")
+                
+                if rospy.is_shutdown():
+                    return  # return to quit node if ROS is shutting down
+                else:
+                    # attempt connection again periodically
+                    time.sleep(1.0)
+            else:
                 self.initialized = True
+
 
     # Receive image to display
     def visual_callback(self, msg):
 
-        
         # limit VR update to specified rate
         msg_time = msg.header.stamp.to_sec()
         if msg_time - self.last_vr_update_time >= 1.0/self.vr_update_rate:
