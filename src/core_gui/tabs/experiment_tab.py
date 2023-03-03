@@ -14,7 +14,6 @@ from groups.nav_control import NavControl
 from groups.waypoint_selector import WaypointSelector
 from groups.feedback_settings import FeedbackSettingsGroup
 from groups.visual_override import VisualOverride
-from groups.audio_control import AudioControl
 from groups.map_control import MapControl
 
 
@@ -37,33 +36,28 @@ class ExperimentTab(WidgetBase, QWidget):
     def build_widget(self):
 
         # child widgets
-        #self.camera_view = CameraView(self)
-        #self.visual_override = VisualOverride(self)
         self.map_control = MapControl(self)
-        self.audio_control = AudioControl(self)
         self.landmark_control = LandmarkControl(self)
         self.nav_control = NavControl(self)
         self.waypoint_selector = WaypointSelector(self)
         self.feedback_settings_group = FeedbackSettingsGroup(self) 
 
         # WidgetBase
-        #self.widget_children.append(self.visual_override)
         self.widget_children.append(self.landmark_control)
         self.widget_children.append(self.nav_control)
         self.widget_children.append(self.waypoint_selector)
         self.widget_children.append(self.map_control)
-        self.widget_children.append(self.audio_control)
         self.widget_children.append(self.feedback_settings_group)
 
         # widget layout
         main_layout = QGridLayout()
         main_layout.setAlignment(Qt.AlignTop)
-        #main_layout.addWidget(self.visual_override,         0, 0, 4, 1)
         main_layout.addWidget(self.map_control,             0, 0, 1, 1)
-        main_layout.addWidget(self.audio_control,           1, 0, 1, 1)
-        main_layout.addWidget(self.landmark_control,        2, 0, 2, 1)
-        main_layout.addWidget(self.nav_control,             0, 1, 3, 1)
-        main_layout.addWidget(self.waypoint_selector,       3, 1, 1, 1)
-        main_layout.addWidget(self.feedback_settings_group, 4, 0, 1, 2)
+        main_layout.addWidget(self.landmark_control,        1, 0, 2, 1)
+        main_layout.addWidget(self.nav_control,             0, 1, 2, 1)
+        main_layout.addWidget(self.waypoint_selector,       2, 1, 1, 1)
+        main_layout.addWidget(self.feedback_settings_group, 3, 0, 1, 2)
+        
+        main_layout.setRowStretch(1, 1) # expand landmark selector row to max available space
 
         self.setLayout(main_layout)

@@ -16,6 +16,7 @@ from core.srv import *
 
 # custom gui modules
 from widget_base import WidgetBase
+from sensor_window import SensorWindow
 from tabs.experiment_tab import ExperimentTab
 from tabs.visual_override_tab import VisualOverrideTab
 from tabs.settings_tab import SettingsTab
@@ -23,32 +24,45 @@ from tabs.settings_tab import SettingsTab
 
 class MainWindow(WidgetBase, QMainWindow):
     
-    def __init__(self, node):
+    def __init__(self, node, sensor_window):
         
         WidgetBase.__init__(self, node)
         QMainWindow.__init__(self)
         
         self.gui_node = node
         
-        self.build_widget()
+        self.build_widget(sensor_window)
 
 
-    def build_widget(self):
+    def build_widget(self, sensor_window):
 
         # widget children
+        self.sensor_window = sensor_window
         self.experiment_tab = ExperimentTab(self)
         self.visual_override_tab = VisualOverrideTab(self)
-        #self.settings_tab = SettingsTab(self)
-        # WidgetBase
-        self.widget_children.append(self.experiment_tab)
-        #self.widget_children.append(self.settings_tab)
 
-        # widget layout
+        # WidgetBase
+        self.widget_children.append(self.sensor_window)
+        self.widget_children.append(self.experiment_tab)
+        self.widget_children.append(self.visual_override_tab)
+        
+        # Tabbed Group
         self.tabs = QTabWidget()
         self.tabs.addTab(self.experiment_tab, "Experiment")
         self.tabs.addTab(self.visual_override_tab, "Visual Override")
-        #self.tabs.addTab(self.settings_tab, "Settings")
-        self.setCentralWidget(self.tabs)
+
+        # widget layout
+        central_layout = QGridLayout()
+        central_layout.setAlignment(Qt.AlignTop)
+        central_layout.addWidget(self.sensor_window, 0, 0, 1, 1)
+        central_layout.addWidget(self.tabs, 0, 1, 1, 1)
+
+        # Central Widget
+        self.central_widget = QWidget()
+        self.central_widget.setLayout(central_layout)
+
+        # Set Main Window's central widget
+        self.setCentralWidget(self.central_widget)
         self.show()
 
 

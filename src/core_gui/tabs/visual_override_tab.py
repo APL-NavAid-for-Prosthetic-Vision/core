@@ -3,20 +3,9 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
-# python modules
-import sys 
-import numpy as np
-
 # custom modules
 from widget_base import WidgetBase
-from groups.landmark_control import LandmarkControl
-from groups.nav_control import NavControl
-from groups.waypoint_selector import WaypointSelector
-from groups.feedback_settings import FeedbackSettingsGroup
 from groups.visual_override import VisualOverride
-from groups.audio_control import AudioControl
-from groups.map_control import MapControl
-
 
 
 ################################################################################

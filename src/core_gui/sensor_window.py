@@ -16,9 +16,9 @@ from groups.visual_feedback_visualization import VisualFeedbackVisualization
 
 class SensorWindow(WidgetBase, QWidget):
 
-    def __init__(self, node, debug_checkbox_callback=None):
+    def __init__(self, parent, debug_checkbox_callback=None):
         
-        WidgetBase.__init__(self, node)
+        WidgetBase.__init__(self, parent)
         QWidget.__init__(self)
 
         self.debug_checkbox_callback = debug_checkbox_callback
@@ -32,6 +32,7 @@ class SensorWindow(WidgetBase, QWidget):
         self.show_debug_window_checkbox = QCheckBox("Show Debug Window")
         self.show_debug_window_checkbox.clicked.connect(self.show_debug_checkbox_clicked)
         self.show_debug_window_checkbox.setChecked(False)
+        self.show_debug_window_checkbox.setEnabled(False)
 
         # sensor group
         #  rgb image
@@ -63,8 +64,8 @@ class SensorWindow(WidgetBase, QWidget):
         # layout
         main_layout = QGridLayout()
         main_layout.addWidget(self.show_debug_window_checkbox, 0,0,1,2)
-        main_layout.addWidget(self.sensor_group, 1,0,1,2)
-        main_layout.addWidget(self.visual_feedback_visualization, 2,0,1,1)
+        main_layout.addWidget(self.sensor_group, 1,0,1,2, Qt.AlignCenter)
+        main_layout.addWidget(self.visual_feedback_visualization, 2,0,1,1, )
         main_layout.addWidget(self.haptic_monitor, 2,1,1,1)
         self.setLayout(main_layout)
         self.show()

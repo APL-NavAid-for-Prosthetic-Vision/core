@@ -64,12 +64,12 @@ class CoreGuiNode(WidgetBase, QObject):
         self.semantic_image_signal.connect(self.semantic_image_slot)
         self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
         
-        # GUI Main Window
-        self.main_window = MainWindow(self)
-        self.widget_children.append(self.main_window)    # WidgetBase
-
         # Sensor Input Window
         self.sensor_window = SensorWindow(self)
+
+        # Main Window
+        self.main_window = MainWindow(self, self.sensor_window)
+        self.widget_children.append(self.main_window)
 
         # ROS node
         self.cv_bridge = CvBridge()

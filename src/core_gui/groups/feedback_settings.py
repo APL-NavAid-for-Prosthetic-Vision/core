@@ -37,13 +37,13 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             'Passthrough',
             'None'
         ]
-        visual_mode_label = QLabel("Feedback Mode: ")
+        visual_mode_label = QLabel("Mode")
         self.visual_mode_combo = QComboBox()
         self.visual_mode_combo.insertItems(0, self.visual_modes)
         self.visual_mode_combo.currentIndexChanged.connect(self.gui_state_changed)
         self.visual_mode_combo.setCurrentIndex(0)
         # max depth
-        max_depth_label = QLabel("Max Depth (m):")
+        max_depth_label = QLabel("Max Depth (m)")
         self.max_depth_dspinbox = QDoubleSpinBox()
         self.max_depth_dspinbox.setKeyboardTracking(False) # don't emit change signals while typing (i.e., wait for "enter" or focus change)
         self.max_depth_dspinbox.valueChanged.connect(self.gui_state_changed)
@@ -51,14 +51,14 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.max_depth_dspinbox.setSingleStep(0.1)
         self.max_depth_dspinbox.setValue(5.)
         # foreground intensity
-        foreground_intensity_label = QLabel("Foreground Intensity:")
+        foreground_intensity_label = QLabel("Foreground Int")
         self.foreground_intensity_spinbox = QSpinBox()
         self.foreground_intensity_spinbox.setKeyboardTracking(False)
         self.foreground_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.foreground_intensity_spinbox.setMaximum(255)
         self.foreground_intensity_spinbox.setValue(255)    
         # background intensity
-        background_intensity_label = QLabel("Background Intensity:")
+        background_intensity_label = QLabel("Background Int")
         self.background_intensity_spinbox = QSpinBox()
         self.background_intensity_spinbox.setKeyboardTracking(False)
         self.background_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
@@ -71,7 +71,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         visual_layout.addWidget(self.visual_mode_combo,             0, 2, 1, 1)
         visual_layout.addWidget(max_depth_label,                    0, 3, 1, 1, Qt.AlignRight)
         visual_layout.addWidget(self.max_depth_dspinbox,            0, 4, 1, 1)
-        visual_layout.addWidget(foreground_intensity_label,         1, 1, 1, 1, Qt.AlignRight)
+        visual_layout.addWidget(foreground_intensity_label,         1, 0, 1, 2, Qt.AlignRight)
         visual_layout.addWidget(self.foreground_intensity_spinbox,  1, 2, 1, 1)
         visual_layout.addWidget(background_intensity_label,         1, 3, 1, 1, Qt.AlignRight)
         visual_layout.addWidget(self.background_intensity_spinbox,  1, 4, 1, 1)
@@ -88,7 +88,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             'Path',
             'Landmark',
         ]
-        haptic_mode_label = QLabel("Feedback Mode: ")
+        haptic_mode_label = QLabel("Mode")
         self.haptic_mode_combo = QComboBox()
         self.haptic_mode_combo.insertItems(0, self.haptic_modes)
         self.haptic_mode_combo.currentIndexChanged.connect(self.gui_state_changed)
@@ -98,7 +98,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.haptic_invert_y_checkbox.clicked.connect(self.gui_state_changed)
         self.haptic_invert_y_checkbox.setChecked(False)
         # pulse rate
-        pulse_rate_label = QLabel("Pulse Rate (Hz):")
+        pulse_rate_label = QLabel("Rate (Hz)")
         self.pulse_rate_qspinbox = QDoubleSpinBox()
         self.pulse_rate_qspinbox.valueChanged.connect(self.gui_state_changed)
         self.pulse_rate_qspinbox.setRange(0., 10.)
@@ -109,7 +109,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         haptic_layout.addWidget(self.haptic_enable_checkbox, 0, 0, 1, 1)
         haptic_layout.addWidget(haptic_mode_label, 0, 1, 1, 1, Qt.AlignRight)
         haptic_layout.addWidget(self.haptic_mode_combo, 0, 2, 1, 1)
-        haptic_layout.addWidget(self.haptic_invert_y_checkbox, 0, 3, 1, 1, Qt.AlignHCenter)
+        #haptic_layout.addWidget(self.haptic_invert_y_checkbox, 0, 3, 1, 1, Qt.AlignHCenter)
+        haptic_layout.addWidget(self.haptic_invert_y_checkbox, 1, 0, 1, 1)
         haptic_layout.addWidget(pulse_rate_label, 0, 4, 1, 1, Qt.AlignRight)
         haptic_layout.addWidget(self.pulse_rate_qspinbox, 0, 5, 1, 1)
         haptic_group = QGroupBox("Haptic Feedback")
@@ -125,20 +126,20 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             'Obstacle',
             'Landmark',
         ]
-        audio_mode_label = QLabel("Feedback Mode: ")
+        audio_mode_label = QLabel("Mode")
         self.audio_mode_combo = QComboBox()
         self.audio_mode_combo.insertItems(0, self.audio_modes)
         self.audio_mode_combo.currentIndexChanged.connect(self.gui_state_changed)    
         self.audio_mode_combo.setCurrentIndex(0)
         # distance threshold
-        audio_distance_threshold_label = QLabel("Distance Threshold (m): ")
+        audio_distance_threshold_label = QLabel("Max Distance (m)")
         self.audio_distance_threshold_qspinbox = QDoubleSpinBox()
         self.audio_distance_threshold_qspinbox.valueChanged.connect(self.gui_state_changed)
         self.audio_distance_threshold_qspinbox.setRange(0., 30.)
         self.audio_distance_threshold_qspinbox.setSingleStep(1.)
         self.audio_distance_threshold_qspinbox.setValue(1.)        
         # speech period
-        speech_period_label = QLabel("Speech Period (s):")
+        speech_period_label = QLabel("Speech Period (s)")
         self.speech_period_qspinbox = QDoubleSpinBox()
         self.speech_period_qspinbox.valueChanged.connect(self.gui_state_changed)
         self.speech_period_qspinbox.setRange(0., 10.)
@@ -149,10 +150,11 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         audio_layout.addWidget(self.audio_enable_checkbox, 0, 0, 1, 1)
         audio_layout.addWidget(audio_mode_label, 0, 1, 1, 1, Qt.AlignRight)
         audio_layout.addWidget(self.audio_mode_combo, 0, 2, 1, 1)
-        audio_layout.addWidget(audio_distance_threshold_label, 0, 3, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.audio_distance_threshold_qspinbox, 0, 4, 1, 1)
-        audio_layout.addWidget(speech_period_label, 0, 5, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.speech_period_qspinbox, 0, 6, 1, 1)
+        audio_layout.addWidget(speech_period_label, 0, 3, 1, 1, Qt.AlignRight)
+        audio_layout.addWidget(self.speech_period_qspinbox, 0, 4, 1, 1)
+        audio_layout.addWidget(audio_distance_threshold_label, 1, 0, 1, 2, Qt.AlignRight)
+        audio_layout.addWidget(self.audio_distance_threshold_qspinbox, 1, 2, 1, 1)
+
         audio_group = QGroupBox("Audio Feedback")
         audio_group.setLayout(audio_layout)
 
