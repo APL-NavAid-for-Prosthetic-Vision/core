@@ -445,13 +445,13 @@ class VisualFeedback:
         # transform from camera to base_link
         q = msg.T_cam_pts.orientation
         T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
-        R_cam_base = T[0:3,0:3]
-        p_cam_base = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
+        R_cam_pts = T[0:3,0:3]
+        p_cam_pts = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
         #print(" T_cam_pts:")
-        #print(np.column_stack((T[0:3,:], p_cam_base)))
+        #print(np.column_stack((T[0:3,:], p_cam_pts)))
             
         # parse data to extract 3D points
-        #print(f" Base frame points:")
+        #print(f" pts frame points:")
         dataImgs = []
         numTotalPoints = 0
         for data in msg.pointClouds:
@@ -472,8 +472,8 @@ class VisualFeedback:
                 #     print(f"  {pts[pt_idx,0]} {pts[pt_idx,1]} {pts[pt_idx,2]}")
                 pt_idx += 1
 
-        # transform points from base frame to camera frame
-        camPts = np.matmul(pts, R_cam_base.T) + p_cam_base
+        # transform points from pts frame to camera frame
+        camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
 
         # project 3D points onto image frame
         uvdepth = utility.project_point_to_img(camPts, self.fx, self.fy, self.cx, self.cy)
@@ -484,7 +484,7 @@ class VisualFeedback:
         # remove points outside the image border or beyond max depth
         skipIdx = np.where((u < 0) | (u > self.caminfo.width-1) | 
                             (v < 0) | (v > self.caminfo.height-1) | 
-                            (depth > self.max_depth))
+                            (depth > self.max_depth) | (depth < 0))
         u = np.delete(u, skipIdx)  # x-axis
         v = np.delete(v, skipIdx)  # y-axis
         depth = np.delete(depth, skipIdx)

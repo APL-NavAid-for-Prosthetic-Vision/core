@@ -79,6 +79,7 @@ add_message_files(
     ListLandmarks.msg
     PlayAudio.msg
     StringArray.msg
+    SetGuiSettings.msg
 )
 
 ## Generate services in the 'srv' folder

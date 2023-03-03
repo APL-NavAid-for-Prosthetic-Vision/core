@@ -20,8 +20,9 @@ from sensor_msgs.msg import Image
 # custom modules
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
-from core.Implant import Implant
 from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, TactorIndexFunctionsRequest
+from core.msg import SetGuiSettings
+from core.Implant import Implant
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow
 from sensor_window import SensorWindow
@@ -86,6 +87,7 @@ class CoreGuiNode(WidgetBase, QObject):
         self.send_tactor_index_functions_request()
 
         # ROS Subscribers
+        rospy.Subscriber("/core/set_gui_settings", SetGuiSettings, self.set_gui_settings_callback, queue_size=1)
         rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
         rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
@@ -152,6 +154,22 @@ class CoreGuiNode(WidgetBase, QObject):
     # ROS Callbacks
     #---------------------
     
+    def set_gui_settings_callback(self, msg: SetGuiSettings):
+        """
+        Callback to set GUI settings
+        """
+
+        # get full set of parameters from GUI
+        gui_settings = GUISettingsRequest()
+        self.get_state(gui_settings)
+
+        # update parameters in msg
+        gui_settings.is_navigating = msg.is_navigating
+
+        # set gui parameters
+        self.set_state(gui_settings)
+
+
     def haptic_callback(self, msg: HapticActuationState):
         """
         Callback for haptic actuation state

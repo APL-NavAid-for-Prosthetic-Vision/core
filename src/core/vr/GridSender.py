@@ -61,7 +61,6 @@ class GridSender:
                 #check if the resolution's width and height are integers
                 width = self.configurations["resolution"][0]
                 height = self.configurations["resolution"][1]
-                print(width, height)
                 if not isinstance(width, int) and width > 0:
                     print(f"GridSender: Error: The width configuration should be a integer greater than 0.")
                     sys.exit(1)
