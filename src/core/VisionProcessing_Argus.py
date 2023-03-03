@@ -19,7 +19,7 @@ from core.AppCfg import AppCfg
 #  - overflow error in contrast enhancement filter
 #
 
-class VisualProcessing_Argus:
+class VisionProcessing_Argus:
 
     # Initializer
     def __init__(self):

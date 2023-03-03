@@ -13,7 +13,6 @@ from groups.landmark_control import LandmarkControl
 from groups.nav_control import NavControl
 from groups.waypoint_selector import WaypointSelector
 from groups.feedback_settings import FeedbackSettingsGroup
-from groups.visual_override import VisualOverride
 from groups.map_control import MapControl
 
 
@@ -22,7 +21,7 @@ from groups.map_control import MapControl
 # Main Core GUI
 ################################################################################
 
-class ExperimentTab(WidgetBase, QWidget): 
+class MainTab(WidgetBase, QWidget): 
 
     def __init__(self, parent):
         

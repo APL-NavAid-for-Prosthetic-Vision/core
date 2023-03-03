@@ -75,7 +75,7 @@ class ImageGrid(WidgetBase, QGroupBox):
         self.layout.addWidget(intensityLabel, 3, 0, 1, 1)
         self.layout.addWidget(self.intensity_spinbox, 3, 1, 1, 1)
         self.layout.addWidget(clear_button, 4, 0, 1, 2)
-        self.layout.addWidget(self.rotated_grid, 5, 0, 1, 2)        
+        self.layout.addWidget(self.rotated_grid, 5, 0, 1, 2)
         self.setLayout(self.layout)
 
 

@@ -1,10 +1,10 @@
 bool request_settings
-bool visual_enable
-string visual_mode
-bool visual_override
-int32 visual_foreground_intensity
-int32 visual_background_intensity
-float32 visual_max_depth
+bool vision_enable
+string vision_mode
+bool vision_override
+int32 vision_foreground_intensity
+int32 vision_background_intensity
+float32 vision_max_depth
 bool haptic_enable
 string haptic_mode
 bool haptic_invert_y
@@ -30,12 +30,12 @@ bool is_navigating
 bool map_always_update
 
 ---
-bool visual_enable
-string visual_mode
-bool visual_override
-int32 visual_foreground_intensity
-int32 visual_background_intensity
-float32 visual_max_depth
+bool vision_enable
+string vision_mode
+bool vision_override
+int32 vision_foreground_intensity
+int32 vision_background_intensity
+float32 vision_max_depth
 bool haptic_enable
 string haptic_mode
 bool haptic_invert_y

@@ -5,9 +5,9 @@
 
 
     <!-- Arguments -->
-    <arg name="visual_mode"         default="argus"/>
+    <arg name="vision_mode"         default="argus"/>
     <arg name="user_cfg"            default="$(find core)/cfg/user_cfg_highres.yaml"/>
-    <arg name="vis_proc_cfg"        default="$(find core)/cfg/visual_processing_cfg.yaml"/>
+    <arg name="vis_proc_cfg"        default="$(find core)/cfg/vision_processing_cfg.yaml"/>
     <arg name="semantic_seg_labels_file"   default="$(find objectrecognition)/ckpt/SceneParse150_class_names_arch.txt"/>
     <arg name="tts_engine"          default="google"/>
     <arg name="oculus_ip_address"   default="192.168.3.3"/>
@@ -16,11 +16,11 @@
     <!-- Parameters -->
     <rosparam file="$(arg user_cfg)"/>
 
-    <!-- Launch visual processing -->
-    <node pkg="core" type="visual_processing_node.py"
-          name="visual_processing_node" output="screen">
-        <remap from="/visual_processing_node/img_in"  to="/rtabmap/rgbd_semantic_detection_msg"/>
-        <!-- <remap from="/visual_processing_node/img_in"  to="/rtabmap/registered_data"/> -->
+    <!-- Launch vision processing -->
+    <node pkg="core" type="vision_processing_node.py"
+          name="vision_processing_node" output="screen">
+        <remap from="/vision_processing_node/img_in"  to="/rtabmap/rgbd_semantic_detection_msg"/>
+        <!-- <remap from="/vision_processing_node/img_in"  to="/rtabmap/registered_data"/> -->
         <rosparam file="$(arg vis_proc_cfg)"/>
         <param name="semantic_seg_labels_file" value="$(arg semantic_seg_labels_file)"/>
     </node>
@@ -28,8 +28,8 @@
     <!-- User Feedback Node -->
     <node pkg="core" type="user_feedback_node.py"
           name="user_feedback_node" output="screen" launch-prefix="xterm -e">
-        <remap from="/user_feedback_node/objects"  to="/visual_processing_node/objects"/>
-        <remap from="/user_feedback_node/image"    to="/visual_processing_node/img_out"/>
+        <remap from="/user_feedback_node/objects"  to="/vision_processing_node/objects"/>
+        <remap from="/user_feedback_node/image"    to="/vision_processing_node/img_out"/>
         <rosparam file="$(find core)/cfg/user_feedback_cfg.yaml"/>
     </node>
 
@@ -40,16 +40,16 @@
         <param name="tts_engine" value="$(arg tts_engine)"/>
     </node>
 
-    <!-- Visual Feedback -->
+    <!-- vision Feedback -->
 
     <node pkg="core" type="vr_node.py" name="vr_node" output="screen" 
-          if="$(eval arg('visual_mode') == 'vr')" launch-prefix='xterm -e'>
-        <remap from="/vr_node/visual" to="/user_feedback_node/visual"/>
+          if="$(eval arg('vision_mode') == 'vr')" launch-prefix='xterm -e'>
+        <remap from="/vr_node/vision" to="/user_feedback_node/vision"/>
         <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
     </node>
     <node pkg="core" type="argus_node.py" name="argus_node" output="screen" 
-          if="$(eval arg('visual_mode') == 'argus')">
-        <remap from="/argus_node/visual" to="/user_feedback_node/visual"/>
+          if="$(eval arg('vision_mode') == 'argus')">
+        <remap from="/argus_node/vision" to="/user_feedback_node/vision"/>
     </node>
 
     <!-- Haptics Feedback -->

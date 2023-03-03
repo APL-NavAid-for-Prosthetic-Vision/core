@@ -7,9 +7,9 @@
     <rosparam file="$(find core)/cfg/user_cfg.yaml" />
 
 
-    <!-- Publish visual feedback -->
+    <!-- Publish vision feedback -->
     <node pkg="core" name="pub_grid" type="pub_grid.py" output="screen">
-        <param name="img_out_topic" value="/feedback/visual"/>
+        <param name="img_out_topic" value="/feedback/vision"/>
     </node>
 
     <!-- VR Headset -->

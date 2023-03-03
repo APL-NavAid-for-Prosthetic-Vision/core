@@ -8,7 +8,6 @@ from PyQt5.QtWidgets import *
 
 # python modules
 import sys 
-
 import rospy
 
 # custom modules
@@ -16,10 +15,8 @@ from core.srv import *
 
 # custom gui modules
 from widget_base import WidgetBase
-from sensor_window import SensorWindow
-from tabs.experiment_tab import ExperimentTab
-from tabs.visual_override_tab import VisualOverrideTab
-from tabs.settings_tab import SettingsTab
+from tabs.main_tab import MainTab
+from tabs.vision_override_tab import VisionOverrideTab
 
 
 class MainWindow(WidgetBase, QMainWindow):
@@ -38,18 +35,18 @@ class MainWindow(WidgetBase, QMainWindow):
 
         # widget children
         self.sensor_window = sensor_window
-        self.experiment_tab = ExperimentTab(self)
-        self.visual_override_tab = VisualOverrideTab(self)
+        self.main_tab = MainTab(self)
+        self.vision_override_tab = VisionOverrideTab(self)
 
         # WidgetBase
         self.widget_children.append(self.sensor_window)
-        self.widget_children.append(self.experiment_tab)
-        self.widget_children.append(self.visual_override_tab)
+        self.widget_children.append(self.main_tab)
+        self.widget_children.append(self.vision_override_tab)
         
         # Tabbed Group
         self.tabs = QTabWidget()
-        self.tabs.addTab(self.experiment_tab, "Experiment")
-        self.tabs.addTab(self.visual_override_tab, "Visual Override")
+        self.tabs.addTab(self.main_tab, "Main")
+        self.tabs.addTab(self.vision_override_tab, "Vision Override")
 
         # widget layout
         central_layout = QGridLayout()

@@ -38,7 +38,7 @@ class CoreGuiNode(WidgetBase, QObject):
 
     # Qt signals must be defined as class variables
     haptic_feedback_signal = pyqtSignal(list)
-    visual_feedback_image_signal = pyqtSignal(QImage)
+    vision_feedback_image_signal = pyqtSignal(QImage)
     rgb_image_signal = pyqtSignal(QImage)
     depth_image_signal = pyqtSignal(QImage)
     semantic_image_signal = pyqtSignal(QImage)
@@ -58,7 +58,7 @@ class CoreGuiNode(WidgetBase, QObject):
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
         
         # Connect Qt Signals
-        self.visual_feedback_image_signal.connect(self.visual_feedback_image_slot)
+        self.vision_feedback_image_signal.connect(self.vision_feedback_image_slot)
         self.rgb_image_signal.connect(self.rgb_image_slot)
         self.depth_image_signal.connect(self.depth_image_slot)        
         self.semantic_image_signal.connect(self.semantic_image_slot)
@@ -89,7 +89,7 @@ class CoreGuiNode(WidgetBase, QObject):
         # ROS Subscribers
         rospy.Subscriber("/core/set_gui_settings", SetGuiSettings, self.set_gui_settings_callback, queue_size=1)
         rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
-        rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
+        rospy.Subscriber("/feedback/vision", Image, self.vision_feedback_callback, queue_size=1)
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
@@ -190,14 +190,14 @@ class CoreGuiNode(WidgetBase, QObject):
         #rospy.logdebug("return from haptic_callback()")
         
 
-    def visual_feedback_callback(self, msg):
+    def vision_feedback_callback(self, msg):
         """
-        Callback for visual feedback
+        Callback for vision feedback
         """
-        #rospy.logdebug("visual_feedback_callback()")
+        #rospy.logdebug("vision_feedback_callback()")
         img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
-        self.process_visual_feedback_image(img)
-        #rospy.logdebug("return from visual_feedback_callback()")
+        self.process_vision_feedback_image(img)
+        #rospy.logdebug("return from vision_feedback_callback()")
 
 
     def rgb_callback(self, msg):
@@ -241,7 +241,7 @@ class CoreGuiNode(WidgetBase, QObject):
         self.process_depth_image(depthImg)
 
 
-    def process_visual_feedback_image(self, img):
+    def process_vision_feedback_image(self, img):
 
         # resize for qt        
         # Qt images must have 32-bit alignments
@@ -259,7 +259,7 @@ class CoreGuiNode(WidgetBase, QObject):
         qImg = QImage(img.data, img.shape[1], img.shape[0], QImage.Format_Grayscale8)
         #qImg = QImage(img.data, img.shape[1], img.shape[0], img.shape[1], QImage.Format_Grayscale8)
         # send image to GUI event loop
-        self.visual_feedback_image_signal.emit(qImg)        
+        self.vision_feedback_image_signal.emit(qImg)        
 
 
     def process_rgb_image(self, rgbImg):
@@ -340,9 +340,9 @@ class CoreGuiNode(WidgetBase, QObject):
         self.sensor_window.set_haptic_state(actuatorIntensities)
 
     @pyqtSlot(QImage)
-    def visual_feedback_image_slot(self, img: QImage):
+    def vision_feedback_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_visual_feedback_image(img)
+        self.sensor_window.set_vision_feedback_image(img)
 
     @pyqtSlot(QImage)
     def rgb_image_slot(self, img: QImage):

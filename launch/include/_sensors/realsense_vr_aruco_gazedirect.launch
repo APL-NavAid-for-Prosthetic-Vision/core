@@ -24,7 +24,7 @@
     <!-- Crop image -->
     <node pkg="core" type="crop_img_node.py" name="crop_img_node" output="screen">
         <remap from="/crop_img_node/img_in" to="/aruco_detect/out_img"/>
-        <remap from="/crop_img_node/img_out" to="/feedback/visual"/>
+        <remap from="/crop_img_node/img_out" to="/feedback/vision"/>
         <remap from="/crop_img_node/poses" to="/aruco_detect/pose"/>
         <param name="camera_frame"          value="d400_color_optical_frame"/>
     </node>

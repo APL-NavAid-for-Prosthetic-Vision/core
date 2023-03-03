@@ -31,7 +31,7 @@ from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, Tacto
 from core.msg import StringArray, SetGuiSettings
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
-from core.VisualFeedback import VisualMode, VisualFeedback
+from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
 from core.Implant import Implant
@@ -50,7 +50,7 @@ class CoreNode:
         self.cfg = AppCfg()
 
         # state information and processing routines for user feedback
-        self.visual = VisualFeedback()
+        self.vision = VisionFeedback()
         self.haptic = HapticFeedback()
         self.audio = AudioFeedback()
 
@@ -203,37 +203,37 @@ class CoreNode:
             self.goal_type = req.goal_type
         self.goal_visibility = req.goal_visibility
         self.goal_shape = req.goal_shape        
-        self.visual.goal_size = req.goal_size
-        self.visual.goal_scaling = req.goal_scaling
-        self.visual.goal_blink_enable = req.goal_blink_enable
-        self.visual.goal_blink_rate = req.goal_blink_rate
+        self.vision.goal_size = req.goal_size
+        self.vision.goal_scaling = req.goal_scaling
+        self.vision.goal_blink_enable = req.goal_blink_enable
+        self.vision.goal_blink_rate = req.goal_blink_rate
 
         # landmark control
         self.landmark_visibility = req.landmark_visibility
         self.landmark_shape = req.landmark_shape
-        self.visual.landmark_size = req.landmark_size
-        self.visual.landmark_scaling = req.landmark_scaling
-        self.visual.landmark_blink_enable = req.landmark_blink_enable
-        self.visual.landmark_blink_rate = req.landmark_blink_rate
+        self.vision.landmark_size = req.landmark_size
+        self.vision.landmark_scaling = req.landmark_scaling
+        self.vision.landmark_blink_enable = req.landmark_blink_enable
+        self.vision.landmark_blink_rate = req.landmark_blink_rate
 
-        # visual settings
-        self.visual.setEnableFeedback(req.visual_enable)
-        self.visual.enable_override = req.visual_override
-        if req.visual_mode == "Argus":
-            self.visual.mode = VisualMode.ARGUS
-        elif req.visual_mode == "MapObstacle":
-            self.visual.mode = VisualMode.MAP_OBSTACLE
-        elif req.visual_mode == "Depth":
-            self.visual.mode = VisualMode.DEPTH      
-        elif req.visual_mode == "Passthrough":
-            self.visual.mode = VisualMode.PASSTHROUGH
-        elif req.visual_mode == "None":
-            self.visual.mode = VisualMode.NONE
+        # vision settings
+        self.vision.setEnableFeedback(req.vision_enable)
+        self.vision.enable_override = req.vision_override
+        if req.vision_mode == "Argus":
+            self.vision.mode = VisionMode.ARGUS
+        elif req.vision_mode == "MapObstacle":
+            self.vision.mode = VisionMode.MAP_OBSTACLE
+        elif req.vision_mode == "Depth":
+            self.vision.mode = VisionMode.DEPTH      
+        elif req.vision_mode == "Passthrough":
+            self.vision.mode = VisionMode.PASSTHROUGH
+        elif req.vision_mode == "None":
+            self.vision.mode = VisionMode.NONE
         else:
-            rospy.logerr("Invalid visual_mode, mode not changed!")
-        self.visual.foreground_intensity = req.visual_foreground_intensity
-        self.visual.background_intensity = req.visual_background_intensity
-        self.visual.max_depth = req.visual_max_depth
+            rospy.logerr("Invalid vision_mode, mode not changed!")
+        self.vision.foreground_intensity = req.vision_foreground_intensity
+        self.vision.background_intensity = req.vision_background_intensity
+        self.vision.max_depth = req.vision_max_depth
         
         # haptic settings
         self.haptic.enable_feedback = req.haptic_enable
@@ -281,38 +281,38 @@ class CoreNode:
         resp.goal_type = self.goal_type
         resp.goal_visibility = self.goal_visibility
         resp.goal_shape = self.goal_shape
-        resp.goal_size = self.visual.goal_size
-        resp.goal_scaling = self.visual.goal_scaling
-        resp.goal_blink_enable = self.visual.goal_blink_enable
-        resp.goal_blink_rate = self.visual.goal_blink_rate
+        resp.goal_size = self.vision.goal_size
+        resp.goal_scaling = self.vision.goal_scaling
+        resp.goal_blink_enable = self.vision.goal_blink_enable
+        resp.goal_blink_rate = self.vision.goal_blink_rate
 
         # landmark control
         resp.landmark_visibility = self.landmark_visibility
         resp.landmark_shape = self.landmark_shape
-        resp.landmark_size = self.visual.landmark_size
-        resp.landmark_scaling = self.visual.landmark_scaling
-        resp.landmark_blink_enable = self.visual.landmark_blink_enable
-        resp.landmark_blink_rate = self.visual.landmark_blink_rate
+        resp.landmark_size = self.vision.landmark_size
+        resp.landmark_scaling = self.vision.landmark_scaling
+        resp.landmark_blink_enable = self.vision.landmark_blink_enable
+        resp.landmark_blink_rate = self.vision.landmark_blink_rate
 
-        # visual settings
-        resp.visual_override = self.visual.enable_override
-        resp.visual_enable = self.visual.enable_feedback
-        if self.visual.mode is VisualMode.ARGUS:
-            resp.visual_mode = "Argus"
-        elif self.visual.mode is VisualMode.MAP_OBSTACLE:
-            resp.visual_mode = "MapObstacle"
-        elif self.visual.mode is VisualMode.DEPTH:
-            resp.visual_mode = "Depth"
-        elif self.visual.mode is VisualMode.PASSTHROUGH:
-            resp.visual_mode = "Passthrough"
-        elif self.visual.mode is VisualMode.NONE:
-            resp.visual_mode = "None"
+        # vision settings
+        resp.vision_override = self.vision.enable_override
+        resp.vision_enable = self.vision.enable_feedback
+        if self.vision.mode is VisionMode.ARGUS:
+            resp.vision_mode = "Argus"
+        elif self.vision.mode is VisionMode.MAP_OBSTACLE:
+            resp.vision_mode = "MapObstacle"
+        elif self.vision.mode is VisionMode.DEPTH:
+            resp.vision_mode = "Depth"
+        elif self.vision.mode is VisionMode.PASSTHROUGH:
+            resp.vision_mode = "Passthrough"
+        elif self.vision.mode is VisionMode.NONE:
+            resp.vision_mode = "None"
         else: 
-            rospy.logerr("Invalid visual mode, terminating program")
+            rospy.logerr("Invalid vision mode, terminating program")
             assert(False)
-        resp.visual_foreground_intensity = self.visual.foreground_intensity
-        resp.visual_background_intensity = self.visual.background_intensity
-        resp.visual_max_depth = self.visual.max_depth
+        resp.vision_foreground_intensity = self.vision.foreground_intensity
+        resp.vision_background_intensity = self.vision.background_intensity
+        resp.vision_max_depth = self.vision.max_depth
 
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
@@ -461,32 +461,32 @@ class CoreNode:
         # Generate Base Stim Image
         
         # Mode: ARGUS
-        if self.visual.mode is VisualMode.ARGUS:
+        if self.vision.mode is VisionMode.ARGUS:
 
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run Argus pipeline
-            image = self.visual.process_argus_filter(rgbImg)
+            image = self.vision.process_argus_filter(rgbImg)
 
         # Mode: DEPTH
-        elif self.visual.mode is VisualMode.DEPTH:
+        elif self.vision.mode is VisionMode.DEPTH:
 
             # get image
             depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
             # run image pipeline
-            image = self.visual.process_depth_filter(depthImg)
+            image = self.vision.process_depth_filter(depthImg)
 
         # Mode: PASSTHROUGH
-        elif self.visual.mode is VisualMode.PASSTHROUGH:
+        elif self.vision.mode is VisionMode.PASSTHROUGH:
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run image pipeline
-            image = self.visual.process_passthrough(rgbImg)
+            image = self.vision.process_passthrough(rgbImg)
 
         # Mode: NONE
-        elif self.visual.mode is VisualMode.NONE:
+        elif self.vision.mode is VisionMode.NONE:
             # generate blank image with background intensity 
-            image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.visual.background_intensity
+            image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.vision.background_intensity
         
         else:
             # NOTE:
@@ -496,38 +496,38 @@ class CoreNode:
             return
 
         # # Mode: OBSTACLE
-        # elif self.visual.mode is VisualMode.OBSTACLE:
+        # elif self.vision.mode is VisionMode.OBSTACLE:
         #     # # get images
         #     # depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
         #     # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
         #     # # run image pipeline
-        #     # self.visual.process_obstacle_filter(depthImg, semanticImg)
+        #     # self.vision.process_obstacle_filter(depthImg, semanticImg)
 
 
         # process landmark and goal overlays
         # modifies image in-place
-        self.processVisualFeedbackOverlays(image)
+        self.processVisionFeedbackOverlays(image)
 
-        # publish visual feedback image
-        self.visual.sendVisualFeedback(image, rospy.Time.now())
+        # publish vision feedback image
+        self.vision.sendVisionFeedback(image, rospy.Time.now())
 
 
     def obstacle_data_callback(self, msg):
 
         # Mode: MAP_OBSTACLE
-        if self.visual.mode is VisualMode.MAP_OBSTACLE:
+        if self.vision.mode is VisionMode.MAP_OBSTACLE:
             
             # compute obstacle image from map data
-            image = self.visual.process_obstacle_filter2(msg)
+            image = self.vision.process_obstacle_filter2(msg)
 
             # process landmark and goal overlays
-            self.processVisualFeedbackOverlays(image)
+            self.processVisionFeedbackOverlays(image)
 
-            # publish visual feedback image
-            self.visual.sendVisualFeedback(image, rospy.Time.now())
+            # publish vision feedback image
+            self.vision.sendVisionFeedback(image, rospy.Time.now())
 
 
-    def processVisualFeedbackOverlays(self, image):
+    def processVisionFeedbackOverlays(self, image):
 
         # TODO: handle special case where tha nav goal is also a visible landmark?
         # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
@@ -551,7 +551,7 @@ class CoreNode:
 
             # process nav goal overlay
             if goal_distance_map is not None and goal_distance_map is not None:
-                self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
+                self.vision.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
 
         # ---------------
         # Landmarks
@@ -573,7 +573,7 @@ class CoreNode:
         else: assert(False)
 
         # process landmarks overlay
-        self.visual.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
+        self.vision.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
 
 
     def path_callback(self, msg):
@@ -1266,9 +1266,9 @@ class CoreNode:
         landmark_offsets_map, landmark_distances_map, \
         selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
-        # # visual
-        # if self.visual.enable_feedback and not self.visual.enable_override:
-        #     if self.visual.mode is VisualMode.LANDMARK:
+        # # vision
+        # if self.vision.enable_feedback and not self.vision.enable_override:
+        #     if self.vision.mode is VisionMode.LANDMARK:
         #         # select visible landmarks
         #         if self.landmark_visibility == 'All':
         #             landmark_offsets = landmark_offsets_map
@@ -1280,7 +1280,7 @@ class CoreNode:
         #             landmark_offsets = []
         #             landmark_distances = []
         #         else: assert(False)
-        #         self.visual.process_landmarks(body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
+        #         self.vision.process_landmarks(body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
 
         # haptic
         if self.haptic.enable_feedback:

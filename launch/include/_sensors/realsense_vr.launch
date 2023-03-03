@@ -12,7 +12,7 @@
     <!-- Crop image -->
     <node pkg="core" type="crop_img_node.py" name="crop_img_node" output="screen">
         <remap from="/crop_img_node/img_in" to="/d400/color/image_rect"/>
-        <remap from="/crop_img_node/img_out" to="/visual_node/visual"/>
+        <remap from="/crop_img_node/img_out" to="/vision_node/vision"/>
     </node>
 
     <!-- VR Headset -->

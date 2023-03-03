@@ -41,7 +41,7 @@ class ArgusDemo:
         rospy.init_node('argus_demo_node', anonymous=False)
         
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.pose_callback)
-        self.visual_publisher = rospy.Publisher("/user_feedback_node/visual", Image)
+        self.vision_publisher = rospy.Publisher("/user_feedback_node/vision", Image)
         self.landmarks = []
         self.num = 0
         self.cv_bridge = CvBridge()
@@ -147,8 +147,8 @@ class ArgusDemo:
         image[landmark_pixel_y, landmark_pixel_x] = 255
     
         
-        visual_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
-        self.visual_publisher.publish(visual_msg)
+        vision_msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
+        self.vision_publisher.publish(vision_msg)
 
         if angle_horiz <= horiz_fov and angle_horiz >= -horiz_fov:
             print("IN FIELD OF VIEW")

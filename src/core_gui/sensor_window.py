@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import *
 from core.srv import *
 from widget_base import WidgetBase
 from groups.haptic_monitor import HapticMonitor
-from groups.visual_feedback_visualization import VisualFeedbackVisualization
+from groups.vision_feedback_visualization import VisionFeedbackVisualization
 
 
 class SensorWindow(WidgetBase, QWidget):
@@ -52,11 +52,11 @@ class SensorWindow(WidgetBase, QWidget):
         self.sensor_group = QGroupBox("Sensor Inputs")
         self.sensor_group.setLayout(sensor_layout)
         
-        # visual feedback
-        self.visual_feedback_visualization = VisualFeedbackVisualization(self)
-        self.visual_feedback_img = None
-        self.visual_feedback_qimg = None
-        self.visual_feedback_qpixmap = None
+        # vision feedback
+        self.vision_feedback_visualization = VisionFeedbackVisualization(self)
+        self.vision_feedback_img = None
+        self.vision_feedback_qimg = None
+        self.vision_feedback_qpixmap = None
         
         # haptic monitor
         self.haptic_monitor = HapticMonitor(self)
@@ -65,7 +65,7 @@ class SensorWindow(WidgetBase, QWidget):
         main_layout = QGridLayout()
         main_layout.addWidget(self.show_debug_window_checkbox, 0,0,1,2)
         main_layout.addWidget(self.sensor_group, 1,0,1,2, Qt.AlignCenter)
-        main_layout.addWidget(self.visual_feedback_visualization, 2,0,1,1, )
+        main_layout.addWidget(self.vision_feedback_visualization, 2,0,1,1, )
         main_layout.addWidget(self.haptic_monitor, 2,1,1,1)
         self.setLayout(main_layout)
         self.show()
@@ -88,8 +88,8 @@ class SensorWindow(WidgetBase, QWidget):
     def set_tactor_functional_indexes(self, tactor_functional_indexes):
         self.haptic_monitor.set_tactor_functional_indexes(tactor_functional_indexes)
 
-    def set_visual_feedback_image(self, qImg: QImage):
-        self.visual_feedback_visualization.setImg(qImg)
+    def set_vision_feedback_image(self, qImg: QImage):
+        self.vision_feedback_visualization.setImg(qImg)
 
     def set_rgb_image(self, qImg: QImage):
         # a local copy of QImage is needed since QImage shares memory with the
