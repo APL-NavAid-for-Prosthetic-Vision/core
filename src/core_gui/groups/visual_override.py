@@ -40,7 +40,7 @@ class VisualOverride(WidgetBase, QGroupBox):
     def build_widget(self):
 
         # child widgets
-        self.img_grid = ImageGrid(self, self.image_grid_changed_callback, 400)
+        self.img_grid = ImageGrid(self, self.image_grid_changed_callback, 600)
         # WidgetBase
         self.widget_children.append(self.img_grid)
 

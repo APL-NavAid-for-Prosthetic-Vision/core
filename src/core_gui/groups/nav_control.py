@@ -47,18 +47,7 @@ class NavControl(WidgetBase, QGroupBox):
         self.stop_nav_button = QPushButton("Stop Nav")
         self.stop_nav_button.clicked.connect(self.stop_nav_clicked_callback)
         self.stop_nav_button.setEnabled(False)
-        # goal type
-        self.goal_type_options = [
-            'Waypoint',
-            'Landmark',
-            'Coordinate',
-            'None'
-        ]
-        goal_type_label = QLabel("Goal Type")
-        self.goal_type_combo = QComboBox()
-        self.goal_type_combo.insertItems(0, self.goal_type_options)
-        self.goal_type_combo.currentIndexChanged.connect(self.goal_type_changed)
-        self.goal_type_combo.setCurrentIndex(0)
+
         # Goal Coordinate Group
         goal_coord_group = QGroupBox()
         self.goal_coord_label = QLabel("Goal Coord ")
@@ -89,6 +78,18 @@ class NavControl(WidgetBase, QGroupBox):
 
         # Goal Settings Group
         goal_settings_group = QGroupBox("Goal Settings")
+        # goal type
+        self.goal_type_options = [
+            'Waypoint',
+            'Landmark',
+            'Coordinate',
+            'None'
+        ]
+        goal_type_label = QLabel("Goal Type")
+        self.goal_type_combo = QComboBox()
+        self.goal_type_combo.insertItems(0, self.goal_type_options)
+        self.goal_type_combo.currentIndexChanged.connect(self.goal_type_changed)
+        self.goal_type_combo.setCurrentIndex(0)
         # visible
         self.visible_checkbox = QCheckBox("Visible")
         self.visible_checkbox.clicked.connect(self.gui_state_changed)
@@ -136,6 +137,8 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_scaling_combo.setCurrentIndex(0)    
         # layout
         goal_settings_layout = QGridLayout()
+        goal_settings_layout.addWidget(goal_type_label,         0, 0, 1, 2)
+        goal_settings_layout.addWidget(self.goal_type_combo,    0, 2, 1, 2)
         goal_settings_layout.addWidget(self.visible_checkbox,   1, 0, 1, 2)
         goal_settings_layout.addWidget(shape_label,             1, 2, 1, 1, Qt.AlignRight)
         goal_settings_layout.addWidget(self.goal_shape_combo,   1, 3, 1, 1)
@@ -152,8 +155,6 @@ class NavControl(WidgetBase, QGroupBox):
         layout = QGridLayout()
         layout.addWidget(self.start_nav_button, 0, 0, 1, 1)
         layout.addWidget(self.stop_nav_button,  0, 1, 1, 1)
-        layout.addWidget(goal_type_label,       1, 0, 1, 1)
-        layout.addWidget(self.goal_type_combo,  1, 1, 1, 1)
         layout.addWidget(goal_coord_group,      2, 0, 1, 2)
         layout.addWidget(goal_settings_group,   3, 0, 1, 2)
         self.setLayout(layout)
