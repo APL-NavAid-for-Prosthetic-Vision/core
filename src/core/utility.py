@@ -510,13 +510,17 @@ def project_point_to_img(pts, fx, fy, ox, oy):
     return np.vstack((u,v,pts[:,2])).T    # [u,v,depth]
 
 
-
-    
-
 def regionGrowing(imageIn, imageOut, img_visited, seed, target_intensity, tolerance):
     """
-    Params
+    region growing method recursive function
 
+    Params
+        imageIn            Input image gray scale
+        imageOut           Input image gray scale
+        img_visited        matrix of size of the image, identifying visited pixes
+        seed               numpy array of 2 {x,y}
+        target_intensity   
+        tolerance
     """
     x = seed[0]
     y = seed[1]
@@ -524,17 +528,12 @@ def regionGrowing(imageIn, imageOut, img_visited, seed, target_intensity, tolera
     # update pixel visited table
     img_visited[y,x] = 1
 
-    
-    
+    # TODO implement!!
 
     
-
-
-    
-
 def regionGrowningCorrection(image, seeds, tolerance):
     """
-
+    Region Growning method for correcting the intensity of the visual feedback
     Params
         image
         seeds        list of numpy array of 2 {x,y}
@@ -556,11 +555,8 @@ def regionGrowningCorrection(image, seeds, tolerance):
             cv2.rectangle(imageOut, (x, y), (x+1, y+1), (255,0,0), 1)
 
             if intensity == 0:
-                print(f" black (y={y},x={x})intensity= {intensity}")
                 # if the intensity is zero (black), it is not a centroid
                 continue
-            print(f"(y={y},x={x})intensity= {intensity}")
             regionGrowing(image, imageOut, img_visited, seed, intensity, tolerance)
     
-    print("====")
     return imageOut

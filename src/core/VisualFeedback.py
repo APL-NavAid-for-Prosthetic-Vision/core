@@ -106,9 +106,7 @@ class VisualFeedback:
         # debug
         self.pubDebugObstacleImg1 = rospy.Publisher("/core_debug/obstacle_image1", Image, queue_size=1)
         self.pub_debug_obstacle_img1_count = 0
-
-        self.pubDebugObstacleImgOrig = rospy.Publisher("/core_debug/obstacle_image_orig", Image, queue_size=1)
-
+        #self.pubDebugObstacleImgCorrection = rospy.Publisher("/core_debug/obstacle_image_orig", Image, queue_size=1)
 
     def setEnableFeedback(self, state):
         self.enable_feedback = state
@@ -489,69 +487,39 @@ class VisualFeedback:
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT,(3,3))
         img_out2 = cv2.morphologyEx(img_out2, cv2.MORPH_CLOSE, kernel, iterations = 1)
         
+        # Idea of finding the centroid work most of the time, at some frames some contours are missing 
+        # center point or a point at all
+        #  Perhaps use all initial depth position and intensity as seeds ....
+
         # second pass to get centroids
         #  threshold the diff image so that we get the foreground
-        thresholded = cv2.threshold(img_out2, 25, 255, cv2.THRESH_BINARY)[1]
+        #thresholded = cv2.threshold(img_out2, 25, 255, cv2.THRESH_BINARY)[1]
     
         #  contours on updated 
-        contours, hier = cv2.findContours(thresholded, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        #contours, hier = cv2.findContours(thresholded, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 
-        centers = []
-        for contour in contours:
-            moments = cv2.moments(contour)
-            area = moments['m00']
-            mean_x = moments['m10'] / (area + 1e-5)
-            mean_y = moments['m01'] / (area + 1e-5)
-            centers.append(np.array([math.floor(mean_x), math.floor(mean_y)], dtype=np.uint8))
+        # centers = []
+        # for contour in contours:
+        #     moments = cv2.moments(contour)
+        #     area = moments['m00']
+        #     mean_x = moments['m10'] / (area + 1e-5)
+        #     mean_y = moments['m01'] / (area + 1e-5)
+        #     centers.append(np.array([math.floor(mean_x), math.floor(mean_y)], dtype=np.uint8))
         
         # intesity scaling based correction
-        img_out3 = utility.regionGrowningCorrection(img_out2, centers, 1)
-        
+        #img_out3 = utility.regionGrowningCorrection(img_out2, centers, 1)
         
         # publish debug images
         img_debug = self.implant.draw_roi_on_image(img)
         # full-res, uncropped image of obstacle points
         self.publishDebugObstacleImg1(img_debug, msg.header.stamp)
 
-        msgOut = self.cv_bridge.cv2_to_imgmsg(img_out3, encoding="passthrough")
-        msgOut.header.stamp = msg.header.stamp
-        self.pubDebugObstacleImgOrig.publish(msgOut)
+        # for development
+        # msgOut = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
+        # msgOut.header.stamp = msg.header.stamp
+        # self.pubDebugObstacleImgCorrection.publish(msgOut)
 
-        return img_out1
-
-        # # debug images
-        # rsz_factor = 2
-        # cv2.namedWindow("obstacles_full", cv2.WINDOW_NORMAL)
-        # cv2.resizeWindow("obstacles_full", img_roi.shape[1]*rsz_factor, img_roi.shape[0]*rsz_factor)
-        # img_debug = np.repeat(img_roi[:, :, np.newaxis], 3, axis=2)
-        # self.implant.draw_roi_on_image(img_debug)
-        # cv2.imshow("obstacles_full", img_debug)
-        # rsz_factor = 20
-        # cv2.namedWindow("feedback", cv2.WINDOW_NORMAL)
-        # cv2.resizeWindow("feedback", (img_out1.shape[1]+img_out2.shape[1]+1)*rsz_factor, img_out1.shape[0]*rsz_factor)
-        # img_debug2 = np.zeros([img_out1.shape[0], img_out1.shape[1] + img_out2.shape[1] + 1], np.uint8)
-        # img_debug2[:,0:img_out1.shape[1]] = img_out1
-        # img_debug2[:,img_out1.shape[1]:img_out1.shape[1]+1] = 255
-        # img_debug2[:,img_out1.shape[1]+1:img_out1.shape[1]+img_out2.shape[1]+1] = img_out2
-        # cv2.imshow("feedback", img_debug2)
-        # cv2.waitKey(1)
-
-        # # debug print
-        # img_roi = self.implant.crop_to_roi(img_roi)
-        # roi_idx = np.where(img_roi > 0)
-        # print("ROI Pixels:")   
-        # print(img_roi[roi_idx])
-        # print("ROI Depth")
-        # depth_roi = np.zeros((self.caminfo.height, self.caminfo.width), np.float)
-        # depth_roi[v,u] = depth
-        # depth_roi = self.implant.crop_to_roi(depth_roi)
-        # print(depth_roi[roi_idx])
-        # print(" Points in 3D camera frame")
-        # for i in range(0,min(3,pts.shape[0])):
-        #     print(f"  {camPts[i,0]} {camPts[i,1]} {camPts[i,2]}")
-        # print(" Points in 2D depth image")
-        # for i in range(0,min(3,uvdepth.shape[0])):
-        #     print(f"  {uvdepth[i,0]} {uvdepth[i,1]} {uvdepth[i,2]}")     
+        return img_out2
 
 
     def process_depth_filter(self, depthImg):
