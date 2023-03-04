@@ -550,7 +550,9 @@ class CoreNode:
 
             # process nav goal overlay
             if goal_distance_map is not None and goal_offset_map is not None:
-                self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
+                with self.path_lock:
+                    path = copy.deepcopy(self.path)  # path[0:3,:]
+                self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, path, self.goal_shape)
 
         # ---------------
         # Landmarks
@@ -579,13 +581,14 @@ class CoreNode:
         """
         Updates path from path planner
         """
-
-        # Get TF tranform from base_link to world coordinates
-        try:
-            (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
-        except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
-            rospy.logerr("CoreNode: TF lookup failed")
-            return
+        # No in use --------------
+        # # Get TF tranform from base_link to world coordinates
+        # try:
+        #     (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
+        # except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
+        #     rospy.logerr("CoreNode: TF lookup failed")
+        #     return
+        #  --------------
 
         # extract path from message
         # a path msg from nav control will always have at least 2 poses:

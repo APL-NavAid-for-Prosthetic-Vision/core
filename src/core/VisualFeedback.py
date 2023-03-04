@@ -93,6 +93,7 @@ class VisualFeedback:
         self.goal_blink_rate = 1.0
         self.goal_visible_outside_fov = True
         self.goal_size_outside_fov = 2
+        self.goal_dir_outside_fov = False
 
         # state
         # landmarks
@@ -148,7 +149,7 @@ class VisualFeedback:
             self.pubDebugObstacleImg1.publish(msg)
 
 
-    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, goal_shape='Point'):
+    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path, goal_shape='Point'):
         
         # compute pixel location of goal within the FOV
         half_horiz_fov = self.implant_horiz_fov / 2.0
@@ -248,12 +249,28 @@ class VisualFeedback:
             # angle_horiz sign direction {positive -> right side ; negative -> left side}
             
             # determine pixel location on x-axis of the camera's (limited by image size)
-            if angle_horiz > 0:
-                # right side
-                goal_pixel_x = image.shape[1] - 1
+            if path is not None:
+                if path.shape[1] < 2:
+                    return
+                dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
+                # checking direction toward path based on 30 degrees increments , value zero is the 12th increment
+                ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi)) // 30) % 12)
+                if ang_oclock > 0 and ang_oclock <= 6:
+                    # this is the right side
+                    goal_pixel_x = image.shape[1] - 1
+                else:
+                    # this is the left side
+                    goal_pixel_x = 0
+            elif self.goal_dir_outside_fov:
+                if angle_horiz > 0:
+                    # right side
+                    goal_pixel_x = image.shape[1] - 1
+                else:
+                    # left side
+                    goal_pixel_x = 0
             else:
-                # left side
-                goal_pixel_x = 0
+                # no path nor mode for overlaying in goal_dir_outside_fov
+                return
             
             goal_size = self.goal_size_outside_fov
             goal_size = max(1,goal_size)    # don't allow zero size
