@@ -1,24 +1,29 @@
 bool request_settings
+
 bool vision_enable
 string vision_mode
 bool vision_override
 int32 vision_foreground_intensity
 int32 vision_background_intensity
 float32 vision_max_depth
+
 bool haptic_enable
 string haptic_mode
 bool haptic_invert_y
 float32 haptic_pulse_rate
+
 bool audio_enable
 string audio_mode
 float32 audio_distance_threshold
 float32 audio_speech_period
+
 string landmark_visibility
 string landmark_shape
 int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
+
 string goal_type
 bool goal_visibility
 string goal_shape
@@ -26,30 +31,46 @@ int32 goal_size
 string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
+
 bool is_navigating
 bool map_always_update
 
+float32 vr_fov_width
+float32 vr_fov_height
+float32 vr_display_rotation
+float32 vr_display_depth
+string vr_blur_kernel_size
+float32 vr_blur_interpolation
+int32 vr_blur_downsample
+int32 vr_blur_iterations
+bool vr_blur_gamma_correction
+
 ---
+
 bool vision_enable
 string vision_mode
 bool vision_override
 int32 vision_foreground_intensity
 int32 vision_background_intensity
 float32 vision_max_depth
+
 bool haptic_enable
 string haptic_mode
 bool haptic_invert_y
 float32 haptic_pulse_rate
+
 bool audio_enable
 string audio_mode
 float32 audio_distance_threshold
 float32 audio_speech_period
+
 string landmark_visibility
 string landmark_shape
 int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
+
 string goal_type
 bool goal_visibility
 string goal_shape
@@ -57,5 +78,16 @@ int32 goal_size
 string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
+
 bool is_navigating
 bool map_always_update
+
+float32 vr_fov_width
+float32 vr_fov_height
+float32 vr_display_rotation
+float32 vr_display_depth
+string vr_blur_kernel_size
+float32 vr_blur_interpolation
+int32 vr_blur_downsample
+int32 vr_blur_iterations
+bool vr_blur_gamma_correction

@@ -40,6 +40,10 @@ class NavControl(WidgetBase, QGroupBox):
 
     def build_widget(self):
 
+        # initialized variable prevents sending GUI state changes for value initialization
+        # while building GUI
+        self.widget_initialized = False
+
         # start nav button
         self.start_nav_button = QPushButton("Start Nav")
         self.start_nav_button.clicked.connect(self.start_nav_clicked_callback)     
@@ -71,10 +75,6 @@ class NavControl(WidgetBase, QGroupBox):
         goal_coord_layout.addWidget(self.goalCoordY_LineEdit,   0, 4, 1, 1)
         goal_coord_layout.addWidget(self.set_goal_coord_button, 1, 0, 1, 5)
         goal_coord_group.setLayout(goal_coord_layout)        
-
-        # initialized variable prevents sending GUI state changes for value initialization
-        # while building GUI
-        self.widget_initialized = False
 
         # Goal Settings Group
         goal_settings_group = QGroupBox("Goal Settings")

@@ -17,6 +17,7 @@ from core.srv import *
 from widget_base import WidgetBase
 from tabs.main_tab import MainTab
 from tabs.vision_override_tab import VisionOverrideTab
+from tabs.vr_headset_tab import VRHeadsetTab
 
 
 class MainWindow(WidgetBase, QMainWindow):
@@ -37,16 +38,19 @@ class MainWindow(WidgetBase, QMainWindow):
         self.sensor_window = sensor_window
         self.main_tab = MainTab(self)
         self.vision_override_tab = VisionOverrideTab(self)
+        self.vr_headset_tab = VRHeadsetTab(self)
 
         # WidgetBase
         self.widget_children.append(self.sensor_window)
         self.widget_children.append(self.main_tab)
         self.widget_children.append(self.vision_override_tab)
+        self.widget_children.append(self.vr_headset_tab)
         
         # Tabbed Group
         self.tabs = QTabWidget()
         self.tabs.addTab(self.main_tab, "Main")
         self.tabs.addTab(self.vision_override_tab, "Vision Override")
+        self.tabs.addTab(self.vr_headset_tab, "VR Headset")
 
         # widget layout
         central_layout = QGridLayout()
