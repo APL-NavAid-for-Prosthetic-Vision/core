@@ -24,7 +24,7 @@ from ugv_msgs.msg import Goal, Goals, GoalStatus
 
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
-    CamToBaseTransform, CamToBaseTransformRequest
+    BaseToCamTransform, BaseToCamTransformRequest
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesData, MapManagerStats
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
@@ -467,8 +467,8 @@ class CoreNode:
         # request the cam to base transformation only ones
         if self.T_base2cam is None:
             try:
-                self.cam2BaseTransformSrv = rospy.ServiceProxy("/rtabmap/camTobase_Transform", CamToBaseTransform)
-                T_base2camReq = CamToBaseTransformRequest()
+                self.cam2BaseTransformSrv = rospy.ServiceProxy("/rtabmap/baseToCam_Transform", BaseToCamTransform)
+                T_base2camReq = BaseToCamTransformRequest()
                 T_base2camRes = self.cam2BaseTransformSrv(T_base2camReq)
 
                 if T_base2camRes.status: 
