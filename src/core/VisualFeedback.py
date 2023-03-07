@@ -249,8 +249,8 @@ class VisualFeedback:
             # angle_horiz sign direction {positive -> right side ; negative -> left side}
             
             # determine pixel location on x-axis of the camera's (limited by image size)
-            if path is not None:
-                if path.shape[1] < 2:
+            if  path is not None and type(path) != type(None):
+                if path.size == 0 or len(path.shape) != 2 or path.shape[1] < 2:
                     return
                 dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
                 # checking direction toward path based on 30 degrees increments , value zero is the 12th increment
@@ -569,20 +569,31 @@ class VisualFeedback:
         return img_out2
 
 
-    def process_depth_filter(self, depthImg):
+    def process_depth_filter(self, depthImg, gnd_height, T_map2cam):
         """
         Compute depth-encoded image and publish the 10x6 stimulation image
 
         Params:
-            depthImg        full-res raw depth image
+            depthImg              full-res raw depth image
+            gnd_height            ground reference height w.r.t to map
+            T_map2cam             homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
         """        
-
         # crop to implant ROI
         cropDepthImg = self.implant.crop_to_roi(depthImg)
-        
+
         # remove values beyond max depth
         max_depth_value = self.max_depth * 1000
         cropDepthImg[(cropDepthImg > max_depth_value)] = 0
+
+        # remove values corresponding to ground
+        #timer = time.time() 
+        #if T_map2cam is not None:
+            #   [rotated_square_crop_roi_tl_y, rotated_square_crop_roi_br_y, 
+            #     rotated_square_crop_roi_tl_x, rotated_square_crop_roi_br_x]
+            #square_crop_roi_shape = self.implant.get_rotated_square_crop_roi_bounds()
+            #self.visual_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam, square_crop_roi_shape)
+        #elapsedTime = time.time() - timer 
+        #rospy.logwarn(f"elapsedTime = {elapsedTime}")
 
         # convert to grayscale
         if self.depth_filter_invert:
@@ -598,9 +609,6 @@ class VisualFeedback:
         implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
 
         return implantImg
-
-        # # publish image
-        # self.sendVisualFeedback(implantImg, rospy.Time.now())
 
 
     def process_passthrough(self, rgbImg):

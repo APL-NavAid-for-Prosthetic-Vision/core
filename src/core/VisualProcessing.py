@@ -179,7 +179,7 @@ class VisualProcessing:
             dist = np.min(depthImg[idx])/1000.0
 
             # object position
-            ray = np.asarray(self.projectPixelTo3dRay(pixel, self.projMat))
+            ray = self.projectPixelTo3dRay(pixel, self.projMat)
             position = ray*dist            
 
             # object area
@@ -206,15 +206,18 @@ class VisualProcessing:
     def projectPixelTo3dRay(self, uv_rect, P: PinholeCameraModel.projectionMatrix):
         """
         Deproject a pixel to its corresponding 3d ray
+        Param
+           uv_rect   pixel position [x,y] as list
+           P         PinholeCameraModel
         """
-        fx = P[0,0]
-        fy = P[1,1]
-        cx = P[0,2]
-        cy = P[1,2]
-        Tx = P[0,3]
-        Ty = P[1,3]
-        ray = [(uv_rect[0] - cx - Tx) / fx, (uv_rect[1] - cy - Ty) / fy, 1.0]
-        return ray
+        # fx = P[0,0]
+        # fy = P[1,1]
+        # cx = P[0,2]
+        # cy = P[1,2]
+        # Tx = P[0,3]
+        # Ty = P[1,3]
+        #return np.array([(uv_rect[0] - cx - Tx) / fx, (uv_rect[1] - cy - Ty) / fy, 1.0])
+        return np.array([(uv_rect[0] - P[0,2] - P[0,3]) / P[0,0], (uv_rect[1] - P[1,2] - P[1,3]) / P[1,1], 1.0]).reshape((3,1))
 
 
     def project3dToPixel(self, xyz, P: PinholeCameraModel.projectionMatrix):
@@ -280,3 +283,35 @@ class VisualProcessing:
     #     return img
 
 
+    def depth_remove_gnd(self, depth_img, gnd_height, T_map2cam, offset_vertices=None):
+        """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
+        assumes value gnd_height has been transfrom to camera coordinates
+        
+        Params
+            depth_img      full-res depth image, image is modified
+            gnd_height      ground reference height w.r.t the map frame
+            T_map2cam       homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame
+            offset_vertices list of [square_crop_top_left_x, square_crop_top_left_y, square_crop_bottom_right_x, square_crop_bottom_right_y]
+        """
+        rot_map_cam = T_map2cam[0:3,0:3]
+        trans_map_cam = T_map2cam[0:3,3:]
+
+        for row_idx, row in enumerate(depth_img):
+            for col_idx, depth in enumerate(row):
+                if depth > 0:
+                    print(f"({row_idx},{col_idx})")
+                    if offset_vertices is not None:
+                        row_idx_offset = row_idx + offset_vertices[0]
+                        col_idx_offset = col_idx + offset_vertices[1]
+                    else:
+                        row_idx_offset = row_idx
+                        col_idx_offset = col_idx
+                    ray = self.projectPixelTo3dRay([row_idx_offset, col_idx_offset], self.projMat)
+                    pt_cam = (ray*depth/1000.0)
+                    # convert the point w.r.t to the map
+                    pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
+                    if pt_map[2,0] <= gnd_height:
+                        depth_img[row_idx, col_idx] = 0        
+       
+
+        
