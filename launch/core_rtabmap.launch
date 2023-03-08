@@ -18,7 +18,7 @@
     <arg name="database_path"   default="/home/slamr01/workspace/rtabmap/rtabmap.db"/>
     <arg name="grid_octomap_ground_offset_height"   default="0.5"/>
     <!-- core -->
-    <arg name="visual_mode"     default="vr"/>  <!-- vr or argus -->
+    <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
     <arg name="use_vision"      default="true"/>
     <arg name="use_audio"       default="false"/>
     <arg name="use_haptics"     default="true"/>
