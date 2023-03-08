@@ -19,7 +19,7 @@ from core.AppCfg import AppCfg
 
 
 ################################################################################
-# 1. receives visual feedback images on ROS topic "/feedback/visual"
+# 1. receives vision feedback images on ROS topic "/feedback/vision"
 # 2. resizes image to match implant parameters
 # 3. sends image to VR headset
 ################################################################################
@@ -67,10 +67,10 @@ class VRNode:
         self.cv_bridge = CvBridge()
 
         # Publishers
-        self.pubVisualDebug = rospy.Publisher("/vr_node/visual_debug", Image, queue_size=1)
+        self.pubVisionDebug = rospy.Publisher("/vr_node/vision_debug", Image, queue_size=1)
 
         # Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1, buff_size=8*1024*1024)
+        rospy.Subscriber("/feedback/vision", Image, self.vision_callback, queue_size=1, buff_size=8*1024*1024)
 
         rospy.Subscriber("/vr_node/width", Int32, self.width_callback)
         rospy.Subscriber("/vr_node/height", Int32, self.height_callback)
@@ -109,7 +109,7 @@ class VRNode:
 
 
     # Receive image to display
-    def visual_callback(self, msg):
+    def vision_callback(self, msg):
 
         # limit VR update to specified rate
         msg_time = msg.header.stamp.to_sec()
@@ -125,10 +125,10 @@ class VRNode:
             image_uint8 = image.astype(np.uint8)
 
             # Publish image for debug visualization
-            if self.pubVisualDebug.get_num_connections() > 0:            
+            if self.pubVisionDebug.get_num_connections() > 0:            
                 #msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
                 msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
-                self.pubVisualDebug.publish(msg)
+                self.pubVisionDebug.publish(msg)
 
             # Convert image to byte array
             image_uint8 = np.flip(image_uint8, axis=0)

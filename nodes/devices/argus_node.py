@@ -13,7 +13,7 @@ from std_msgs.msg import Int32
 
 
 ################################################################################
-# 1. receives RGB image on ROS topic "/feedback/visual"
+# 1. receives RGB image on ROS topic "/feedback/vision"
 # 2. displays image to monitor output using OpenCV
 #    (monitor output provides video feed to Argus II VPU)
 #
@@ -62,10 +62,10 @@ class ArgusNode:
         self.cv_bridge = CvBridge()
 
         # Publishers
-        self.pubVisualDebug = rospy.Publisher("/argus_node/visual_debug", Image, queue_size=1)
+        self.pubVisionDebug = rospy.Publisher("/argus_node/vision_debug", Image, queue_size=1)
 
         # Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1, buff_size=8*1024*1024)
+        rospy.Subscriber("/feedback/vision", Image, self.vision_callback, queue_size=1, buff_size=8*1024*1024)
 
         rospy.Subscriber("/argus_node/window_offset_x", Int32, self.window_offset_x_callback, queue_size=1)
         rospy.Subscriber("/argus_node/window_offset_y", Int32, self.window_offset_y_callback, queue_size=1)
@@ -77,7 +77,7 @@ class ArgusNode:
 
 
     # Receive image to display
-    def visual_callback(self, msg):
+    def vision_callback(self, msg):
 
         # Convert message to CV image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
@@ -87,10 +87,10 @@ class ArgusNode:
         image_uint8 = image.astype(np.uint8)
 
         # Publish image for debug visualization
-        if self.pubVisualDebug.get_num_connections() > 0:
+        if self.pubVisionDebug.get_num_connections() > 0:
             #msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
             msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
-            self.pubVisualDebug.publish(msg)
+            self.pubVisionDebug.publish(msg)
 
         # display image on output window
         cv2.imshow(self.window_name, image_uint8)

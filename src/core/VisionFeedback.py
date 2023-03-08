@@ -20,8 +20,8 @@ from tf import transformations
 from core.AppCfg import AppCfg
 from core.Implant import Implant
 from core import utility
-from core.VisualProcessing import VisualProcessing
-from core.VisualProcessing_Argus import VisualProcessing_Argus
+from core.VisionProcessing import VisionProcessing
+from core.VisionProcessing_Argus import VisionProcessing_Argus
 
 
 ##############################################################
@@ -29,25 +29,25 @@ from core.VisualProcessing_Argus import VisualProcessing_Argus
 #              Landmark scaling: fixed vs dynamic            #
 #                                                            #
 ##############################################################
-class VisualMode(Enum):
+class VisionMode(Enum):
     ARGUS = 1
     MAP_OBSTACLE = 2
     DEPTH = 3
     PASSTHROUGH = 4
     NONE = 5
 
-class VisualFeedback:
+class VisionFeedback:
     """
     The class contains state information and processing routines used
-    by CoreNode for visual feedback.
+    by CoreNode for vision feedback.
     """
 
     def __init__(self):
         
         self.cv_bridge = CvBridge()
         self.implant = Implant()
-        self.argus_pipeline = VisualProcessing_Argus()
-        self.visual_processing = VisualProcessing()
+        self.argus_pipeline = VisionProcessing_Argus()
+        self.vision_processing = VisionProcessing()
 
         # ROS parameters
         app_cfg = AppCfg()
@@ -63,18 +63,18 @@ class VisualFeedback:
         self.cy = self.caminfo.K[5]
 
         # settings
-        # visual feedback parameters
+        # vision feedback parameters
         #
-        #  Note: There is no update rate on visual feedback since this should
-        #        be processed immediately to prevent adding visual latency on
-        #        top of the Argus device's already limited visual update rate.
+        #  Note: There is no update rate on vision feedback since this should
+        #        be processed immediately to prevent adding vision latency on
+        #        top of the Argus device's already limited vision update rate.
         #
-        #        In order to simulate the limited visual update rate of the Argus
-        #        when using the VR headset, a visual update rate may be added
+        #        In order to simulate the limited vision update rate of the Argus
+        #        when using the VR headset, a vision update rate may be added
         #        to the node running the VR headset if desired, which will not impact 
         #        the feedback rate when using the Argus device.
         #
-        self.mode = VisualMode.DEPTH
+        self.mode = VisionMode.DEPTH
         self.enable_feedback = True
         self.enable_override = False
         self.foreground_intensity = 255
@@ -104,8 +104,8 @@ class VisualFeedback:
         self.goal_blink_time = time.time()
         
         # ROS Publishers
-        self.pubVisualFeedback = rospy.Publisher("/feedback/visual", Image, queue_size=1)
-        self.pub_visual_feedback_count = 0
+        self.pubVisionFeedback = rospy.Publisher("/feedback/vision", Image, queue_size=1)
+        self.pub_vision_feedback_count = 0
         # debug
         self.pubDebugObstacleImg1 = rospy.Publisher("/core_debug/obstacle_image1", Image, queue_size=1)
         self.pub_debug_obstacle_img1_count = 0
@@ -114,26 +114,26 @@ class VisualFeedback:
     def setEnableFeedback(self, state):
         self.enable_feedback = state
         if not self.enable_feedback:
-            # clear visual feedback if disabled
+            # clear vision feedback if disabled
             img = np.zeros([self.implant.implant_h, self.implant.implant_w], np.uint8)
-            self.publishVisualFeedback(img, rospy.get_rostime())
+            self.publishVisionFeedback(img, rospy.get_rostime())
 
 
-    def sendVisualFeedback(self, img, stamp=None):
+    def sendVisionFeedback(self, img, stamp=None):
         if self.enable_feedback and not self.enable_override:
-            self.publishVisualFeedback(img, stamp)
+            self.publishVisionFeedback(img, stamp)
 
 
-    def publishVisualFeedback(self, img, stamp=None):            
+    def publishVisionFeedback(self, img, stamp=None):            
         """
-        Publish image to visual feedback topic
+        Publish image to vision feedback topic
         """
-        self.pub_visual_feedback_count += 1
+        self.pub_vision_feedback_count += 1
         msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-        msg.header.seq = self.pub_visual_feedback_count
+        msg.header.seq = self.pub_vision_feedback_count
         if stamp:
             msg.header.stamp = stamp
-        self.pubVisualFeedback.publish(msg)
+        self.pubVisionFeedback.publish(msg)
 
 
     def publishDebugObstacleImg1(self, img, stamp=None):
@@ -410,7 +410,7 @@ class VisualFeedback:
                     rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
         # # publish image
-        # self.sendVisualFeedback(image, rospy.Time.now())
+        # self.sendVisionFeedback(image, rospy.Time.now())
 
 
     def process_argus_filter(self, rgbImg):
@@ -425,14 +425,14 @@ class VisualFeedback:
         return stim_img
 
         # # publish image
-        # self.sendVisualFeedback(stim_img, rospy.Time.now())
+        # self.sendVisionFeedback(stim_img, rospy.Time.now())
 
 
     def process_obstacle_filter(self, depthImg, semanticImg):
         """
         [DEPRECATED]
         Compute an obstacle image using image processing of the current sensor frame
-        and publish the visual feedback image
+        and publish the vision feedback image
 
         Params:
             depthImg        full-res raw depth image
@@ -442,19 +442,19 @@ class VisualFeedback:
         # process obstacle filter
         use_connected_components = False
         depth_intensity_scaling = True
-        img = self.visual_processing.find_obstacles(depthImg, semanticImg, self.max_depth, 
+        img = self.vision_processing.find_obstacles(depthImg, semanticImg, self.max_depth, 
                     use_connected_components, depth_intensity_scaling)
         return img
 
         # # publish image
-        # self.sendVisualFeedback(img, rospy.Time.now())
+        # self.sendVisionFeedback(img, rospy.Time.now())
 
 
     def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
         """
         Compute an obstacle image using obstacle data from mapping (rather than
         using image processing of the current sensor frame) and publish the
-        visual feedback image
+        vision feedback image
         """
 
         #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
@@ -507,7 +507,7 @@ class VisualFeedback:
         v = np.delete(v, skipIdx)  # y-axis
         depth = np.delete(depth, skipIdx)
 
-        # generate visual feedback
+        # generate vision feedback
         if depth_intensity_scaling:
             img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
             img[v,u] = ((self.max_depth - depth) / self.max_depth * 255).astype(int)
@@ -520,7 +520,7 @@ class VisualFeedback:
         img_roi = self.implant.crop_to_roi(img)
 
         # downsample to implant resolution
-        img_out1 = self.visual_processing.downsample_image(img_roi, self.implant.implant_h, self.implant.implant_w, "max_value")
+        img_out1 = self.vision_processing.downsample_image(img_roi, self.implant.implant_h, self.implant.implant_w, "max_value")
 
         # Canny edge detection
         edges = cv2.Canny(img_out1, 30, 200)
@@ -534,11 +534,7 @@ class VisualFeedback:
         # close holes caused by sparse obstacle data
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT,(3,3))
         img_out2 = cv2.morphologyEx(img_out2, cv2.MORPH_CLOSE, kernel, iterations = 1)
-        
-        # Idea of finding the centroid work most of the time, at some frames some contours are missing 
-        # center point or a point at all
-        #  Perhaps use all initial depth position and intensity as seeds ....
-
+    
         # second pass to get centroids
         #  threshold the diff image so that we get the foreground
         #thresholded = cv2.threshold(img_out2, 25, 255, cv2.THRESH_BINARY)[1]
@@ -592,7 +588,7 @@ class VisualFeedback:
             #   [rotated_square_crop_roi_tl_y, rotated_square_crop_roi_br_y, 
             #     rotated_square_crop_roi_tl_x, rotated_square_crop_roi_br_x]
             #square_crop_roi_shape = self.implant.get_rotated_square_crop_roi_bounds()
-            #self.visual_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam, square_crop_roi_shape)
+            #self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam, square_crop_roi_shape)
         #elapsedTime = time.time() - timer 
         #rospy.logwarn(f"elapsedTime = {elapsedTime}")
 
@@ -626,4 +622,4 @@ class VisualFeedback:
         return implantImg
 
         # # publish image
-        # self.sendVisualFeedback(implantImg, rospy.Time.now())        
+        # self.sendVisionFeedback(implantImg, rospy.Time.now())        

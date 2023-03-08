@@ -11,9 +11,9 @@ from core.AppCfg import AppCfg
 from core.Implant import Implant
 
 ################################################################################
-# VisualProcessing: Converts input images to detected objects
+# VisionProcessing: Converts input images to detected objects
 ################################################################################
-class VisualProcessing:
+class VisionProcessing:
 
     # Initializer
     def __init__(self, semantic_seg_labels_file=None):
@@ -35,7 +35,7 @@ class VisualProcessing:
                     tmp = yaml.safe_load(stream)
                     self.semanticLabels = dict((v,k) for k,v in tmp['static'].items())
                 except yaml.YAMLError as exc:                    
-                    rospy.logerr(f"VisualProcessing: exception loading semantic labels file {semantic_seg_labels_file}")
+                    rospy.logerr(f"VisionProcessing: exception loading semantic labels file {semantic_seg_labels_file}")
                     print(exc)
 
 
@@ -43,7 +43,7 @@ class VisualProcessing:
     def find_obstacles(self, depthImg, semanticImg, maxDepth=5, 
         use_connected_components=False, depth_intensity_scaling=False):
 
-        rospy.logerr("VisualProcessing::find_obstacles() - Implementation Deprecated")
+        rospy.logerr("VisionProcessing::find_obstacles() - Implementation Deprecated")
 
         # TODO: crop to ROI first to save processing time
 

@@ -12,12 +12,12 @@ from widget_base import WidgetBase
 ################################################################################
 # Group for stimulation visualization
 ################################################################################
-class VisualFeedbackVisualization(WidgetBase, QGroupBox):
+class VisionFeedbackVisualization(WidgetBase, QGroupBox):
     
     def __init__(self, parent):
 
         WidgetBase.__init__(self, parent)
-        QGroupBox.__init__(self, "Visual Feedback")
+        QGroupBox.__init__(self, "Vision Feedback")
 
         self.cv_bridge = CvBridge()
 

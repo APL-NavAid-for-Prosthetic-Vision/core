@@ -57,7 +57,7 @@ class CameraView(WidgetBase, QGroupBox):
         # Upscale, rotate, and downscale
         #qpix = qpix.scaled(640, 640, Qt.KeepAspectRatio)
         qpix = qpix.scaled(160, 160, Qt.KeepAspectRatio)
-        angle = self.tab.visual_override.getRotation()
+        angle = self.tab.vision_override.getRotation()
         #rospy.logdebug("  rotate")
         qpix = qpix.transformed(QTransform().rotate(-angle), Qt.SmoothTransformation)
         #rospy.logdebug("  downscale")

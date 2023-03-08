@@ -25,7 +25,7 @@ from gui_hst.gui import ArgusHSTGUI
 # ROS app behind GUI for human subject testing
 #
 # This code publishes the output images from the GUI and also subscribes
-# to the visual feecback output from Core and updates the visual feedback output
+# to the vision feecback output from Core and updates the vision feedback output
 # window in the GUI
 #
 ################################################################################

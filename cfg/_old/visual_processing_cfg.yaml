@@ -1,5 +1,0 @@
-# img_type: 'registered'
-img_type: 'rgbds'
-output_type: 'processed'
-thresh: 2.0
-kernel: 25

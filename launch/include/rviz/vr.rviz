@@ -54,7 +54,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /visual_node/img_debug
+      Image Topic: /vision_node/img_debug
       Max Value: 1
       Median window: 5
       Min Value: 0

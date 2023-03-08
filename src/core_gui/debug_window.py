@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import *
 from core.srv import GUISettingsRequest
 from widget_base import WidgetBase
 from groups.haptic_monitor import HapticMonitor
-from groups.visual_feedback_visualization import VisualFeedbackVisualization
+from groups.vision_feedback_visualization import VisionFeedbackVisualization
 
 
 
@@ -110,7 +110,7 @@ class DebugWindow(WidgetBase, QWidget):
 
     def get_debug_mode(self):
         """
-        return  one of visual mode strings (e.g., Argus, Obstacle, etc.)
+        return  one of vision mode strings (e.g., Argus, Obstacle, etc.)
         """
         # get the dictionary index corresponding to the current mode index
         dict_index = list(self.debug_stackedWidgetIndexDict.values()).index(self.debug_stackedWidget.currentIndex())
@@ -121,7 +121,7 @@ class DebugWindow(WidgetBase, QWidget):
     def set_debug_mode(self, mode):
         """
         Params:
-        mode    one of visual mode strings (e.g., Argus, Obstacle, etc.)
+        mode    one of vision mode strings (e.g., Argus, Obstacle, etc.)
         """
         self.debug_stackedWidget.setCurrentIndex(self.debug_stackedWidgetIndexDict[mode])
 
@@ -138,6 +138,6 @@ class DebugWindow(WidgetBase, QWidget):
         WidgetBase.set_state(self, settings)
 
         # update self
-        # set the debug window to match the visual feedback mode
-        if settings.visual_mode != self.get_debug_mode():
-            self.set_debug_mode(settings.visual_mode)
+        # set the debug window to match the vision feedback mode
+        if settings.vision_mode != self.get_debug_mode():
+            self.set_debug_mode(settings.vision_mode)
