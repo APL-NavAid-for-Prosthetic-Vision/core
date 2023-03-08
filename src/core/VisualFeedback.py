@@ -253,9 +253,10 @@ class VisualFeedback:
                 if path.size == 0 or len(path.shape) != 2 or path.shape[1] < 2:
                     return
                 dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
-                # checking direction toward path based on 30 degrees increments , value zero is the 12th increment
-                ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi)) // 30) % 12)
-                if ang_oclock > 0 and ang_oclock <= 6:
+
+                # compute angular offset of path from center of FOV
+                angle_horiz_path = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
+                if angle_horiz_path > 0:
                     # this is the right side
                     goal_pixel_x = image.shape[1] - 1
                 else:
