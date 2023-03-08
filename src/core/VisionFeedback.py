@@ -522,6 +522,7 @@ class VisionFeedback:
         # downsample to implant resolution
         img_out1 = self.vision_processing.downsample_image(img_roi, self.implant.implant_h, self.implant.implant_w, "max_value")
 
+        # Up sampling sparse points
         # Canny edge detection
         edges = cv2.Canny(img_out1, 30, 200)
         
@@ -534,6 +535,10 @@ class VisionFeedback:
         # close holes caused by sparse obstacle data
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT,(3,3))
         img_out2 = cv2.morphologyEx(img_out2, cv2.MORPH_CLOSE, kernel, iterations = 1)
+
+        # apply erosion 
+        # it removes the extract boundary added from drawing the countours
+        img_out2 = cv2.erode(img_out2, kernel, iterations = 1)
     
         # second pass to get centroids
         #  threshold the diff image so that we get the foreground
