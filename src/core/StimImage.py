@@ -237,6 +237,11 @@ class StimImage:
     # (since image rotation is computationally expensive)
     def get_square_crop_bounds(self):
         return [self.square_crop_tl_x, self.square_crop_tl_y, self.square_crop_br_x, self.square_crop_br_y]
+    
+
+    def get_rotated_square_crop_roi_bounds(self):
+        return [self.rotated_square_crop_roi_tl_y, self.rotated_square_crop_roi_br_y, 
+                self.rotated_square_crop_roi_tl_x, self.rotated_square_crop_roi_br_x]
 
 
     def in_img(self, u, v):

@@ -15,7 +15,6 @@ import cv2
 import rospy
 from cv_bridge import CvBridge
 import tf
-from tf.transformations import quaternion_matrix
 from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped, Point
 from std_msgs.msg import Int32, Empty as EmptyMsg
 from nav_msgs.msg import Odometry
@@ -24,8 +23,9 @@ from std_msgs.msg import Bool as BoolMsg
 from ugv_msgs.msg import Goal, Goals, GoalStatus
 
 # custom imports
-from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
-from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
+from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
+    BaseToCamTransform, BaseToCamTransformRequest
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesData, MapManagerStats
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
 from core.msg import StringArray, SetGuiSettings, VRCfg
@@ -119,6 +119,8 @@ class CoreNode:
         self.mapping_time_for_odom = 0
         self.mapping_updated_for_odom = False
         self.T_map2body_mapping_for_odom = None
+        self.gnd_height_lock = Lock()
+        self.gnd_reference_height = 0
         # odometry
         self.odom_queue = deque(maxlen=1000)
         self.T_body2odom_last_mapping_update = None     # odometry pose matched to last mapping update
@@ -127,7 +129,8 @@ class CoreNode:
         # pose tracking
         self.T_map2body_lock = Lock()
         self.T_map2body = None            # current map pose estimate (including updates from odometry)
-        
+        self.T_base2cam = None
+
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
@@ -159,8 +162,9 @@ class CoreNode:
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", Path, self.path_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
-        rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
+        rospy.Subscriber("/rtabmap/obstacles_data", ObstaclesData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         rospy.Subscriber("/rviz_plugin_waypoint_selector/rviz_waypoints", Waypoints, self.rviz_waypoints_callback, queue_size=1)
+        rospy.Subscriber("/rtabmap/map_manager_stats", MapManagerStats, self.ground_height_callback, queue_size=1)
         # gui
         rospy.Subscriber("/core_gui/set_goal_coordinate", Point, self.set_goal_coordinate_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
@@ -206,7 +210,7 @@ class CoreNode:
         self.vision.enable_override = req.vision_override
         if req.vision_mode == "Argus":
             self.vision.mode = VisionMode.ARGUS
-        elif req.vision_mode == "MapObstacle":
+        elif req.vision_mode == "Obstacle":
             self.vision.mode = VisionMode.MAP_OBSTACLE
         elif req.vision_mode == "Depth":
             self.vision.mode = VisionMode.DEPTH      
@@ -341,7 +345,7 @@ class CoreNode:
         if self.vision.mode is VisionMode.ARGUS:
             resp.vision_mode = "Argus"
         elif self.vision.mode is VisionMode.MAP_OBSTACLE:
-            resp.vision_mode = "MapObstacle"
+            resp.vision_mode = "Obstacle"
         elif self.vision.mode is VisionMode.DEPTH:
             resp.vision_mode = "Depth"
         elif self.vision.mode is VisionMode.PASSTHROUGH:
@@ -524,6 +528,27 @@ class CoreNode:
         #rospy.logdebug("rgbds_callback()")
 
         # Generate Base Stim Image
+
+        # request the cam to base transformation only ones
+        if self.T_base2cam is None:
+            try:
+                self.cam2BaseTransformSrv = rospy.ServiceProxy("/rtabmap/baseToCam_Transform", BaseToCamTransform)
+                T_base2camReq = BaseToCamTransformRequest()
+                T_base2camRes = self.cam2BaseTransformSrv(T_base2camReq)
+
+                if T_base2camRes.status: 
+                    translationMsg = T_base2camRes.T_cam_base.translation
+                    trans_cam_base = np.array([[translationMsg.x], 
+                                            [translationMsg.y], 
+                                            [translationMsg.z]])
+                    q = T_base2camRes.T_cam_base.rotation
+                    T_cam_base = tf.transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
+                    T_cam_base[0:3,3:] = trans_cam_base
+                    self.T_base2cam = T_cam_base
+                    #rospy.loginfo(f"self.T_base2cam = {self.T_base2cam}")
+            except rospy.ServiceException as e:
+                rospy.logerr("processVisualFeedbackOverlays camToBase Transfrom request Failed : %s"%e)
+            
         
         # Mode: ARGUS
         if self.vision.mode is VisionMode.ARGUS:
@@ -535,11 +560,18 @@ class CoreNode:
 
         # Mode: DEPTH
         elif self.vision.mode is VisionMode.DEPTH:
-
             # get image
             depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
             # run image pipeline
-            image = self.vision.process_depth_filter(depthImg)
+            with self.gnd_height_lock:
+                gnd_height = self.gnd_reference_height
+            # find the transformation camera to map frame
+            T_map2cam = None
+            T_map2body = self.get_T_map2body()
+            if self.T_base2cam is not None and T_map2body is not None:
+                T_map2cam = np.matmul(T_map2body, self.T_base2cam)
+
+            image = self.vision.process_depth_filter(depthImg, gnd_height, T_map2cam)
 
         # Mode: PASSTHROUGH
         elif self.vision.mode is VisionMode.PASSTHROUGH:
@@ -551,7 +583,7 @@ class CoreNode:
         # Mode: NONE
         elif self.vision.mode is VisionMode.NONE:
             # generate blank image with background intensity 
-            image = np.ones((self.vision.height, self.vision.width), dtype=np.uint8) * self.vision.background_intensity
+            image = np.ones((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8) * self.vision.background_intensity
         
         else:
             # NOTE:
@@ -610,13 +642,14 @@ class CoreNode:
         # Nav Goal
 
         if self.goal_visibility is True:
-
             # get nav goal offset relative to map
             goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
 
             # process nav goal overlay
-            if goal_distance_map is not None and goal_distance_map is not None:
-                self.vision.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
+            if goal_distance_map is not None and goal_offset_map is not None:
+                with self.path_lock:
+                    path = np.copy(self.path)  # path[0:3,:]
+                self.vision.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, path, self.goal_shape)
 
         # ---------------
         # Landmarks
@@ -645,13 +678,14 @@ class CoreNode:
         """
         Updates path from path planner
         """
-
-        # Get TF tranform from base_link to world coordinates
-        try:
-            (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
-        except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
-            rospy.logerr("CoreNode: TF lookup failed")
-            return
+        # No in use --------------
+        # # Get TF tranform from base_link to world coordinates
+        # try:
+        #     (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
+        # except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
+        #     rospy.logerr("CoreNode: TF lookup failed")
+        #     return
+        #  --------------
 
         # extract path from message
         # a path msg from nav control will always have at least 2 poses:
@@ -861,6 +895,14 @@ class CoreNode:
 
             # update user feedback
             self.update_auxiliary_feedback()
+
+
+    def ground_height_callback(self, msg):
+        """
+        ROS callback updating the ground reference height
+        """
+        with self.gnd_height_lock:
+            self.gnd_reference_height = msg.octomap_gnd_height
 
 
     def publish_gui_waypoints(self):
