@@ -8,7 +8,7 @@ import rospy
 from image_geometry import PinholeCameraModel
 
 from core.AppCfg import AppCfg
-from core.Implant import Implant
+from core.StimImage import StimImage
 
 ################################################################################
 # VisionProcessing: Converts input images to detected objects
@@ -16,7 +16,7 @@ from core.Implant import Implant
 class VisionProcessing:
 
     # Initializer
-    def __init__(self, semantic_seg_labels_file=None):
+    def __init__(self, stimImg, semantic_seg_labels_file=None):
 
         # Get camera configuration
         app_cfg = AppCfg()
@@ -25,7 +25,7 @@ class VisionProcessing:
         cam_model.fromCameraInfo(caminfo)
         self.projMat = cam_model.projectionMatrix()
 
-        self.implant = Implant()
+        self.stimImg = stimImg
 
         # Get semantic segmenation labels
         self.semanticLabels = None
@@ -63,9 +63,9 @@ class VisionProcessing:
             objects, cc_mask = self.compute_connected_objects(procDepthImg, semanticImg)
             
             # Highlight component locations
-            image_out = np.zeros((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8)
+            image_out = np.zeros((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8)
             for obj in objects:
-                uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
+                uv, in_roi = self.stimImg.get_stim_img_coordinate(obj["objectPixel"])
                 if in_roi:
 
                     if depth_intensity_scaling:
@@ -76,7 +76,7 @@ class VisionProcessing:
 
             # # Draw objects on full image (instead of crop)            
             # elif self.output_type == "objects_full":
-            #     image_out = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
+            #     image_out = np.zeros((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8)
             #     for obj in objects:
             #         image_out[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255            
             #return image_out, objects
@@ -91,9 +91,9 @@ class VisionProcessing:
                 image_out[(procDepthImg > 0)] = 255
 
             # crop to ROI region
-            image_out = self.implant.crop_to_roi(image_out)
+            image_out = self.stimImg.crop_to_roi(image_out)
             # downsample to the implant resolution
-            image_out = cv2.resize(image_out, (self.implant.implant_w, self.implant.implant_h))
+            image_out = cv2.resize(image_out, (self.stimImg.stim_width, self.stimImg.stim_height))
 
         return image_out
 
@@ -276,7 +276,7 @@ class VisionProcessing:
 
     # # return the image crop
     # def cropImg(self, img):
-    #     img = self.implant.crop_to_roi(img)
+    #     img = self.stimImg.crop_to_roi(img)
     #     return img
 
 

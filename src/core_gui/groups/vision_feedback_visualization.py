@@ -20,9 +20,7 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
         QGroupBox.__init__(self, "Vision Feedback")
 
         self.cv_bridge = CvBridge()
-
-        # Access to entire GUI
-        self.tab = parent
+        self.image_rot = 0  # image rotation in degrees
 
         self.build_widget()
 
@@ -60,7 +58,6 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
         del self.disp_img
 
 
-    ### Setter functions
     # set image
     def setImg(self, qImg: QImage):
 
@@ -71,8 +68,20 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
 
         # Upscale, rotate, downscale
         qpixmap = qpixmap.scaled(160, 160, Qt.KeepAspectRatio)
-        angle = self.get_implant_rotation() # WidgetBase method
-        qpixmap = qpixmap.transformed(QTransform().rotate(-angle), Qt.SmoothTransformation)
+        qpixmap = qpixmap.transformed(QTransform().rotate(-self.image_rot), Qt.SmoothTransformation)
         
         # display image
         self.disp_img.setPixmap(qpixmap)
+
+
+    ### Widget Base Methods
+
+    def set_state(self, settings):
+        
+        state_change = WidgetBase.set_state(self, settings)
+
+        # image rotation
+        if settings.vision_rotation != self.image_rot:
+            self.image_rot = settings.vision_rotation
+
+        return state_change

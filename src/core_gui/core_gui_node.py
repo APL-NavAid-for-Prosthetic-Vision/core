@@ -22,7 +22,7 @@ from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, TactorIndexFunctionsRequest
 from core.msg import SetGuiSettings
-from core.Implant import Implant
+from core.StimImage import StimImage
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow
 from sensor_window import SensorWindow
@@ -52,9 +52,8 @@ class CoreGuiNode(WidgetBase, QObject):
         
         # state params
         rospy.init_node('core_gui_node', anonymous=False)
-        self.implant = Implant()
-        self.implant_rotation = 0.0  # degrees
-        self.max_depth = 8  # meters
+        self.stimImg = StimImage()
+        self.max_display_depth = 8  # meters
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
         
         # Connect Qt Signals
@@ -116,14 +115,23 @@ class CoreGuiNode(WidgetBase, QObject):
 
         try:
             # send message to core
-            settings_response = self.gui_settings_query(settings_request)
+            resp = self.gui_settings_query(settings_request)
             
         except rospy.ServiceException as e:
             rospy.logerr("GUISettings service call failed: %s"%e)
             return
 
+        # update stimulation parameters from Core
+        self.stimImg.set_stimulation_parameters(
+            width=resp.vision_width,
+            height=resp.vision_height,
+            fov_width=resp.vision_fov_width,
+            fov_height=resp.vision_fov_height,
+            rotation=resp.vision_rotation
+        )
+
         # update GUI to match the settings response from Core
-        self.main_window.set_state(settings_response)
+        self.main_window.set_state(resp)
 
         rospy.logdebug("  return from send_gui_settings_request()")
 
@@ -242,15 +250,32 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def process_vision_feedback_image(self, img):
-
         # resize for qt        
-        # Qt images must have 32-bit alignments
+        # data for Qt images must be 32-bit (4-byte) alignmed and each scan line must
+        # also be 32-bit alignment
         #  => must resize 10x6 to 20x12 for display on Qt window
         height, width = img.shape[:2]
-        if width == 10 and height == 6:
-            width = 20
-            height = 12
-        img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
+        if width % 4 != 0:
+
+            # resize to achieve 32-bit alignment
+            # as long as image remains within 200 pixels per side
+            if width % 2 == 0 and width < 100:
+                width, height = 2*width, 2*height
+                img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
+
+            elif width < 50:
+                width, height = 4*width, 4*height
+                img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
+
+            # pad to achieve 32-bit alignment
+            else:
+                pad_right = width % 4
+                img = np.pad(img, ((0,0),(0,pad_right)), 'constant', constant_values=25)
+
+        # if width == 10 and height == 6:
+        #     width = 20
+        #     height = 12
+        #img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
 
         # convert image data type if needed
         img = np.require(img.data, np.uint8, 'C')
@@ -267,7 +292,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         rgbImg = self.resize_for_qt(rgbImg, rgbImg.shape[0]*resize_factor, rgbImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI border on image
-        self.implant.draw_roi_on_image(rgbImg)
+        self.stimImg.draw_roi_on_image(rgbImg)
 
         # convert to Qt image type
         qImg = QImage(rgbImg.data, rgbImg.shape[1], rgbImg.shape[0], QImage.Format_RGB888)
@@ -278,7 +303,7 @@ class CoreGuiNode(WidgetBase, QObject):
     def process_depth_image(self, depthImg):
         depthImg = depthImg.copy()
         # convert to grayscale
-        max_depth_value = self.max_depth*1000
+        max_depth_value = self.max_display_depth*1000
         depthImg[depthImg > max_depth_value] = 0
         zero_idx = np.where(depthImg == 0)
         grayImg = (255 - (depthImg/max_depth_value)*255).astype(np.uint8)
@@ -289,7 +314,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI on image
-        self.implant.draw_roi_on_image(colorImg)
+        self.stimImg.draw_roi_on_image(colorImg)
 
         # convert to Qt image type
         qImg = QImage(colorImg.data, colorImg.shape[1], colorImg.shape[0], QImage.Format_RGB888)
@@ -302,7 +327,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         semanticImg = self.resize_for_qt(semanticImg, semanticImg.shape[0]*resize_factor, semanticImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI border on image
-        self.implant.draw_roi_on_image(semanticImg)
+        self.stimImg.draw_roi_on_image(semanticImg)
 
         # convert to Qt image type
         qImg = QImage(semanticImg.data, semanticImg.shape[1], semanticImg.shape[0], QImage.Format_RGB888)
@@ -368,14 +393,11 @@ class CoreGuiNode(WidgetBase, QObject):
         # send new GUI values to core
         self.send_gui_settings_request()
 
-    def set_implant_rotation(self, implant_rotation):
-        self.implant_rotation = implant_rotation
-
-    def get_implant_rotation(self):
-        return self.implant_rotation
-
     def get_gui_src_dir(self):
         return self.gui_src_dir
+    
+    def set_max_display_depth(self, max_depth):
+        self.max_display_depth = max_depth
 
 
 # Main function

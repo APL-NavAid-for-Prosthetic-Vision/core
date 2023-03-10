@@ -35,8 +35,8 @@ class HapticFeedback:
         self.tactor_functional_indexes = app_cfg['haptic']['tactor_functional_indexes']
 
         user_cfg = cfg.get_user_cfg()
-        self.horiz_fov = user_cfg['implant']["fov_w"]
-        self.vert_fov = user_cfg['implant']["fov_h"]
+        self.horiz_fov = user_cfg['vision']["fov_width"]
+        self.vert_fov = user_cfg['vision']["fov_height"]
         self.invert_y = user_cfg['haptic']["invert_y"]
 
         # Application parameters

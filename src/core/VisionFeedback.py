@@ -16,7 +16,7 @@ from rtabmap_ros.msg import ObstacleData
 from tf import transformations
 
 from core.AppCfg import AppCfg
-from core.Implant import Implant
+from core.StimImage import StimImage
 from core import utility
 from core.VisionProcessing import VisionProcessing
 from core.VisionProcessing_Argus import VisionProcessing_Argus
@@ -40,19 +40,19 @@ class VisionFeedback:
     by CoreNode for vision feedback.
     """
 
-    def __init__(self):
+    def __init__(self, stimImg: StimImage):
         
         self.cv_bridge = CvBridge()
-        self.implant = Implant()
-        self.argus_pipeline = VisionProcessing_Argus()
-        self.vision_processing = VisionProcessing()
+        self.stimImg = stimImg
+        self.argus_pipeline = VisionProcessing_Argus(stimImg)
+        self.vision_processing = VisionProcessing(stimImg)
 
         # ROS parameters
         app_cfg = AppCfg()
 
         userinfo = app_cfg.get_user_cfg()
-        self.implant_horiz_fov = userinfo['implant']["fov_w"]
-        self.implant_vert_fov = userinfo['implant']["fov_h"]
+        self.implant_horiz_fov = userinfo['vision']["fov_width"]    # TODO Check parameter usage; replace
+        self.implant_vert_fov = userinfo['vision']["fov_height"]
 
         self.caminfo = app_cfg.get_cam_cfg()
         self.fx = self.caminfo.K[0]
@@ -79,6 +79,7 @@ class VisionFeedback:
         self.background_intensity = 13
         self.max_depth = 5.0    # meters
         self.depth_filter_invert = False
+
         # landmarks
         self.landmark_size = 1
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
@@ -106,11 +107,25 @@ class VisionFeedback:
         self.pub_debug_obstacle_img1_count = 0
 
 
+    def setArgusFilterParamters(self, dog_WeightCenter, dog_WeightSurround, ce_ContrastGain, ce_InvariantPixelCountThreshold):
+        self.argus_pipeline.weightCenter = dog_WeightCenter
+        self.argus_pipeline.weightSurround = dog_WeightSurround
+        self.argus_pipeline.contrastGain = ce_ContrastGain
+        self.argus_pipeline.invariantPixelCountThreshold = ce_InvariantPixelCountThreshold
+        
+
+    def getArgusFilterParamters(self):
+        return self.argus_pipeline.weightCenter, \
+            self.argus_pipeline.weightSurround, \
+            self.argus_pipeline.contrastGain, \
+            self.argus_pipeline.invariantPixelCountThreshold
+
+
     def setEnableFeedback(self, state):
         self.enable_feedback = state
         if not self.enable_feedback:
             # clear vision feedback if disabled
-            img = np.zeros([self.implant.implant_h, self.implant.implant_w], np.uint8)
+            img = np.zeros([self.stimImg.stim_width, self.stimImg.stim_height], np.uint8)
             self.publishVisionFeedback(img, rospy.get_rostime())
 
 
@@ -177,11 +192,11 @@ class VisionFeedback:
         #         for an unrectified pin-hole camera model)
         angle_norm_horiz = angle_horiz / half_horiz_fov
         angle_norm_vert = angle_vert / half_vert_fov
-        goal_pixel_x = round(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
-        goal_pixel_y = round(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
+        goal_pixel_x = round(self.stimImg.stim_width/2 + (self.stimImg.stim_width/2 * angle_norm_horiz))
+        goal_pixel_y = round(self.stimImg.stim_height/2 - (self.stimImg.stim_height/2 * angle_norm_vert))
         
         # generate blank image with background intensity 
-        #image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
+        #image = np.ones((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8) * self.background_intensity
 
         # goal size (units: implant pixels)
         if self.goal_scaling == 'Fixed':
@@ -189,7 +204,7 @@ class VisionFeedback:
         elif self.goal_scaling == 'Dynamic':
             # calculate projected goal size based on distance to goal
             goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-            goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
+            goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimImg.stim_width
             goal_size = max(1,goal_size)    # don't allow zero size
         
         # goal shape 
@@ -206,13 +221,13 @@ class VisionFeedback:
             # y2 = round(pixel_loc[0] + goal_half_size)
 
             # check if any part of goal extent overlaps the FOV
-            if (x1 <= self.implant.implant_w-1 and x2 >= 0 and y1 <= self.implant.implant_h-1 and y2 >= 0):
+            if (x1 <= self.stimImg.stim_width-1 and x2 >= 0 and y1 <= self.stimImg.stim_height-1 and y2 >= 0):
 
                 # limit extent to portion within FOV
                 x1 = int(max(0,x1))
-                x2 = int(min(self.implant.implant_w,x2))
+                x2 = int(min(self.stimImg.stim_width,x2))
                 y1 = int(max(0,y1))
-                y2 = int(min(self.implant.implant_h,y2))
+                y2 = int(min(self.stimImg.stim_height,y2))
 
                 # draw goal in FOV
                 image[y1:y2, x1:x2] = self.foreground_intensity
@@ -225,11 +240,11 @@ class VisionFeedback:
             x2 = x1 + goal_size
 
             # check if any part of goal extent overlaps the FOV
-            if (x1 <= self.implant.implant_w-1 and x2 >= 0):
+            if (x1 <= self.stimImg.stim_width-1 and x2 >= 0):
 
                 # limit extent to portion within FOV
                 x1 = int(max(0,x1))
-                x2 = int(min(self.implant.implant_w,x2))
+                x2 = int(min(self.stimImg.stim_height,x2))
 
                 # TODO: only draw portion of pillar above ground
                 # draw goal in FOV
@@ -291,13 +306,13 @@ class VisionFeedback:
             #         for an unrectified pin-hole camera model)
             angle_norm_horiz = angle_horiz / half_horiz_fov
             angle_norm_vert = angle_vert / half_vert_fov
-            landmark_pixel_x = round(self.implant.implant_w/2 + (self.implant.implant_w/2 * angle_norm_horiz))
-            landmark_pixel_y = round(self.implant.implant_h/2 - (self.implant.implant_h/2 * angle_norm_vert))
+            landmark_pixel_x = round(self.stimImg.stim_width/2 + (self.stimImg.stim_width/2 * angle_norm_horiz))
+            landmark_pixel_y = round(self.stimImg.stim_height/2 - (self.stimImg.stim_height/2 * angle_norm_vert))
             display_locations.append((landmark_pixel_y, landmark_pixel_x))
             display_distances.append(landmark_distances[i])
         
         # generate blank image with background intensity 
-        #image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.background_intensity
+        #image = np.ones((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8) * self.background_intensity
 
         # add landmarks to image
         if self.landmark_blink_state:
@@ -311,7 +326,7 @@ class VisionFeedback:
                 elif self.landmark_scaling == 'Dynamic':
                     # calculate projected landmark size based on distance
                     landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
-                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.implant.implant_w
+                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimImg.stim_width
                     landmark_size = max(1,landmark_size)    # don't allow zero size
                     
                 if landmark_shape[i] == 'Point': 
@@ -328,13 +343,13 @@ class VisionFeedback:
                     # y2 = round(pixel_loc[0] + landmark_half_size)
 
                     # check if any part of landmark extent overlaps the FOV
-                    if (x1 <= self.implant.implant_w-1 and x2 >= 0 and y1 <= self.implant.implant_h-1 and y2 >= 0):
+                    if (x1 <= self.stimImg.stim_width-1 and x2 >= 0 and y1 <= self.stimImg.stim_height-1 and y2 >= 0):
 
                         # limit extent to portion within FOV
                         x1 = int(max(0,x1))
-                        x2 = int(min(self.implant.implant_w,x2))
+                        x2 = int(min(self.stimImg.stim_width,x2))
                         y1 = int(max(0,y1))
-                        y2 = int(min(self.implant.implant_h,y2))
+                        y2 = int(min(self.stimImg.stim_height,y2))
 
                         # draw landmark in FOV
                         image[y1:y2, x1:x2] = self.foreground_intensity
@@ -347,11 +362,11 @@ class VisionFeedback:
                     x2 = x1 + landmark_size
 
                     # check if any part of landmark extent overlaps the FOV
-                    if (x1 <= self.implant.implant_w-1 and x2 >= 0):
+                    if (x1 <= self.stimImg.stim_width-1 and x2 >= 0):
 
                         # limit extent to portion within FOV
                         x1 = int(max(0,x1))
-                        x2 = int(min(self.implant.implant_w,x2))
+                        x2 = int(min(self.stimImg.stim_width,x2))
 
                         # draw landmark in FOV
                         image[:, x1:x2] = self.foreground_intensity
@@ -466,11 +481,11 @@ class VisionFeedback:
             img[v,u] = 255   
 
         # crop to implant roi
-        img_roi = self.implant.crop_to_roi(img)
+        img_roi = self.stimImg.crop_to_roi(img)
 
         # downsample to implant resolution
-        img_out1 = self.vision_processing.downsample_image(img_roi, self.implant.implant_h, self.implant.implant_w, "max_value")
-        #img_out = self.implant.downsample_to_implant_resolution(img_roi)
+        img_out1 = self.vision_processing.downsample_image(img_roi, self.stimImg.stim_height, self.stimImg.stim_width, "max_value")
+        #img_out = self.stimImg.downsample_to_implant_resolution(img_roi)
         
         # close holes caused by sparse obstacle data
         kernel = np.ones((3,3),np.uint8)
@@ -481,7 +496,7 @@ class VisionFeedback:
         #self.sendVisionFeedback(img_out2, msg.header.stamp)
 
         # publish debug images
-        img_debug = self.implant.draw_roi_on_image(img)
+        img_debug = self.stimImg.draw_roi_on_image(img)
         # full-res, uncropped image of obstacle points
         self.publishDebugObstacleImg1(img_debug, msg.header.stamp)  
 
@@ -492,7 +507,7 @@ class VisionFeedback:
         # cv2.namedWindow("obstacles_full", cv2.WINDOW_NORMAL)
         # cv2.resizeWindow("obstacles_full", img_roi.shape[1]*rsz_factor, img_roi.shape[0]*rsz_factor)
         # img_debug = np.repeat(img_roi[:, :, np.newaxis], 3, axis=2)
-        # self.implant.draw_roi_on_image(img_debug)
+        # self.stimImg.draw_roi_on_image(img_debug)
         # cv2.imshow("obstacles_full", img_debug)
         # rsz_factor = 20
         # cv2.namedWindow("feedback", cv2.WINDOW_NORMAL)
@@ -505,14 +520,14 @@ class VisionFeedback:
         # cv2.waitKey(1)
 
         # # debug print
-        # img_roi = self.implant.crop_to_roi(img_roi)
+        # img_roi = self.stimImg.crop_to_roi(img_roi)
         # roi_idx = np.where(img_roi > 0)
         # print("ROI Pixels:")   
         # print(img_roi[roi_idx])
         # print("ROI Depth")
         # depth_roi = np.zeros((self.caminfo.height, self.caminfo.width), np.float)
         # depth_roi[v,u] = depth
-        # depth_roi = self.implant.crop_to_roi(depth_roi)
+        # depth_roi = self.stimImg.crop_to_roi(depth_roi)
         # print(depth_roi[roi_idx])
         # print(" Points in 3D camera frame")
         # for i in range(0,min(3,pts.shape[0])):
@@ -531,7 +546,7 @@ class VisionFeedback:
         """        
 
         # crop to implant ROI
-        cropDepthImg = self.implant.crop_to_roi(depthImg)
+        cropDepthImg = self.stimImg.crop_to_roi(depthImg)
         
         # remove values beyond max depth
         max_depth_value = self.max_depth * 1000
@@ -548,7 +563,7 @@ class VisionFeedback:
             grayImg[zero_idx] = 0   # restore zero values (since inversion sets these to max brightness)
 
         # downsample to implant resolution
-        implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
+        implantImg = cv2.resize(grayImg, (self.stimImg.stim_width, self.stimImg.stim_height))
 
         return implantImg
 
@@ -559,13 +574,17 @@ class VisionFeedback:
     def process_passthrough(self, rgbImg):
 
         # crop to implant ROI
-        img = self.implant.crop_to_roi(rgbImg)
+        img = self.stimImg.crop_to_roi(rgbImg)
 
         # compute gray scale image
         grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
 
         # downsample to implant resolution
-        implantImg = cv2.resize(grayImg, (self.implant.implant_w, self.implant.implant_h))
+        rospy.logerr(f'resize to {self.stimImg.stim_width}x{self.stimImg.stim_height}')
+
+        implantImg = cv2.resize(grayImg, (self.stimImg.stim_width, self.stimImg.stim_height))
+
+        rospy.logerr(f'actually resized to {implantImg.shape[1]}x{implantImg.shape[0]}')
 
         return implantImg
 

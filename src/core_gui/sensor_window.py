@@ -21,6 +21,12 @@ class SensorWindow(WidgetBase, QWidget):
         WidgetBase.__init__(self, parent)
         QWidget.__init__(self)
 
+        # widget children
+        self.vision_feedback_visualization = VisionFeedbackVisualization(self)
+        self.haptic_monitor = HapticMonitor(self)
+        self.widget_children.append(self.vision_feedback_visualization)
+        self.widget_children.append(self.haptic_monitor)
+
         self.debug_checkbox_callback = debug_checkbox_callback
 
         self.build_widget()
@@ -29,10 +35,19 @@ class SensorWindow(WidgetBase, QWidget):
     def build_widget(self):
 
         # controls
+        # show debug
         self.show_debug_window_checkbox = QCheckBox("Show Debug Window")
         self.show_debug_window_checkbox.clicked.connect(self.show_debug_checkbox_clicked)
         self.show_debug_window_checkbox.setChecked(False)
         self.show_debug_window_checkbox.setEnabled(False)
+        # max depth
+        max_display_depth_label = QLabel("Max Display Depth (m)")
+        self.max_display_depth_dspinbox = QDoubleSpinBox()
+        self.max_display_depth_dspinbox.setKeyboardTracking(False) # don't emit change signals while typing (i.e., wait for "enter" or focus change)
+        self.max_display_depth_dspinbox.valueChanged.connect(self.max_display_depth_changed)
+        self.max_display_depth_dspinbox.setRange(1., 20.)
+        self.max_display_depth_dspinbox.setSingleStep(0.1)
+        self.max_display_depth_dspinbox.setValue(8.)
 
         # sensor group
         #  rgb image
@@ -45,21 +60,18 @@ class SensorWindow(WidgetBase, QWidget):
         self.semantic_img_label = QLabel("Semantic")        
         self.semantic_qimg = None
         #  layout
-        sensor_layout = QVBoxLayout()
-        sensor_layout.addWidget(self.rgb_img_label)
-        sensor_layout.addWidget(self.depth_img_label)
-        sensor_layout.addWidget(self.semantic_img_label)
+        sensor_layout = QGridLayout()
+        sensor_layout.addWidget(self.rgb_img_label,         0,0,1,2)
+        sensor_layout.addWidget(self.depth_img_label,       1,0,1,2)
+        sensor_layout.addWidget(max_display_depth_label,    2,0,1,1)
+        sensor_layout.addWidget(self.max_display_depth_dspinbox,     2,1,1,1)
+        sensor_layout.addWidget(self.semantic_img_label,    3,0,1,2)
+        # sensor_layout = QVBoxLayout()
+        # sensor_layout.addWidget(self.rgb_img_label)
+        # sensor_layout.addWidget(self.depth_img_label)
+        # sensor_layout.addWidget(self.semantic_img_label)
         self.sensor_group = QGroupBox("Sensor Inputs")
         self.sensor_group.setLayout(sensor_layout)
-        
-        # vision feedback
-        self.vision_feedback_visualization = VisionFeedbackVisualization(self)
-        self.vision_feedback_img = None
-        self.vision_feedback_qimg = None
-        self.vision_feedback_qpixmap = None
-        
-        # haptic monitor
-        self.haptic_monitor = HapticMonitor(self)
 
         # layout
         main_layout = QGridLayout()
@@ -83,6 +95,10 @@ class SensorWindow(WidgetBase, QWidget):
 
     def clear_show_debug_checkbox(self):
         self.show_debug_window_checkbox.setChecked(False)
+
+
+    def max_display_depth_changed(self):
+        self.set_max_display_depth(self.max_display_depth_dspinbox.value())
 
 
     def set_tactor_functional_indexes(self, tactor_functional_indexes):
@@ -112,6 +128,15 @@ class SensorWindow(WidgetBase, QWidget):
     def set_haptic_state(self, actuator_states):
         self.haptic_monitor.set_tactor_index_states(actuator_states)
 
+
+    def rotateImage(self, qImg, rot_deg):
+        """
+        Return pixmap for rotated input image
+        """
+        pixmap = QPixmap.fromImage(self.qImg)
+        tr = QTransform()
+        tr.rotate(rot_deg)
+        return pixmap.transformed(tr)
 
     def get_debug_window_enabled(self):
         return self.show_debug_window_checkbox.isChecked()     

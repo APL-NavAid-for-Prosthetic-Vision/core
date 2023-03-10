@@ -12,10 +12,12 @@ import time
 import rospy
 from sensor_msgs.msg import Image
 from std_msgs.msg import Int32
+from core.msg import VRCfg
 
 # Custom Imports
 from core.vr.GridSender import GridSender
 from core.AppCfg import AppCfg
+
 
 
 ################################################################################
@@ -31,36 +33,28 @@ class VRNode:
         # Start Node
         rospy.init_node('vr_node', anonymous=True)        
 
-        default_json_cfg_file = os.path.join(os.path.dirname(__file__), '../../cfg/vr_cfg.json')
-        
         # ROS Paramters
-        self.json_cfg_file = rospy.get_param('~json_cfg_file', default_json_cfg_file) # path to json file containing the configurations for the vr app
+        self.json_output_dir = rospy.get_param('~json_output_dir', os.path.join(os.path.dirname(__file__))) # path to directory for writing json files to communicate with the vr app
         self.oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
         self.tcp_port = rospy.get_param('~tcp_port', 11000) # tcp port that will be used to send configurations
         self.udp_port = rospy.get_param('~udp_port', 9997)  # udp port that will be used to stream images
         self.vr_update_rate = rospy.get_param('~vr_update_rate', 100)  # hz
 
-        self.initialized = False
         rospy.loginfo(f"OCULUS IP: {self.oculus_ip_address}")
+
+        # initialize VR settings from ROS parameters
+        self.set_cfg_from_ros_params()
         
         # state parameters
+        self.initialized = False
         self.last_vr_update_time = 0
-
-        # load json cfg data
-        self.json_data = None
-        with open(self.json_cfg_file) as json_file:
-            self.json_data = json.load(json_file)        
-
-        self.app_cfg = AppCfg()
-        self.userinfo = self.app_cfg.get_user_cfg()
-        self.json_output_file = os.path.join(os.path.dirname(self.json_cfg_file), 'vr_cfg_last_run_output.json')
-        if os.path.exists(self.json_output_file):
-            input_cfg_path = self.json_output_file
-        else:
-            input_cfg_path = self.json_cfg_file
+        
+        # create cfg file for sending parameters to the VR
+        self.json_output_file = os.path.join(self.json_output_dir, 'vr_cfg_last_run_output.json')
+        self.write_output_json()
 
         # GridSender
-        self.grid_sender = GridSender(self.oculus_ip_address , self.tcp_port, self.udp_port, input_cfg_path)
+        self.grid_sender = GridSender(self.oculus_ip_address, self.tcp_port, self.udp_port, self.json_output_file)
         self.update_cfg()
 
         # CV Bridge
@@ -71,20 +65,44 @@ class VRNode:
 
         # Subscribers
         rospy.Subscriber("/feedback/vision", Image, self.vision_callback, queue_size=1, buff_size=8*1024*1024)
+        rospy.Subscriber("/vr/set_cfg", VRCfg, self.set_cfg_callback, queue_size=1)
+        # rospy.Subscriber("/vr_node/width", Int32, self.width_callback)
+        # rospy.Subscriber("/vr_node/height", Int32, self.height_callback)
+        # rospy.Subscriber("/vr_node/rotation", Int32, self.rotation_callback)
 
-        rospy.Subscriber("/vr_node/width", Int32, self.width_callback)
-        rospy.Subscriber("/vr_node/height", Int32, self.height_callback)
-        rospy.Subscriber("/vr_node/rotation", Int32, self.rotation_callback)
 
-        # spin() simply keeps python from exiting until this node is stopped
-        rospy.spin()
+    def set_cfg_from_ros_params(self):
+        # load user_cfg from ROS params
+        app_cfg = AppCfg()
+        user_cfg = app_cfg.get_user_cfg()
+        # store cfg parameters
+        self.width = user_cfg["vision"]["width"]
+        self.height = user_cfg["vision"]["height"]
+        self.fov_width = user_cfg["vision"]["fov_width"]
+        self.fov_height = user_cfg["vision"]["fov_height"]
+        self.rotation = user_cfg["vision"]["rotation"]
+        self.display_depth = user_cfg["vr"]["display_depth"]
+        self.blur_kernel_size = user_cfg["vr"]["blur_kernel_size"]
+        self.blur_interpolation = user_cfg["vr"]["blur_interpolation"]
+        self.blur_downsample = user_cfg["vr"]["blur_downsample"]
+        self.blur_iterations = user_cfg["vr"]["blur_iterations"]
+        self.blur_gamma_correction = user_cfg["vr"]["blur_gamma_correction"]
 
 
     # Generate output json file for sending current cfg parameters to the VR device
     def write_output_json(self):
-        data = self.json_data
-        data['resolution'] = [self.userinfo["implant"]["height"], self.userinfo["implant"]["width"]]
-        data['grid_rotation'] = self.userinfo["implant"]["argus_rotation"]
+        data = {}
+        data['resolution'] = [self.height, self.width]
+        data['fov_width'] = self.fov_width
+        data['fov_height'] = self.fov_height
+        data['grid_rotation'] = self.rotation
+        data['depth'] = self.display_depth
+        data['blur_kernel_size'] = self.blur_kernel_size
+        data['blur_interpolation'] = self.blur_interpolation
+        data['blur_downsample'] = self.blur_downsample
+        data['blur_iterations'] = self.blur_iterations
+        data['blur_gamma_correction'] = self.blur_gamma_correction
+    
         with open(self.json_output_file, 'w') as outfile:
             json.dump(data, outfile)
 
@@ -121,7 +139,7 @@ class VRNode:
             image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
 
             # Resize Image
-            #image = cv2.resize(image, (self.userinfo["implant"]["width"], self.userinfo["implant"]["height"]), interpolation=cv2.INTER_AREA)
+            #image = cv2.resize(image, (self.user_cfg["vision"]["width"], self.user_cfg["vision"]["height"]), interpolation=cv2.INTER_AREA)
             image_uint8 = image.astype(np.uint8)
 
             # Publish image for debug visualization
@@ -140,26 +158,44 @@ class VRNode:
             self.grid_sender.send_grid(array)
 
 
-    def width_callback(self, msg):
-        # Set new width
-        self.cfg["implant"]["width"] = msg.data
-        # Update VR device settings
+    def set_cfg_callback(self, msg: VRCfg):
+        self.width = msg.width
+        self.height = msg.height
+        self.fov_width = msg.fov_width
+        self.fov_height = msg.fov_height
+        self.rotation = msg.rotation
+        self.display_depth = msg.display_depth
+        self.blur_kernel_size = msg.blur_kernel_size
+        self.blur_interpolation = msg.blur_interpolation
+        self.blur_downsample = msg.blur_downsample
+        self.blur_iterations = msg.blur_iterations
+        self.blur_gamma_correction = msg.blur_gamma_correction
         self.update_cfg()
 
-    def height_callback(self, msg):
-        # Set new width
-        self.cfg["implant"]["height"] = msg.data
-        # Update VR device settings
-        self.update_cfg()
 
-    def rotation_callback(self, msg):
-        # Set new rotation
-        self.cfg["implant"]["argus_rotation"] = msg.data
-        # Update VR device settings
-        self.update_cfg()
+    # def width_callback(self, msg):
+    #     # Set new width
+    #     self.width = msg.data
+    #     # Update VR device settings
+    #     self.update_cfg()
+
+    # def height_callback(self, msg):
+    #     # Set new width
+    #     self.height = msg.data
+    #     # Update VR device settings
+    #     self.update_cfg()
+
+    # def rotation_callback(self, msg):
+    #     # Set new rotation
+    #     self.rotation = msg.data
+    #     # Update VR device settings
+    #     self.update_cfg()
 
 
 # main function
 if __name__ == '__main__':
 
     vr = VRNode()
+    
+    # spin() simply keeps python from exiting until this node is stopped
+    rospy.spin()

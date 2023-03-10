@@ -28,14 +28,15 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
-from core.msg import StringArray, SetGuiSettings
+from core.msg import StringArray, SetGuiSettings, VRCfg
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
-from core.Implant import Implant
+from core.StimImage import StimImage
 from core.AppCfg import AppCfg
+
 
 
 class CoreNode:
@@ -46,14 +47,19 @@ class CoreNode:
         self.cv_bridge = CvBridge()
         self.listener = tf.TransformListener()
 
-        self.implant = Implant() 
         self.cfg = AppCfg()
+        self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
+
+        # pass stim image object from here so that updates to
+        # stim image parameters propogate throughout the application
+        self.stimImg = StimImage()
+        self.vr_cfg = VRCfg()
 
         # state information and processing routines for user feedback
-        self.vision = VisionFeedback()
+        self.vision = VisionFeedback(self.stimImg)
         self.haptic = HapticFeedback()
         self.audio = AudioFeedback()
-
+        
         # dynamic settings
         # landmarks
         self.landmark_visibility = 'Selected'    # one of: {'All', 'Selected', 'None'}
@@ -139,6 +145,8 @@ class CoreNode:
         self.pub_ugv_pause = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
         self.pub_ugv_goal = rospy.Publisher("/device_base/goal", Goal, queue_size=1)
         self.pub_trajectory = rospy.Publisher("/republish/0_rrt_pre_smooth", Path, queue_size=1)
+        # other
+        self.pub_vr_set_cfg = rospy.Publisher("/vr/set_cfg", VRCfg, queue_size=1)
         #self.pub_trajectory = rospy.Publisher("/device_base/traj_vis", Path, queue_size=1)
         #self.pub_plan = rospy.Publisher("/ugv/plan", BoolMsg, queue._size=1)
         #self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
@@ -167,8 +175,6 @@ class CoreNode:
         #self.map_always_update = self.update_map_always_update()
         self.update_map_always_update(self.map_always_update)
 
-        rospy.spin()
-
 
     ### GUI Callbacks
 
@@ -195,27 +201,6 @@ class CoreNode:
             quick_resp = self.build_gui_settings_response()
             return quick_resp
 
-        # goal control
-        if self.goal_type != req.goal_type:
-            self.goal_type = req.goal_type
-            self.update_nav_goal()
-        else:
-            self.goal_type = req.goal_type
-        self.goal_visibility = req.goal_visibility
-        self.goal_shape = req.goal_shape        
-        self.vision.goal_size = req.goal_size
-        self.vision.goal_scaling = req.goal_scaling
-        self.vision.goal_blink_enable = req.goal_blink_enable
-        self.vision.goal_blink_rate = req.goal_blink_rate
-
-        # landmark control
-        self.landmark_visibility = req.landmark_visibility
-        self.landmark_shape = req.landmark_shape
-        self.vision.landmark_size = req.landmark_size
-        self.vision.landmark_scaling = req.landmark_scaling
-        self.vision.landmark_blink_enable = req.landmark_blink_enable
-        self.vision.landmark_blink_rate = req.landmark_blink_rate
-
         # vision settings
         self.vision.setEnableFeedback(req.vision_enable)
         self.vision.enable_override = req.vision_override
@@ -234,6 +219,15 @@ class CoreNode:
         self.vision.foreground_intensity = req.vision_foreground_intensity
         self.vision.background_intensity = req.vision_background_intensity
         self.vision.max_depth = req.vision_max_depth
+        
+        # stimulation parameters
+        self.stimImg.set_stimulation_parameters(
+            width=req.vision_width,
+            height=req.vision_height,
+            fov_width=req.vision_fov_width,
+            fov_height=req.vision_fov_height,
+            rotation=req.vision_rotation
+        )
         
         # haptic settings
         self.haptic.enable_feedback = req.haptic_enable
@@ -257,6 +251,27 @@ class CoreNode:
         self.audio.dist_threshold = req.audio_distance_threshold
         self.audio.speech_period = req.audio_speech_period
 
+        # landmark control
+        self.landmark_visibility = req.landmark_visibility
+        self.landmark_shape = req.landmark_shape
+        self.vision.landmark_size = req.landmark_size
+        self.vision.landmark_scaling = req.landmark_scaling
+        self.vision.landmark_blink_enable = req.landmark_blink_enable
+        self.vision.landmark_blink_rate = req.landmark_blink_rate
+
+        # goal control
+        if self.goal_type != req.goal_type:
+            self.goal_type = req.goal_type
+            self.update_nav_goal()
+        else:
+            self.goal_type = req.goal_type
+        self.goal_visibility = req.goal_visibility
+        self.goal_shape = req.goal_shape        
+        self.vision.goal_size = req.goal_size
+        self.vision.goal_scaling = req.goal_scaling
+        self.vision.goal_blink_enable = req.goal_blink_enable
+        self.vision.goal_blink_rate = req.goal_blink_rate
+
         # mapping control
         self.update_map_always_update(req.map_always_update)
 
@@ -267,6 +282,32 @@ class CoreNode:
         elif not req.is_navigating and self.is_navigating:
             self.stop_navigation()
         
+        # VR control
+        self.vr_cfg.width = req.vision_width
+        self.vr_cfg.height = req.vision_height
+        self.vr_cfg.fov_width = req.vision_fov_width
+        self.vr_cfg.fov_height = req.vision_fov_height
+        self.vr_cfg.rotation = req.vision_rotation
+        self.vr_cfg.display_depth = req.vr_display_depth
+        self.vr_cfg.blur_kernel_size = req.vr_blur_kernel_size
+        self.vr_cfg.blur_interpolation = req.vr_blur_interpolation
+        self.vr_cfg.blur_downsample = req.vr_blur_downsample
+        self.vr_cfg.blur_iterations = req.vr_blur_iterations
+        self.vr_cfg.blur_gamma_correction = req.vr_blur_gamma_correction
+        self.pub_vr_set_cfg.publish(self.vr_cfg)
+
+        # Argus Settings
+        self.stimImg.set_argus_parameters(
+            offset_x=req.argus_offset_x,
+            offset_y=req.argus_offset_y
+        )
+        self.vision.setArgusFilterParamters(
+            req.argus_filter_dog_weight_center,
+            req.argus_filter_dog_weight_surround,
+            req.argus_filter_ce_contrast_gain,
+            req.argus_filter_ce_invariant_pixel_count
+            )
+
         return self.build_gui_settings_response()
 
 
@@ -314,6 +355,13 @@ class CoreNode:
         resp.vision_background_intensity = self.vision.background_intensity
         resp.vision_max_depth = self.vision.max_depth
 
+        # stimulation parameters
+        resp.vision_width = self.stimImg.stim_width 
+        resp.vision_height = self.stimImg.stim_height
+        resp.vision_fov_width = self.stimImg.stim_fov_w
+        resp.vision_fov_height = self.stimImg.stim_fov_h
+        resp.vision_rotation = self.stimImg.stim_rotation
+
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
         if self.haptic.mode is HapticMode.PATH:
@@ -337,6 +385,23 @@ class CoreNode:
         # mapping control
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
+
+        # VR control
+        resp.vr_display_depth = self.vr_cfg.display_depth
+        resp.vr_blur_kernel_size = self.vr_cfg.blur_kernel_size
+        resp.vr_blur_interpolation = self.vr_cfg.blur_interpolation
+        resp.vr_blur_downsample = self.vr_cfg.blur_downsample
+        resp.vr_blur_iterations = self.vr_cfg.blur_iterations
+        resp.vr_blur_gamma_correction = self.vr_cfg.blur_gamma_correction
+
+        # Argus Settings
+        resp.argus_offset_x = self.stimImg.argus_offset_x
+        resp.argus_offset_y = self.stimImg.argus_offset_y
+
+        resp.argus_filter_dog_weight_center, \
+        resp.argus_filter_dog_weight_surround, \
+        resp.argus_filter_ce_contrast_gain, \
+        resp.argus_filter_ce_invariant_pixel_count = self.vision.getArgusFilterParamters()
 
         #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
@@ -486,7 +551,7 @@ class CoreNode:
         # Mode: NONE
         elif self.vision.mode is VisionMode.NONE:
             # generate blank image with background intensity 
-            image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.vision.background_intensity
+            image = np.ones((self.vision.height, self.vision.width), dtype=np.uint8) * self.vision.background_intensity
         
         else:
             # NOTE:
@@ -845,7 +910,6 @@ class CoreNode:
         """
         Publish next nav goal to ugv controller
         """
-
         with self.nav_goals_lock:
             if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
                 if self.nav_goals[self.nav_goal_idx] is None:
@@ -1421,3 +1485,4 @@ if __name__ == '__main__':
     #rospy.wait_for_service('/rtabmap/landmarks_available')
 
     core = CoreNode()
+    rospy.spin()

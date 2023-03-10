@@ -69,21 +69,28 @@ class AppCfg:
         """
         Return user configuration as a dictionary
         """
-        cfg = {'implant':{}, 'haptic':{}, 'argus_filters':{}}
-        # implant
-        cfg['implant']['width'] = rospy.get_param('user_cfg/implant/width', 10)    
-        cfg['implant']['height'] = rospy.get_param('user_cfg/implant/height', 6)
-        cfg['implant']['fov_w'] = rospy.get_param('user_cfg/implant/fov_w', 17.9)
-        cfg['implant']['fov_h'] = rospy.get_param('user_cfg/implant/fov_h', 10.8)    
-        cfg['implant']['argus_rotation'] = rospy.get_param('user_cfg/implant/argus_rotation', 0)
-        cfg['implant']['argus_offset_x'] = rospy.get_param('user_cfg/implant/argus_offset_x', 0)
-        cfg['implant']['argus_offset_y'] = rospy.get_param('user_cfg/implant/argus_offset_y', 0)
+        cfg = {'vision':{}, 'haptic':{}, 'argus':{}, 'vr':{}}
+        # vision
+        cfg['vision']['width'] = rospy.get_param('user_cfg/vision/width', 10)
+        cfg['vision']['height'] = rospy.get_param('user_cfg/vision/height', 6)
+        cfg['vision']['fov_width'] = rospy.get_param('user_cfg/vision/fov_width', 18.0)
+        cfg['vision']['fov_height'] = rospy.get_param('user_cfg/vision/fov_height', 10.8)
+        cfg['vision']['rotation'] = rospy.get_param('user_cfg/vision/rotation', 0)
         # haptic 
         cfg['haptic']['invert_y'] = rospy.get_param('user_cfg/haptic/invert_y', False)    
-        # argus filters
-        cfg['argus_filters'] = {'DoG':{}, 'contrast_enhancement':{}}
-        cfg['argus_filters']['DoG']['weight_center'] = rospy.get_param('user_cfg/argus_filters/DoG/weight_center', 8)
-        cfg['argus_filters']['DoG']['weight_surround'] = rospy.get_param('user_cfg/argus_filters/DoG/weight_surround', -4)
-        cfg['argus_filters']['contrast_enhancement']['contrast_gain'] = rospy.get_param('user_cfg/argus_filters/contrast_enhancement/contrast_gain', 2)
-        cfg['argus_filters']['contrast_enhancement']['invariant_pixel_count'] = rospy.get_param('user_cfg/argus_filters/contrast_enhancement/invariant_pixel_count', 100)
+        # argus
+        cfg['argus'] = {'DoG':{}, 'contrast_enhancement':{}}
+        cfg['argus']['argus_offset_x'] = rospy.get_param('user_cfg/argus/argus_offset_x', 0)
+        cfg['argus']['argus_offset_y'] = rospy.get_param('user_cfg/argus/argus_offset_y', 0)
+        cfg['argus']['DoG']['weight_center'] = rospy.get_param('user_cfg/argus/DoG/weight_center', 8)
+        cfg['argus']['DoG']['weight_surround'] = rospy.get_param('user_cfg/argus/DoG/weight_surround', -4)
+        cfg['argus']['contrast_enhancement']['contrast_gain'] = rospy.get_param('user_cfg/argus/contrast_enhancement/contrast_gain', 2)
+        cfg['argus']['contrast_enhancement']['invariant_pixel_count'] = rospy.get_param('user_cfg/argus/contrast_enhancement/invariant_pixel_count', 100)
+        # vr
+        cfg['vr']['display_depth'] = rospy.get_param('user_cfg/vr/display_depth', 1.0)
+        cfg['vr']['blur_kernel_size'] = rospy.get_param('user_cfg/vr/blur_kernel_size', "Small")
+        cfg['vr']['blur_interpolation'] = rospy.get_param('user_cfg/vr/blur_interpolation', 0.5)
+        cfg['vr']['blur_downsample'] = rospy.get_param('user_cfg/vr/blur_downsample', 2)
+        cfg['vr']['blur_iterations'] = rospy.get_param('user_cfg/vr/blur_iterations', 2)
+        cfg['vr']['blur_gamma_correction'] = rospy.get_param('user_cfg/vr/blur_gamma_correction', False)
         return cfg

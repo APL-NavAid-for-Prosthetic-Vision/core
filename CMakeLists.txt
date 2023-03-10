@@ -79,6 +79,7 @@ add_message_files(
     PlayAudio.msg
     StringArray.msg
     SetGuiSettings.msg
+    VRCfg.msg
 )
 
 ## Generate services in the 'srv' folder

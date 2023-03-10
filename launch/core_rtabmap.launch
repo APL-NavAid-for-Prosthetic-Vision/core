@@ -24,7 +24,8 @@
     <arg name="use_haptics"     default="true"/>
     <!-- vr -->
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
-    <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg.json"/>
+    <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
+    <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im10x6_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov36x22.json"/> -->
@@ -94,7 +95,8 @@
             if="$(eval arg('vision_mode') == 'vr')" >
             <remap from="/vr_node/vision" to="/user_feedback_node/vision"/>
             <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
-            <param name="json_cfg_file"     value="$(arg vr_json_cfg_file)"/>
+            <param name="json_output_dir"     value="$(arg vr_json_output_dir)"/>
+            <!-- <param name="json_cfg_file"     value="$(arg vr_json_cfg_file)"/> -->
         </node>
         <node pkg="core" type="argus_node.py"
             name="argus_node" output="screen" 

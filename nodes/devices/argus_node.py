@@ -18,7 +18,7 @@ from std_msgs.msg import Int32
 #    (monitor output provides video feed to Argus II VPU)
 #
 # Note: For dual monitor configurations, this will display the image on left monitor
-#       using parameters from the second monitor, therefore ensure that the second 
+#       using parameters of the second monitor, therefore ensure that the second 
 #       monitor is situated at left of the primary monitor
 #
 # Note: if monitor assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
@@ -38,11 +38,14 @@ class ArgusNode:
         self.screen_width = monitor.width
         self.screen_height = monitor.height
         if not (self.screen_width == 720 and self.screen_height == 480):
-            rospy.WARN(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
+            rospy.ERROR(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
 
         # default window size for 720 x 480 screen resolution (experimentally determined)
         self.window_width = rospy.get_param('~window_width', 0.3653 * self.screen_width)    
         self.window_height = rospy.get_param('~window_height', 0.2798 * self.screen_height)
+
+        if self.window_width > self.screen_width or self.window_height > self.screen_height:
+            rospy.ERROR(f"ArgusNode: wrong screen resolution, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal")
         # Note: if assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
         assert (self.window_width <= self.screen_width and self.window_height <= self.screen_height)
         
