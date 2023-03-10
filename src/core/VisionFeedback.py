@@ -92,6 +92,7 @@ class VisionFeedback:
         self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = False
         self.goal_blink_rate = 1.0
+        self.goal_nav = True
         self.goal_visible_outside_fov = True
         self.goal_size_outside_fov = 2
         self.goal_dir_outside_fov = False
@@ -166,6 +167,8 @@ class VisionFeedback:
 
     def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path, goal_shape='Point'):
         
+        goal_blink_enable = False
+        goal_outside_fov = False
         # compute pixel location of goal within the FOV
         half_horiz_fov = self.implant_horiz_fov / 2.0
         half_vert_fov = self.implant_vert_fov / 2.0
@@ -173,6 +176,17 @@ class VisionFeedback:
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
         angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
 
+        if self.goal_nav:
+            if  path is not None and len(path.shape) == 2:
+                if path.shape[1] >= 2:
+                    dir_towards_path = path[:2, 1]  # first waypoint [x,y]
+                    angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
+                    goal_blink_enable = True
+        else:
+            if self.goal_blink_enable:
+                goal_blink_enable = True
+
+           
         # convert angular offset to pixel offset from FOV origin
         # use a linear angular <-> pixel offset relationship across FOV
         #  Note: the conversion from angular offset to pixel offset is linear
@@ -185,17 +199,17 @@ class VisionFeedback:
         goal_pixel_x = round(self.stimImg.stim_width/2 + (self.stimImg.stim_width/2 * angle_norm_horiz))
         goal_pixel_y = round(self.stimImg.stim_height/2 - (self.stimImg.stim_height/2 * angle_norm_vert))
 
-        goal_outside_fov = False
         # skip visualization if goal is outside the camera's view
-        if goal_pixel_x > image.shape[1] or goal_pixel_x < 0:
+        if goal_pixel_x >= self.stimImg.stim_width or goal_pixel_x < 0:
             if self.goal_visible_outside_fov:
                 goal_outside_fov = True
+                goal_blink_enable = True
             else:
                 return
             
         # blink state
         #  goal outside FOV will always be displayed in a blinking state
-        if (goal_outside_fov or self.goal_blink_enable) and self.goal_blink_rate > 0:
+        if goal_blink_enable and self.goal_blink_rate > 0:
             if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
                 self.goal_blink_state = not self.goal_blink_state
                 self.goal_blink_time = time.time()
@@ -252,9 +266,9 @@ class VisionFeedback:
                     x1 = int(max(0,x1))
                     x2 = int(min(self.stimImg.stim_width,x2))
 
-                    # TODO: only draw portion of pillar above ground
-                    # draw goal in FOV
-                    image[:, x1:x2] = self.foreground_intensity
+                # TODO: only draw portion of pillar above ground
+                # draw goal in FOV
+                image[:, x1:x2] = self.foreground_intensity
 
             else:
                 rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
@@ -262,10 +276,10 @@ class VisionFeedback:
         else:
             # when goal outside FOV range is overlay at the extremety of the image as pilar
             # angle_horiz sign direction {positive -> right side ; negative -> left side}
-            
+
             # determine pixel location on x-axis of the camera's (limited by image size)
-            if  path is not None and type(path) != type(None):
-                if path.size == 0 or len(path.shape) != 2 or path.shape[1] < 2:
+            if self.goal_nav and path is not None and len(path.shape) == 2:
+                if path.shape[1] < 2:
                     return
                 dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
 
@@ -277,7 +291,7 @@ class VisionFeedback:
                 else:
                     # this is the left side
                     goal_pixel_x = 0
-            elif self.goal_dir_outside_fov:
+            elif self.goal_dir_outside_fov and not self.goal_nav:
                 if angle_horiz > 0:
                     # right side
                     goal_pixel_x = image.shape[1] - 1
@@ -296,16 +310,17 @@ class VisionFeedback:
             if goal_pixel_x - goal_half_size < 0:
                 x1 = 0
             else:
-                x1 = math.ceil(goal_pixel_x - goal_half_size) 
+                x1 = math.ceil(goal_pixel_x - goal_half_size)
+
             x2 = x1 + goal_size
 
             # check if any part of goal extent overlaps the FOV
             if (x1 <= self.stimImg.stim_width-1 and x2 >= 0):
                 # limit extent to portion within FOV
                 x1 = int(max(0,x1))
-                x2 = int(min(self.stimImg.stim_height,x2))
+                x2 = int(min(self.stimImg.stim_width,x2))
 
-                image[:, x1:x2] = self.foreground_intensity
+            image[:, x1:x2] = self.foreground_intensity
 
     
     def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['Point']):
