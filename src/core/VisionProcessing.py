@@ -333,6 +333,8 @@ class VisionProcessing:
         rot_map_cam = T_map2cam[0:3,0:3]
         trans_map_cam = T_map2cam[0:3,3:]
 
+        rows, cols = depth_img.shape
+
         # non-zero elements of the projection matrix
         fx = self.projMat[0,0]
         fy = self.projMat[1,1]
@@ -341,14 +343,14 @@ class VisionProcessing:
 
         # compute the x- and y-components of the depth-normalized rays 
         # (rays with depth = 1) for each x and y position
-        x_comp = (np.arange(0.0, depth_img.shape[1], dtype=np.float32) - cx) / fx
-        y_comp = (np.arange(0.0, depth_img.shape[0], dtype=np.float32) - cy) / fy
-        
+        x_comp_row = (np.arange(0, cols, dtype=np.float32) - cx) / fx
+        y_comp_col = ((np.arange(0, rows, dtype=np.float32) - cy) / fy).reshape(rows, 1)
         # compute the x and y point positions by multiplying the depth-normalized
-        # component values by depth
-        x_grid = depth_img * x_comp
-        y_grid = depth_img * y_comp
-
+        # components by the actual depth at each pixel
+        x_grid = depth_img * x_comp_row
+        y_grid = depth_img * y_comp_col
+        # reshape to 3xn matrix of projected points
+        pts = np([x_grid, y_grid, depth_img]).reshape(3,rows*cols)
 
 
         #return np.array([(uv_rect[0] - cx) / fx, (uv_rect[1] - cy) / fy, 1.0])
