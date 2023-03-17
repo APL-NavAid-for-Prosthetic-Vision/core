@@ -492,11 +492,10 @@ class VisionFeedback:
 
         # transform from camera to base_link
         q = msg.T_cam_pts.orientation
-        T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
-        R_cam_pts = T[0:3,0:3]
+        R_cam_pts = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))[0:3,0:3]
         p_cam_pts = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
         #print(" T_cam_pts:")
-        #print(np.column_stack((T[0:3,:], p_cam_pts)))
+        #print(np.column_stack((R_cam_pts, p_cam_pts)))
             
         # parse data to extract 3D points
         #print(f" pts frame points:")
@@ -524,7 +523,7 @@ class VisionFeedback:
         camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
 
         # project 3D points onto image frame
-        uvdepth = utility.project_point_to_img(camPts, self.fx, self.fy, self.cx, self.cy)
+        uvdepth = utility.project_points_to_img(camPts, self.fx, self.fy, self.cx, self.cy)
         u = uvdepth[:,0].astype(int)
         v = uvdepth[:,1].astype(int)
         depth = uvdepth[:,2]
@@ -591,7 +590,7 @@ class VisionFeedback:
         # publish debug images
         img_debug = self.stimImg.draw_roi_on_image(img)
         # full-res, uncropped image of obstacle points
-        self.publishDebugObstacleImg1(img_debug, msg.header.stamp)
+        self.publishDebugObstacleImg1(img_debug)
 
         # for development
         # msgOut = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
@@ -610,22 +609,28 @@ class VisionFeedback:
             gnd_height            ground reference height w.r.t to map
             T_map2cam             homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
         """        
-        # crop to implant ROI
-        cropDepthImg = self.stimImg.crop_to_roi(depthImg)
+        # # crop to implant ROI
+        # cropDepthImg = self.stimImg.crop_to_roi(depthImg)
+        cropDepthImg = np.copy(depthImg)
 
         # remove values beyond max depth
         max_depth_value = self.max_depth * 1000
         cropDepthImg[(cropDepthImg > max_depth_value)] = 0
 
         # remove values corresponding to ground
-        #timer = time.time() 
-        #if T_map2cam is not None:
-            #   [rotated_square_crop_roi_tl_y, rotated_square_crop_roi_br_y, 
-            #     rotated_square_crop_roi_tl_x, rotated_square_crop_roi_br_x]
+        timer = time.time() 
+        if T_map2cam is not None:
             #square_crop_roi_shape = self.stimImg.get_rotated_square_crop_roi_bounds()
             #self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam, square_crop_roi_shape)
-        #elapsedTime = time.time() - timer 
-        #rospy.logwarn(f"elapsedTime = {elapsedTime}")
+
+            #self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam)
+            self.vision_processing.depth_remove_gnd_vectorized(cropDepthImg, gnd_height, T_map2cam)
+        elapsedTime = time.time() - timer 
+        rospy.logwarn(f"elapsedTime = {elapsedTime}")
+
+        # # debug
+        # cv2.imshow("Depth_Filter", cropDepthImg)
+        # cv2.waitKey(1)
 
         # convert to grayscale
         if self.depth_filter_invert:
@@ -636,6 +641,11 @@ class VisionFeedback:
             zero_idx = np.where(cropDepthImg == 0)
             grayImg = 255 - ((cropDepthImg / max_depth_value) * 255).astype(np.uint8)
             grayImg[zero_idx] = 0   # restore zero values (since inversion sets these to max brightness)
+
+        # publish debug images
+        img_debug = self.stimImg.draw_roi_on_image(grayImg)
+        # full-res, uncropped image of obstacle points
+        self.publishDebugObstacleImg1(img_debug)
 
         # downsample to implant resolution
         implantImg = cv2.resize(grayImg, (self.stimImg.stim_width, self.stimImg.stim_height))

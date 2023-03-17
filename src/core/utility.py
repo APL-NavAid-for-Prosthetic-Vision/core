@@ -495,9 +495,9 @@ def unit_vector_vert_diff_deg(u, v):
     return vert_angle
 
 
-def project_point_to_img(pts, fx, fy, ox, oy):
+def project_points_to_img(pts, fx, fy, ox, oy):
     """
-    Deprojects a 3D position to point on image plane
+    Deprojects an array of 3D positions to points on image plane
     Params
         pts     (numpy array 3 x numPts) {x,y,z} point positions
         fx,fy   camera focal length
