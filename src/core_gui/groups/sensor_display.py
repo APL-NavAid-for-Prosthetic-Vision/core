@@ -14,9 +14,9 @@ from groups.haptic_monitor import HapticMonitor
 from groups.vision_feedback_visualization import VisionFeedbackVisualization
 
 
-class SensorWindow(WidgetBase, QWidget):
+class SensorDisplay(WidgetBase, QWidget):
 
-    def __init__(self, parent, debug_checkbox_callback=None):
+    def __init__(self, parent):
         
         WidgetBase.__init__(self, parent)
         QWidget.__init__(self)
@@ -27,19 +27,21 @@ class SensorWindow(WidgetBase, QWidget):
         self.widget_children.append(self.vision_feedback_visualization)
         self.widget_children.append(self.haptic_monitor)
 
-        self.debug_checkbox_callback = debug_checkbox_callback
-
         self.build_widget()
 
 
     def build_widget(self):
 
+        # initialized variable prevents sending GUI state changes for value initialization
+        # while building GUI
+        self.widget_initialized = False
+
         # controls
         # show debug
-        self.show_debug_window_checkbox = QCheckBox("Show Debug Window")
-        self.show_debug_window_checkbox.clicked.connect(self.show_debug_checkbox_clicked)
-        self.show_debug_window_checkbox.setChecked(False)
-        self.show_debug_window_checkbox.setEnabled(False)
+        self.show_debug_images_checkbox = QCheckBox("Show Debug Images")
+        self.show_debug_images_checkbox.clicked.connect(self.gui_state_changed)
+        self.show_debug_images_checkbox.setChecked(False)
+        #self.show_debug_images_checkbox.setEnabled(False)
         # max depth
         max_display_depth_label = QLabel("Max Display Depth (m)")
         self.max_display_depth_dspinbox = QDoubleSpinBox()
@@ -70,31 +72,18 @@ class SensorWindow(WidgetBase, QWidget):
         # sensor_layout.addWidget(self.rgb_img_label)
         # sensor_layout.addWidget(self.depth_img_label)
         # sensor_layout.addWidget(self.semantic_img_label)
-        self.sensor_group = QGroupBox("Sensor Inputs")
-        self.sensor_group.setLayout(sensor_layout)
+        self.sensor_display = QGroupBox("Sensor Inputs")
+        self.sensor_display.setLayout(sensor_layout)
 
         # layout
         main_layout = QGridLayout()
-        main_layout.addWidget(self.show_debug_window_checkbox, 0,0,1,2)
-        main_layout.addWidget(self.sensor_group, 1,0,1,2, Qt.AlignCenter)
+        main_layout.addWidget(self.show_debug_images_checkbox, 0,0,1,2)
+        main_layout.addWidget(self.sensor_display, 1,0,1,2, Qt.AlignCenter)
         main_layout.addWidget(self.vision_feedback_visualization, 2,0,1,1, )
         main_layout.addWidget(self.haptic_monitor, 2,1,1,1)
         self.setLayout(main_layout)
-        self.show()
 
-
-    def closeEvent(self, event):
-        print('Closing Qt App')
-        sys.exit(0)
-
-
-    def show_debug_checkbox_clicked(self):
-        if self.debug_checkbox_callback:
-            # call external callback for debug checkbox
-            self.debug_checkbox_callback(self.show_debug_window_checkbox.isChecked())
-
-    def clear_show_debug_checkbox(self):
-        self.show_debug_window_checkbox.setChecked(False)
+        self.widget_initialized = True
 
 
     def max_display_depth_changed(self):
@@ -138,14 +127,43 @@ class SensorWindow(WidgetBase, QWidget):
         tr.rotate(rot_deg)
         return pixmap.transformed(tr)
 
-    def get_debug_window_enabled(self):
-        return self.show_debug_window_checkbox.isChecked()     
 
+    def disable_debug_images(self):
+        self.show_debug_images_checkbox.setChecked(False)
+        self.gui_state_changed()
+
+
+    def is_debug_images_enabled(self):
+        return self.show_debug_images_checkbox.isChecked()
+
+
+    #---------------------
+    # Qt Slots
+    #---------------------
+
+    @pyqtSlot()
+    def gui_state_changed(self):
+        if self.widget_initialized:
+            self.state_changed()
+
+
+    #---------------------
+    # Widget Base Methods
+    #---------------------
+
+    def get_state(self, settings):
+
+        settings = WidgetBase.get_state(self, settings)
+
+        # debug images enabled
+        settings.debug_images_enabled = self.show_debug_images_checkbox.isChecked()
+
+        return settings
 
 # For Debug
 # if __name__ == '__main__':
 #     App = QApplication(sys.argv) 
-#     core_window = SensorWindow(None)
+#     core_window = SensorDisplay(None)
 #     core_window.update()
 #     core_window.show()
 #     App.exec()

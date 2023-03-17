@@ -3,7 +3,7 @@
 # Python Imports
 from os import O_SYNC
 import numpy as np
-from threading import Lock
+from threading import Lock, Thread
 from collections import deque
 import time
 from typing import List
@@ -21,6 +21,7 @@ from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path
 from std_msgs.msg import Bool as BoolMsg
 from ugv_msgs.msg import Goal, Goals, GoalStatus
+from sensor_msgs.msg import Image
 
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
@@ -50,6 +51,8 @@ class CoreNode:
         self.cfg = AppCfg()
         self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
 
+        self.publish_debug_images = False
+
         # pass stim image object from here so that updates to
         # stim image parameters propogate throughout the application
         self.stimImg = StimImage()
@@ -74,9 +77,11 @@ class CoreNode:
 
         # static settings
         self.landmark_update_period = 1.0   # seconds
-        self.odom_update_rate = 20
+        self.auxiliary_feedback_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
+        #self.odom_update_rate = 20
+
         # state parameters
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
@@ -109,27 +114,32 @@ class CoreNode:
         self.path_announce_time = 0
 
         # state
-        # mapping
-        self.mapping_lock = Lock()
+        # mapping        
         self.mapping_msg = None
+        self.mapping_lock = Lock()
+        self.gnd_height_lock = Lock()
+        self.gnd_reference_height = 0
         self.T_map2body_mapping = None    # map pose from last mapping update
-        # create global copies of mapping variables for the odometry callback only 
-        # since odometry is a high rate callback and this will help minimize the
-        # number of lock and copy operations for odometry
+        # --------------
+        # global copies of mapping variables to be used ONLY within the odometry callback;
+        # since odometry is a high rate callback, having these dedicated-use class variables 
+        # will minimize the number of lock and copy operations within odometry since
+        # no other thread should ever access these variables
         self.mapping_time_for_odom = 0
         self.mapping_updated_for_odom = False
         self.T_map2body_mapping_for_odom = None
-        self.gnd_height_lock = Lock()
-        self.gnd_reference_height = 0
+        # ---------------
         # odometry
         self.odom_queue = deque(maxlen=1000)
         self.T_body2odom_last_mapping_update = None     # odometry pose matched to last mapping update
         self.last_odom_mapping_time = 0  # time of the odometry message matched to last mapping message
-        self.last_odom_update_time = 0   # time of last user feedback update from odometry
+        #self.last_odom_update_time = 0   # time of last user feedback update from odometry
         # pose tracking
         self.T_map2body_lock = Lock()
         self.T_map2body = None            # current map pose estimate (including updates from odometry)
         self.T_body2cam = None
+        self.Tmap2body_queue_rgbd = deque(maxlen=1000)   # queue for synchronizing pose tracking with rgbd callbac
+        self.Tmap2body_queue_rgbd_lock = Lock()
 
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
@@ -150,6 +160,8 @@ class CoreNode:
         self.pub_trajectory = rospy.Publisher("/republish/0_rrt_pre_smooth", Path, queue_size=1)
         # other
         self.pub_vr_set_cfg = rospy.Publisher("/vr/set_cfg", VRCfg, queue_size=1)
+        # debug
+        self.pubDebugImg1 = rospy.Publisher("/core/debug_image1", Image, queue_size=1)
         #self.pub_trajectory = rospy.Publisher("/device_base/traj_vis", Path, queue_size=1)
         #self.pub_plan = rospy.Publisher("/ugv/plan", BoolMsg, queue._size=1)
         #self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
@@ -179,8 +191,27 @@ class CoreNode:
         #self.map_always_update = self.update_map_always_update()
         self.update_map_always_update(self.map_always_update)
 
+        # Start auxiliary threads
+        self.auxialiary_feedback_thread = Thread(target=self.run_auxiliary_feedback_thread)
+        self.auxialiary_feedback_thread.start()
 
-    ### GUI Callbacks
+
+    def shutdown(self):
+        self.auxialiary_feedback_thread.join()
+
+
+    ### Support Threads
+
+    def run_auxiliary_feedback_thread(self):
+        """
+        Continuously update user auxiliary feedback for haptic and audio
+        """
+        while not rospy.is_shutdown():
+            self.update_auxiliary_feedback()
+            rospy.sleep(1.0/self.auxiliary_feedback_update_rate)
+
+
+    ### ROS Callbacks
 
     def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
         """
@@ -204,6 +235,9 @@ class CoreNode:
         if req.request_settings:
             quick_resp = self.build_gui_settings_response()
             return quick_resp
+
+        # app settings
+        self.publish_debug_images = req.debug_images_enabled
 
         # vision settings
         self.vision.setEnableFeedback(req.vision_enable)
@@ -529,7 +563,7 @@ class CoreNode:
 
         # Generate Base Stim Image
 
-        # request the cam to base transformation only ones
+        # request the cam to base transformation only once
         if self.T_body2cam is None:
             try:
                 self.BaseToCamTransformSrv = rospy.ServiceProxy("/rtabmap/baseToCam_Transform", BaseToCamTransform)
@@ -572,7 +606,11 @@ class CoreNode:
             if self.T_body2cam is not None and T_map2body is not None:
                 T_map2cam = np.matmul(T_map2body, self.T_body2cam)
 
-            image = self.vision.process_depth_filter(depthImg, gnd_height, T_map2cam)
+            if self.publish_debug_images:
+                debug_publisher = self.pubDebugImg1
+            else:
+                debug_publisher = None
+            image = self.vision.process_depth_filter(depthImg, gnd_height, T_map2cam, debug_publisher)
 
         # Mode: PASSTHROUGH
         elif self.vision.mode is VisionMode.PASSTHROUGH:
@@ -630,7 +668,6 @@ class CoreNode:
         # TODO: handle special case where tha nav goal is also a visible landmark?
         # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
         # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range
-
 
         T_map2body = self.get_T_map2body()
         if T_map2body is None:
@@ -858,44 +895,41 @@ class CoreNode:
 
             self.last_odom_mapping_time = self.mapping_time_for_odom
 
+        # apply incremental pose change from odometry to update the map pose estimate
+        t_odom2body = [
+            msg.pose.pose.position.x,
+            msg.pose.pose.position.y,
+            msg.pose.pose.position.z
+        ]
+        q_odom2body = [
+            msg.pose.pose.orientation.x,
+            msg.pose.pose.orientation.y,
+            msg.pose.pose.orientation.z,
+            msg.pose.pose.orientation.w
+        ]
+        R_odom2body = tf.transformations.quaternion_matrix(q_odom2body)
+        T_odom2body = utility.buildXfm3D(R_odom2body[:3,:3], t_odom2body)        
+        with self.T_map2body_lock:
+            T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
+            self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
 
-        # apply incremental pose update from odometry and propogate the new pose 
-        # to user feedback routines at the odometry update rate
-        odom_time = msg.header.stamp.to_sec()
-        if odom_time - self.last_odom_update_time >= 1.0/self.odom_update_rate:
 
-            #rospy.logdebug("odom_callback: update map pose")
-            self.last_odom_update_time = odom_time
+        # # propogate the new pose to user feedback at the auxiliary feedback update rate
+        # odom_time = msg.header.stamp.to_sec()
+        # if odom_time - self.last_odom_update_time >= 1.0/self.odom_update_rate:
 
-            t_odom2body = [
-                msg.pose.pose.position.x,
-                msg.pose.pose.position.y,
-                msg.pose.pose.position.z
-            ]
-            q_odom2body = [
-                msg.pose.pose.orientation.x,
-                msg.pose.pose.orientation.y,
-                msg.pose.pose.orientation.z,
-                msg.pose.pose.orientation.w
-            ]
-            R_odom2body = tf.transformations.quaternion_matrix(q_odom2body)
-            T_odom2body = utility.buildXfm3D(R_odom2body[:3,:3], t_odom2body)        
+        #     #rospy.logdebug("odom_callback: update map pose")
+        #     self.last_odom_update_time = odom_time
 
-            # use odometry to compute change in pose since the last mapping update
-            # and apply the change in pose to update the current map pose estimate
-            with self.T_map2body_lock:
-                T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
-                self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
+        #     # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
+        #     # rospy.logwarn(f"T_odom2body:         {T_odom2body[:3,3]}  {tf.transformations.quaternion_from_matrix(T_odom2body)}")
+        #     # rospy.logwarn(f"T_odom2body_last_mapping_update: {self.T_odom2body_last_mapping_update[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_odom2body_last_mapping_update)}")
+        #     # rospy.logwarn(f"T_delta:             {T_delta[:3,3]}  {tf.transformations.quaternion_from_matrix(T_delta)}")
+        #     # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
+        #     # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
 
-            # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
-            # rospy.logwarn(f"T_odom2body:         {T_odom2body[:3,3]}  {tf.transformations.quaternion_from_matrix(T_odom2body)}")
-            # rospy.logwarn(f"T_odom2body_last_mapping_update: {self.T_odom2body_last_mapping_update[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_odom2body_last_mapping_update)}")
-            # rospy.logwarn(f"T_delta:             {T_delta[:3,3]}  {tf.transformations.quaternion_from_matrix(T_delta)}")
-            # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
-            # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
-
-            # update user feedback
-            self.update_auxiliary_feedback()
+        #     # update user feedback
+        #     self.update_auxiliary_feedback()
 
 
     def ground_height_callback(self, msg):
@@ -1528,4 +1562,8 @@ if __name__ == '__main__':
     #rospy.wait_for_service('/rtabmap/landmarks_available')
 
     core = CoreNode()
+
     rospy.spin()
+
+    core.shutdown()
+    

@@ -22,26 +22,24 @@ from tabs.vision_cfg_tab import VisionCfgTab
 
 class MainWindow(WidgetBase, QMainWindow):
     
-    def __init__(self, node, sensor_window):
+    def __init__(self, node, sensor_display):
         
         WidgetBase.__init__(self, node)
         QMainWindow.__init__(self)
         
-        self.gui_node = node
-        
-        self.build_widget(sensor_window)
+        self.build_widget(sensor_display)
 
 
-    def build_widget(self, sensor_window):
+    def build_widget(self, sensor_display):
 
         # widget children
-        self.sensor_window = sensor_window
+        self.sensor_display = sensor_display
         self.main_tab = MainTab(self)
         self.vision_cfg_tab = VisionCfgTab(self)
         self.vision_override_tab = VisionOverrideTab(self)
 
         # WidgetBase
-        self.widget_children.append(self.sensor_window)
+        self.widget_children.append(self.sensor_display)
         self.widget_children.append(self.main_tab)
         self.widget_children.append(self.vision_cfg_tab)
         self.widget_children.append(self.vision_override_tab)
@@ -55,7 +53,7 @@ class MainWindow(WidgetBase, QMainWindow):
         # widget layout
         central_layout = QGridLayout()
         central_layout.setAlignment(Qt.AlignTop)
-        central_layout.addWidget(self.sensor_window, 0, 0, 1, 1)
+        central_layout.addWidget(self.sensor_display, 0, 0, 1, 1)
         central_layout.addWidget(self.tabs, 0, 1, 1, 1)
 
         # Central Widget

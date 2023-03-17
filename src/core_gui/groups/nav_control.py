@@ -184,7 +184,9 @@ class NavControl(WidgetBase, QGroupBox):
             self.goalCoordX_LineEdit.setEnabled(False)
             self.goalCoordY_LineEdit.setEnabled(False)
             self.set_goal_coord_button.setEnabled(False)
-        self.gui_state_changed()
+        
+        if self.widget_initialized:
+            self.gui_state_changed()
 
 
     ### ROS Callbacks

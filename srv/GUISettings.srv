@@ -1,4 +1,5 @@
 bool request_settings
+bool debug_images_enabled
 
 bool vision_enable
 string vision_mode

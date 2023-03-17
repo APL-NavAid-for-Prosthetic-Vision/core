@@ -39,6 +39,8 @@ class VisionOverride(WidgetBase, QGroupBox):
 
     def build_widget(self):
 
+        self.widget_initialized = False
+
         # child widgets
         self.img_grid = ImageGrid(self, self.image_grid_changed_callback, 600)
         # WidgetBase
@@ -79,7 +81,9 @@ class VisionOverride(WidgetBase, QGroupBox):
         layout.addWidget(self.vision_override_continuous_radio, 1,2,1,1)
         layout.addWidget(manual_update_button, 2,0,1,3)
         layout.addWidget(self.img_grid, 3,0,1,3)        
-        self.setLayout(layout)      
+        self.setLayout(layout)
+
+        self.widget_initialized = True
 
 
     def get_state(self, settings: GUISettingsRequest):
@@ -196,18 +200,22 @@ class VisionOverride(WidgetBase, QGroupBox):
     @pyqtSlot()
     def vision_override_enable_radio_callback(self):
         if self.vision_override_enable_radio.isChecked():
-            self.state_changed()
             self.update_vision_override_output()
+
+            if self.widget_initialized:
+                self.state_changed()
 
     @pyqtSlot()
     def vision_override_disable_radio_callback(self):
         if self.vision_override_disable_radio.isChecked():
-            self.state_changed()
+
+            if self.widget_initialized:
+                self.state_changed()
 
     @pyqtSlot()
     def vision_override_manual_radio_callback(self):
         if self.vision_override_manual_radio.isChecked():
-            # update manual output grid to match current grid when manual mode first enabled
+            # update manual output grid to match current grid when manual mode is first enabled
             self.manual_output_grid = self.img_grid.getGrid()
 
     @pyqtSlot()

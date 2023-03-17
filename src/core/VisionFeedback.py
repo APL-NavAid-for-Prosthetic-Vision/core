@@ -92,6 +92,7 @@ class VisionFeedback:
         self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = False
         self.goal_blink_rate = 1.0
+        # visual cueing
         self.goal_nav = True
         self.goal_visible_outside_fov = True
         self.goal_size_outside_fov = 2
@@ -104,14 +105,14 @@ class VisionFeedback:
         # nav goals
         self.goal_blink_state = True
         self.goal_blink_time = time.time()
-        
+
+        # debug
+        self.pub_debug_count = 0
+
         # ROS Publishers
         self.pubVisionFeedback = rospy.Publisher("/feedback/vision", Image, queue_size=1)
         self.pub_vision_feedback_count = 0
-        # debug
-        self.pubDebugObstacleImg1 = rospy.Publisher("/core_debug/obstacle_image1", Image, queue_size=1)
-        self.pub_debug_obstacle_img1_count = 0
-        #self.pubDebugObstacleImgCorrection = rospy.Publisher("/core_debug/obstacle_image_orig", Image, queue_size=1)
+
 
     def setArgusFilterParamters(self, dog_WeightCenter, dog_WeightSurround, ce_ContrastGain, ce_InvariantPixelCountThreshold):
         self.argus_pipeline.weightCenter = dog_WeightCenter
@@ -152,17 +153,17 @@ class VisionFeedback:
         self.pubVisionFeedback.publish(msg)
 
 
-    def publishDebugObstacleImg1(self, img, stamp=None):
+    def publishDebugImg(self, img, publisher, stamp=None):
         """
-        Publish image to obstacle debug topic if any subscribers exist
+        Publish debug image if any subscribers exist
         """
-        if self.pubDebugObstacleImg1.get_num_connections() > 0:
-            self.pub_debug_obstacle_img1_count += 1
+        if publisher.get_num_connections() > 0:
+            self.pub_debug_count += 1
             msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-            msg.header.seq = self.pub_debug_obstacle_img1_count
+            msg.header.seq = self.pub_debug_count
             if stamp:
                 msg.header.stamp = stamp
-            self.pubDebugObstacleImg1.publish(msg)
+            publisher.publish(msg)
 
 
     def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path, goal_shape='Point'):
@@ -480,7 +481,7 @@ class VisionFeedback:
         # self.sendVisionFeedback(img, rospy.Time.now())
 
 
-    def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True):
+    def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True, debug_publisher=None):
         """
         Compute an obstacle image using obstacle data from mapping (rather than
         using image processing of the current sensor frame) and publish the
@@ -587,10 +588,10 @@ class VisionFeedback:
         # intesity scaling based correction
         #img_out3 = utility.regionGrowningCorrection(img_out2, centers, 1)
         
-        # publish debug images
-        img_debug = self.stimImg.draw_roi_on_image(img)
-        # full-res, uncropped image of obstacle points
-        self.publishDebugObstacleImg1(img_debug)
+        # debug publisher
+        if debug_publisher is not None:
+            img_debug = self.stimImg.draw_roi_on_image(img)
+            self.publishDebugImg(img_debug, debug_publisher)
 
         # for development
         # msgOut = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
@@ -600,7 +601,7 @@ class VisionFeedback:
         return img_out2
 
 
-    def process_depth_filter(self, depthImg, gnd_height, T_map2cam):
+    def process_depth_filter(self, depthImg, gnd_height, T_map2cam, debug_publisher=None):
         """
         Compute depth-encoded image and publish the 10x6 stimulation image
 
@@ -609,43 +610,51 @@ class VisionFeedback:
             gnd_height            ground reference height w.r.t to map
             T_map2cam             homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
         """        
-        # # crop to implant ROI
-        # cropDepthImg = self.stimImg.crop_to_roi(depthImg)
-        cropDepthImg = np.copy(depthImg)
+
+        if debug_publisher is not None:
+            img_offsets = (0,0)
+        else:
+            # limit processing to the visual ROI to save computation
+            img_offsets = self.stimImg.get_rotated_square_crop_roi_bounds()[0:2]
+        
+        processImg = np.copy(depthImg)  # for some reason, depthImg is read-only here
 
         # remove values beyond max depth
         max_depth_value = self.max_depth * 1000
-        cropDepthImg[(cropDepthImg > max_depth_value)] = 0
+        processImg[(processImg > max_depth_value)] = 0
 
-        # remove values corresponding to ground
-        timer = time.time() 
+        # remove ground pixels
+        #timer = time.time()
         if T_map2cam is not None:
-            #square_crop_roi_shape = self.stimImg.get_rotated_square_crop_roi_bounds()
-            #self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam, square_crop_roi_shape)
+            self.vision_processing.depth_remove_gnd_vectorized(processImg, gnd_height, T_map2cam, img_offsets)
+            #self.vision_processing.depth_remove_gnd(processImg, gnd_height, T_map2cam, img_offsets)
+        #elapsedTime = time.time() - timer 
+        #rospy.logwarn(f"elapsedTime = {elapsedTime}")
+        else:
+            rospy.logwarn("VisionProcessing: T_map2cam not initialized, ground not removed from depth image")
 
-            #self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam)
-            self.vision_processing.depth_remove_gnd_vectorized(cropDepthImg, gnd_height, T_map2cam)
-        elapsedTime = time.time() - timer 
-        rospy.logwarn(f"elapsedTime = {elapsedTime}")
+        if debug_publisher is None:
+            # crop in advance to save computation
+            processImg = self.stimImg.crop_to_roi(processImg)
 
-        # # debug
-        # cv2.imshow("Depth_Filter", cropDepthImg)
-        # cv2.waitKey(1)
-
-        # convert to grayscale
+        # convert to grayscale for visualization
         if self.depth_filter_invert:
             # distant objects appear bright
-            grayImg = ((cropDepthImg / max_depth_value) * 255).astype(np.uint8)
+            grayImg = ((processImg / max_depth_value) * 255).astype(np.uint8)
         else:
             # near objects appear bright
-            zero_idx = np.where(cropDepthImg == 0)
-            grayImg = 255 - ((cropDepthImg / max_depth_value) * 255).astype(np.uint8)
+            zero_idx = np.where(processImg == 0)
+            grayImg = 255 - ((processImg / max_depth_value) * 255).astype(np.uint8)
             grayImg[zero_idx] = 0   # restore zero values (since inversion sets these to max brightness)
 
-        # publish debug images
-        img_debug = self.stimImg.draw_roi_on_image(grayImg)
-        # full-res, uncropped image of obstacle points
-        self.publishDebugObstacleImg1(img_debug)
+        # debug publishing
+        if debug_publisher is not None:
+            # publish debug at full-res 
+            debugImg = self.stimImg.draw_roi_on_image(grayImg)
+            debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
+            self.publishDebugImg(debugImg, debug_publisher)
+            # then crop for visual feedback
+            grayImg = self.stimImg.crop_to_roi(processImg)
 
         # downsample to implant resolution
         implantImg = cv2.resize(grayImg, (self.stimImg.stim_width, self.stimImg.stim_height))

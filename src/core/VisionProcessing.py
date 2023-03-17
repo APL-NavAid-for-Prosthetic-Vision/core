@@ -224,6 +224,42 @@ class VisionProcessing:
         return np.array([(uv_rect[0] - P[0,2]) / P[0,0], (uv_rect[1] - P[1,2]) / P[1,1], 1.0]).reshape((3,1))
 
 
+    def projectDepthTo3DPts(self, depth_img, P: PinholeCameraModel.projectionMatrix, pixel_offsets=(0,0)):
+        """
+        Deproject a depth image to its corresponding 3d pixel positions and return
+        a 3-channel image of the (x,y,z) point locations
+
+        Params
+            depth_img       depth image
+            P               camera projection matrix
+            pixel_offsets   the (row,col) offset of the first pixel of depth_img (will be non-zero when depth_img is a crop from the full depth image)
+        """
+        rows, cols = depth_img.shape
+        row_offset, col_offset = pixel_offsets
+
+        # non-zero elements of the projection matrix
+        fx = P[0,0]
+        fy = P[1,1]
+        cx = P[0,2]
+        cy = P[1,2]
+
+        # deproject depth image
+        # compute the x- and y-components of the depth-normalized rays 
+        # (rays with depth = 1) for each x and y position
+        x_range = np.arange(col_offset, col_offset + cols, dtype=np.float32)
+        y_range = np.arange(row_offset, row_offset + rows, dtype=np.float32)
+        x_comp_vec = (x_range - cx) / fx   # row vector
+        y_comp_vec = ((y_range - cy) / fy).reshape(rows, 1) # reshape to col vector
+        # compute the x and y point positions by multiplying the depth-normalized
+        # components by the actual depth at each pixel
+        z_grid = depth_img / 1000.0
+        x_grid = z_grid * x_comp_vec
+        y_grid = z_grid * y_comp_vec
+
+        # return image of 3D point positions
+        return np.array([x_grid, y_grid, z_grid])
+
+
     def project3dToPixel(self, xyz, P: PinholeCameraModel.projectionMatrix):
         """
         Project a 3d position to its corresponding pixel
@@ -286,7 +322,7 @@ class VisionProcessing:
     #     return img
 
 
-    def depth_remove_gnd(self, depth_img, gnd_height, T_map2cam, offset_vertices=None):
+    def depth_remove_gnd(self, depth_img, gnd_height, T_map2cam, pixel_offsets=(0,0)):
         """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
         assumes value gnd_height has been transfromed to camera coordinates
         
@@ -294,7 +330,7 @@ class VisionProcessing:
             depth_img       full-res depth image, image is modified
             gnd_height      ground reference height w.r.t the map frame
             T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
-            offset_vertices list of [square_crop_top_left_x, square_crop_top_left_y, square_crop_bottom_right_x, square_crop_bottom_right_y]
+            pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
         """
 
         #rospy.logwarn(f"Projection Matrix\n{self.projMat}")
@@ -307,13 +343,9 @@ class VisionProcessing:
         for row_idx, row in enumerate(depth_img):
             for col_idx, depth in enumerate(row):
                 if depth > 0:
-                    # print(f"({row_idx},{col_idx})")
-                    if offset_vertices is not None:
-                        row_idx_offset = row_idx + offset_vertices[0]
-                        col_idx_offset = col_idx + offset_vertices[1]
-                    else:
-                        row_idx_offset = row_idx
-                        col_idx_offset = col_idx
+                    # print(f"({row_idx},{col_idx})")1
+                    row_idx_offset = row_idx + pixel_offsets[0]
+                    col_idx_offset = col_idx + pixel_offsets[1]
                     ray = self.projectPixelTo3dRay([col_idx_offset, row_idx_offset], self.projMat)
                     pt_cam = (ray*depth/1000.0)
                     # convert the point w.r.t to the map
@@ -322,7 +354,7 @@ class VisionProcessing:
                         depth_img[row_idx, col_idx] = 0
        
 
-    def depth_remove_gnd_vectorized(self, depth_img, gnd_height, T_map2cam):
+    def depth_remove_gnd_vectorized(self, depth_img, gnd_height, T_map2cam, pixel_offsets=(0,0)):
         """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
         assumes value gnd_height has been transfromed to camera coordinates
         
@@ -330,36 +362,21 @@ class VisionProcessing:
             depth_img       full-res depth image, image is modified
             gnd_height      ground reference height w.r.t the map frame
             T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
-            offset_vertices list of [square_crop_top_left_x, square_crop_top_left_y, square_crop_bottom_right_x, square_crop_bottom_right_y]
+            pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
         """
-        rows, cols = depth_img.shape
+        
+        # project every pixel of depth image to its 3D point position
+        pts_img = self.projectDepthTo3DPts(depth_img, self.projMat, pixel_offsets)
 
-        # non-zero elements of the projection matrix
-        fx = self.projMat[0,0]
-        fy = self.projMat[1,1]
-        cx = self.projMat[0,2]
-        cy = self.projMat[1,2]
-
-        # deproject depth image
-        # compute the x- and y-components of the depth-normalized rays 
-        # (rays with depth = 1) for each x and y position
-        x_comp_vec = (np.arange(0, cols, dtype=np.float32) - cx) / fx   # row vector
-        y_comp_vec = ((np.arange(0, rows, dtype=np.float32) - cy) / fy).reshape(rows, 1) # reshape to col vector
-        # compute the x and y point positions by multiplying the depth-normalized
-        # components by the actual depth at each pixel
-        z_grid = depth_img / 1000.0
-        x_grid = z_grid * x_comp_vec
-        y_grid = z_grid * y_comp_vec
         # reshape into columns of projected points
-        pts = np.array([x_grid, y_grid, z_grid]).reshape(3,rows*cols)
+        rows, cols = depth_img.shape
+        pts = np.array(pts_img).reshape(3,rows*cols)
 
         # transform points to map coordinates
         R_map2cam = T_map2cam[0:3,0:3]
         p_map2cam = T_map2cam[0:3,3:]
         pts_map = np.matmul(R_map2cam, pts) + p_map2cam
 
-        # clear depth image values for points at ground level
-        # reshape z values as depth image
-        z_grid_map = pts_map[2,:].reshape(rows,cols)
-        # clear ground pixels
-        depth_img[z_grid_map <= gnd_height] = 0
+        # clear depth image pixels located at or below ground level
+        z_grid_map = pts_map[2,:].reshape(rows,cols)  # reshape z values to match depth image
+        depth_img[z_grid_map <= gnd_height] = 0  # clear ground pixels

@@ -25,7 +25,8 @@ from core.msg import SetGuiSettings
 from core.StimImage import StimImage
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow
-from sensor_window import SensorWindow
+from debug_window import DebugWindow
+from groups.sensor_display import SensorDisplay
 from widget_base import WidgetBase
 
 # # this doesn't seem to work:
@@ -42,6 +43,7 @@ class CoreGuiNode(WidgetBase, QObject):
     rgb_image_signal = pyqtSignal(QImage)
     depth_image_signal = pyqtSignal(QImage)
     semantic_image_signal = pyqtSignal(QImage)
+    debug_image1_signal = pyqtSignal(QImage)
     
 
     # Initializer
@@ -57,18 +59,22 @@ class CoreGuiNode(WidgetBase, QObject):
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
         
         # Connect Qt Signals
+        self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
         self.vision_feedback_image_signal.connect(self.vision_feedback_image_slot)
         self.rgb_image_signal.connect(self.rgb_image_slot)
         self.depth_image_signal.connect(self.depth_image_slot)        
         self.semantic_image_signal.connect(self.semantic_image_slot)
-        self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
+        self.debug_image1_signal.connect(self.debug_image1_slot)
         
-        # Sensor Input Window
-        self.sensor_window = SensorWindow(self)
-
         # Main Window
-        self.main_window = MainWindow(self, self.sensor_window)
+        # create the sensor display group outside the main window so that 
+        # the sensor display methods can be accessed directly from here in the node
+        self.sensor_display = SensorDisplay(self)
+        self.main_window = MainWindow(self, self.sensor_display)
         self.widget_children.append(self.main_window)
+
+        # Debug Image Window
+        self.debug_window = DebugWindow(self, self.debug_window_close_event_callback)
 
         # ROS node
         self.cv_bridge = CvBridge()
@@ -92,8 +98,12 @@ class CoreGuiNode(WidgetBase, QObject):
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
-        #rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
+        rospy.Subscriber("/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
 
+    
+    def debug_window_close_event_callback(self):
+        self.sensor_display.disable_debug_images()
+        
 
     def send_gui_settings_request(self, request_settings=False):
         """
@@ -153,7 +163,7 @@ class CoreGuiNode(WidgetBase, QObject):
             if key != 'reserved':
                 tactor_functional_indexes[key] = i
 
-        self.sensor_window.set_tactor_functional_indexes(tactor_functional_indexes)
+        self.sensor_display.set_tactor_functional_indexes(tactor_functional_indexes)
 
         rospy.logdebug("return from send_tactor_index_functions_request()")
 
@@ -249,6 +259,14 @@ class CoreGuiNode(WidgetBase, QObject):
         self.process_depth_image(depthImg)
 
 
+    def debug_image1_callback(self, msg):
+        """
+        Callback for displaying debug image from core
+        """
+        debugImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+        self.process_debug_image1(debugImg)
+
+
     def process_vision_feedback_image(self, img):
         # resize for qt        
         # data for Qt images must be 32-bit (4-byte) alignmed and each scan line must
@@ -335,6 +353,17 @@ class CoreGuiNode(WidgetBase, QObject):
         self.semantic_image_signal.emit(qImg)
 
 
+    def process_debug_image1(self, debugImg):
+        # resize image for qt
+        resize_factor = 1.0
+        debugImg = self.resize_for_qt(debugImg, debugImg.shape[0]*resize_factor, debugImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+
+        # convert to Qt image type
+        qImg = QImage(debugImg.data, debugImg.shape[1], debugImg.shape[0], QImage.Format_RGB888)
+        # send image to GUI event loop
+        self.debug_image1_signal.emit(qImg)
+
+
     def resize_for_qt(self, img, height, width, interp=cv2.INTER_LINEAR):
         """
         Resize image while satisfying 32-bit alignment constraints for Qt
@@ -362,27 +391,32 @@ class CoreGuiNode(WidgetBase, QObject):
     @pyqtSlot(list)
     def haptic_feedback_slot(self, actuatorIntensities):
         # display image on GUI
-        self.sensor_window.set_haptic_state(actuatorIntensities)
+        self.sensor_display.set_haptic_state(actuatorIntensities)
 
     @pyqtSlot(QImage)
     def vision_feedback_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_vision_feedback_image(img)
+        self.sensor_display.set_vision_feedback_image(img)
 
     @pyqtSlot(QImage)
     def rgb_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_rgb_image(img)
+        self.sensor_display.set_rgb_image(img)
 
     @pyqtSlot(QImage)
     def depth_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_depth_image(img)
+        self.sensor_display.set_depth_image(img)
 
     @pyqtSlot(QImage)
     def semantic_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_semantic_image(img)
+        self.sensor_display.set_semantic_image(img)
+
+    @pyqtSlot(QImage)
+    def debug_image1_slot(self, img: QImage):
+        # display image on GUI
+        self.debug_window.set_debug_image1(img)
 
 
     #---------------------
@@ -390,9 +424,17 @@ class CoreGuiNode(WidgetBase, QObject):
     #---------------------
 
     def state_changed(self):
+
+        # hide / show debug window
+        if self.sensor_display.is_debug_images_enabled() and self.debug_window.isHidden():
+            self.debug_window.show()
+        elif not self.sensor_display.is_debug_images_enabled() and self.debug_window.isVisible():
+            self.debug_window.hide()
+
         # send new GUI values to core
         self.send_gui_settings_request()
 
+        
     def get_gui_src_dir(self):
         return self.gui_src_dir
     

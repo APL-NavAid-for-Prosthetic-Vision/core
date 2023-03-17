@@ -22,15 +22,12 @@ class MapControl(WidgetBase, QGroupBox):
         self.widget_initialized = False
         self.clear_map_query = rospy.ServiceProxy('/rtabmap/clear_registered_map', Empty)
         
-        
         self.build_widget()
-
-        # ROS services
-        
 
 
     def build_widget(self):
 
+        self.widget_initialized = False
 
         self.localization_mode_dynamic_update_check_box = QCheckBox("Localization Mode Dynamic Update")
         self.localization_mode_dynamic_update_check_box.clicked.connect(self.gui_state_changed)
