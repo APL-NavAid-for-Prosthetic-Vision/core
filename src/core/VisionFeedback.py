@@ -575,7 +575,7 @@ class VisionFeedback:
         # publish debug images
         img_debug = self.stimImg.draw_roi_on_image(img)
         # full-res, uncropped image of obstacle points
-        self.publishDebugObstacleImg1(img_debug, msg.header.stamp)
+        self.publishDebugObstacleImg1(img_debug)
 
         # for development
         # msgOut = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
@@ -594,8 +594,9 @@ class VisionFeedback:
             gnd_height            ground reference height w.r.t to map
             T_map2cam             homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
         """        
-        # crop to implant ROI
-        cropDepthImg = self.stimImg.crop_to_roi(depthImg)
+        # # crop to implant ROI
+        # cropDepthImg = self.stimImg.crop_to_roi(depthImg)
+        cropDepthImg = np.copy(depthImg)
 
         # remove values beyond max depth
         max_depth_value = self.max_depth * 1000
@@ -604,10 +605,17 @@ class VisionFeedback:
         # remove values corresponding to ground
         timer = time.time() 
         if T_map2cam is not None:
-            square_crop_roi_shape = self.stimImg.get_rotated_square_crop_roi_bounds()
-            self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam, square_crop_roi_shape)
+            #square_crop_roi_shape = self.stimImg.get_rotated_square_crop_roi_bounds()
+            #self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam, square_crop_roi_shape)
+
+            #self.vision_processing.depth_remove_gnd(cropDepthImg, gnd_height, T_map2cam)
+            self.vision_processing.depth_remove_gnd_vectorized(cropDepthImg, gnd_height, T_map2cam)
         elapsedTime = time.time() - timer 
         rospy.logwarn(f"elapsedTime = {elapsedTime}")
+
+        # # debug
+        # cv2.imshow("Depth_Filter", cropDepthImg)
+        # cv2.waitKey(1)
 
         # convert to grayscale
         if self.depth_filter_invert:
@@ -618,6 +626,11 @@ class VisionFeedback:
             zero_idx = np.where(cropDepthImg == 0)
             grayImg = 255 - ((cropDepthImg / max_depth_value) * 255).astype(np.uint8)
             grayImg[zero_idx] = 0   # restore zero values (since inversion sets these to max brightness)
+
+        # publish debug images
+        img_debug = self.stimImg.draw_roi_on_image(grayImg)
+        # full-res, uncropped image of obstacle points
+        self.publishDebugObstacleImg1(img_debug)
 
         # downsample to implant resolution
         implantImg = cv2.resize(grayImg, (self.stimImg.stim_width, self.stimImg.stim_height))

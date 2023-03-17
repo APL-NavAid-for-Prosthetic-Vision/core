@@ -129,7 +129,7 @@ class CoreNode:
         # pose tracking
         self.T_map2body_lock = Lock()
         self.T_map2body = None            # current map pose estimate (including updates from odometry)
-        self.T_base2cam = None
+        self.T_body2cam = None
 
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
@@ -530,22 +530,22 @@ class CoreNode:
         # Generate Base Stim Image
 
         # request the cam to base transformation only ones
-        if self.T_base2cam is None:
+        if self.T_body2cam is None:
             try:
-                self.cam2BaseTransformSrv = rospy.ServiceProxy("/rtabmap/baseToCam_Transform", BaseToCamTransform)
-                T_base2camReq = BaseToCamTransformRequest()
-                T_base2camRes = self.cam2BaseTransformSrv(T_base2camReq)
+                self.BaseToCamTransformSrv = rospy.ServiceProxy("/rtabmap/baseToCam_Transform", BaseToCamTransform)
+                baseToCamReq = BaseToCamTransformRequest()
+                baseToCamRes = self.BaseToCamTransformSrv(baseToCamReq)
 
-                if T_base2camRes.status: 
-                    translationMsg = T_base2camRes.T_cam_base.translation
+                if baseToCamRes.status: 
+                    translationMsg = baseToCamRes.T_cam_base.translation
                     trans_cam_base = np.array([[translationMsg.x], 
                                             [translationMsg.y], 
                                             [translationMsg.z]])
-                    q = T_base2camRes.T_cam_base.rotation
+                    q = baseToCamRes.T_cam_base.rotation
                     T_cam_base = tf.transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
                     T_cam_base[0:3,3:] = trans_cam_base
-                    self.T_base2cam = T_cam_base
-                    #rospy.loginfo(f"self.T_base2cam = {self.T_base2cam}")
+                    self.T_body2cam = tf.transformations.inverse_matrix(T_cam_base)
+                    #rospy.loginfo(f"self.T_body2cam = {self.T_body2cam}")
             except rospy.ServiceException as e:
                 rospy.logerr("processVisualFeedbackOverlays camToBase Transfrom request Failed : %s"%e)
             
@@ -568,8 +568,9 @@ class CoreNode:
             # find the transformation camera to map frame
             T_map2cam = None
             T_map2body = self.get_T_map2body()
-            if self.T_base2cam is not None and T_map2body is not None:
-                T_map2cam = np.matmul(T_map2body, self.T_base2cam)
+
+            if self.T_body2cam is not None and T_map2body is not None:
+                T_map2cam = np.matmul(T_map2body, self.T_body2cam)
 
             image = self.vision.process_depth_filter(depthImg, gnd_height, T_map2cam)
 

@@ -297,7 +297,9 @@ class VisionProcessing:
             offset_vertices list of [square_crop_top_left_x, square_crop_top_left_y, square_crop_bottom_right_x, square_crop_bottom_right_y]
         """
 
-        rospy.logerr(f"\nProjection Matrix\n{self.projMat}\n")
+        #rospy.logwarn(f"Projection Matrix\n{self.projMat}")
+        #rospy.logwarn(f"T_map2cam\n{T_map2cam}")
+        #rospy.logwarn(f"gnd_height: {gnd_height}\n")
 
         rot_map_cam = T_map2cam[0:3,0:3]
         trans_map_cam = T_map2cam[0:3,3:]
@@ -312,15 +314,15 @@ class VisionProcessing:
                     else:
                         row_idx_offset = row_idx
                         col_idx_offset = col_idx
-                    ray = self.projectPixelTo3dRay([row_idx_offset, col_idx_offset], self.projMat)
+                    ray = self.projectPixelTo3dRay([col_idx_offset, row_idx_offset], self.projMat)
                     pt_cam = (ray*depth/1000.0)
                     # convert the point w.r.t to the map
                     pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
                     if pt_map[2,0] <= gnd_height:
-                        depth_img[row_idx, col_idx] = 0        
+                        depth_img[row_idx, col_idx] = 0
        
 
-    def depth_remove_gnd_vectorized(self, depth_img, gnd_height, T_map2cam, offset_vertices=None):
+    def depth_remove_gnd_vectorized(self, depth_img, gnd_height, T_map2cam):
         """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
         assumes value gnd_height has been transfromed to camera coordinates
         
@@ -330,9 +332,6 @@ class VisionProcessing:
             T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
             offset_vertices list of [square_crop_top_left_x, square_crop_top_left_y, square_crop_bottom_right_x, square_crop_bottom_right_y]
         """
-        rot_map_cam = T_map2cam[0:3,0:3]
-        trans_map_cam = T_map2cam[0:3,3:]
-
         rows, cols = depth_img.shape
 
         # non-zero elements of the projection matrix
@@ -341,50 +340,26 @@ class VisionProcessing:
         cx = self.projMat[0,2]
         cy = self.projMat[1,2]
 
+        # deproject depth image
         # compute the x- and y-components of the depth-normalized rays 
         # (rays with depth = 1) for each x and y position
-        x_comp_row = (np.arange(0, cols, dtype=np.float32) - cx) / fx
-        y_comp_col = ((np.arange(0, rows, dtype=np.float32) - cy) / fy).reshape(rows, 1)
+        x_comp_vec = (np.arange(0, cols, dtype=np.float32) - cx) / fx   # row vector
+        y_comp_vec = ((np.arange(0, rows, dtype=np.float32) - cy) / fy).reshape(rows, 1) # reshape to col vector
         # compute the x and y point positions by multiplying the depth-normalized
         # components by the actual depth at each pixel
-        x_grid = depth_img * x_comp_row
-        y_grid = depth_img * y_comp_col
-        # reshape to 3xn matrix of projected points
-        pts = np([x_grid, y_grid, depth_img]).reshape(3,rows*cols)
+        z_grid = depth_img / 1000.0
+        x_grid = z_grid * x_comp_vec
+        y_grid = z_grid * y_comp_vec
+        # reshape into columns of projected points
+        pts = np.array([x_grid, y_grid, z_grid]).reshape(3,rows*cols)
 
+        # transform points to map coordinates
+        R_map2cam = T_map2cam[0:3,0:3]
+        p_map2cam = T_map2cam[0:3,3:]
+        pts_map = np.matmul(R_map2cam, pts) + p_map2cam
 
-        #return np.array([(uv_rect[0] - cx) / fx, (uv_rect[1] - cy) / fy, 1.0])
-        return np.array([(uv_rect[0] - P[0,2]) / P[0,0], (uv_rect[1] - P[1,2]) / P[1,1], 1.0]).reshape((3,1))
-
-
-        """
-        Deprojects an array of 3D positions to points on image plane
-        Params
-            pts     (numpy array 3 x numPts) {x,y,z} point positions
-            fx,fy   camera focal length
-            ox,oy   camera principal point
-        Return
-            numpy array with {u,v,depth} in each row
-        """
-        u = pts[:,0]/pts[:,2] * fx + ox     # u = (X/Z)*f + Ox
-        v = pts[:,1]/pts[:,2] * fy + oy     # v = (Y/Z)*f + Oy
-        return np.vstack((u,v,pts[:,2])).T    # [u,v,depth]
-
-
-        for row_idx, row in enumerate(depth_img):
-            for col_idx, depth in enumerate(row):
-                if depth > 0:
-                    # print(f"({row_idx},{col_idx})")
-                    if offset_vertices is not None:
-                        row_idx_offset = row_idx + offset_vertices[0]
-                        col_idx_offset = col_idx + offset_vertices[1]
-                    else:
-                        row_idx_offset = row_idx
-                        col_idx_offset = col_idx
-                    ray = self.projectPixelTo3dRay([row_idx_offset, col_idx_offset], self.projMat)
-                    pt_cam = (ray*depth/1000.0)
-                    # convert the point w.r.t to the map
-                    pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
-                    if pt_map[2,0] <= gnd_height:
-                        depth_img[row_idx, col_idx] = 0        
-       
+        # clear depth image values for points at ground level
+        # reshape z values as depth image
+        z_grid_map = pts_map[2,:].reshape(rows,cols)
+        # clear ground pixels
+        depth_img[z_grid_map <= gnd_height] = 0
