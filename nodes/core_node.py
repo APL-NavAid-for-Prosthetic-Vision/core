@@ -35,7 +35,7 @@ from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, Trig
 from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
-from core.StimImage import StimImage
+from core.StimROI import StimROI
 from core.AppCfg import AppCfg
 
 
@@ -55,11 +55,11 @@ class CoreNode:
 
         # pass stim image object from here so that updates to
         # stim image parameters propogate throughout the application
-        self.stimImg = StimImage()
+        self.stimROI = StimROI()
         self.vr_cfg = VRCfg()
 
         # state information and processing routines for user feedback
-        self.vision = VisionFeedback(self.stimImg)
+        self.vision = VisionFeedback(self.stimROI)
         self.haptic = HapticFeedback()
         self.audio = AudioFeedback()
         
@@ -130,16 +130,17 @@ class CoreNode:
         self.T_map2body_mapping_for_odom = None
         # ---------------
         # odometry
-        self.odom_queue = deque(maxlen=1000)
+        self.odom_queue = deque(maxlen=1000)            # queue for synchronizing odometry with mapping updates
         self.T_body2odom_last_mapping_update = None     # odometry pose matched to last mapping update
         self.last_odom_mapping_time = 0  # time of the odometry message matched to last mapping message
         #self.last_odom_update_time = 0   # time of last user feedback update from odometry
         # pose tracking
         self.T_map2body_lock = Lock()
-        self.T_map2body = None            # current map pose estimate (including updates from odometry)
-        self.T_body2cam = None
-        self.Tmap2body_queue_rgbd = deque(maxlen=1000)   # queue for synchronizing pose tracking with rgbd callbac
+        self.T_map2body = None          # (locked access) current map pose estimate (including updates from odometry)
+        self.T_body2cam = None          # (static) transformation from camera to body frame
+        self.Tmap2body_queue_rgbd = deque(maxlen=1000)  # queue for synchronizing pose with rgbd sensor input
         self.Tmap2body_queue_rgbd_lock = Lock()
+        self.rgbd_odom_time_offset = 0  # (seconds) latency difference between rgbd and odom input streams
 
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
@@ -259,7 +260,7 @@ class CoreNode:
         self.vision.max_depth = req.vision_max_depth
         
         # stimulation parameters
-        self.stimImg.set_stimulation_parameters(
+        self.stimROI.set_stimulation_parameters(
             width=req.vision_width,
             height=req.vision_height,
             fov_width=req.vision_fov_width,
@@ -335,7 +336,7 @@ class CoreNode:
         self.pub_vr_set_cfg.publish(self.vr_cfg)
 
         # Argus Settings
-        self.stimImg.set_argus_parameters(
+        self.stimROI.set_argus_parameters(
             offset_x=req.argus_offset_x,
             offset_y=req.argus_offset_y
         )
@@ -394,11 +395,11 @@ class CoreNode:
         resp.vision_max_depth = self.vision.max_depth
 
         # stimulation parameters
-        resp.vision_width = self.stimImg.stim_width 
-        resp.vision_height = self.stimImg.stim_height
-        resp.vision_fov_width = self.stimImg.stim_fov_w
-        resp.vision_fov_height = self.stimImg.stim_fov_h
-        resp.vision_rotation = self.stimImg.stim_rotation
+        resp.vision_width = self.stimROI.stim_width 
+        resp.vision_height = self.stimROI.stim_height
+        resp.vision_fov_width = self.stimROI.stim_fov_w
+        resp.vision_fov_height = self.stimROI.stim_fov_h
+        resp.vision_rotation = self.stimROI.stim_rotation
 
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
@@ -433,8 +434,8 @@ class CoreNode:
         resp.vr_blur_gamma_correction = self.vr_cfg.blur_gamma_correction
 
         # Argus Settings
-        resp.argus_offset_x = self.stimImg.argus_offset_x
-        resp.argus_offset_y = self.stimImg.argus_offset_y
+        resp.argus_offset_x = self.stimROI.argus_offset_x
+        resp.argus_offset_y = self.stimROI.argus_offset_y
 
         resp.argus_filter_dog_weight_center, \
         resp.argus_filter_dog_weight_surround, \
@@ -583,7 +584,13 @@ class CoreNode:
             except rospy.ServiceException as e:
                 rospy.logerr("processVisualFeedbackOverlays camToBase Transfrom request Failed : %s"%e)
             
-        
+        # get time-synchronized pose for this data
+        rgbd_time = msg.header.stamp.to_sec()
+        T_map2body = None
+        with self.Tmap2body_queue_rgbd_lock:
+            while self.Tmap2body_queue_rgbd and self.Tmap2body_queue_rgbd[0][0] < rgbd_time + self.rgbd_odom_time_offset:
+                pose_time, T_map2body = self.Tmap2body_queue_rgbd.popleft()
+
         # Mode: ARGUS
         if self.vision.mode is VisionMode.ARGUS:
 
@@ -601,8 +608,6 @@ class CoreNode:
                 gnd_height = self.gnd_reference_height
             # find the transformation camera to map frame
             T_map2cam = None
-            T_map2body = self.get_T_map2body()
-
             if self.T_body2cam is not None and T_map2body is not None:
                 T_map2cam = np.matmul(T_map2body, self.T_body2cam)
 
@@ -610,7 +615,7 @@ class CoreNode:
                 debug_publisher = self.pubDebugImg1
             else:
                 debug_publisher = None
-            image = self.vision.process_depth_filter(depthImg, gnd_height, T_map2cam, debug_publisher)
+            image = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam, debug_publisher)
 
         # Mode: PASSTHROUGH
         elif self.vision.mode is VisionMode.PASSTHROUGH:
@@ -622,7 +627,7 @@ class CoreNode:
         # Mode: NONE
         elif self.vision.mode is VisionMode.NONE:
             # generate blank image with background intensity 
-            image = np.ones((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8) * self.vision.background_intensity
+            image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
         
         else:
             # NOTE:
@@ -913,6 +918,8 @@ class CoreNode:
             T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
             self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
 
+        with self.Tmap2body_queue_rgbd_lock:
+            self.Tmap2body_queue_rgbd.append((msg.header.stamp.to_sec(), self.T_map2body))
 
         # # propogate the new pose to user feedback at the auxiliary feedback update rate
         # odom_time = msg.header.stamp.to_sec()

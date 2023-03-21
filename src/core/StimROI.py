@@ -13,9 +13,9 @@ from core import utility
 # that is mapped to the Argus implant from the camera input images
 ################################################################################
 
-class StimImage:
+class StimROI:
     '''
-    StimImage Info:
+    StimROI Info:
 
     Argus System
       A2E14 Camera Input Resolution: 640x480 (NTSC)
@@ -361,7 +361,7 @@ class StimImage:
         # Verify image size
         rows, cols = img.shape[0:2]
         if cols != self.caminfo.width or rows != self.caminfo.height:
-            rospy.logwarn("StimImage::crop_to_roi() - size of input image ({}x{}) doesn't match preconfigured input image size ({}x{})".format(
+            rospy.logwarn("StimROI::crop_to_roi() - size of input image ({}x{}) doesn't match preconfigured input image size ({}x{})".format(
                 cols, rows, self.caminfo.width, self.caminfo.height))
 
         # # if max offset allows FOV to leave the image boundary, then add black border padding
@@ -371,7 +371,7 @@ class StimImage:
         # if self.padding > 0:
         #     img = cv2.copyMakeBorder(img, self.padding, self.padding, self.padding, self.padding, cv2.BORDER_CONSTANT, value=0)
         # elif self.padding < 0:
-        #     rospy.logwarn("StimImage::crop_to_roi: invalid padding value, setting no padding")
+        #     rospy.logwarn("StimROI::crop_to_roi: invalid padding value, setting no padding")
         #     padding = 0
 
         # extract square crop of input image centered on roi

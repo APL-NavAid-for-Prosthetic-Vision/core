@@ -18,11 +18,10 @@ from rtabmap_ros.msg import ObstacleData
 from tf import transformations
 
 from core.AppCfg import AppCfg
-from core.StimImage import StimImage
+from core.StimROI import StimROI
 from core import utility
 from core.VisionProcessing import VisionProcessing
 from core.VisionProcessing_Argus import VisionProcessing_Argus
-
 
 ##############################################################
 #                                                            #
@@ -42,12 +41,12 @@ class VisionFeedback:
     by CoreNode for vision feedback.
     """
 
-    def __init__(self, stimImg: StimImage):
+    def __init__(self, stimROI: StimROI):
         
         self.cv_bridge = CvBridge()
-        self.stimImg = stimImg
-        self.argus_pipeline = VisionProcessing_Argus(stimImg)
-        self.vision_processing = VisionProcessing(stimImg)
+        self.stimROI = stimROI
+        self.argus_pipeline = VisionProcessing_Argus(stimROI)
+        self.vision_processing = VisionProcessing(stimROI)
 
         # ROS parameters
         app_cfg = AppCfg()
@@ -132,7 +131,7 @@ class VisionFeedback:
         self.enable_feedback = state
         if not self.enable_feedback:
             # clear vision feedback if disabled
-            img = np.zeros([self.stimImg.stim_width, self.stimImg.stim_height], np.uint8)
+            img = np.zeros([self.stimROI.stim_width, self.stimROI.stim_height], np.uint8)
             self.publishVisionFeedback(img, rospy.get_rostime())
 
 
@@ -197,11 +196,11 @@ class VisionFeedback:
         #         for an unrectified pin-hole camera model)
         angle_norm_horiz = angle_horiz / half_horiz_fov
         angle_norm_vert = angle_vert / half_vert_fov
-        goal_pixel_x = round(self.stimImg.stim_width/2 + (self.stimImg.stim_width/2 * angle_norm_horiz))
-        goal_pixel_y = round(self.stimImg.stim_height/2 - (self.stimImg.stim_height/2 * angle_norm_vert))
+        goal_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
+        goal_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
 
         # skip visualization if goal is outside the camera's view
-        if goal_pixel_x >= self.stimImg.stim_width or goal_pixel_x < 0:
+        if goal_pixel_x >= self.stimROI.stim_width or goal_pixel_x < 0:
             if self.goal_visible_outside_fov:
                 goal_outside_fov = True
                 goal_blink_enable = True
@@ -231,7 +230,7 @@ class VisionFeedback:
             elif self.goal_scaling == 'Dynamic':
                 # calculate projected goal size based on distance to goal
                 goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-                goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimImg.stim_width
+                goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
             
             goal_size = max(1,goal_size)    # don't allow zero size
             
@@ -245,12 +244,12 @@ class VisionFeedback:
                 y2 = y1 + goal_size
             
                 # check if any part of goal extent overlaps the FOV
-                if (x1 <= self.stimImg.stim_width-1 and x2 >= 0 and y1 <= self.stimImg.stim_height-1 and y2 >= 0):
+                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
                     # limit extent to portion within FOV
                     x1 = int(max(0,x1))
-                    x2 = int(min(self.stimImg.stim_width,x2))
+                    x2 = int(min(self.stimROI.stim_width,x2))
                     y1 = int(max(0,y1))
-                    y2 = int(min(self.stimImg.stim_height,y2))
+                    y2 = int(min(self.stimROI.stim_height,y2))
 
                 # draw goal in FOV
                 image[y1:y2, x1:x2] = self.foreground_intensity
@@ -262,10 +261,10 @@ class VisionFeedback:
                 x2 = x1 + goal_size
 
                 # check if any part of goal extent overlaps the FOV
-                if (x1 <= self.stimImg.stim_width-1 and x2 >= 0):
+                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
                     # limit extent to portion within FOV
                     x1 = int(max(0,x1))
-                    x2 = int(min(self.stimImg.stim_width,x2))
+                    x2 = int(min(self.stimROI.stim_width,x2))
 
                 # TODO: only draw portion of pillar above ground
                 # draw goal in FOV
@@ -316,10 +315,10 @@ class VisionFeedback:
             x2 = x1 + goal_size
 
             # check if any part of goal extent overlaps the FOV
-            if (x1 <= self.stimImg.stim_width-1 and x2 >= 0):
+            if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
                 # limit extent to portion within FOV
                 x1 = int(max(0,x1))
-                x2 = int(min(self.stimImg.stim_width,x2))
+                x2 = int(min(self.stimROI.stim_width,x2))
 
             image[:, x1:x2] = self.foreground_intensity
 
@@ -372,13 +371,13 @@ class VisionFeedback:
             #         for an unrectified pin-hole camera model)
             angle_norm_horiz = angle_horiz / half_horiz_fov
             angle_norm_vert = angle_vert / half_vert_fov
-            landmark_pixel_x = round(self.stimImg.stim_width/2 + (self.stimImg.stim_width/2 * angle_norm_horiz))
-            landmark_pixel_y = round(self.stimImg.stim_height/2 - (self.stimImg.stim_height/2 * angle_norm_vert))
+            landmark_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
+            landmark_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
             display_locations.append((landmark_pixel_y, landmark_pixel_x))
             display_distances.append(landmark_distances[i])
         
         # generate blank image with background intensity 
-        #image = np.ones((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8) * self.background_intensity
+        #image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.background_intensity
 
         # add landmarks to image
         if self.landmark_blink_state:
@@ -392,7 +391,7 @@ class VisionFeedback:
                 elif self.landmark_scaling == 'Dynamic':
                     # calculate projected landmark size based on distance
                     landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
-                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimImg.stim_width
+                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
                     landmark_size = max(1,landmark_size)    # don't allow zero size
                     
                 if landmark_shape[i] == 'Point': 
@@ -409,13 +408,13 @@ class VisionFeedback:
                     # y2 = round(pixel_loc[0] + landmark_half_size)
 
                     # check if any part of landmark extent overlaps the FOV
-                    if (x1 <= self.stimImg.stim_width-1 and x2 >= 0 and y1 <= self.stimImg.stim_height-1 and y2 >= 0):
+                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
 
                         # limit extent to portion within FOV
                         x1 = int(max(0,x1))
-                        x2 = int(min(self.stimImg.stim_width,x2))
+                        x2 = int(min(self.stimROI.stim_width,x2))
                         y1 = int(max(0,y1))
-                        y2 = int(min(self.stimImg.stim_height,y2))
+                        y2 = int(min(self.stimROI.stim_height,y2))
 
                         # draw landmark in FOV
                         image[y1:y2, x1:x2] = self.foreground_intensity
@@ -428,11 +427,11 @@ class VisionFeedback:
                     x2 = x1 + landmark_size
 
                     # check if any part of landmark extent overlaps the FOV
-                    if (x1 <= self.stimImg.stim_width-1 and x2 >= 0):
+                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
 
                         # limit extent to portion within FOV
                         x1 = int(max(0,x1))
-                        x2 = int(min(self.stimImg.stim_width,x2))
+                        x2 = int(min(self.stimROI.stim_width,x2))
 
                         # draw landmark in FOV
                         image[:, x1:x2] = self.foreground_intensity
@@ -547,10 +546,10 @@ class VisionFeedback:
             img[v,u] = 255   
         
         # crop to implant roi (FOV width/height mapped to visual feedback)
-        img_roi = self.stimImg.crop_to_roi(img)
+        img_roi = self.stimROI.crop_to_roi(img)
 
         # downsample to implant resolution
-        img_out1 = self.vision_processing.downsample_image(img_roi, self.stimImg.stim_height, self.stimImg.stim_width, "max_value")
+        img_out1 = self.vision_processing.downsample_image(img_roi, self.stimROI.stim_height, self.stimROI.stim_width, "max_value")
 
         # Up sampling sparse points
         # Canny edge detection
@@ -590,7 +589,7 @@ class VisionFeedback:
         
         # debug publisher
         if debug_publisher is not None:
-            img_debug = self.stimImg.draw_roi_on_image(img)
+            img_debug = self.stimROI.draw_roi_on_image(img)
             self.publishDebugImg(img_debug, debug_publisher)
 
         # for development
@@ -601,7 +600,7 @@ class VisionFeedback:
         return img_out2
 
 
-    def process_depth_filter(self, depthImg, gnd_height, T_map2cam, debug_publisher=None):
+    def process_depth_filter(self, depthImg, gnd_height, ceil_height, T_map2cam, debug_publisher=None):
         """
         Compute depth-encoded image and publish the 10x6 stimulation image
 
@@ -615,7 +614,7 @@ class VisionFeedback:
             img_offsets = (0,0)
         else:
             # limit processing to the visual ROI to save computation
-            img_offsets = self.stimImg.get_rotated_square_crop_roi_bounds()[0:2]
+            img_offsets = self.stimROI.get_rotated_square_crop_roi_bounds()[0:2]
         
         processImg = np.copy(depthImg)  # for some reason, depthImg is read-only here
 
@@ -626,7 +625,7 @@ class VisionFeedback:
         # remove ground pixels
         #timer = time.time()
         if T_map2cam is not None:
-            self.vision_processing.depth_remove_gnd_vectorized(processImg, gnd_height, T_map2cam, img_offsets)
+            self.vision_processing.depth_remove_gnd_ceil_vectorized(processImg, gnd_height, ceil_height, T_map2cam, img_offsets)
             #self.vision_processing.depth_remove_gnd(processImg, gnd_height, T_map2cam, img_offsets)
         #elapsedTime = time.time() - timer 
         #rospy.logwarn(f"elapsedTime = {elapsedTime}")
@@ -634,46 +633,46 @@ class VisionFeedback:
             rospy.logwarn("VisionProcessing: T_map2cam not initialized, ground not removed from depth image")
 
         if debug_publisher is None:
-            # crop in advance to save computation
-            processImg = self.stimImg.crop_to_roi(processImg)
+            # crop to ROI in advance to save computation
+            processImg = self.stimROI.crop_to_roi(processImg)
 
         # convert to grayscale for visualization
         if self.depth_filter_invert:
-            # distant objects appear bright
+            # distant objects bright
             grayImg = ((processImg / max_depth_value) * 255).astype(np.uint8)
         else:
-            # near objects appear bright
+            # near objects bright
             zero_idx = np.where(processImg == 0)
             grayImg = 255 - ((processImg / max_depth_value) * 255).astype(np.uint8)
-            grayImg[zero_idx] = 0   # restore zero values (since inversion sets these to max brightness)
+            grayImg[zero_idx] = 0   # restore zero values (since intensity inversion sets these to max brightness)
 
         # debug publishing
         if debug_publisher is not None:
             # publish debug at full-res 
-            debugImg = self.stimImg.draw_roi_on_image(grayImg)
+            debugImg = self.stimROI.draw_roi_on_image(grayImg)
             debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
             self.publishDebugImg(debugImg, debug_publisher)
-            # then crop for visual feedback
-            grayImg = self.stimImg.crop_to_roi(processImg)
+            # now crop to ROI
+            grayImg = self.stimROI.crop_to_roi(grayImg)
 
         # downsample to implant resolution
-        implantImg = cv2.resize(grayImg, (self.stimImg.stim_width, self.stimImg.stim_height))
+        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
 
-        return implantImg
+        return stimImg
 
 
     def process_passthrough(self, rgbImg):
 
         # crop to implant ROI
-        img = self.stimImg.crop_to_roi(rgbImg)
+        img = self.stimROI.crop_to_roi(rgbImg)
 
         # compute gray scale image
         grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
 
         # downsample to implant resolution
-        implantImg = cv2.resize(grayImg, (self.stimImg.stim_width, self.stimImg.stim_height))
+        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
 
-        return implantImg
+        return stimImg
 
         # # publish image
-        # self.sendVisionFeedback(implantImg, rospy.Time.now())        
+        # self.sendVisionFeedback(stimImg, rospy.Time.now())        

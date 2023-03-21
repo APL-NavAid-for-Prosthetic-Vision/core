@@ -22,7 +22,7 @@ from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, TactorIndexFunctionsRequest
 from core.msg import SetGuiSettings
-from core.StimImage import StimImage
+from core.StimROI import StimROI
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow
 from debug_window import DebugWindow
@@ -54,7 +54,7 @@ class CoreGuiNode(WidgetBase, QObject):
         
         # state params
         rospy.init_node('core_gui_node', anonymous=False)
-        self.stimImg = StimImage()
+        self.stimROI = StimROI()
         self.max_display_depth = 8  # meters
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
         
@@ -132,7 +132,7 @@ class CoreGuiNode(WidgetBase, QObject):
             return
 
         # update stimulation parameters from Core
-        self.stimImg.set_stimulation_parameters(
+        self.stimROI.set_stimulation_parameters(
             width=resp.vision_width,
             height=resp.vision_height,
             fov_width=resp.vision_fov_width,
@@ -310,7 +310,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         rgbImg = self.resize_for_qt(rgbImg, rgbImg.shape[0]*resize_factor, rgbImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI border on image
-        self.stimImg.draw_roi_on_image(rgbImg)
+        self.stimROI.draw_roi_on_image(rgbImg)
 
         # convert to Qt image type
         qImg = QImage(rgbImg.data, rgbImg.shape[1], rgbImg.shape[0], QImage.Format_RGB888)
@@ -332,7 +332,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI on image
-        self.stimImg.draw_roi_on_image(colorImg)
+        self.stimROI.draw_roi_on_image(colorImg)
 
         # convert to Qt image type
         qImg = QImage(colorImg.data, colorImg.shape[1], colorImg.shape[0], QImage.Format_RGB888)
@@ -345,7 +345,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         semanticImg = self.resize_for_qt(semanticImg, semanticImg.shape[0]*resize_factor, semanticImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI border on image
-        self.stimImg.draw_roi_on_image(semanticImg)
+        self.stimROI.draw_roi_on_image(semanticImg)
 
         # convert to Qt image type
         qImg = QImage(semanticImg.data, semanticImg.shape[1], semanticImg.shape[0], QImage.Format_RGB888)

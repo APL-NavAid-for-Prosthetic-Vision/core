@@ -9,7 +9,7 @@ import numpy as np
 import cv2
 import rospy
 
-from core.StimImage import StimImage
+from core.StimROI import StimROI
 from core.AppCfg import AppCfg
 
 #
@@ -22,15 +22,15 @@ from core.AppCfg import AppCfg
 class VisionProcessing_Argus:
 
     # Initializer
-    def __init__(self, stimImg: StimImage):
+    def __init__(self, stimROI: StimROI):
 
         app_cfg = AppCfg()
         userinfo = app_cfg.get_user_cfg()
-        self.stimImg = stimImg
+        self.stimROI = stimROI
 
         # check stimulation parameters
-        if self.stimImg.stim_width != 10 or self.stimImg.stim_height != 6:
-            rospy.logwarn(f"WARNING: configuring Argus II image pipeline for implant size {self.stimImg.stim_width}x{self.stimImg.stim_height} (rather than the Argus II implant size 10x6)")
+        if self.stimROI.stim_width != 10 or self.stimROI.stim_height != 6:
+            rospy.logwarn(f"WARNING: configuring Argus II image pipeline for implant size {self.stimROI.stim_width}x{self.stimROI.stim_height} (rather than the Argus II implant size 10x6)")
 
         # Contrast Enhancement parameters
         self.contrastGain = userinfo['argus']['contrast_enhancement']['contrast_gain']
@@ -49,11 +49,11 @@ class VisionProcessing_Argus:
         """
 
         # crop to implant ROI
-        procImg = self.stimImg.crop_to_roi(img)
+        procImg = self.stimROI.crop_to_roi(img)
 
         # resize to 20x12
         # OpenCV takes dsize order (x,y) (cols,rows) which is opposite of numpy order (y,x) (rows,cols)
-        procImg = cv2.resize(procImg, dsize=(self.stimImg.stim_width*2, self.stimImg.stim_height*2), interpolation=cv2.INTER_LINEAR)
+        procImg = cv2.resize(procImg, dsize=(self.stimROI.stim_width*2, self.stimROI.stim_height*2), interpolation=cv2.INTER_LINEAR)
 
         # convert to grayscale
         procImg = cv2.cvtColor(procImg, cv2.COLOR_RGB2GRAY)
@@ -65,7 +65,7 @@ class VisionProcessing_Argus:
         procImg = self.Argus_DoGFilter(procImg, self.weightCenter, self.weightSurround)
 
         # resize to the implant resolution (10x6)
-        procImg = cv2.resize(procImg, dsize=(self.stimImg.stim_width, self.stimImg.stim_height), interpolation=cv2.INTER_NEAREST)
+        procImg = cv2.resize(procImg, dsize=(self.stimROI.stim_width, self.stimROI.stim_height), interpolation=cv2.INTER_NEAREST)
 
         return procImg
 

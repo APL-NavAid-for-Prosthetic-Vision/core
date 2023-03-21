@@ -8,7 +8,7 @@ import rospy
 from image_geometry import PinholeCameraModel
 
 from core.AppCfg import AppCfg
-from core.StimImage import StimImage
+from core.StimROI import StimROI
 
 ################################################################################
 # VisionProcessing: Converts input images to detected objects
@@ -16,7 +16,7 @@ from core.StimImage import StimImage
 class VisionProcessing:
 
     # Initializer
-    def __init__(self, stimImg, semantic_seg_labels_file=None):
+    def __init__(self, stimROI, semantic_seg_labels_file=None):
 
         # Get camera configuration
         app_cfg = AppCfg()
@@ -25,7 +25,7 @@ class VisionProcessing:
         cam_model.fromCameraInfo(caminfo)
         self.projMat = cam_model.projectionMatrix()
 
-        self.stimImg = stimImg
+        self.stimROI = stimROI
 
         # Get semantic segmenation labels
         self.semanticLabels = None
@@ -63,9 +63,9 @@ class VisionProcessing:
             objects, cc_mask = self.compute_connected_objects(procDepthImg, semanticImg)
             
             # Highlight component locations
-            image_out = np.zeros((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8)
+            image_out = np.zeros((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8)
             for obj in objects:
-                uv, in_roi = self.stimImg.get_stim_img_coordinate(obj["objectPixel"])
+                uv, in_roi = self.stimROI.get_stim_img_coordinate(obj["objectPixel"])
                 if in_roi:
 
                     if depth_intensity_scaling:
@@ -76,7 +76,7 @@ class VisionProcessing:
 
             # # Draw objects on full image (instead of crop)            
             # elif self.output_type == "objects_full":
-            #     image_out = np.zeros((self.stimImg.stim_height, self.stimImg.stim_width), dtype=np.uint8)
+            #     image_out = np.zeros((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8)
             #     for obj in objects:
             #         image_out[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255            
             #return image_out, objects
@@ -91,9 +91,9 @@ class VisionProcessing:
                 image_out[(procDepthImg > 0)] = 255
 
             # crop to ROI region
-            image_out = self.stimImg.crop_to_roi(image_out)
+            image_out = self.stimROI.crop_to_roi(image_out)
             # downsample to the implant resolution
-            image_out = cv2.resize(image_out, (self.stimImg.stim_width, self.stimImg.stim_height))
+            image_out = cv2.resize(image_out, (self.stimROI.stim_width, self.stimROI.stim_height))
 
         return image_out
 
@@ -318,7 +318,7 @@ class VisionProcessing:
 
     # # return the image crop
     # def cropImg(self, img):
-    #     img = self.stimImg.crop_to_roi(img)
+    #     img = self.stimROI.crop_to_roi(img)
     #     return img
 
 
@@ -354,7 +354,7 @@ class VisionProcessing:
                         depth_img[row_idx, col_idx] = 0
        
 
-    def depth_remove_gnd_vectorized(self, depth_img, gnd_height, T_map2cam, pixel_offsets=(0,0)):
+    def depth_remove_gnd_ceil_vectorized(self, depth_img, gnd_height, ceil_height, T_map2cam, pixel_offsets=(0,0)):
         """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
         assumes value gnd_height has been transfromed to camera coordinates
         
@@ -379,4 +379,5 @@ class VisionProcessing:
 
         # clear depth image pixels located at or below ground level
         z_grid_map = pts_map[2,:].reshape(rows,cols)  # reshape z values to match depth image
-        depth_img[z_grid_map <= gnd_height] = 0  # clear ground pixels
+        depth_img[z_grid_map <= gnd_height] = 0   # clear ground pixels
+        depth_img[z_grid_map >= ceil_height] = 0  # clear ceiling pixels
