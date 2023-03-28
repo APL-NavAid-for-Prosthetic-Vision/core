@@ -79,22 +79,26 @@ class VisionFeedback:
         self.foreground_intensity = 255
         self.background_intensity = 13
         self.max_depth = 5.0    # meters
-        self.depth_filter_invert = False
+        self.depth_filter_invert = True
 
         # landmarks
+        self.show_landmark_mode = 'Selected' # one of: {'All', 'Selected', 'None'}
+        self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
         self.landmark_size = 1
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.0
         # nav goals
+        self.show_goal = True
+        self.show_path_instead_of_goal = False
+        self.goal_shape = 'Point'   #one of: {'Pillar', 'Point'}
         self.goal_size = 1
         self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
-        self.goal_blink_enable = False
+        self.goal_blink_enable = True
         self.goal_blink_rate = 1.0
         # visual cueing
-        self.goal_nav = True
-        self.goal_visible_outside_fov = True
-        self.goal_size_outside_fov = 2
+        self.goal_cueing_outside_fov = True
+        self.goal_cueing_size_outside_fov = 2
         self.goal_dir_outside_fov = False
 
         # state
@@ -165,10 +169,14 @@ class VisionFeedback:
             publisher.publish(msg)
 
 
-    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path, goal_shape='Point'):
+    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path):
+                          #gnd_height, ceil_height, T_map2cam):
         
-        goal_blink_enable = False
-        goal_outside_fov = False
+        #rospy.logerr("overlay_nav_goal()")
+
+        #goal_blink_enable = False
+        #goal_outside_fov = False
+
         # compute pixel location of goal within the FOV
         half_horiz_fov = self.implant_horiz_fov / 2.0
         half_vert_fov = self.implant_vert_fov / 2.0
@@ -176,16 +184,15 @@ class VisionFeedback:
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
         angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
 
-        if self.goal_nav:
-            if  path is not None and len(path.shape) == 2:
-                if path.shape[1] >= 2:
-                    dir_towards_path = path[:2, 1]  # first waypoint [x,y]
-                    angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
-                    goal_blink_enable = True
-        else:
-            if self.goal_blink_enable:
-                goal_blink_enable = True
-
+        # if self.show_path_instead_of_goal:
+        #     if  path is not None and len(path.shape) == 2:
+        #         if path.shape[1] >= 2:
+        #             dir_towards_path = path[:2, 1]  # first waypoint [x,y]
+        #             angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
+        #             goal_blink_enable = True
+        # else:
+        #     if self.goal_blink_enable:
+        #         goal_blink_enable = True
            
         # convert angular offset to pixel offset from FOV origin
         # use a linear angular <-> pixel offset relationship across FOV
@@ -201,117 +208,66 @@ class VisionFeedback:
 
         # skip visualization if goal is outside the camera's view
         if goal_pixel_x >= self.stimROI.stim_width or goal_pixel_x < 0:
-            if self.goal_visible_outside_fov:
-                goal_outside_fov = True
-                goal_blink_enable = True
-            else:
-                return
+            #rospy.logerr(f"outside fov goal_pixel_x = {goal_pixel_x} goal_pixel_y = {goal_pixel_y}")
+            return
+            # if self.goal_cueing_outside_fov:
+            #     goal_outside_fov = True
+            #     goal_blink_enable = True
+            # else:
+            #     return
             
         # blink state
-        #  goal outside FOV will always be displayed in a blinking state
-        if goal_blink_enable and self.goal_blink_rate > 0:
+        if self.goal_blink_enable and self.goal_blink_rate > 0:
             if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
                 self.goal_blink_state = not self.goal_blink_state
                 self.goal_blink_time = time.time()
             show_goal = self.goal_blink_state
         else:
             show_goal = True
-
         if not show_goal:
             return
 
-        # goal is overlay on the image
-        #    when goal is outside FOV range, It can overlayed on the image on the right or left extremety of image,
-        #    to indicate the angular direction where the goal lies
-        if not goal_outside_fov:
-            # goal size (units: implant pixels)
-            if self.goal_scaling == 'Fixed':
-                goal_size = self.goal_size
-            elif self.goal_scaling == 'Dynamic':
-                # calculate projected goal size based on distance to goal
-                goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-                goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
-            
-            goal_size = max(1,goal_size)    # don't allow zero size
-            
-            # goal shape
-            if goal_shape == 'Point': 
-                # compute goal extent
-                goal_half_size = goal_size / 2.0
-                x1 = math.ceil(goal_pixel_x - goal_half_size)
-                x2 = x1 + goal_size
-                y1 = math.ceil(goal_pixel_y - goal_half_size)
-                y2 = y1 + goal_size
-            
-                # check if any part of goal extent overlaps the FOV
-                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
-                    # limit extent to portion within FOV
-                    x1 = int(max(0,x1))
-                    x2 = int(min(self.stimROI.stim_width,x2))
-                    y1 = int(max(0,y1))
-                    y2 = int(min(self.stimROI.stim_height,y2))
+        # # goal is overlay on the image
+        # #    when goal is outside FOV range, It can overlayed on the image on the right or left extremety of image,
+        # #    to indicate the angular direction where the goal lies
+        # if not goal_outside_fov:
+        
+        # goal size (units: implant pixels)
+        if self.goal_scaling == 'Fixed':
+            goal_size = self.goal_size
+        elif self.goal_scaling == 'Dynamic':
+            # calculate projected goal size based on distance to goal
+            goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
+            goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
+        goal_size = max(1,goal_size)    # don't allow zero size
+        
+        # goal shape
+        if self.goal_shape == 'Point': 
+            #rospy.logerr("draw Point")
+            # compute goal extent
+            goal_half_size = goal_size / 2.0
+            x1 = math.ceil(goal_pixel_x - goal_half_size)
+            x2 = x1 + goal_size
+            y1 = math.ceil(goal_pixel_y - goal_half_size)
+            y2 = y1 + goal_size
+        
+            # check if any part of goal extent overlaps the FOV
+            if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
+                # limit extent to portion within FOV
+                x1 = int(max(0,x1))
+                x2 = int(min(self.stimROI.stim_width,x2))
+                y1 = int(max(0,y1))
+                y2 = int(min(self.stimROI.stim_height,y2))
 
-                # draw goal in FOV
-                image[y1:y2, x1:x2] = self.foreground_intensity
+            # draw goal in FOV
+            image[y1:y2, x1:x2] = self.foreground_intensity
 
-            elif goal_shape == 'Pillar':
-                # compute goal extent
-                goal_half_size = goal_size / 2.0
-                x1 = math.ceil(goal_pixel_x - goal_half_size)
-                x2 = x1 + goal_size
-
-                # check if any part of goal extent overlaps the FOV
-                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
-                    # limit extent to portion within FOV
-                    x1 = int(max(0,x1))
-                    x2 = int(min(self.stimROI.stim_width,x2))
-
-                # TODO: only draw portion of pillar above ground
-                # draw goal in FOV
-                image[:, x1:x2] = self.foreground_intensity
-
-            else:
-                rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
-                
-        else:
-            # when goal outside FOV range is overlay at the extremety of the image as pilar
-            # angle_horiz sign direction {positive -> right side ; negative -> left side}
-
-            # determine pixel location on x-axis of the camera's (limited by image size)
-            if self.goal_nav and path is not None and len(path.shape) == 2:
-                if path.shape[1] < 2:
-                    return
-                dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
-
-                # compute angular offset of path from center of FOV
-                angle_horiz_path = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
-                if angle_horiz_path > 0:
-                    # this is the right side
-                    goal_pixel_x = image.shape[1] - 1
-                else:
-                    # this is the left side
-                    goal_pixel_x = 0
-            elif self.goal_dir_outside_fov and not self.goal_nav:
-                if angle_horiz > 0:
-                    # right side
-                    goal_pixel_x = image.shape[1] - 1
-                else:
-                    # left side
-                    goal_pixel_x = 0
-            else:
-                # no path nor mode for overlaying in goal_dir_outside_fov
-                return
-            
-            goal_size = self.goal_size_outside_fov
-            goal_size = max(1,goal_size)    # don't allow zero size
+        elif self.goal_shape == 'Pillar':
+            #rospy.logerr("draw Pillar")
 
             # compute goal extent
             goal_half_size = goal_size / 2.0
-            if goal_pixel_x - goal_half_size < 0:
-                x1 = 0
-            else:
-                x1 = math.ceil(goal_pixel_x - goal_half_size)
-
+            x1 = math.ceil(goal_pixel_x - goal_half_size)
             x2 = x1 + goal_size
 
             # check if any part of goal extent overlaps the FOV
@@ -320,10 +276,69 @@ class VisionFeedback:
                 x1 = int(max(0,x1))
                 x2 = int(min(self.stimROI.stim_width,x2))
 
+            # TODO: only draw portion of pillar above ground
+            # TODO: handle rotated image
+
+            # draw goal in FOV
             image[:, x1:x2] = self.foreground_intensity
 
+        else:
+            rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
+            
+        # else:
+        #     # when goal outside FOV range is overlay at the extremety of the image as pilar
+        #     # angle_horiz sign direction {positive -> right side ; negative -> left side}
+
+        #     # determine pixel location on x-axis of the camera's (limited by image size)
+        #     if self.show_path_instead_of_goal and path is not None and len(path.shape) == 2:
+        #         if path.shape[1] < 2:
+        #             return
+        #         dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
+
+        #         # compute angular offset of path from center of FOV
+        #         angle_horiz_path = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
+        #         if angle_horiz_path > 0:
+        #             # this is the right side
+        #             goal_pixel_x = image.shape[1] - 1
+        #         else:
+        #             # this is the left side
+        #             goal_pixel_x = 0
+
+        #     # elif self.goal_dir_outside_fov and not self.show_path_instead_of_goal:
+        #     #     if angle_horiz > 0:
+        #     #         # right side
+        #     #         goal_pixel_x = image.shape[1] - 1
+        #     #     else:
+        #     #         # left side
+        #     #         goal_pixel_x = 0
+            
+        #     else:
+        #         # no path nor mode for overlaying in goal_dir_outside_fov
+        #         return
+            
+        #     goal_size = self.goal_cueing_size_outside_fov
+        #     goal_size = max(1,goal_size)    # don't allow zero size
+
+        #     # compute goal extent
+        #     goal_half_size = goal_size / 2.0
+        #     if goal_pixel_x - goal_half_size < 0:
+        #         x1 = 0
+        #     else:
+        #         x1 = math.ceil(goal_pixel_x - goal_half_size)
+
+        #     x2 = x1 + goal_size
+
+        #     # check if any part of goal extent overlaps the FOV
+        #     if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
+        #         # limit extent to portion within FOV
+        #         x1 = int(max(0,x1))
+        #         x2 = int(min(self.stimROI.stim_width,x2))
+
+        #     image[:, x1:x2] = self.foreground_intensity
+
     
-    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['Point']):
+    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances):
+                          #gnd_height, ceil_height, T_map2cam):
 
         # blink state
         if self.landmark_blink_enable and self.landmark_blink_rate > 0:
@@ -336,16 +351,6 @@ class VisionFeedback:
 
         if not show_landmarks or len(dirs_towards_landmarks) == 0:
             return image
-
-        if len(landmark_shape) == 0:
-            rospy.logerr('critical error: landmark_shape is empty; killing program')
-            assert(False)
-        if len(landmark_shape) == 1:
-            landmark_shape = landmark_shape * len(dirs_towards_landmarks)
-
-        elif len(landmark_shape) != len(dirs_towards_landmarks):
-            rospy.logerr('lenth of landmark shape input does not match length of dirs_towards_landmarks; defaulting to first landmark shape')
-            landmark_shape = [landmark_shape[0]] * len(dirs_towards_landmarks)
 
         # compute pixel locations for landmarks within the FOV        
         display_locations = []
@@ -394,7 +399,7 @@ class VisionFeedback:
                     landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
                     landmark_size = max(1,landmark_size)    # don't allow zero size
                     
-                if landmark_shape[i] == 'Point': 
+                if self.landmark_shape == 'Point': 
 
                     # compute landmark extent
                     landmark_half_size = landmark_size / 2.0
@@ -419,7 +424,7 @@ class VisionFeedback:
                         # draw landmark in FOV
                         image[y1:y2, x1:x2] = self.foreground_intensity
 
-                elif landmark_shape[i] == 'Pillar':
+                elif self.landmark_shape == 'Pillar':
                     
                     # compute landmark extent
                     landmark_half_size = landmark_size / 2.0
@@ -639,7 +644,11 @@ class VisionFeedback:
         # convert to grayscale for visualization
         if self.depth_filter_invert:
             # distant objects bright
-            grayImg = ((processImg / max_depth_value) * 255).astype(np.uint8)
+            #grayImg = ((processImg / max_depth_value) * 255).astype(np.uint8)
+            grayImg = processImg
+            grayImg[grayImg > 0] = 255
+            grayImg = grayImg.astype(np.uint8)
+
         else:
             # near objects bright
             zero_idx = np.where(processImg == 0)
@@ -656,7 +665,7 @@ class VisionFeedback:
             grayImg = self.stimROI.crop_to_roi(grayImg)
 
         # downsample to implant resolution
-        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
+        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
 
         return stimImg
 

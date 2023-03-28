@@ -381,3 +381,30 @@ class VisionProcessing:
         z_grid_map = pts_map[2,:].reshape(rows,cols)  # reshape z values to match depth image
         depth_img[z_grid_map <= gnd_height] = 0   # clear ground pixels
         depth_img[z_grid_map >= ceil_height] = 0  # clear ceiling pixels
+
+
+    def compute_ends_of_pillar(self, pt_map, gnd_height, ceil_height, T_cam2map, P: PinholeCameraModel.projectionMatrix=None):
+        """
+        Compute the image coordinates for the top and bottom points of a
+        pillar that extends from ground level to ceiling level through
+        a given point on the pillar.
+
+            pt_map      3D numpy vector for a point on the pillar in map coordinates
+            T_cam2map   transformation from map coordinates to camera coordinates
+        """
+
+        # compute the top and bottom of the pillar in map coordinates
+        bottom_map = np.array([pt_map[0], pt_map[1], gnd_height])
+        top_map = np.array([pt_map[0], pt_map[1], ceil_height])
+
+        # convert to camera coordiantes
+        bottom_cam = np.matmul(T_cam2map[0:3,0:3], bottom_map) + T_cam2map[0:3,3]
+        top_cam = np.matmul(T_cam2map[0:3,0:3], top_map) + T_cam2map[0:3,3]
+
+        # convert to image coordinates
+        if P is None:
+            P = self.projMat
+        bottom_pix = self.project3dToPixel(bottom_cam, P)
+        top_pix = self.project3dToPixel(top_cam, P)
+        return (bottom_pix, top_pix)
+    
