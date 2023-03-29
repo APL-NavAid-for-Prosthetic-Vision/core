@@ -48,9 +48,9 @@ class VisionProcessing:
         # TODO: crop to ROI first to save processing time
 
         # Clear ground pixels
-        procDepthImg = self.clear_ground_pixels(depthImg, semanticImg)        
+        procDepthImg = self.clear_semantic_ground_pixels(depthImg, semanticImg)        
         # if (semanticImg is not None):
-        #     procDepthImg = self.clear_ground_pixels(depthImg, semanticImg)
+        #     procDepthImg = self.clear_semantic_ground_pixels(depthImg, semanticImg)
         # else:
         #     procDepthImg = depthImg.copy()
 
@@ -98,7 +98,7 @@ class VisionProcessing:
         return image_out
 
 
-    def clear_ground_pixels(self, image, semanticImg):
+    def clear_semantic_ground_pixels(self, image, semanticImg):
         """
         Set ground pixels in image to zero, using the semantic image to find the ground pixels
 
@@ -224,7 +224,7 @@ class VisionProcessing:
         return np.array([(uv_rect[0] - P[0,2]) / P[0,0], (uv_rect[1] - P[1,2]) / P[1,1], 1.0]).reshape((3,1))
 
 
-    def projectDepthTo3DPts(self, depth_img, P: PinholeCameraModel.projectionMatrix, pixel_offsets=(0,0)):
+    def projectDepthTo3D(self, depth_img, P: PinholeCameraModel.projectionMatrix, pixel_offsets=(0,0)):
         """
         Deproject a depth image to its corresponding 3d pixel positions and return
         a 3-channel image of the (x,y,z) point locations
@@ -316,57 +316,20 @@ class VisionProcessing:
             return img_out   
 
 
-    # # return the image crop
-    # def cropImg(self, img):
-    #     img = self.stimROI.crop_to_roi(img)
-    #     return img
-
-
-    def depth_remove_gnd(self, depth_img, gnd_height, T_map2cam, pixel_offsets=(0,0)):
-        """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
-        assumes value gnd_height has been transfromed to camera coordinates
-        
-        Params
-            depth_img       full-res depth image, image is modified
-            gnd_height      ground reference height w.r.t the map frame
-            T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
-            pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
+    def clear_depth_ground_ceiling_pixels(self, depth_img, gnd_height, ceil_height, T_map2cam, pixel_offsets=(0,0)):
         """
-
-        #rospy.logwarn(f"Projection Matrix\n{self.projMat}")
-        #rospy.logwarn(f"T_map2cam\n{T_map2cam}")
-        #rospy.logwarn(f"gnd_height: {gnd_height}\n")
-
-        rot_map_cam = T_map2cam[0:3,0:3]
-        trans_map_cam = T_map2cam[0:3,3:]
-
-        for row_idx, row in enumerate(depth_img):
-            for col_idx, depth in enumerate(row):
-                if depth > 0:
-                    # print(f"({row_idx},{col_idx})")1
-                    row_idx_offset = row_idx + pixel_offsets[0]
-                    col_idx_offset = col_idx + pixel_offsets[1]
-                    ray = self.projectPixelTo3dRay([col_idx_offset, row_idx_offset], self.projMat)
-                    pt_cam = (ray*depth/1000.0)
-                    # convert the point w.r.t to the map
-                    pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
-                    if pt_map[2,0] <= gnd_height:
-                        depth_img[row_idx, col_idx] = 0
-       
-
-    def depth_remove_gnd_ceil_vectorized(self, depth_img, gnd_height, ceil_height, T_map2cam, pixel_offsets=(0,0)):
-        """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
-        assumes value gnd_height has been transfromed to camera coordinates
+        Pixels in the depth image corresponding to ground or cieling are removed (intensity is set to zero)
         
         Params
             depth_img       full-res depth image, image is modified
-            gnd_height      ground reference height w.r.t the map frame
+            gnd_height      ground height with respect to the map frame
+            ceil_height     ceiling height with respect to the map frame
             T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
             pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
         """
         
         # project every pixel of depth image to its 3D point position
-        pts_img = self.projectDepthTo3DPts(depth_img, self.projMat, pixel_offsets)
+        pts_img = self.projectDepthTo3D(depth_img, self.projMat, pixel_offsets)
 
         # reshape into columns of projected points
         rows, cols = depth_img.shape
@@ -382,20 +345,36 @@ class VisionProcessing:
         depth_img[z_grid_map <= gnd_height] = 0   # clear ground pixels
         depth_img[z_grid_map >= ceil_height] = 0  # clear ceiling pixels
 
+        # # inefficient looped approach for ground removal
+        # rot_map_cam = T_map2cam[0:3,0:3]
+        # trans_map_cam = T_map2cam[0:3,3:]
+        # for row_idx, row in enumerate(depth_img):
+        #     for col_idx, depth in enumerate(row):
+        #         if depth > 0:
+        #             # print(f"({row_idx},{col_idx})")1
+        #             row_idx_offset = row_idx + pixel_offsets[0]
+        #             col_idx_offset = col_idx + pixel_offsets[1]
+        #             ray = self.projectPixelTo3dRay([col_idx_offset, row_idx_offset], self.projMat)
+        #             pt_cam = (ray*depth/1000.0)
+        #             # convert the point w.r.t to the map
+        #             pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
+        #             if pt_map[2,0] <= gnd_height:
+        #                 depth_img[row_idx, col_idx] = 0
 
-    def compute_ends_of_pillar(self, pt_map, gnd_height, ceil_height, T_cam2map, P: PinholeCameraModel.projectionMatrix=None):
+
+    def compute_vertical_pillar_pixels(self, pillarPt, gnd_height, ceil_height, T_cam2map, P: PinholeCameraModel.projectionMatrix=None):
         """
         Compute the image coordinates for the top and bottom points of a
         pillar that extends from ground level to ceiling level through
         a given point on the pillar.
 
-            pt_map      3D numpy vector for a point on the pillar in map coordinates
+            pillarPt    3D position of a point on the pillar in map coordinates
             T_cam2map   transformation from map coordinates to camera coordinates
         """
 
         # compute the top and bottom of the pillar in map coordinates
-        bottom_map = np.array([pt_map[0], pt_map[1], gnd_height])
-        top_map = np.array([pt_map[0], pt_map[1], ceil_height])
+        bottom_map = np.array([pillarPt[0], pillarPt[1], gnd_height])
+        top_map = np.array([pillarPt[0], pillarPt[1], ceil_height])
 
         # convert to camera coordiantes
         bottom_cam = np.matmul(T_cam2map[0:3,0:3], bottom_map) + T_cam2map[0:3,3]

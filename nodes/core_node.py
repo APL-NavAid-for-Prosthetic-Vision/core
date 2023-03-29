@@ -146,7 +146,7 @@ class CoreNode:
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
-        #self.objectsOfInterestUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::objectsOfInterestUpdate, this);
+        #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
 
         # ROS publishers
         # gui
@@ -245,7 +245,7 @@ class CoreNode:
 
         # vision settings
         self.vision.setEnableFeedback(req.vision_enable)
-        self.vision.enable_override = req.vision_override
+        self.vision.enable_vision_override = req.vision_override
         if req.vision_mode == "Argus":
             self.vision.mode = VisionMode.ARGUS
         elif req.vision_mode == "Obstacle":
@@ -258,9 +258,12 @@ class CoreNode:
             self.vision.mode = VisionMode.NONE
         else:
             rospy.logerr("Invalid vision_mode, mode not changed!")
-        self.vision.foreground_intensity = req.vision_foreground_intensity
+        self.vision.foreground_min_intensity = req.vision_foreground_min_intensity
+        self.vision.foreground_max_intensity = req.vision_foreground_max_intensity
         self.vision.background_intensity = req.vision_background_intensity
+        self.vision.min_depth = req.vision_min_depth
         self.vision.max_depth = req.vision_max_depth
+        self.vision.remove_ground_plane = req.vision_remove_ground
         
         # stimulation parameters
         self.stimROI.set_stimulation_parameters(
@@ -378,7 +381,7 @@ class CoreNode:
         resp.landmark_blink_rate = self.vision.landmark_blink_rate
 
         # vision settings
-        resp.vision_override = self.vision.enable_override
+        resp.vision_override = self.vision.enable_vision_override
         resp.vision_enable = self.vision.enable_feedback
         if self.vision.mode is VisionMode.ARGUS:
             resp.vision_mode = "Argus"
@@ -393,9 +396,12 @@ class CoreNode:
         else: 
             rospy.logerr("Invalid vision mode, terminating program")
             assert(False)
-        resp.vision_foreground_intensity = self.vision.foreground_intensity
+        resp.vision_foreground_min_intensity = self.vision.foreground_min_intensity
+        resp.vision_foreground_max_intensity = self.vision.foreground_max_intensity
         resp.vision_background_intensity = self.vision.background_intensity
+        resp.vision_min_depth = self.vision.min_depth
         resp.vision_max_depth = self.vision.max_depth
+        resp.vision_remove_ground = self.vision.remove_ground_plane
 
         # stimulation parameters
         resp.vision_width = self.stimROI.stim_width 
@@ -683,11 +689,10 @@ class CoreNode:
 
         # get body position and look direction relative to map
         body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-        #self.vision.vision_processing.compute_ends_of_pillar()
+        #self.vision.vision_processing.compute_vertical_pillar_pixels()
 
         # ---------------
         # Nav Goal
-
         if self.vision.show_goal is True:
             # get nav goal offset relative to map
             goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
@@ -1454,7 +1459,7 @@ class CoreNode:
         selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
         # # vision
-        # if self.vision.enable_feedback and not self.vision.enable_override:
+        # if self.vision.enable_feedback and not self.vision.enable_vision_override:
         #     if self.vision.mode is VisionMode.LANDMARK:
         #         # select visible landmarks
         #         if self.vision.show_landmark_mode == 'All':

@@ -41,15 +41,27 @@ class SensorDisplay(WidgetBase, QWidget):
         self.show_debug_images_checkbox = QCheckBox("Show Debug Images")
         self.show_debug_images_checkbox.clicked.connect(self.gui_state_changed)
         self.show_debug_images_checkbox.setChecked(False)
-        #self.show_debug_images_checkbox.setEnabled(False)
-        # max depth
-        max_display_depth_label = QLabel("Max Display Depth (m)")
+        # depth intensity scale override
+        #max_display_depth_label = QLabel("Min/Max Depth Override")
+        self.min_max_depth_display_override = QCheckBox("Min/Max Override")
+        self.min_max_depth_display_override.clicked.connect(self.min_max_depth_display_override_clicked)
+        self.min_max_depth_display_override.setChecked(False)
+        # min depth display
+        self.min_display_depth_dspinbox = QDoubleSpinBox()
+        self.min_display_depth_dspinbox.setKeyboardTracking(False) # don't emit change signals while typing (i.e., wait for "enter" or focus change)
+        self.min_display_depth_dspinbox.valueChanged.connect(self.min_display_depth_changed)
+        self.min_display_depth_dspinbox.setRange(1., 20.)
+        self.min_display_depth_dspinbox.setSingleStep(0.1)
+        self.min_display_depth_dspinbox.setValue(1.)
+        self.min_display_depth_dspinbox.setEnabled(False)
+        # max depth display
         self.max_display_depth_dspinbox = QDoubleSpinBox()
         self.max_display_depth_dspinbox.setKeyboardTracking(False) # don't emit change signals while typing (i.e., wait for "enter" or focus change)
         self.max_display_depth_dspinbox.valueChanged.connect(self.max_display_depth_changed)
         self.max_display_depth_dspinbox.setRange(1., 20.)
         self.max_display_depth_dspinbox.setSingleStep(0.1)
-        self.max_display_depth_dspinbox.setValue(8.)
+        self.max_display_depth_dspinbox.setValue(5.)
+        self.max_display_depth_dspinbox.setEnabled(False)
 
         # sensor group
         #  rgb image
@@ -63,11 +75,12 @@ class SensorDisplay(WidgetBase, QWidget):
         self.semantic_qimg = None
         #  layout
         sensor_layout = QGridLayout()
-        sensor_layout.addWidget(self.rgb_img_label,         0,0,1,2)
-        sensor_layout.addWidget(self.depth_img_label,       1,0,1,2)
-        sensor_layout.addWidget(max_display_depth_label,    2,0,1,1)
-        sensor_layout.addWidget(self.max_display_depth_dspinbox,     2,1,1,1)
-        sensor_layout.addWidget(self.semantic_img_label,    3,0,1,2)
+        sensor_layout.addWidget(self.rgb_img_label,         0,0,1,3)
+        sensor_layout.addWidget(self.depth_img_label,       1,0,1,3)
+        sensor_layout.addWidget(self.min_max_depth_display_override, 2,0,1,1)
+        sensor_layout.addWidget(self.min_display_depth_dspinbox,     2,1,1,1)
+        sensor_layout.addWidget(self.max_display_depth_dspinbox,     2,2,1,1)
+        sensor_layout.addWidget(self.semantic_img_label,    3,0,1,3)
         # sensor_layout = QVBoxLayout()
         # sensor_layout.addWidget(self.rgb_img_label)
         # sensor_layout.addWidget(self.depth_img_label)
@@ -85,6 +98,17 @@ class SensorDisplay(WidgetBase, QWidget):
 
         self.widget_initialized = True
 
+
+    def min_max_depth_display_override_clicked(self):
+        if self.min_max_depth_display_override.isChecked():
+            self.max_display_depth_dspinbox.setEnabled(True)
+            self.min_display_depth_dspinbox.setEnabled(True)
+        else:
+            self.max_display_depth_dspinbox.setEnabled(False)
+            self.min_display_depth_dspinbox.setEnabled(False)
+
+    def min_display_depth_changed(self):
+        self.set_min_display_depth(self.min_display_depth_dspinbox.value())
 
     def max_display_depth_changed(self):
         self.set_max_display_depth(self.max_display_depth_dspinbox.value())
@@ -159,6 +183,29 @@ class SensorDisplay(WidgetBase, QWidget):
         settings.debug_images_enabled = self.show_debug_images_checkbox.isChecked()
 
         return settings
+
+
+    def set_state(self, settings: GUISettingsRequest):
+        """
+        Set widget values to the argument settings; for this function return a boolean
+        for whether the state changed or not (rather than calling the state changed function
+        used for changes from GUI callbacks) so that the state changed function isn't called
+        several times by different widgets for the same set of changes in case the settings
+        argument includes changes for multiple different widgets all at once.
+
+        Returns
+            True:   a setting was changed
+            False:  no setting changed (current settings already match the requested settings)
+        """
+
+        # propagate to widget children
+        state_change = WidgetBase.set_state(self, settings)
+
+        if not self.min_max_depth_display_override.isChecked():
+            self.max_display_depth_dspinbox.setValue(settings.vision_max_depth)
+            self.max_display_depth_dspinbox.setValue(settings.vision_min_depth)
+
+        return state_change
 
 # For Debug
 # if __name__ == '__main__':

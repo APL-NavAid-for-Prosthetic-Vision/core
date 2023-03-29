@@ -75,12 +75,17 @@ class VisionFeedback:
         #
         self.mode = VisionMode.DEPTH
         self.enable_feedback = True
-        self.enable_override = False
-        self.foreground_intensity = 255
+        self.enable_vision_override = False
+        self.foreground_max_intensity = 205
+        self.foreground_min_intensity = 55
         self.background_intensity = 13
-        self.max_depth = 5.0    # meters
-        self.depth_filter_invert = True
-
+        self.overlay_intensity = 255
+        self.remove_ground_plane = True
+        # depth settings
+        self.min_depth = 1.0    # meters, this is the depth at which intensity scaling begins
+                                #         (i.e., depths below this value are not actually clipped)
+        self.max_depth = 4.0    # meters, this is the maximum displayed depth
+        self.invert_depth_intensity = False
         # landmarks
         self.show_landmark_mode = 'Selected' # one of: {'All', 'Selected', 'None'}
         self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
@@ -140,7 +145,7 @@ class VisionFeedback:
 
 
     def sendVisionFeedback(self, img, stamp=None):
-        if self.enable_feedback and not self.enable_override:
+        if self.enable_feedback and not self.enable_vision_override:
             self.publishVisionFeedback(img, stamp)
 
 
@@ -208,7 +213,7 @@ class VisionFeedback:
 
         # skip visualization if goal is outside the camera's view
         if goal_pixel_x >= self.stimROI.stim_width or goal_pixel_x < 0:
-            #rospy.logerr(f"outside fov goal_pixel_x = {goal_pixel_x} goal_pixel_y = {goal_pixel_y}")
+            rospy.logerr(f"outside fov goal_pixel_x = {goal_pixel_x} goal_pixel_y = {goal_pixel_y}")
             return
             # if self.goal_cueing_outside_fov:
             #     goal_outside_fov = True
@@ -260,7 +265,7 @@ class VisionFeedback:
                 y2 = int(min(self.stimROI.stim_height,y2))
 
             # draw goal in FOV
-            image[y1:y2, x1:x2] = self.foreground_intensity
+            image[y1:y2, x1:x2] = self.overlay_intensity
 
         elif self.goal_shape == 'Pillar':
             #rospy.logerr("draw Pillar")
@@ -280,7 +285,7 @@ class VisionFeedback:
             # TODO: handle rotated image
 
             # draw goal in FOV
-            image[:, x1:x2] = self.foreground_intensity
+            image[:, x1:x2] = self.overlay_intensity
 
         else:
             rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
@@ -334,7 +339,7 @@ class VisionFeedback:
         #         x1 = int(max(0,x1))
         #         x2 = int(min(self.stimROI.stim_width,x2))
 
-        #     image[:, x1:x2] = self.foreground_intensity
+        #     image[:, x1:x2] = 255
 
     
     def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances):
@@ -422,7 +427,7 @@ class VisionFeedback:
                         y2 = int(min(self.stimROI.stim_height,y2))
 
                         # draw landmark in FOV
-                        image[y1:y2, x1:x2] = self.foreground_intensity
+                        image[y1:y2, x1:x2] = self.overlay_intensity
 
                 elif self.landmark_shape == 'Pillar':
                     
@@ -439,13 +444,30 @@ class VisionFeedback:
                         x2 = int(min(self.stimROI.stim_width,x2))
 
                         # draw landmark in FOV
-                        image[:, x1:x2] = self.foreground_intensity
+                        image[:, x1:x2] = self.overlay_intensity
 
                 else:
                     rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
         # # publish image
         # self.sendVisionFeedback(image, rospy.Time.now())
+
+
+    def process_passthrough(self, rgbImg):
+
+        # crop to implant ROI
+        img = self.stimROI.crop_to_roi(rgbImg)
+
+        # compute gray scale image
+        grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+
+        # downsample to implant resolution
+        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
+
+        return stimImg
+
+        # # publish image
+        # self.sendVisionFeedback(stimImg, rospy.Time.now())        
 
 
     def process_argus_filter(self, rgbImg):
@@ -461,6 +483,71 @@ class VisionFeedback:
 
         # # publish image
         # self.sendVisionFeedback(stim_img, rospy.Time.now())
+
+
+    def process_depth_filter(self, depthImg, gnd_height, ceil_height, T_map2cam, debug_publisher=None):
+        """
+        Compute depth-encoded image and publish the 10x6 stimulation image
+
+        Params:
+            depthImg              full-res raw depth image
+            gnd_height            ground reference height w.r.t to map
+            T_map2cam             homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
+        """        
+
+        if debug_publisher is not None:
+            img_offsets = (0,0)
+        else:
+            # limit processing to the visual ROI to save computation
+            img_offsets = self.stimROI.get_rotated_square_crop_roi_bounds()[0:2]
+        
+        processImg = np.copy(depthImg)  # for some reason, depthImg is read-only here
+
+        min_depth_thresh = self.min_depth * 1000
+        max_depth_thresh = self.max_depth * 1000
+
+        # remove values beyond max depth
+        processImg[(processImg > max_depth_thresh)] = 0
+
+        # remove ground pixels
+        #timer = time.time()
+        if self.remove_ground_plane and T_map2cam is not None:
+            self.vision_processing.clear_depth_ground_ceiling_pixels(processImg, gnd_height, ceil_height, T_map2cam, img_offsets)
+        #rospy.logwarn(f"Time for ground removal {time.time() - timer}")
+        else:
+            rospy.logwarn("VisionProcessing: T_map2cam not initialized, ground not removed from depth image")
+
+        if debug_publisher is None:
+            # crop to ROI in advance to save computation
+            processImg = self.stimROI.crop_to_roi(processImg, interp=cv2.INTER_NEAREST)
+
+        # convert to grayscale for visualization
+        if self.invert_depth_intensity:
+            # distant objects are bright
+            sub_min_idx = np.where(processImg > 0 & processImg < min_depth_thresh)
+            grayImg = (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity) + self.foreground_min_intensity).astype(np.uint8)
+            grayImg[sub_min_idx] = self.foreground_min_intensity    # correct sub min depth threshold values
+        else:
+            # near objects are bright
+            zero_idx = np.where(processImg == 0)
+            sub_min_idx = np.where(processImg > 0 & processImg < min_depth_thresh)
+            grayImg = self.foreground_max_intensity - (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity)).astype(np.uint8)
+            grayImg[zero_idx] = 0   # restore zero values (since intensity inversion sets these to max brightness)
+            grayImg[sub_min_idx] = self.foreground_max_intensity    # correct sub min depth threshold values
+
+        # debug publishing
+        if debug_publisher is not None:
+            # publish debug at full-res 
+            debugImg = self.stimROI.draw_roi_on_image(grayImg)
+            debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
+            self.publishDebugImg(debugImg, debug_publisher)
+            # now crop to ROI
+            grayImg = self.stimROI.crop_to_roi(grayImg, interp=cv2.INTER_NEAREST)
+
+        # downsample to implant resolution
+        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
+
+        return stimImg
 
 
     def process_obstacle_filter(self, depthImg, semanticImg):
@@ -544,11 +631,11 @@ class VisionFeedback:
         # generate vision feedback
         if depth_intensity_scaling:
             img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
-            img[v,u] = ((self.max_depth - depth) / self.max_depth * 255).astype(int)
+            img[v,u] = ((self.max_depth - depth) / self.max_depth * (self.foreground_max_intensity - self.foreground_min_intensity) + self.foreground_min_intensity).astype(int)
         else:
             # build image of obstacle points
             img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
-            img[v,u] = 255   
+            img[v,u] = self.foreground_max_intensity
         
         # crop to implant roi (FOV width/height mapped to visual feedback)
         img_roi = self.stimROI.crop_to_roi(img)
@@ -603,85 +690,3 @@ class VisionFeedback:
         # self.pubDebugObstacleImgCorrection.publish(msgOut)
 
         return img_out2
-
-
-    def process_depth_filter(self, depthImg, gnd_height, ceil_height, T_map2cam, debug_publisher=None):
-        """
-        Compute depth-encoded image and publish the 10x6 stimulation image
-
-        Params:
-            depthImg              full-res raw depth image
-            gnd_height            ground reference height w.r.t to map
-            T_map2cam             homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
-        """        
-
-        if debug_publisher is not None:
-            img_offsets = (0,0)
-        else:
-            # limit processing to the visual ROI to save computation
-            img_offsets = self.stimROI.get_rotated_square_crop_roi_bounds()[0:2]
-        
-        processImg = np.copy(depthImg)  # for some reason, depthImg is read-only here
-
-        # remove values beyond max depth
-        max_depth_value = self.max_depth * 1000
-        processImg[(processImg > max_depth_value)] = 0
-
-        # remove ground pixels
-        #timer = time.time()
-        if T_map2cam is not None:
-            self.vision_processing.depth_remove_gnd_ceil_vectorized(processImg, gnd_height, ceil_height, T_map2cam, img_offsets)
-            #self.vision_processing.depth_remove_gnd(processImg, gnd_height, T_map2cam, img_offsets)
-        #elapsedTime = time.time() - timer 
-        #rospy.logwarn(f"elapsedTime = {elapsedTime}")
-        else:
-            rospy.logwarn("VisionProcessing: T_map2cam not initialized, ground not removed from depth image")
-
-        if debug_publisher is None:
-            # crop to ROI in advance to save computation
-            processImg = self.stimROI.crop_to_roi(processImg)
-
-        # convert to grayscale for visualization
-        if self.depth_filter_invert:
-            # distant objects bright
-            #grayImg = ((processImg / max_depth_value) * 255).astype(np.uint8)
-            grayImg = processImg
-            grayImg[grayImg > 0] = 255
-            grayImg = grayImg.astype(np.uint8)
-
-        else:
-            # near objects bright
-            zero_idx = np.where(processImg == 0)
-            grayImg = 255 - ((processImg / max_depth_value) * 255).astype(np.uint8)
-            grayImg[zero_idx] = 0   # restore zero values (since intensity inversion sets these to max brightness)
-
-        # debug publishing
-        if debug_publisher is not None:
-            # publish debug at full-res 
-            debugImg = self.stimROI.draw_roi_on_image(grayImg)
-            debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
-            self.publishDebugImg(debugImg, debug_publisher)
-            # now crop to ROI
-            grayImg = self.stimROI.crop_to_roi(grayImg)
-
-        # downsample to implant resolution
-        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
-
-        return stimImg
-
-
-    def process_passthrough(self, rgbImg):
-
-        # crop to implant ROI
-        img = self.stimROI.crop_to_roi(rgbImg)
-
-        # compute gray scale image
-        grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
-
-        # downsample to implant resolution
-        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
-
-        return stimImg
-
-        # # publish image
-        # self.sendVisionFeedback(stimImg, rospy.Time.now())        

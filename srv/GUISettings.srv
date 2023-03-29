@@ -4,9 +4,12 @@ bool debug_images_enabled
 bool vision_enable
 string vision_mode
 bool vision_override
-int32 vision_foreground_intensity
+int32 vision_foreground_max_intensity
+int32 vision_foreground_min_intensity
 int32 vision_background_intensity
 float32 vision_max_depth
+float32 vision_min_depth
+bool vision_remove_ground
 
 int32 vision_width
 int32 vision_height
@@ -62,9 +65,12 @@ int32 argus_filter_ce_invariant_pixel_count
 bool vision_enable
 string vision_mode
 bool vision_override
-int32 vision_foreground_intensity
+int32 vision_foreground_max_intensity
+int32 vision_foreground_min_intensity
 int32 vision_background_intensity
 float32 vision_max_depth
+float32 vision_min_depth
+bool vision_remove_ground
 
 int32 vision_width
 int32 vision_height
