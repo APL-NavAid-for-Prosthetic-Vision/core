@@ -6,7 +6,7 @@
     <!-- Arguments -->
 
     <arg name="launch_prefix_str" default=""/>
-    <arg name="jetson_platform"   default="Orin"/>  <!-- "Orin", "Xavier", or "None" -->
+    <arg name="jetson_platform"   default="Xavier"/>  <!-- "Orin", "Xavier", or "None" -->
 
     <!-- visualization -->
     <arg name="use_core_gui"    default="false"/>
@@ -19,9 +19,9 @@
     <arg name="grid_octomap_ground_offset_height"   default="0.5"/>
     <!-- core -->
     <arg name="visual_mode"     default="vr"/>  <!-- vr or argus -->
-    <arg name="use_vision"      default="true"/>
-    <arg name="use_audio"       default="false"/>
-    <arg name="use_haptics"     default="true"/>
+    <arg name="use_vision"      default="false"/>
+    <arg name="use_audio"       default="true"/>
+    <arg name="use_haptics"     default="false"/>
     <!-- vr -->
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
     <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg.json"/>
@@ -30,6 +30,8 @@
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov36x22.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im40x24_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im80x48_fov36x22.json"/> -->
+
+    
     
     <!-- rosbags -->
     <arg name="rosbag_file_path"    default="/home/slamr01/workspace/rosbags/test.bag"/>
@@ -38,9 +40,18 @@
 
     <!-- Global ROS Parameters -->
     <param name="jetson_platform"   value="$(arg jetson_platform)"/>
+    <param name= "/rtabmap/obstacles_feedback/grid_res_x" value="10"/>
+    <param name= "/rtabmap/obstacles_feedback/grid_res_y" value="10"/>
+    <param name= "/rtabmap/obstacles_feedback/print_grid" value="false"/>
     <include file="$(find core)/launch/include/common.launch"/>
-
-
+    
+    <!-- Rtabmap bounding box params -->
+    <arg name="publish_obstacles_bbx_min_x"           default="-2.0"/> <!-- must be negative -->
+    <arg name="publish_obstacles_bbx_min_y"           default="-2.0"/> <!-- must be negative -->
+    <arg name="publish_obstacles_bbx_min_z"           default="-2.0"/> <!-- must be negative -->
+    <arg name="publish_obstacles_bbx_max_x"           default="2.0"/> <!-- must be positive -->
+    <arg name="publish_obstacles_bbx_max_y"           default="2.0"/> <!-- must be positive -->
+    <arg name="publish_obstacles_bbx_max_z"           default="2.0"/> <!-- must be positive -->
     <!-- Mapping -->
     
     <!-- Rtabmap -->
@@ -53,6 +64,12 @@
             <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
             <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
+            <arg name="publish_obstacles_bbx_min_x"           default="$(arg publish_obstacles_bbx_min_x)"/> <!-- must be negative -->
+            <arg name="publish_obstacles_bbx_min_y"           default="$(arg publish_obstacles_bbx_min_y)"/> <!-- must be negative -->
+            <arg name="publish_obstacles_bbx_min_z"           default="$(arg publish_obstacles_bbx_min_z)"/> <!-- must be negative -->
+            <arg name="publish_obstacles_bbx_max_x"           default="$(arg publish_obstacles_bbx_max_x)"/> <!-- must be positive -->
+            <arg name="publish_obstacles_bbx_max_y"           default="$(arg publish_obstacles_bbx_max_y)"/> <!-- must be positive -->
+            <arg name="publish_obstacles_bbx_max_z"           default="$(arg publish_obstacles_bbx_max_z)"/> <!-- must be positive -->
         </include>  
     </group>
     <group if="$(eval arg('rtabmap_mode') == 'localization')">
@@ -64,6 +81,12 @@
             <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
             <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
+            <arg name="publish_obstacles_bbx_min_x"           default="$(arg publish_obstacles_bbx_min_x)"/> <!-- must be negative -->
+            <arg name="publish_obstacles_bbx_min_y"           default="$(arg publish_obstacles_bbx_min_y)"/> <!-- must be negative -->
+            <arg name="publish_obstacles_bbx_min_z"           default="$(arg publish_obstacles_bbx_min_z)"/> <!-- must be negative -->
+            <arg name="publish_obstacles_bbx_max_x"           default="$(arg publish_obstacles_bbx_max_x)"/> <!-- must be positive -->
+            <arg name="publish_obstacles_bbx_max_y"           default="$(arg publish_obstacles_bbx_max_y)"/> <!-- must be positive -->
+            <arg name="publish_obstacles_bbx_max_z"           default="$(arg publish_obstacles_bbx_max_z)"/> <!-- must be positive -->
         </include>  
     </group>
     

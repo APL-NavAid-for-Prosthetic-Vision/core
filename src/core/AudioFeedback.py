@@ -14,8 +14,10 @@ from cv_bridge import CvBridge
 from core.msg import Audio3D, AudioListener, AudioSource, PlayAudio
 from rtabmap_ros.srv import *
 from geometry_msgs.msg import Point
-from rtabmap_ros.msg import ObstacleData
+from sensor_msgs.msg import PointCloud
+from rtabmap_ros.msg import ObstacleData, ObstaclesBBXMapData, SelectedPointCloud
 from tf import transformations
+import cv2
 
 class AudioMode(Enum):
     OBSTACLE = 1
@@ -72,7 +74,10 @@ class AudioFeedback:
         self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
-        rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
+        #rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
+        # rospy.Subscriber("/rtabmap/obstacles_map_feedback", ObstaclesBBXMapData, self.obstacle_data_callback2, queue_size=1)
+        # rospy.Subscriber("/rtabmap/obstacle_points_selected", SelectedPointCloud, self.selected_point_cloud_callback, queue_size=1)
+        rospy.Subscriber("/rtabmap/obstacle_points_selected", PointCloud, self.selected_point_cloud_callback, queue_size=1)
 
     def play_goal_audio(self):
         play_goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], self.position)
@@ -256,4 +261,25 @@ class AudioFeedback:
         camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
         return camPts
 
+    def selected_point_cloud_callback(self, msg: PointCloud):
+        print(msg)
+        
+    # def obstacle_data_callback2(self, msg: ObstaclesBBXMapData):
+    #     image = np.zeros((40, 40))
+        
+    #     max_distance = 2.5
+    #     for occupancy_type_list in msg.occupancyTypesData:
+    #         for j, obstacle in enumerate(occupancy_type_list.obstaclesData):
+    #             # print(f"object {occupancy_type_list.obstaclesId[j]}\ncentroid: ({obstacle.center.x},{obstacle.center.y})")
+                
+    #             x_ratio = obstacle.center.x / max_distance
+    #             y_ratio = obstacle.center.y / max_distance
+    #             x = math.floor((image.shape[1]/2) + (x_ratio * image.shape[1]/2))
+    #             y = math.floor((image.shape[0]/2) - (y_ratio * image.shape[0]/2))
+    #             image[y, x] = 127
             
+    #     cv2.namedWindow("image", cv2.WINDOW_KEEPRATIO)
+    #     cv2.imshow("image", image)
+    #     cv2.resizeWindow("image", 300, 300)
+        
+    #     cv2.waitKey(5)
