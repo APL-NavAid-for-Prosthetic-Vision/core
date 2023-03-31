@@ -271,7 +271,9 @@ class CoreNode:
             height=req.vision_height,
             fov_width=req.vision_fov_width,
             fov_height=req.vision_fov_height,
-            rotation=req.vision_rotation
+            rotation_deg=req.vision_rotation,
+            argus_offset_x=req.argus_offset_x,
+            argus_offset_y=req.argus_offset_y
         )
         
         # haptic settings
@@ -341,11 +343,7 @@ class CoreNode:
         self.vr_cfg.blur_gamma_correction = req.vr_blur_gamma_correction
         self.pub_vr_set_cfg.publish(self.vr_cfg)
 
-        # Argus Settings
-        self.stimROI.set_argus_parameters(
-            offset_x=req.argus_offset_x,
-            offset_y=req.argus_offset_y
-        )
+        # Argus Filter
         self.vision.setArgusFilterParamters(
             req.argus_filter_dog_weight_center,
             req.argus_filter_dog_weight_surround,
@@ -408,7 +406,9 @@ class CoreNode:
         resp.vision_height = self.stimROI.stim_height
         resp.vision_fov_width = self.stimROI.stim_fov_w
         resp.vision_fov_height = self.stimROI.stim_fov_h
-        resp.vision_rotation = self.stimROI.stim_rotation
+        resp.vision_rotation = self.stimROI.stim_rotation_deg
+        resp.argus_offset_x = self.stimROI.argus_offset_x
+        resp.argus_offset_y = self.stimROI.argus_offset_y
 
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
@@ -442,10 +442,7 @@ class CoreNode:
         resp.vr_blur_iterations = self.vr_cfg.blur_iterations
         resp.vr_blur_gamma_correction = self.vr_cfg.blur_gamma_correction
 
-        # Argus Settings
-        resp.argus_offset_x = self.stimROI.argus_offset_x
-        resp.argus_offset_y = self.stimROI.argus_offset_y
-
+        # Argus Filter
         resp.argus_filter_dog_weight_center, \
         resp.argus_filter_dog_weight_surround, \
         resp.argus_filter_ce_contrast_gain, \

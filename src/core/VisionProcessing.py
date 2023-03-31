@@ -376,7 +376,7 @@ class VisionProcessing:
         bottom_map = np.array([pillarPt[0], pillarPt[1], gnd_height])
         top_map = np.array([pillarPt[0], pillarPt[1], ceil_height])
 
-        # convert to camera coordiantes
+        # convert to camera coordinates
         bottom_cam = np.matmul(T_cam2map[0:3,0:3], bottom_map) + T_cam2map[0:3,3]
         top_cam = np.matmul(T_cam2map[0:3,0:3], top_map) + T_cam2map[0:3,3]
 

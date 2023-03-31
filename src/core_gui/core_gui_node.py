@@ -138,7 +138,9 @@ class CoreGuiNode(WidgetBase, QObject):
             height=resp.vision_height,
             fov_width=resp.vision_fov_width,
             fov_height=resp.vision_fov_height,
-            rotation=resp.vision_rotation
+            rotation_deg=resp.vision_rotation,
+            argus_offset_x=resp.argus_offset_x,
+            argus_offset_y=resp.argus_offset_y
         )
 
         # update GUI to match the settings response from Core
@@ -321,16 +323,17 @@ class CoreGuiNode(WidgetBase, QObject):
 
     def process_depth_image(self, depthImg):
         depthImg = depthImg.copy()
-        # TODO: Continue
         # convert to grayscale
         min_depth_value = self.min_display_depth*1000
         max_depth_value = self.max_display_depth*1000
+        min_depth_intensity = 35
+        max_depth_intensity = 255
         depthImg[depthImg > max_depth_value] = 0
         zero_idx = np.where(depthImg == 0)
-        sub_min_idx = np.where(depthImg > 0 & depthImg < min_depth_value)
-        grayImg = (255 - (depthImg/max_depth_value)*255).astype(np.uint8)
+        sub_min_idx = np.where((depthImg > 0) & (depthImg < min_depth_value))
+        grayImg = (max_depth_intensity - ((depthImg-min_depth_value)/(max_depth_value-min_depth_value))*(max_depth_intensity - min_depth_intensity)).astype(np.uint8)
         grayImg[zero_idx] = 0 
-        grayImg[sub_min_idx] = min_depth_value
+        grayImg[sub_min_idx] = max_depth_intensity
         # convert to color
         colorImg = np.stack((grayImg,)*3, axis=-1)
         # resize for qt

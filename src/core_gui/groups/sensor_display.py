@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import *
 
 # custom modules
 from core.srv import *
-from widget_base import WidgetBase
+from widget_base import WidgetBase  
 from groups.haptic_monitor import HapticMonitor
 from groups.vision_feedback_visualization import VisionFeedbackVisualization
 
@@ -29,6 +29,8 @@ class SensorDisplay(WidgetBase, QWidget):
 
         self.build_widget()
 
+        # sync GUI state
+        self.min_max_depth_display_override_clicked()
 
     def build_widget(self):
 
@@ -43,7 +45,7 @@ class SensorDisplay(WidgetBase, QWidget):
         self.show_debug_images_checkbox.setChecked(False)
         # depth intensity scale override
         #max_display_depth_label = QLabel("Min/Max Depth Override")
-        self.min_max_depth_display_override = QCheckBox("Min/Max Override")
+        self.min_max_depth_display_override = QCheckBox("Min/Max Depth Override")
         self.min_max_depth_display_override.clicked.connect(self.min_max_depth_display_override_clicked)
         self.min_max_depth_display_override.setChecked(False)
         # min depth display
@@ -202,10 +204,11 @@ class SensorDisplay(WidgetBase, QWidget):
         state_change = WidgetBase.set_state(self, settings)
 
         if not self.min_max_depth_display_override.isChecked():
+            self.min_display_depth_dspinbox.setValue(settings.vision_min_depth)
             self.max_display_depth_dspinbox.setValue(settings.vision_max_depth)
-            self.max_display_depth_dspinbox.setValue(settings.vision_min_depth)
 
         return state_change
+
 
 # For Debug
 # if __name__ == '__main__':

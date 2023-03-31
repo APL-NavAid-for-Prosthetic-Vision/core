@@ -7,6 +7,7 @@ from sensor_msgs.msg import CameraInfo
 from core.AppCfg import AppCfg
 from core import utility
 
+import matplotlib.pyplot as plt
 
 ################################################################################
 # Routines for working with the region of interest
@@ -58,7 +59,7 @@ class StimROI:
         self.stim_height = userinfo['vision']['height']
         self.stim_fov_w = userinfo['vision']['fov_width']
         self.stim_fov_h = userinfo['vision']['fov_height']
-        self.stim_rotation = userinfo['vision']['rotation']
+        self.stim_rotation_deg = userinfo['vision']['rotation']
 
         # initialize patient-specific Argus parameters
         #  x/y offset:  (pixels)  offset of FOV from the center of an Argus camera frame
@@ -95,20 +96,24 @@ class StimROI:
             self.stim_fov_w = kwargs['fov_width']
         if 'fov_height' in kwargs:
             self.stim_fov_h = kwargs['fov_height']
-        if 'rotation' in kwargs:
-            self.stim_rotation = kwargs['rotation']
-
-        self.precompute_stim_image_parameters()
-
-
-    def set_argus_parameters(self, offset_x, offset_y):
-        self.argus_offset_x = offset_x
-        self.argus_offset_y = offset_y
+        if 'rotation_deg' in kwargs:
+            self.stim_rotation_deg = kwargs['rotation_deg']
+        if 'argus_offset_x' in kwargs:
+            self.argus_offset_x = kwargs['argus_offset_x']
+        if 'argus_offset_y' in kwargs:
+            self.argus_offset_y = kwargs['argus_offset_y']
 
         self.precompute_stim_image_parameters()
 
 
     def precompute_stim_image_parameters(self):
+
+        #
+        # NOTE: variable naming:
+        #       - "stim" refers to the stimulation image at the final stimulation resolution
+        #       - "roi" refers to the region of interest for the stimulation image but still 
+        #         using the native ressolution of the input image
+        #
 
         # compute angular FOV
         # https://www.princetoninstruments.com/learn/camera-fundamentals/field-of-view-and-angular-field-of-view#:~:text=Field%20of%20view%20(FOV)%20is,the%20size%20of%20the%20sensor.
@@ -123,9 +128,20 @@ class StimROI:
         self.cam_fov_h = np.rad2deg(self.cam_fov_h_rad)
         
         # roi rotation
+        #
+        # the roi rotation describes the rotation in degrees of the stimulation window
+        # relative to horizontal with positive values producing a clockwise rotation
+        # of the image frame relative to the image coordinates (which appears as a
+        # counter-clockwise rotation in the image due to the y-axis being inverted
+        # in the image)
+        #
+        # NOTE: the image component within the rotated window rotates opposite the direction of
+        #       the window (i.e., rather than rotating the window envision keeping the window 
+        #       axis-aligned and watching the image move into position behind the window)
+        # 
+        self.roi_rotation_rad = self.stim_rotation_deg * math.pi/180.0
         rot_ctr = (self.caminfo.width/2, self.caminfo.height/2)  
-        self.roi_rotation_rad = self.stim_rotation * math.pi/180.0
-        self.image_rotMat = cv2.getRotationMatrix2D(rot_ctr, self.roi_rotation_rad, 1)
+        self.image_rotMat = cv2.getRotationMatrix2D(rot_ctr, self.stim_rotation_deg, 1)
 
         # compute roi size and offset for our camera
         use_linear_approx = False
@@ -164,7 +180,7 @@ class StimROI:
             #  NOTE: do not divide the offset angle by 2 here, since this angle
             #        is a measurement from the optical center rather than a full-
             #        image-width measurement; similarly, do not multiply the result
-            #        by 2 since we aren't converting from half- to full-image-width
+            #        by 2 since we are not converting from half- to full-image-width
             #
             argus_offset_rad_x = np.arctan2(self.argus_offset_x, argus_fx)
             argus_offset_rad_y = np.arctan2(self.argus_offset_y, argus_fy)
@@ -189,12 +205,14 @@ class StimROI:
 
         # compute the roi center point w/in the input image
         image_ctr = np.array([self.caminfo.width/2, self.caminfo.height/2])
-        # roi offset is specified as a post-rotation offset, therefore convert
-        # the roi offset to pre-rotation coordinates of the input image
-        invR = utility.getRot2D(-self.roi_rotation_rad)
+        # The roi offset is specified as the offset after rotation (post-rotation offset).
+        # Here we want to find the origin of the roi within the prerotated image (pre-rotation offset).
+        # Here we are also computing the position of the image window rather than the image
+        # content, so it would seem we need the negated rotation direction here but that actually doesn't work
+        R = utility.getRot2D(self.roi_rotation_rad)
         roi_offset = np.array([self.roi_offset_x, self.roi_offset_y])
-        roi_offset_preRot = np.dot(invR, roi_offset)
-        # apply roi offset in input image
+        roi_offset_preRot = np.dot(R, roi_offset)
+        # apply the roi offset from center in the input image
         image_roi_ctr = image_ctr + roi_offset_preRot
         self.image_roi_ctr_x = image_roi_ctr[0]
         self.image_roi_ctr_y = image_roi_ctr[1]        
@@ -385,6 +403,40 @@ class StimROI:
         image_roi = rotated_square_crop[self.rotated_square_crop_roi_tl_y:self.rotated_square_crop_roi_br_y, 
                                         self.rotated_square_crop_roi_tl_x:self.rotated_square_crop_roi_br_x]
 
+        # cv2.imshow("square_crop", square_crop)
+        # cv2.imshow("rotated_square_crop", rotated_square_crop)
+        # cv2.imshow("image_roi", image_roi)
+        # cv2.waitKey(0)
+        #rospy.sleep(0.1)
+
+        # print(f'rotation angle: {self.roi_rotation_rad}')
+
+        # fig = plt.figure()
+        # rows = 2
+        # columns = 2
+        # # Adds a subplot at the 1st position
+        # fig.add_subplot(rows, columns, 1)
+        # plt.imshow(img)
+        # plt.axis('off')
+        # plt.title("img")
+        # # Adds a subplot at the 2nd position
+        # fig.add_subplot(rows, columns, 2)
+        # plt.imshow(square_crop)
+        # plt.axis('off')
+        # plt.title("square_crop")
+        # # Adds a subplot at the 3rd position
+        # fig.add_subplot(rows, columns, 3)
+        # plt.imshow(rotated_square_crop)
+        # plt.axis('off')
+        # plt.title("rotated_square_crop")
+        # # Adds a subplot at the 4th position
+        # fig.add_subplot(rows, columns, 4)
+        # plt.imshow(image_roi)
+        # plt.axis('off')
+        # plt.title("image_roi")
+        # plt.show()
+
+
         # # Downsample to implant resolution
         # implant_roi = cv2.resize(implant_roi, (self.stim_width, self.stim_height), interpolation=cv2.INTER_AREA)
 
@@ -432,11 +484,11 @@ class StimROI:
 
         # fov rotation
         # the roi rotation specifies what direction the image is being rotated,
-        # here we are not moving the image but rather the image window, which
-        # goes in the opposite direction from the image => negate the rotation angle
-        rot = utility.getRot2D(-self.roi_rotation_rad)
-        # scikit produces a clockwise (backwards) rotation even though its documentation says otherwise
-        #T = skimage.transform.SimilarityTransform(rotation=self.stim_rotation*math.pi/180.)
+        # which goes in the opposite direction from the image frame
+        # so it would seem we need the negated rotation direction here but that actually doesn't work
+        rot = utility.getRot2D(self.roi_rotation_rad)
+        # scikit produces a clockwise (backwards) rotation even though its documentation says otherwise!
+        #T = skimage.transform.SimilarityTransform(rotation=self.stim_rotation_deg*math.pi/180.)
         #rot = T.params[0:2,0:2]
 
         rect = utility.Rectangle()

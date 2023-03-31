@@ -64,7 +64,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
             'Selected',
             'None'
         ]
-        visible_label = QLabel("Visible")
+        visible_label = QLabel("Visibility")
         self.landmark_visible_combo = QComboBox()
         self.landmark_visible_combo.insertItems(0, self.landmark_visible_options)
         self.landmark_visible_combo.currentIndexChanged.connect(self.gui_state_changed)
@@ -115,11 +115,11 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.landmark_scaling_combo.setMaximumWidth(75) 
         # layout
         landmark_settings_layout = QGridLayout()
-        landmark_settings_layout.addWidget(visible_label,               0, 0, 1, 1)
+        landmark_settings_layout.addWidget(visible_label,               0, 0, 1, 1, Qt.AlignRight)
         landmark_settings_layout.addWidget(self.landmark_visible_combo, 0, 1, 1, 1)
         landmark_settings_layout.addWidget(shape_label,                 0, 2, 1, 1, Qt.AlignRight)
         landmark_settings_layout.addWidget(self.landmark_shape_combo,   0, 3, 1, 1)
-        landmark_settings_layout.addWidget(self.blink_checkbox,         1, 0, 1, 2)
+        landmark_settings_layout.addWidget(self.blink_checkbox,         1, 1, 1, 1)
         landmark_settings_layout.addWidget(blink_rate_label,            1, 2, 1, 1, Qt.AlignRight)
         landmark_settings_layout.addWidget(self.blink_rate_dspinbox,    1, 3, 1, 1)
         landmark_settings_layout.addWidget(size_label,                  2, 0, 1, 1, Qt.AlignRight)

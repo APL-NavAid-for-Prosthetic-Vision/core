@@ -16,6 +16,8 @@ int32 vision_height
 float32 vision_fov_width
 float32 vision_fov_height
 float32 vision_rotation
+int32 argus_offset_x
+int32 argus_offset_y
 
 bool haptic_enable
 string haptic_mode
@@ -53,8 +55,6 @@ int32 vr_blur_downsample
 int32 vr_blur_iterations
 bool vr_blur_gamma_correction
 
-int32 argus_offset_x
-int32 argus_offset_y
 int32 argus_filter_dog_weight_center
 int32 argus_filter_dog_weight_surround
 int32 argus_filter_ce_contrast_gain
@@ -77,6 +77,8 @@ int32 vision_height
 float32 vision_fov_width
 float32 vision_fov_height
 float32 vision_rotation
+int32 argus_offset_x
+int32 argus_offset_y
 
 bool haptic_enable
 string haptic_mode
@@ -113,8 +115,6 @@ int32 vr_blur_downsample
 int32 vr_blur_iterations
 bool vr_blur_gamma_correction
 
-int32 argus_offset_x
-int32 argus_offset_y
 int32 argus_filter_dog_weight_center
 int32 argus_filter_dog_weight_surround
 int32 argus_filter_ce_contrast_gain

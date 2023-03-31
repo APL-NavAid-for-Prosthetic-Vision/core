@@ -524,13 +524,13 @@ class VisionFeedback:
         # convert to grayscale for visualization
         if self.invert_depth_intensity:
             # distant objects are bright
-            sub_min_idx = np.where(processImg > 0 & processImg < min_depth_thresh)
+            sub_min_idx = np.where((processImg > 0) & (processImg < min_depth_thresh))
             grayImg = (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity) + self.foreground_min_intensity).astype(np.uint8)
             grayImg[sub_min_idx] = self.foreground_min_intensity    # correct sub min depth threshold values
         else:
             # near objects are bright
             zero_idx = np.where(processImg == 0)
-            sub_min_idx = np.where(processImg > 0 & processImg < min_depth_thresh)
+            sub_min_idx = np.where((processImg > 0) & (processImg < min_depth_thresh))
             grayImg = self.foreground_max_intensity - (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity)).astype(np.uint8)
             grayImg[zero_idx] = 0   # restore zero values (since intensity inversion sets these to max brightness)
             grayImg[sub_min_idx] = self.foreground_max_intensity    # correct sub min depth threshold values

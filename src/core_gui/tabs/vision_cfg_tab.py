@@ -154,23 +154,23 @@ class VisionCfgTab(WidgetBase, QWidget):
         # patient x offset
         offset_desc1 = QLabel("pixel offset of center of stimulation ROI with respect to center of Argus II camera image")
         offset_desc2 = QLabel("(set in CFS - clinical fitting system)")
-        x_offset_label = QLabel("Patient X Offset")
+        x_offset_label = QLabel("Patient Offset X")
         self.x_offset_spinbox = QSpinBox()
         self.x_offset_spinbox.setKeyboardTracking(False)
         self.x_offset_spinbox.valueChanged.connect(self.gui_state_changed)
         self.x_offset_spinbox.setRange(0, 400)
         self.x_offset_spinbox.setSingleStep(1)
         self.x_offset_spinbox.setValue(0)
-        self.x_offset_spinbox.setEnabled(False)
+        #self.x_offset_spinbox.setEnabled(False)
         # patient y offset
-        y_offset_label = QLabel("Patient Y Offset")
+        y_offset_label = QLabel("Patient Offset Y")
         self.y_offset_spinbox = QSpinBox()
         self.y_offset_spinbox.setKeyboardTracking(False)
         self.y_offset_spinbox.valueChanged.connect(self.gui_state_changed)
         self.y_offset_spinbox.setRange(0, 400)
         self.y_offset_spinbox.setSingleStep(1)
         self.y_offset_spinbox.setValue(0)
-        self.y_offset_spinbox.setEnabled(False)
+        #self.y_offset_spinbox.setEnabled(False)
 
         # Difference of Gaussian Filter Group
         # weight center
@@ -377,8 +377,8 @@ class VisionCfgTab(WidgetBase, QWidget):
         settings.vr_blur_gamma_correction = self.blur_gamma_correction_checkbox.isChecked()
 
         # Argus Settings
-        settings.argus_offset_y = self.x_offset_spinbox.value()
-        settings.argus_offset_x = self.y_offset_spinbox.value()
+        settings.argus_offset_x = self.x_offset_spinbox.value()
+        settings.argus_offset_y = self.y_offset_spinbox.value()
         settings.argus_filter_dog_weight_center = self.dog_weight_center_spinbox.value()
         settings.argus_filter_dog_weight_surround = self.dog_weight_surround_spinbox.value()
         settings.argus_filter_ce_contrast_gain = self.ce_contrast_gain_spinbox.value()
