@@ -53,7 +53,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /visual_processing/img_out
+      Image Topic: /vision_processing/img_out
       Max Value: 5000
       Median window: 5
       Min Value: 0
@@ -65,7 +65,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /user_feedback_node/visual
+      Image Topic: /user_feedback_node/vision
       Max Value: 1
       Median window: 5
       Min Value: 0

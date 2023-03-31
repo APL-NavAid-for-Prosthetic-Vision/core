@@ -22,10 +22,11 @@ from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
 from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, TactorIndexFunctionsRequest
 from core.msg import SetGuiSettings
-from core.Implant import Implant
+from core.StimROI import StimROI
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow
-from sensor_window import SensorWindow
+from debug_window import DebugWindow
+from groups.sensor_display import SensorDisplay
 from widget_base import WidgetBase
 
 # # this doesn't seem to work:
@@ -38,10 +39,11 @@ class CoreGuiNode(WidgetBase, QObject):
 
     # Qt signals must be defined as class variables
     haptic_feedback_signal = pyqtSignal(list)
-    visual_feedback_image_signal = pyqtSignal(QImage)
+    vision_feedback_image_signal = pyqtSignal(QImage)
     rgb_image_signal = pyqtSignal(QImage)
     depth_image_signal = pyqtSignal(QImage)
     semantic_image_signal = pyqtSignal(QImage)
+    debug_image1_signal = pyqtSignal(QImage)
     
 
     # Initializer
@@ -52,24 +54,27 @@ class CoreGuiNode(WidgetBase, QObject):
         
         # state params
         rospy.init_node('core_gui_node', anonymous=False)
-        self.implant = Implant()
-        self.implant_rotation = 0.0  # degrees
-        self.max_depth = 8  # meters
+        self.stimROI = StimROI()
+        self.max_display_depth = 8  # meters
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
         
         # Connect Qt Signals
-        self.visual_feedback_image_signal.connect(self.visual_feedback_image_slot)
+        self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
+        self.vision_feedback_image_signal.connect(self.vision_feedback_image_slot)
         self.rgb_image_signal.connect(self.rgb_image_slot)
         self.depth_image_signal.connect(self.depth_image_slot)        
         self.semantic_image_signal.connect(self.semantic_image_slot)
-        self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
+        self.debug_image1_signal.connect(self.debug_image1_slot)
         
-        # GUI Main Window
-        self.main_window = MainWindow(self)
-        self.widget_children.append(self.main_window)    # WidgetBase
+        # Main Window
+        # create the sensor display group outside the main window so that 
+        # the sensor display methods can be accessed directly from here in the node
+        self.sensor_display = SensorDisplay(self)
+        self.main_window = MainWindow(self, self.sensor_display)
+        self.widget_children.append(self.main_window)
 
-        # Sensor Input Window
-        self.sensor_window = SensorWindow(self)
+        # Debug Image Window
+        self.debug_window = DebugWindow(self, self.debug_window_close_event_callback)
 
         # ROS node
         self.cv_bridge = CvBridge()
@@ -89,12 +94,16 @@ class CoreGuiNode(WidgetBase, QObject):
         # ROS Subscribers
         rospy.Subscriber("/core/set_gui_settings", SetGuiSettings, self.set_gui_settings_callback, queue_size=1)
         rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
-        rospy.Subscriber("/feedback/visual", Image, self.visual_feedback_callback, queue_size=1)
+        rospy.Subscriber("/feedback/vision", Image, self.vision_feedback_callback, queue_size=1)
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
-        #rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
+        rospy.Subscriber("/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
 
+    
+    def debug_window_close_event_callback(self):
+        self.sensor_display.disable_debug_images()
+        
 
     def send_gui_settings_request(self, request_settings=False):
         """
@@ -116,14 +125,23 @@ class CoreGuiNode(WidgetBase, QObject):
 
         try:
             # send message to core
-            settings_response = self.gui_settings_query(settings_request)
+            resp = self.gui_settings_query(settings_request)
             
         except rospy.ServiceException as e:
             rospy.logerr("GUISettings service call failed: %s"%e)
             return
 
+        # update stimulation parameters from Core
+        self.stimROI.set_stimulation_parameters(
+            width=resp.vision_width,
+            height=resp.vision_height,
+            fov_width=resp.vision_fov_width,
+            fov_height=resp.vision_fov_height,
+            rotation=resp.vision_rotation
+        )
+
         # update GUI to match the settings response from Core
-        self.main_window.set_state(settings_response)
+        self.main_window.set_state(resp)
 
         rospy.logdebug("  return from send_gui_settings_request()")
 
@@ -145,7 +163,7 @@ class CoreGuiNode(WidgetBase, QObject):
             if key != 'reserved':
                 tactor_functional_indexes[key] = i
 
-        self.sensor_window.set_tactor_functional_indexes(tactor_functional_indexes)
+        self.sensor_display.set_tactor_functional_indexes(tactor_functional_indexes)
 
         rospy.logdebug("return from send_tactor_index_functions_request()")
 
@@ -190,14 +208,14 @@ class CoreGuiNode(WidgetBase, QObject):
         #rospy.logdebug("return from haptic_callback()")
         
 
-    def visual_feedback_callback(self, msg):
+    def vision_feedback_callback(self, msg):
         """
-        Callback for visual feedback
+        Callback for vision feedback
         """
-        #rospy.logdebug("visual_feedback_callback()")
+        #rospy.logdebug("vision_feedback_callback()")
         img = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
-        self.process_visual_feedback_image(img)
-        #rospy.logdebug("return from visual_feedback_callback()")
+        self.process_vision_feedback_image(img)
+        #rospy.logdebug("return from vision_feedback_callback()")
 
 
     def rgb_callback(self, msg):
@@ -241,16 +259,41 @@ class CoreGuiNode(WidgetBase, QObject):
         self.process_depth_image(depthImg)
 
 
-    def process_visual_feedback_image(self, img):
+    def debug_image1_callback(self, msg):
+        """
+        Callback for displaying debug image from core
+        """
+        debugImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+        self.process_debug_image1(debugImg)
 
+
+    def process_vision_feedback_image(self, img):
         # resize for qt        
-        # Qt images must have 32-bit alignments
+        # data for Qt images must be 32-bit (4-byte) alignmed and each scan line must
+        # also be 32-bit alignment
         #  => must resize 10x6 to 20x12 for display on Qt window
         height, width = img.shape[:2]
-        if width == 10 and height == 6:
-            width = 20
-            height = 12
-        img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
+        if width % 4 != 0:
+
+            # resize to achieve 32-bit alignment
+            # as long as image remains within 200 pixels per side
+            if width % 2 == 0 and width < 100:
+                width, height = 2*width, 2*height
+                img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
+
+            elif width < 50:
+                width, height = 4*width, 4*height
+                img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
+
+            # pad to achieve 32-bit alignment
+            else:
+                pad_right = width % 4
+                img = np.pad(img, ((0,0),(0,pad_right)), 'constant', constant_values=25)
+
+        # if width == 10 and height == 6:
+        #     width = 20
+        #     height = 12
+        #img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
 
         # convert image data type if needed
         img = np.require(img.data, np.uint8, 'C')
@@ -259,7 +302,7 @@ class CoreGuiNode(WidgetBase, QObject):
         qImg = QImage(img.data, img.shape[1], img.shape[0], QImage.Format_Grayscale8)
         #qImg = QImage(img.data, img.shape[1], img.shape[0], img.shape[1], QImage.Format_Grayscale8)
         # send image to GUI event loop
-        self.visual_feedback_image_signal.emit(qImg)        
+        self.vision_feedback_image_signal.emit(qImg)        
 
 
     def process_rgb_image(self, rgbImg):
@@ -267,7 +310,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         rgbImg = self.resize_for_qt(rgbImg, rgbImg.shape[0]*resize_factor, rgbImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI border on image
-        self.implant.draw_roi_on_image(rgbImg)
+        self.stimROI.draw_roi_on_image(rgbImg)
 
         # convert to Qt image type
         qImg = QImage(rgbImg.data, rgbImg.shape[1], rgbImg.shape[0], QImage.Format_RGB888)
@@ -278,7 +321,7 @@ class CoreGuiNode(WidgetBase, QObject):
     def process_depth_image(self, depthImg):
         depthImg = depthImg.copy()
         # convert to grayscale
-        max_depth_value = self.max_depth*1000
+        max_depth_value = self.max_display_depth*1000
         depthImg[depthImg > max_depth_value] = 0
         zero_idx = np.where(depthImg == 0)
         grayImg = (255 - (depthImg/max_depth_value)*255).astype(np.uint8)
@@ -289,7 +332,7 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI on image
-        self.implant.draw_roi_on_image(colorImg)
+        self.stimROI.draw_roi_on_image(colorImg)
 
         # convert to Qt image type
         qImg = QImage(colorImg.data, colorImg.shape[1], colorImg.shape[0], QImage.Format_RGB888)
@@ -302,12 +345,23 @@ class CoreGuiNode(WidgetBase, QObject):
         resize_factor = 0.5
         semanticImg = self.resize_for_qt(semanticImg, semanticImg.shape[0]*resize_factor, semanticImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI border on image
-        self.implant.draw_roi_on_image(semanticImg)
+        self.stimROI.draw_roi_on_image(semanticImg)
 
         # convert to Qt image type
         qImg = QImage(semanticImg.data, semanticImg.shape[1], semanticImg.shape[0], QImage.Format_RGB888)
         # send image to GUI event loop
         self.semantic_image_signal.emit(qImg)
+
+
+    def process_debug_image1(self, debugImg):
+        # resize image for qt
+        resize_factor = 1.0
+        debugImg = self.resize_for_qt(debugImg, debugImg.shape[0]*resize_factor, debugImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+
+        # convert to Qt image type
+        qImg = QImage(debugImg.data, debugImg.shape[1], debugImg.shape[0], QImage.Format_RGB888)
+        # send image to GUI event loop
+        self.debug_image1_signal.emit(qImg)
 
 
     def resize_for_qt(self, img, height, width, interp=cv2.INTER_LINEAR):
@@ -337,27 +391,32 @@ class CoreGuiNode(WidgetBase, QObject):
     @pyqtSlot(list)
     def haptic_feedback_slot(self, actuatorIntensities):
         # display image on GUI
-        self.sensor_window.set_haptic_state(actuatorIntensities)
+        self.sensor_display.set_haptic_state(actuatorIntensities)
 
     @pyqtSlot(QImage)
-    def visual_feedback_image_slot(self, img: QImage):
+    def vision_feedback_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_visual_feedback_image(img)
+        self.sensor_display.set_vision_feedback_image(img)
 
     @pyqtSlot(QImage)
     def rgb_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_rgb_image(img)
+        self.sensor_display.set_rgb_image(img)
 
     @pyqtSlot(QImage)
     def depth_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_depth_image(img)
+        self.sensor_display.set_depth_image(img)
 
     @pyqtSlot(QImage)
     def semantic_image_slot(self, img: QImage):
         # display image on GUI
-        self.sensor_window.set_semantic_image(img)
+        self.sensor_display.set_semantic_image(img)
+
+    @pyqtSlot(QImage)
+    def debug_image1_slot(self, img: QImage):
+        # display image on GUI
+        self.debug_window.set_debug_image1(img)
 
 
     #---------------------
@@ -365,17 +424,22 @@ class CoreGuiNode(WidgetBase, QObject):
     #---------------------
 
     def state_changed(self):
+
+        # hide / show debug window
+        if self.sensor_display.is_debug_images_enabled() and self.debug_window.isHidden():
+            self.debug_window.show()
+        elif not self.sensor_display.is_debug_images_enabled() and self.debug_window.isVisible():
+            self.debug_window.hide()
+
         # send new GUI values to core
         self.send_gui_settings_request()
 
-    def set_implant_rotation(self, implant_rotation):
-        self.implant_rotation = implant_rotation
-
-    def get_implant_rotation(self):
-        return self.implant_rotation
-
+        
     def get_gui_src_dir(self):
         return self.gui_src_dir
+    
+    def set_max_display_depth(self, max_depth):
+        self.max_display_depth = max_depth
 
 
 # Main function

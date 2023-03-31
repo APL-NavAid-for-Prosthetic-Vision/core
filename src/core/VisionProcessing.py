@@ -8,15 +8,15 @@ import rospy
 from image_geometry import PinholeCameraModel
 
 from core.AppCfg import AppCfg
-from core.Implant import Implant
+from core.StimROI import StimROI
 
 ################################################################################
-# VisualProcessing: Converts input images to detected objects
+# VisionProcessing: Converts input images to detected objects
 ################################################################################
-class VisualProcessing:
+class VisionProcessing:
 
     # Initializer
-    def __init__(self, semantic_seg_labels_file=None):
+    def __init__(self, stimROI, semantic_seg_labels_file=None):
 
         # Get camera configuration
         app_cfg = AppCfg()
@@ -25,7 +25,7 @@ class VisualProcessing:
         cam_model.fromCameraInfo(caminfo)
         self.projMat = cam_model.projectionMatrix()
 
-        self.implant = Implant()
+        self.stimROI = stimROI
 
         # Get semantic segmenation labels
         self.semanticLabels = None
@@ -35,7 +35,7 @@ class VisualProcessing:
                     tmp = yaml.safe_load(stream)
                     self.semanticLabels = dict((v,k) for k,v in tmp['static'].items())
                 except yaml.YAMLError as exc:                    
-                    rospy.logerr(f"VisualProcessing: exception loading semantic labels file {semantic_seg_labels_file}")
+                    rospy.logerr(f"VisionProcessing: exception loading semantic labels file {semantic_seg_labels_file}")
                     print(exc)
 
 
@@ -43,7 +43,7 @@ class VisualProcessing:
     def find_obstacles(self, depthImg, semanticImg, maxDepth=5, 
         use_connected_components=False, depth_intensity_scaling=False):
 
-        rospy.logerr("VisualProcessing::find_obstacles() - Implementation Deprecated")
+        rospy.logerr("VisionProcessing::find_obstacles() - Implementation Deprecated")
 
         # TODO: crop to ROI first to save processing time
 
@@ -63,9 +63,9 @@ class VisualProcessing:
             objects, cc_mask = self.compute_connected_objects(procDepthImg, semanticImg)
             
             # Highlight component locations
-            image_out = np.zeros((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8)
+            image_out = np.zeros((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8)
             for obj in objects:
-                uv, in_roi = self.implant.get_implant_coordinate(obj["objectPixel"])
+                uv, in_roi = self.stimROI.get_stim_img_coordinate(obj["objectPixel"])
                 if in_roi:
 
                     if depth_intensity_scaling:
@@ -76,7 +76,7 @@ class VisualProcessing:
 
             # # Draw objects on full image (instead of crop)            
             # elif self.output_type == "objects_full":
-            #     image_out = np.zeros((self.implant.image_h, self.implant.image_w), dtype=np.uint8)
+            #     image_out = np.zeros((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8)
             #     for obj in objects:
             #         image_out[obj["objectPixel"][0]-10:obj["objectPixel"][0]+10, obj["objectPixel"][1]-10:obj["objectPixel"][1]+10] = 255            
             #return image_out, objects
@@ -91,9 +91,9 @@ class VisualProcessing:
                 image_out[(procDepthImg > 0)] = 255
 
             # crop to ROI region
-            image_out = self.implant.crop_to_roi(image_out)
+            image_out = self.stimROI.crop_to_roi(image_out)
             # downsample to the implant resolution
-            image_out = cv2.resize(image_out, (self.implant.implant_w, self.implant.implant_h))
+            image_out = cv2.resize(image_out, (self.stimROI.stim_width, self.stimROI.stim_height))
 
         return image_out
 
@@ -179,7 +179,7 @@ class VisualProcessing:
             dist = np.min(depthImg[idx])/1000.0
 
             # object position
-            ray = np.asarray(self.projectPixelTo3dRay(pixel, self.projMat))
+            ray = self.projectPixelTo3dRay(pixel, self.projMat)
             position = ray*dist            
 
             # object area
@@ -205,32 +205,74 @@ class VisualProcessing:
 
     def projectPixelTo3dRay(self, uv_rect, P: PinholeCameraModel.projectionMatrix):
         """
-        Deproject a pixel to its corresponding 3d ray
+        Deproject a pixel to its corresponding 3d ray where the Z-value is 1
+        such that multplying the ray vector by a depth value provides the 3D
+        position of the point at that depth.
+        
+        Note: the return vector is not normalized
+              (i.e., its Z value is 1, but the vector norm may be not equal to 1)
+        
+        Param
+           uv_rect   pixel position [x,y] as list
+           P         PinholeCameraModel (consolidated projection and intrinsic parameter 3x4 matrix)
         """
+        # fx = P[0,0]
+        # fy = P[1,1]
+        # cx = P[0,2]
+        # cy = P[1,2]
+        #return np.array([(uv_rect[0] - cx) / fx, (uv_rect[1] - cy) / fy, 1.0])
+        return np.array([(uv_rect[0] - P[0,2]) / P[0,0], (uv_rect[1] - P[1,2]) / P[1,1], 1.0]).reshape((3,1))
+
+
+    def projectDepthTo3DPts(self, depth_img, P: PinholeCameraModel.projectionMatrix, pixel_offsets=(0,0)):
+        """
+        Deproject a depth image to its corresponding 3d pixel positions and return
+        a 3-channel image of the (x,y,z) point locations
+
+        Params
+            depth_img       depth image
+            P               camera projection matrix
+            pixel_offsets   the (row,col) offset of the first pixel of depth_img (will be non-zero when depth_img is a crop from the full depth image)
+        """
+        rows, cols = depth_img.shape
+        row_offset, col_offset = pixel_offsets
+
+        # non-zero elements of the projection matrix
         fx = P[0,0]
         fy = P[1,1]
         cx = P[0,2]
         cy = P[1,2]
-        Tx = P[0,3]
-        Ty = P[1,3]
-        ray = [(uv_rect[0] - cx - Tx) / fx, (uv_rect[1] - cy - Ty) / fy, 1.0]
-        return ray
+
+        # deproject depth image
+        # compute the x- and y-components of the depth-normalized rays 
+        # (rays with depth = 1) for each x and y position
+        x_range = np.arange(col_offset, col_offset + cols, dtype=np.float32)
+        y_range = np.arange(row_offset, row_offset + rows, dtype=np.float32)
+        x_comp_vec = (x_range - cx) / fx   # row vector
+        y_comp_vec = ((y_range - cy) / fy).reshape(rows, 1) # reshape to col vector
+        # compute the x and y point positions by multiplying the depth-normalized
+        # components by the actual depth at each pixel
+        z_grid = depth_img / 1000.0
+        x_grid = z_grid * x_comp_vec
+        y_grid = z_grid * y_comp_vec
+
+        # return image of 3D point positions
+        return np.array([x_grid, y_grid, z_grid])
 
 
     def project3dToPixel(self, xyz, P: PinholeCameraModel.projectionMatrix):
         """
         Project a 3d position to its corresponding pixel
+
+        Param
+            xyz     3D point [x,y,z] in camera coordinates
+            P       PinholeCameraModel (consolidated projection and intrinsic parameter 3x4 matrix)
         """
         fx = P[0,0]
         fy = P[1,1]
         cx = P[0,2]
         cy = P[1,2]
-        Tx = P[0,3]
-        Ty = P[1,3]
-        uv_rect = [0, 0]
-        uv_rect[0] = (fx*xyz[0] + Tx) / xyz[2] + cx
-        uv_rect[1] = (fy*xyz[1] + Ty) / xyz[2] + cy
-        return uv_rect
+        return [fx*xyz[0]/xyz[2] + cx, fy*xyz[1]/xyz[2] + cy]   # u,v
 
     
     def downsample_image(self, img, height, width, interp="max_value", dtype=None):
@@ -276,7 +318,66 @@ class VisualProcessing:
 
     # # return the image crop
     # def cropImg(self, img):
-    #     img = self.implant.crop_to_roi(img)
+    #     img = self.stimROI.crop_to_roi(img)
     #     return img
 
 
+    def depth_remove_gnd(self, depth_img, gnd_height, T_map2cam, pixel_offsets=(0,0)):
+        """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
+        assumes value gnd_height has been transfromed to camera coordinates
+        
+        Params
+            depth_img       full-res depth image, image is modified
+            gnd_height      ground reference height w.r.t the map frame
+            T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
+            pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
+        """
+
+        #rospy.logwarn(f"Projection Matrix\n{self.projMat}")
+        #rospy.logwarn(f"T_map2cam\n{T_map2cam}")
+        #rospy.logwarn(f"gnd_height: {gnd_height}\n")
+
+        rot_map_cam = T_map2cam[0:3,0:3]
+        trans_map_cam = T_map2cam[0:3,3:]
+
+        for row_idx, row in enumerate(depth_img):
+            for col_idx, depth in enumerate(row):
+                if depth > 0:
+                    # print(f"({row_idx},{col_idx})")1
+                    row_idx_offset = row_idx + pixel_offsets[0]
+                    col_idx_offset = col_idx + pixel_offsets[1]
+                    ray = self.projectPixelTo3dRay([col_idx_offset, row_idx_offset], self.projMat)
+                    pt_cam = (ray*depth/1000.0)
+                    # convert the point w.r.t to the map
+                    pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
+                    if pt_map[2,0] <= gnd_height:
+                        depth_img[row_idx, col_idx] = 0
+       
+
+    def depth_remove_gnd_ceil_vectorized(self, depth_img, gnd_height, ceil_height, T_map2cam, pixel_offsets=(0,0)):
+        """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
+        assumes value gnd_height has been transfromed to camera coordinates
+        
+        Params
+            depth_img       full-res depth image, image is modified
+            gnd_height      ground reference height w.r.t the map frame
+            T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
+            pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
+        """
+        
+        # project every pixel of depth image to its 3D point position
+        pts_img = self.projectDepthTo3DPts(depth_img, self.projMat, pixel_offsets)
+
+        # reshape into columns of projected points
+        rows, cols = depth_img.shape
+        pts = np.array(pts_img).reshape(3,rows*cols)
+
+        # transform points to map coordinates
+        R_map2cam = T_map2cam[0:3,0:3]
+        p_map2cam = T_map2cam[0:3,3:]
+        pts_map = np.matmul(R_map2cam, pts) + p_map2cam
+
+        # clear depth image pixels located at or below ground level
+        z_grid_map = pts_map[2,:].reshape(rows,cols)  # reshape z values to match depth image
+        depth_img[z_grid_map <= gnd_height] = 0   # clear ground pixels
+        depth_img[z_grid_map >= ceil_height] = 0  # clear ceiling pixels

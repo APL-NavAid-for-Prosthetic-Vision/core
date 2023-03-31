@@ -13,9 +13,9 @@ from core import utility
 # that is mapped to the Argus implant from the camera input images
 ################################################################################
 
-class Implant:
+class StimROI:
     '''
-    Implant Info:
+    StimROI Info:
 
     Argus System
       A2E14 Camera Input Resolution: 640x480 (NTSC)
@@ -25,15 +25,15 @@ class Implant:
       A2E16 Camera Input Resolution: 640x480
       Patient Offset:  units of input image pixels
 
-      Lens FOV:
+      Camera FOV:
         66.4 deg horizontal
         49.4 deg vertical
 
-      Patient FOV:
+      Implant FOV:
         18 deg horizontal  (more precisely 17.9)
         11 deg vertical    (more precisely 10.8)
 
-      Patient Output Image Size: 10x6
+      Implant Image Size: 10x6
     '''
 
     # Initializer
@@ -51,17 +51,16 @@ class Implant:
         # get configurations from ROS parameters
         app_cfg = AppCfg()
         userinfo = app_cfg.get_user_cfg()
-        caminfo = app_cfg.get_cam_cfg()
+        self.caminfo = app_cfg.get_cam_cfg()
 
-        # Argus implant parameters
-        self.implant_w = userinfo['implant']['width']
-        self.implant_h = userinfo['implant']['height']
-        self.implant_fov_w = userinfo['implant']['fov_w']
-        self.implant_fov_h = userinfo['implant']['fov_h']
-        self.implant_fov_w_rad = np.deg2rad(self.implant_fov_w)
-        self.implant_fov_h_rad = np.deg2rad(self.implant_fov_h)
+        # initialize stimulation image parameters
+        self.stim_width = userinfo['vision']['width']
+        self.stim_height = userinfo['vision']['height']
+        self.stim_fov_w = userinfo['vision']['fov_width']
+        self.stim_fov_h = userinfo['vision']['fov_height']
+        self.stim_rotation = userinfo['vision']['rotation']
 
-        # patient-specific offsets for Argus camera
+        # initialize patient-specific Argus parameters
         #  x/y offset:  (pixels)  offset of FOV from the center of an Argus camera frame
         #                         (offset applied AFTER rotation)
         #                         
@@ -74,39 +73,59 @@ class Implant:
         #                         positive rotation: counter-clockwise rotation of image / 
         #                                            clockwise rotation of camera
         #
-        argus_offset_x = userinfo['implant']['argus_offset_x']
-        argus_offset_y = userinfo['implant']['argus_offset_y']
-        argus_rotation = userinfo['implant']['argus_rotation']
+        self.argus_offset_x = userinfo['argus']['argus_offset_x']
+        self.argus_offset_y = userinfo['argus']['argus_offset_y']
 
-        # Argus camera parameters
+        # general Argus camera parameters
         # use the camera matrix to convert implant settings for our camera
-        argus_w = 640       # pixels
-        argus_h = 480
-        argus_fov_w = 66.4  # degrees
-        argus_fov_h = 49.4
-        argus_fov_w_rad = np.deg2rad(argus_fov_w)
-        argus_fov_h_rad = np.deg2rad(argus_fov_h)
+        self.argus_cam_img_width = 640       # pixels
+        self.argus_cam_img_height = 480
+        self.argus_cam_fov_w = 66.4  # degrees
+        self.argus_cam_fov_h = 49.4
 
-        # camera parameters
-        self.image_w = caminfo.width
-        self.image_h = caminfo.height
+        self.precompute_stim_image_parameters()
+
+
+    def set_stimulation_parameters(self, **kwargs):
+        if 'width' in kwargs:
+            self.stim_width = kwargs['width']        
+        if 'height' in kwargs:
+            self.stim_height = kwargs['height']
+        if 'fov_width' in kwargs:
+            self.stim_fov_w = kwargs['fov_width']
+        if 'fov_height' in kwargs:
+            self.stim_fov_h = kwargs['fov_height']
+        if 'rotation' in kwargs:
+            self.stim_rotation = kwargs['rotation']
+
+        self.precompute_stim_image_parameters()
+
+
+    def set_argus_parameters(self, offset_x, offset_y):
+        self.argus_offset_x = offset_x
+        self.argus_offset_y = offset_y
+
+        self.precompute_stim_image_parameters()
+
+
+    def precompute_stim_image_parameters(self):
 
         # compute angular FOV
         # https://www.princetoninstruments.com/learn/camera-fundamentals/field-of-view-and-angular-field-of-view#:~:text=Field%20of%20view%20(FOV)%20is,the%20size%20of%20the%20sensor.
         #
         #   AFOV = 2*arctan((h/2)/f) = 2*arctan(h/(2f))
         #
-        fx = caminfo.P[0]
-        fy = caminfo.P[5]
-        self.image_fov_w_rad = 2. * np.arctan2(caminfo.width, 2.*fx)
-        self.image_fov_h_rad = 2. * np.arctan2(caminfo.height, 2.*fy)
-        self.image_fov_w = np.rad2deg(self.image_fov_w_rad)
-        self.image_fov_h = np.rad2deg(self.image_fov_h_rad)
+        fx = self.caminfo.P[0]
+        fy = self.caminfo.P[5]
+        self.cam_fov_w_rad = 2. * np.arctan2(self.caminfo.width, 2.*fx)
+        self.cam_fov_h_rad = 2. * np.arctan2(self.caminfo.height, 2.*fy)
+        self.cam_fov_w = np.rad2deg(self.cam_fov_w_rad)
+        self.cam_fov_h = np.rad2deg(self.cam_fov_h_rad)
         
         # roi rotation
-        rot_ctr = (self.image_w/2, self.image_h/2)  
-        self.roi_rotation = argus_rotation
-        self.image_rotMat = cv2.getRotationMatrix2D(rot_ctr, self.roi_rotation, 1)
+        rot_ctr = (self.caminfo.width/2, self.caminfo.height/2)  
+        self.roi_rotation_rad = self.stim_rotation * math.pi/180.0
+        self.image_rotMat = cv2.getRotationMatrix2D(rot_ctr, self.roi_rotation_rad, 1)
 
         # compute roi size and offset for our camera
         use_linear_approx = False
@@ -117,14 +136,14 @@ class Implant:
             #       (AFOV per pixel is greatest at the optical center and 
             #       decreases toward the image border)
             #
-            image_pix_per_deg_x = self.image_w / self.image_fov_w
-            image_pix_per_deg_y = self.image_h / self.image_fov_h
+            image_pix_per_deg_x = self.caminfo.width / self.cam_fov_w
+            image_pix_per_deg_y = self.caminfo.height / self.cam_fov_h
             # roi size
-            self.roi_w = int(self.implant_fov_w * image_pix_per_deg_x)
-            self.roi_h = int(self.implant_fov_h * image_pix_per_deg_y)
+            self.roi_w = int(self.stim_fov_w * image_pix_per_deg_x)
+            self.roi_h = int(self.stim_fov_h * image_pix_per_deg_y)
             # roi offset
-            argus_offset_deg_x = (argus_fov_w / argus_w) * argus_offset_x
-            argus_offset_deg_y = (argus_fov_h / argus_h) * argus_offset_y
+            argus_offset_deg_x = (self.argus_cam_fov_w / self.argus_cam_img_width) * self.argus_offset_x
+            argus_offset_deg_y = (self.argus_cam_fov_h / self.argus_cam_img_height) * self.argus_offset_y
             self.roi_offset_x = int(argus_offset_deg_x * image_pix_per_deg_x)
             self.roi_offset_y = int(argus_offset_deg_y * image_pix_per_deg_y)
         else:
@@ -133,13 +152,13 @@ class Implant:
             #
 
             # roi size
-            self.roi_w = 2.*fx*np.tan(self.implant_fov_w_rad/2.)
-            self.roi_h = 2.*fy*np.tan(self.implant_fov_h_rad/2.)
+            self.roi_w = 2.*fx*np.tan(np.deg2rad(self.stim_fov_w)/2.)
+            self.roi_h = 2.*fy*np.tan(np.deg2rad(self.stim_fov_h)/2.)
 
             # Argus camera
             # compute Argus focal length
-            argus_fx = argus_w / (2. * np.tan(argus_fov_w_rad/2.))
-            argus_fy = argus_h / (2. * np.tan(argus_fov_h_rad/2.))
+            argus_fx = self.argus_cam_img_width / (2. * np.tan(np.deg2rad(self.argus_cam_fov_w)/2.))
+            argus_fy = self.argus_cam_img_height / (2. * np.tan(np.deg2rad(self.argus_cam_fov_h)/2.))
             # convert Argus offset from units of pixels to radians
             #
             #  NOTE: do not divide the offset angle by 2 here, since this angle
@@ -147,8 +166,8 @@ class Implant:
             #        image-width measurement; similarly, do not multiply the result
             #        by 2 since we aren't converting from half- to full-image-width
             #
-            argus_offset_rad_x = np.arctan2(argus_offset_x, argus_fx)
-            argus_offset_rad_y = np.arctan2(argus_offset_y, argus_fy)
+            argus_offset_rad_x = np.arctan2(self.argus_offset_x, argus_fx)
+            argus_offset_rad_y = np.arctan2(self.argus_offset_y, argus_fy)
 
             # roi offset
             # convert offset from radians to the equivalent pixel offset for our camera
@@ -162,17 +181,17 @@ class Implant:
         
         # roi offset limits
         # compute min / max offsets to keep the ROI fully within the input image for any rotation angle
-        min_side = min(self.image_h, self.image_w)
+        min_side = min(self.caminfo.height, self.caminfo.width)
         self.roi_max_offset = int(math.floor((min_side - self.square_crop_size) / 2))
         # apply offset limits to roi parameters
         self.roi_offset_x = max(min(self.roi_offset_x, self.roi_max_offset), -self.roi_max_offset)
         self.roi_offset_y = max(min(self.roi_offset_y, self.roi_max_offset), -self.roi_max_offset)         
 
         # compute the roi center point w/in the input image
-        image_ctr = np.array([self.image_w/2, self.image_h/2])
+        image_ctr = np.array([self.caminfo.width/2, self.caminfo.height/2])
         # roi offset is specified as a post-rotation offset, therefore convert
         # the roi offset to pre-rotation coordinates of the input image
-        invR = utility.getRot2D(-self.roi_rotation)
+        invR = utility.getRot2D(-self.roi_rotation_rad)
         roi_offset = np.array([self.roi_offset_x, self.roi_offset_y])
         roi_offset_preRot = np.dot(invR, roi_offset)
         # apply roi offset in input image
@@ -198,19 +217,18 @@ class Implant:
 
         # roi within rotated input image
         # (always axis-aligned, therefore just compute tl / br corners)
-        self.rotated_image_roi_tl_x = int((self.image_w - self.roi_w) / 2) + self.roi_offset_x
-        self.rotated_image_roi_tl_y = int((self.image_h - self.roi_h) / 2) + self.roi_offset_y
+        self.rotated_image_roi_tl_x = int((self.caminfo.width - self.roi_w) / 2) + self.roi_offset_x
+        self.rotated_image_roi_tl_y = int((self.caminfo.height - self.roi_h) / 2) + self.roi_offset_y
         self.rotated_image_roi_br_x = int(self.rotated_image_roi_tl_x + self.roi_w - 1)
         self.rotated_image_roi_br_y = int(self.rotated_image_roi_tl_y + self.roi_h - 1)
 
         # # padding
-        # self.padding = self.square_crop_size / 2 - (self.image_w / 2 - self.max_offset_x)
+        # self.padding = self.square_crop_size / 2 - (self.caminfo.width / 2 - self.max_offset_x)
         # # center
-        # self.argus_offset_x = self.patient_fov_offset_x * (self.image_w / self.image_fov_w)
-        # self.argus_offset_y = self.patient_fov_offset_y * (self.image_h / self.image_fov_h)
-        # self.u_center = int(self.image_w/2 + self.argus_offset_x + self.padding)
-        # self.v_center = int(self.image_h/2 + self.argus_offset_y + self.padding)
-
+        # self.self.argus_offset_x = self.patient_fov_offset_x * (self.caminfo.width / self.cam_fov_w)
+        # self.self.argus_offset_y = self.patient_fov_offset_y * (self.caminfo.height / self.cam_fov_h)
+        # self.u_center = int(self.caminfo.width/2 + self.self.argus_offset_x + self.padding)
+        # self.v_center = int(self.caminfo.height/2 + self.self.argus_offset_y + self.padding)
 
 
     # Return region of interest bounds for initial square crop containing the
@@ -219,6 +237,11 @@ class Implant:
     # (since image rotation is computationally expensive)
     def get_square_crop_bounds(self):
         return [self.square_crop_tl_x, self.square_crop_tl_y, self.square_crop_br_x, self.square_crop_br_y]
+    
+
+    def get_rotated_square_crop_roi_bounds(self):
+        return [self.rotated_square_crop_roi_tl_y, self.rotated_square_crop_roi_br_y, 
+                self.rotated_square_crop_roi_tl_x, self.rotated_square_crop_roi_br_x]
 
 
     def in_img(self, u, v):
@@ -227,8 +250,8 @@ class Implant:
         """
 
         # if outside image
-        if (u < 0 or u > self.image_w or
-            v < 0 or v > self.image_h):
+        if (u < 0 or u > self.caminfo.width or
+            v < 0 or v > self.caminfo.height):
             return False
         # if inside image
         else:
@@ -312,8 +335,8 @@ class Implant:
 
         # convert point from rotated image to implant coordinates
         final_point = [0, 0]
-        final_point[1] = int((point[0] - self.rotated_image_roi_tl_x)/(self.rotated_image_roi_br_x - self.rotated_image_roi_tl_x) * (self.implant_w-1))
-        final_point[0] = int((point[1] - self.rotated_image_roi_tl_y)/(self.rotated_image_roi_br_y - self.rotated_image_roi_tl_y) * (self.implant_h-1))
+        final_point[1] = int((point[0] - self.rotated_image_roi_tl_x)/(self.rotated_image_roi_br_x - self.rotated_image_roi_tl_x) * (self.stim_width-1))
+        final_point[0] = int((point[1] - self.rotated_image_roi_tl_y)/(self.rotated_image_roi_br_y - self.rotated_image_roi_tl_y) * (self.stim_height-1))
         return final_point
 
 
@@ -337,9 +360,9 @@ class Implant:
 
         # Verify image size
         rows, cols = img.shape[0:2]
-        if cols != self.image_w or rows != self.image_h:
-            rospy.logwarn("Implant::crop_to_roi() - size of input image ({}x{}) doesn't match preconfigured input image size ({}x{})".format(
-                cols, rows, self.image_w, self.image_h))
+        if cols != self.caminfo.width or rows != self.caminfo.height:
+            rospy.logwarn("StimROI::crop_to_roi() - size of input image ({}x{}) doesn't match preconfigured input image size ({}x{})".format(
+                cols, rows, self.caminfo.width, self.caminfo.height))
 
         # # if max offset allows FOV to leave the image boundary, then add black border padding
         # # to the input image equal to the amount of potential FOV overhang
@@ -348,7 +371,7 @@ class Implant:
         # if self.padding > 0:
         #     img = cv2.copyMakeBorder(img, self.padding, self.padding, self.padding, self.padding, cv2.BORDER_CONSTANT, value=0)
         # elif self.padding < 0:
-        #     rospy.logwarn("Implant::crop_to_roi: invalid padding value, setting no padding")
+        #     rospy.logwarn("StimROI::crop_to_roi: invalid padding value, setting no padding")
         #     padding = 0
 
         # extract square crop of input image centered on roi
@@ -356,19 +379,19 @@ class Implant:
                           self.square_crop_tl_x:self.square_crop_br_x]
 
         # rotate square crop
-        rotated_square_crop = utility.rotateImage_angle(square_crop, self.roi_rotation, interp=interp)
+        rotated_square_crop = utility.rotateImage_angle(square_crop, self.roi_rotation_rad, interp=interp)
 
         # extract final roi from rotated square crop
         image_roi = rotated_square_crop[self.rotated_square_crop_roi_tl_y:self.rotated_square_crop_roi_br_y, 
                                         self.rotated_square_crop_roi_tl_x:self.rotated_square_crop_roi_br_x]
 
         # # Downsample to implant resolution
-        # implant_roi = cv2.resize(implant_roi, (self.implant_w, self.implant_h), interpolation=cv2.INTER_AREA)
+        # implant_roi = cv2.resize(implant_roi, (self.stim_width, self.stim_height), interpolation=cv2.INTER_AREA)
 
         return image_roi
 
 
-    def get_implant_coordinate(self, img_uv):
+    def get_stim_img_coordinate(self, img_uv):
         """
         Converts an input image pixel location to implant coordinates relative to the implant ROI
 
@@ -386,10 +409,10 @@ class Implant:
         rotated_pixel = np.dot(self.rotMat, pixel)
         
         # compute pixel location in implant coordinates        
-        implant_u = int((rotated_pixel[0] - self.rotated_image_roi_tl_x) / self.roi_w * self.implant_w)
-        implant_v = int((rotated_pixel[1] - self.rotated_image_roi_tl_y) / self.roi_h * self.implant_h)
+        implant_u = int((rotated_pixel[0] - self.rotated_image_roi_tl_x) / self.roi_w * self.stim_width)
+        implant_v = int((rotated_pixel[1] - self.rotated_image_roi_tl_y) / self.roi_h * self.stim_height)
 
-        if (implant_u >= 0 and implant_u < self.implant_w and implant_v >= 0 and implant_v < self.implant_h):
+        if (implant_u >= 0 and implant_u < self.stim_width and implant_v >= 0 and implant_v < self.stim_height):
             return (implant_u, implant_v), True
         else:
             return (implant_u, implant_v), False
@@ -411,9 +434,9 @@ class Implant:
         # the roi rotation specifies what direction the image is being rotated,
         # here we are not moving the image but rather the image window, which
         # goes in the opposite direction from the image => negate the rotation angle
-        rot = utility.getRot2D(-self.roi_rotation)
+        rot = utility.getRot2D(-self.roi_rotation_rad)
         # scikit produces a clockwise (backwards) rotation even though its documentation says otherwise
-        #T = skimage.transform.SimilarityTransform(rotation=self.argus_rotation*math.pi/180.)
+        #T = skimage.transform.SimilarityTransform(rotation=self.stim_rotation*math.pi/180.)
         #rot = T.params[0:2,0:2]
 
         rect = utility.Rectangle()
@@ -447,10 +470,10 @@ class Implant:
         rows, cols = img.shape[0:2]
         scale_x = 1
         scale_y = 1
-        if cols != self.image_w:
-            scale_x = cols/self.image_w
-        if rows != self.image_h:
-            scale_y = rows/self.image_h
+        if cols != self.caminfo.width:
+            scale_x = cols/self.caminfo.width
+        if rows != self.caminfo.height:
+            scale_y = rows/self.caminfo.height
         scale = np.array([scale_x, scale_y])
 
         # get the coordinates of the implant roi for the preconfigured input image size
@@ -479,10 +502,10 @@ class Implant:
         rows, cols = img.shape[0:2]
         scale_x = 1
         scale_y = 1
-        if cols != self.image_w:
-            scale_x = cols/self.image_w
-        if rows != self.image_h:
-            scale_y = rows/self.image_h
+        if cols != self.caminfo.width:
+            scale_x = cols/self.caminfo.width
+        if rows != self.caminfo.height:
+            scale_y = rows/self.caminfo.height
         scale = np.array([scale_x, scale_y])
 
         # get the coordinates of the implant roi for the preconfigured input image size
@@ -499,4 +522,4 @@ class Implant:
 
 
     def downsample_to_implant_resolution(self, img, interp=cv2.INTER_LINEAR):
-        return cv2.resize(img, (self.image_w, self.implant_h), interpolation=interp)
+        return cv2.resize(img, (self.stim_width, self.stim_height), interpolation=interp)

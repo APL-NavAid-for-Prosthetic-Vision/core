@@ -13,12 +13,12 @@ from std_msgs.msg import Int32
 
 
 ################################################################################
-# 1. receives RGB image on ROS topic "/feedback/visual"
+# 1. receives RGB image on ROS topic "/feedback/vision"
 # 2. displays image to monitor output using OpenCV
 #    (monitor output provides video feed to Argus II VPU)
 #
 # Note: For dual monitor configurations, this will display the image on left monitor
-#       using parameters from the second monitor, therefore ensure that the second 
+#       using parameters of the second monitor, therefore ensure that the second 
 #       monitor is situated at left of the primary monitor
 #
 # Note: if monitor assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
@@ -38,11 +38,14 @@ class ArgusNode:
         self.screen_width = monitor.width
         self.screen_height = monitor.height
         if not (self.screen_width == 720 and self.screen_height == 480):
-            rospy.WARN(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
+            rospy.ERROR(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
 
         # default window size for 720 x 480 screen resolution (experimentally determined)
         self.window_width = rospy.get_param('~window_width', 0.3653 * self.screen_width)    
         self.window_height = rospy.get_param('~window_height', 0.2798 * self.screen_height)
+
+        if self.window_width > self.screen_width or self.window_height > self.screen_height:
+            rospy.ERROR(f"ArgusNode: wrong screen resolution, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal")
         # Note: if assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
         assert (self.window_width <= self.screen_width and self.window_height <= self.screen_height)
         
@@ -62,10 +65,10 @@ class ArgusNode:
         self.cv_bridge = CvBridge()
 
         # Publishers
-        self.pubVisualDebug = rospy.Publisher("/argus_node/visual_debug", Image, queue_size=1)
+        self.pubVisionDebug = rospy.Publisher("/argus_node/vision_debug", Image, queue_size=1)
 
         # Subscribers
-        rospy.Subscriber("/feedback/visual", Image, self.visual_callback, queue_size=1, buff_size=8*1024*1024)
+        rospy.Subscriber("/feedback/vision", Image, self.vision_callback, queue_size=1, buff_size=8*1024*1024)
 
         rospy.Subscriber("/argus_node/window_offset_x", Int32, self.window_offset_x_callback, queue_size=1)
         rospy.Subscriber("/argus_node/window_offset_y", Int32, self.window_offset_y_callback, queue_size=1)
@@ -77,7 +80,7 @@ class ArgusNode:
 
 
     # Receive image to display
-    def visual_callback(self, msg):
+    def vision_callback(self, msg):
 
         # Convert message to CV image
         image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
@@ -87,10 +90,10 @@ class ArgusNode:
         image_uint8 = image.astype(np.uint8)
 
         # Publish image for debug visualization
-        if self.pubVisualDebug.get_num_connections() > 0:
+        if self.pubVisionDebug.get_num_connections() > 0:
             #msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
             msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
-            self.pubVisualDebug.publish(msg)
+            self.pubVisionDebug.publish(msg)
 
         # display image on output window
         cv2.imshow(self.window_name, image_uint8)

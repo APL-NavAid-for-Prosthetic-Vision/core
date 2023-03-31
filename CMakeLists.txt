@@ -76,10 +76,10 @@ add_message_files(
     HapticActuation.msg
     HapticPattern.msg
     HapticStop.msg
-    ListLandmarks.msg
     PlayAudio.msg
     StringArray.msg
     SetGuiSettings.msg
+    VRCfg.msg
 )
 
 ## Generate services in the 'srv' folder

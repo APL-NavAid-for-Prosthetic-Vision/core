@@ -54,7 +54,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /visual_node/img_debug
+      Image Topic: /vision_node/img_debug
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -66,7 +66,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: false
-      Image Topic: /user_feedback_node/visual
+      Image Topic: /user_feedback_node/vision
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -78,7 +78,7 @@ Visualization Manager:
       Value: false
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /user_feedback_node/visual
+      Image Topic: /user_feedback_node/vision
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -90,7 +90,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /visual_processing_node/img_out
+      Image Topic: /vision_processing_node/img_out
       Max Value: 1
       Median window: 5
       Min Value: 0

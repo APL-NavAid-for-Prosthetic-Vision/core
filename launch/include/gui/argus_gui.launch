@@ -8,8 +8,8 @@
 
     <!-- Launch GUI node -->
     <node pkg="core" type="gui.py" name="gui" output="screen" required="true">
-        <param name="img_out_topic" value="/feedback/visual"/>
-        <param name="img_in_topic"  value="/visual_node/img_debug"/>
+        <param name="img_out_topic" value="/feedback/vision"/>
+        <param name="img_in_topic"  value="/vision_node/img_debug"/>
     </node>
 
 </launch>

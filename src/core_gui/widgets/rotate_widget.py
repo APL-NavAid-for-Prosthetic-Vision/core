@@ -9,7 +9,7 @@ import os
 import math
 
 # custom modules
-sys.path.insert(0, os.path.dirname(__file__))
+#sys.path.insert(0, os.path.dirname(__file__))
 from widgets.button_grid import ButtonGrid
 from widget_base import WidgetBase
 
@@ -75,9 +75,6 @@ class RotateWidget(WidgetBase, QWidget):
     def rotate(self):
         self.proxy.setRotation(-self.spin_box.value())
         self.rotation = self.spin_box.value()
-
-        # WidgetBase method
-        self.set_implant_rotation(self.rotation)
     
     
     ### Getter functions

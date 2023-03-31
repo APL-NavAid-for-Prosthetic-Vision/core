@@ -8,7 +8,6 @@ from PyQt5.QtWidgets import *
 
 # python modules
 import sys 
-
 import rospy
 
 # custom modules
@@ -16,36 +15,53 @@ from core.srv import *
 
 # custom gui modules
 from widget_base import WidgetBase
-from tabs.experiment_tab import ExperimentTab
-from tabs.settings_tab import SettingsTab
+from tabs.main_tab import MainTab
+from tabs.vision_override_tab import VisionOverrideTab
+from tabs.vision_cfg_tab import VisionCfgTab
 
 
 class MainWindow(WidgetBase, QMainWindow):
     
-    def __init__(self, node):
+    def __init__(self, node, sensor_display):
         
         WidgetBase.__init__(self, node)
         QMainWindow.__init__(self)
         
-        self.gui_node = node
-        
-        self.build_widget()
+        self.build_widget(sensor_display)
 
 
-    def build_widget(self):
+    def build_widget(self, sensor_display):
 
         # widget children
-        self.experiment_tab = ExperimentTab(self)
-        #self.settings_tab = SettingsTab(self)
+        self.sensor_display = sensor_display
+        self.main_tab = MainTab(self)
+        self.vision_cfg_tab = VisionCfgTab(self)
+        self.vision_override_tab = VisionOverrideTab(self)
+
         # WidgetBase
-        self.widget_children.append(self.experiment_tab)
-        #self.widget_children.append(self.settings_tab)
+        self.widget_children.append(self.sensor_display)
+        self.widget_children.append(self.main_tab)
+        self.widget_children.append(self.vision_cfg_tab)
+        self.widget_children.append(self.vision_override_tab)
+        
+        # Tabbed Group
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.main_tab, "Main")
+        self.tabs.addTab(self.vision_cfg_tab, "Vision Stim")
+        self.tabs.addTab(self.vision_override_tab, "Vision Override")
 
         # widget layout
-        self.tabs = QTabWidget()
-        self.tabs.addTab(self.experiment_tab, "Experiment")
-        #self.tabs.addTab(self.settings_tab, "Settings")
-        self.setCentralWidget(self.tabs)
+        central_layout = QGridLayout()
+        central_layout.setAlignment(Qt.AlignTop)
+        central_layout.addWidget(self.sensor_display, 0, 0, 1, 1)
+        central_layout.addWidget(self.tabs, 0, 1, 1, 1)
+
+        # Central Widget
+        self.central_widget = QWidget()
+        self.central_widget.setLayout(central_layout)
+
+        # Set Main Window's central widget
+        self.setCentralWidget(self.central_widget)
         self.show()
 
 

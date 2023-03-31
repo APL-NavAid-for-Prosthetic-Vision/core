@@ -6,9 +6,9 @@
     <!-- Argus Node -->
     <node pkg="core" type="argus_node.py" name="argus_node"/>
 
-    <!-- Publish visual message -->
+    <!-- Publish vision message -->
     <node pkg="core" name="pub_grid" type="pub_grid.py" output="screen">
-        <param name="img_out_topic" value="/visual_node/visual"/>
+        <param name="img_out_topic" value="/vision_node/vision"/>
     </node>
 
 </launch>

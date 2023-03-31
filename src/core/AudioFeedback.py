@@ -227,7 +227,7 @@ class AudioFeedback:
         """
         Compute an obstacle image using obstacle data from mapping (rather than
         using image processing of the current sensor frame) and publish the
-        visual feedback image
+        vision feedback image
         """
 
         #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")

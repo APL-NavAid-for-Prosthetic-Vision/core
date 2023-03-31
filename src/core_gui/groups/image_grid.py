@@ -20,7 +20,7 @@ from widgets.rotate_widget import RotateWidget
 ################################################################################
 class ImageGrid(WidgetBase, QGroupBox):
     
-    def __init__(self, parent, grid_changed_callback=None):
+    def __init__(self, parent, grid_changed_callback=None, grid_display_size=200):
         
         WidgetBase.__init__(self, parent)
         QGroupBox.__init__(self)
@@ -30,7 +30,7 @@ class ImageGrid(WidgetBase, QGroupBox):
         #self.gui = parent
 
         # Grid Diagonal Size
-        self.grid_size = 200
+        self.grid_size = grid_display_size
 
         # callback for grid changes by user
         self.grid_changed_callback = grid_changed_callback
@@ -53,9 +53,13 @@ class ImageGrid(WidgetBase, QGroupBox):
         self.resHLineEdit = QLineEdit("6") 
 
         # Resolution (Intensity)
-        intLabel = QLabel("Intensity:")
-        self.intLineEdit = QLineEdit("31")
-        self.intLineEdit.textChanged[str].connect(self.intensityChanged)
+        intensityLabel = QLabel("Intensity (0-31): ")
+        self.intensity_spinbox = QSpinBox()
+        self.intensity_spinbox.setKeyboardTracking(False) # don't emit change signals while typing (i.e., wait for "enter" or focus change)
+        self.intensity_spinbox.setRange(1, 31)
+        self.intensity_spinbox.setSingleStep(1)
+        self.intensity_spinbox.setValue(31)
+        self.intensity_spinbox.valueChanged.connect(self.intensityChanged)
 
         # Clear Button
         clear_button = QPushButton("Clear and Update Resolution")
@@ -63,14 +67,15 @@ class ImageGrid(WidgetBase, QGroupBox):
 
         # Inputs layout
         self.layout = QGridLayout()
-        self.layout.addWidget(self.rotated_grid, 0, 0, 1, 2)        
+        #self.layout.addWidget(self.rotated_grid, 0, 0, 1, 2)        
         self.layout.addWidget(resWLabel, 1, 0, 1, 1)
         self.layout.addWidget(self.resWLineEdit, 1, 1, 1, 1)
         self.layout.addWidget(resHLabel, 2, 0, 1, 1)
         self.layout.addWidget(self.resHLineEdit, 2, 1, 1, 1)
-        self.layout.addWidget(intLabel, 3, 0, 1, 1)
-        self.layout.addWidget(self.intLineEdit, 3, 1, 1, 1)
+        self.layout.addWidget(intensityLabel, 3, 0, 1, 1)
+        self.layout.addWidget(self.intensity_spinbox, 3, 1, 1, 1)
         self.layout.addWidget(clear_button, 4, 0, 1, 2)
+        self.layout.addWidget(self.rotated_grid, 5, 0, 1, 2)
         self.setLayout(self.layout)
 
 
@@ -105,7 +110,7 @@ class ImageGrid(WidgetBase, QGroupBox):
         new_grid = ButtonGrid(self.grid_size, self.getWidth(), self.getHeight(), self.grid_changed_callback)
         new_rotated_grid = RotateWidget(self, new_grid)
         new_rotated_grid.spin_box.setValue(self.rotated_grid.getState())
-        self.layout.addWidget(new_rotated_grid, 0, 0, 1, 1)
+        self.layout.addWidget(new_rotated_grid, 5, 0, 1, 2)
         self.setLayout(self.layout)
 
         # Delete old rotated grid
@@ -121,7 +126,7 @@ class ImageGrid(WidgetBase, QGroupBox):
         self.setUpdatesEnabled(True)
 
         # Change intensity
-        self.grid.setIntensity(int(self.intLineEdit.text()))
+        self.grid.setIntensity(self.intensity_spinbox.value())
 
         # publish updated grid
         self.grid_changed_callback()
@@ -167,12 +172,12 @@ class ImageGrid(WidgetBase, QGroupBox):
     #
     #---------------------
 
-    @pyqtSlot(str)    
-    def intensityChanged(self, text):
+    @pyqtSlot()    
+    def intensityChanged(self):
         """
         Text field callback
         """
         try:
-            self.grid.setIntensity(int(text))
+            self.grid.setIntensity(self.intensity_spinbox.value())
         except ValueError:
-            self.grid.setIntensity(0)
+            self.grid.setIntensity(31)

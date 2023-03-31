@@ -9,7 +9,7 @@ import numpy as np
 import cv2
 import rospy
 
-from core.Implant import Implant
+from core.StimROI import StimROI
 from core.AppCfg import AppCfg
 
 #
@@ -19,28 +19,26 @@ from core.AppCfg import AppCfg
 #  - overflow error in contrast enhancement filter
 #
 
-class VisualProcessing_Argus:
+class VisionProcessing_Argus:
 
     # Initializer
-    def __init__(self):
+    def __init__(self, stimROI: StimROI):
 
         app_cfg = AppCfg()
         userinfo = app_cfg.get_user_cfg()
-        self.implant = Implant()
+        self.stimROI = stimROI
 
-        # implant parameters
-        self.implant_w = userinfo['implant']['width']
-        self.implant_h = userinfo['implant']['height']
-        if self.implant_w != 10 or self.implant_h != 6:
-            rospy.logwarn(f"WARNING: configuring Argus pipeline for implant size {self.implant_w}x{self.implant_h} (rather than actual Argus implant size 10x6)")
+        # check stimulation parameters
+        if self.stimROI.stim_width != 10 or self.stimROI.stim_height != 6:
+            rospy.logwarn(f"WARNING: configuring Argus II image pipeline for implant size {self.stimROI.stim_width}x{self.stimROI.stim_height} (rather than the Argus II implant size 10x6)")
 
         # Contrast Enhancement parameters
-        self.ContrastGain = userinfo['argus_filters']['contrast_enhancement']['contrast_gain']
-        self.InvariantPixelCountThreshold = userinfo['argus_filters']['contrast_enhancement']['invariant_pixel_count']
+        self.contrastGain = userinfo['argus']['contrast_enhancement']['contrast_gain']
+        self.invariantPixelCountThreshold = userinfo['argus']['contrast_enhancement']['invariant_pixel_count']
 
         # DoG parameters
-        self.weightCenter = userinfo['argus_filters']['DoG']['weight_center']
-        self.weightSurround = userinfo['argus_filters']['DoG']['weight_surround']
+        self.weightCenter = userinfo['argus']['DoG']['weight_center']
+        self.weightSurround = userinfo['argus']['DoG']['weight_surround']
 
 
     def RunVisionPipeline(self, img):
@@ -51,28 +49,28 @@ class VisualProcessing_Argus:
         """
 
         # crop to implant ROI
-        procImg = self.implant.crop_to_roi(img)
+        procImg = self.stimROI.crop_to_roi(img)
 
         # resize to 20x12
         # OpenCV takes dsize order (x,y) (cols,rows) which is opposite of numpy order (y,x) (rows,cols)
-        procImg = cv2.resize(procImg, dsize=(self.implant_w*2, self.implant_h*2), interpolation=cv2.INTER_LINEAR)
+        procImg = cv2.resize(procImg, dsize=(self.stimROI.stim_width*2, self.stimROI.stim_height*2), interpolation=cv2.INTER_LINEAR)
 
         # convert to grayscale
         procImg = cv2.cvtColor(procImg, cv2.COLOR_RGB2GRAY)
 
         # contrast enhancement
-        procImg = self.Argus_ContrastEnhancementFilter(procImg, self.ContrastGain, self.InvariantPixelCountThreshold)
+        procImg = self.Argus_ContrastEnhancementFilter(procImg, self.contrastGain, self.invariantPixelCountThreshold)
 
         # difference of gaussian
         procImg = self.Argus_DoGFilter(procImg, self.weightCenter, self.weightSurround)
 
         # resize to the implant resolution (10x6)
-        procImg = cv2.resize(procImg, dsize=(self.implant_w, self.implant_h), interpolation=cv2.INTER_NEAREST)
+        procImg = cv2.resize(procImg, dsize=(self.stimROI.stim_width, self.stimROI.stim_height), interpolation=cv2.INTER_NEAREST)
 
         return procImg
 
 
-    def Argus_ContrastEnhancementFilter(self, img, ContrastGain, InvariantPixelCountThreshold):
+    def Argus_ContrastEnhancementFilter(self, img, contrastGain, invariantPixelCountThreshold):
         """
         NOTE:  THIS CODE IS BASED ON COPYRIGHT CODE FROM SECOND SIGHT MEDICAL PRODUCTS
             PROTECTED BY NDA; DO NOT DISTRIBUTE OUTSIDE JHU/APL
@@ -84,17 +82,17 @@ class VisualProcessing_Argus:
 
         Parameters
             img                             (20x12 np.array, dtype=uint8)
-            ContrastGain                    (float, valid range [2,10]) for min contrast set gain = 2, you can't turn it off
-            InvariantPixelCountThreshold    (int, valid range [1,240]) pixel count (ordered by brightness) at which to set the invariant brightness level
+            contrastGain                    (float, valid range [2,10]) for min contrast set gain = 2, you can't turn it off
+            invariantPixelCountThreshold    (int, valid range [1,240]) pixel count (ordered by brightness) at which to set the invariant brightness level
         """
 
-        if ContrastGain < 2 or ContrastGain > 10:
-            rospy.logerror(f'Argus_ContrastEnhancement: invalid gain value {ContrastGain}, valid range [2,10], setting ContrastGain to default value 2')
-            ContrastGain = 2.0
+        if contrastGain < 2 or contrastGain > 10:
+            rospy.logerror(f'Argus_ContrastEnhancement: invalid gain value {contrastGain}, valid range [2,10], setting contrastGain to default value 2')
+            contrastGain = 2.0
 
-        if InvariantPixelCountThreshold < 1 or InvariantPixelCountThreshold > 240:
-            rospy.logerror(f'Argus_ContrastEnhancement: invalid invariant pixel count threshold {InvariantPixelCountThreshold}, valid range [1,240], setting InvariantPixelCountThreshold to default value 128')
-            InvariantPixelCountThreshold = 128   
+        if invariantPixelCountThreshold < 1 or invariantPixelCountThreshold > 240:
+            rospy.logerror(f'Argus_ContrastEnhancement: invalid invariant pixel count threshold {invariantPixelCountThreshold}, valid range [1,240], setting invariantPixelCountThreshold to default value 128')
+            invariantPixelCountThreshold = 128   
 
         # rows, cols = img.shape
         # if rows != 12 or cols != 20:
@@ -105,9 +103,9 @@ class VisualProcessing_Argus:
 
         # compute the invariant level
         # compute the brightness level at which the
-        # InvariantPixelCountThreshold is exceeded for a histogram of the image
+        # invariantPixelCountThreshold is exceeded for a histogram of the image
         #
-        #   NOTE: the InvariantPixelCountThreshold is impacted by the size of the
+        #   NOTE: the invariantPixelCountThreshold is impacted by the size of the
         #         image which should be size 20 x 12
         #
         bins = np.arange(0,maxBrightness+2) # produces [0,...,maxBrightness+1]
@@ -116,7 +114,7 @@ class VisualProcessing_Argus:
         invariantLevel_D = 128      # default to mid-level
         for brightIdx in range(maxBrightness+1):
             numAccumulatedPixels = numAccumulatedPixels + imgHist[brightIdx]
-            if numAccumulatedPixels > InvariantPixelCountThreshold:
+            if numAccumulatedPixels > invariantPixelCountThreshold:
                 invariantLevel_D = brightIdx
                 break
 
@@ -138,7 +136,7 @@ class VisualProcessing_Argus:
         
         # Spread the histogram 
         # Remap the brightess value for each pixel
-        imgOut = (img.astype('int') - invariantLevel_L) * ContrastGain + invariantLevel_L
+        imgOut = (img.astype('int') - invariantLevel_L) * contrastGain + invariantLevel_L
         imgOut[imgOut < 0] = 0
         imgOut[imgOut > maxBrightness] = maxBrightness
         #
@@ -146,7 +144,7 @@ class VisualProcessing_Argus:
         #             (when invariantLevel_L is less than any pixel in img)
         #             since img is type 'uint8'
         #
-        # imgOut = (img - invariantLevel_L) * ContrastGain + invariantLevel_L
+        # imgOut = (img - invariantLevel_L) * contrastGain + invariantLevel_L
         # # Clamp the image to the maximum brightness value
         # imgOut[imgOut > maxBrightness] = maxBrightness
 

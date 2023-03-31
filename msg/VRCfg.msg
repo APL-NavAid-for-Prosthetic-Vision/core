@@ -1,0 +1,11 @@
+int32 width
+int32 height
+float32 fov_width
+float32 fov_height
+float32 rotation
+float32 display_depth
+string blur_kernel_size
+float32 blur_interpolation
+int32 blur_downsample
+int32 blur_iterations
+bool blur_gamma_correction

@@ -26,24 +26,24 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
         # vision feedback
         # enable
-        self.visual_enable_checkbox = QCheckBox("Feedback Enable")        
-        self.visual_enable_checkbox.clicked.connect(self.gui_state_changed)
-        self.visual_enable_checkbox.setChecked(True)
+        self.vision_enable_checkbox = QCheckBox("Feedback Enable")        
+        self.vision_enable_checkbox.clicked.connect(self.gui_state_changed)
+        self.vision_enable_checkbox.setChecked(True)
         # mode
-        self.visual_modes = [            
+        self.vision_modes = [            
             'Argus',
             'Obstacle',
             'Depth',
             'Passthrough',
             'None'
         ]
-        visual_mode_label = QLabel("Feedback Mode: ")
-        self.visual_mode_combo = QComboBox()
-        self.visual_mode_combo.insertItems(0, self.visual_modes)
-        self.visual_mode_combo.currentIndexChanged.connect(self.gui_state_changed)
-        self.visual_mode_combo.setCurrentIndex(0)
+        vision_mode_label = QLabel("Mode")
+        self.vision_mode_combo = QComboBox()
+        self.vision_mode_combo.insertItems(0, self.vision_modes)
+        self.vision_mode_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.vision_mode_combo.setCurrentIndex(0)
         # max depth
-        max_depth_label = QLabel("Max Depth (m):")
+        max_depth_label = QLabel("Max Depth (m)")
         self.max_depth_dspinbox = QDoubleSpinBox()
         self.max_depth_dspinbox.setKeyboardTracking(False) # don't emit change signals while typing (i.e., wait for "enter" or focus change)
         self.max_depth_dspinbox.valueChanged.connect(self.gui_state_changed)
@@ -51,32 +51,32 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.max_depth_dspinbox.setSingleStep(0.1)
         self.max_depth_dspinbox.setValue(5.)
         # foreground intensity
-        foreground_intensity_label = QLabel("Foreground Intensity:")
+        foreground_intensity_label = QLabel("Foreground Int")
         self.foreground_intensity_spinbox = QSpinBox()
         self.foreground_intensity_spinbox.setKeyboardTracking(False)
         self.foreground_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.foreground_intensity_spinbox.setMaximum(255)
         self.foreground_intensity_spinbox.setValue(255)    
         # background intensity
-        background_intensity_label = QLabel("Background Intensity:")
+        background_intensity_label = QLabel("Background Int")
         self.background_intensity_spinbox = QSpinBox()
         self.background_intensity_spinbox.setKeyboardTracking(False)
         self.background_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.background_intensity_spinbox.setMaximum(255)
         self.background_intensity_spinbox.setValue(13)        
         # layout
-        visual_layout = QGridLayout()
-        visual_layout.addWidget(self.visual_enable_checkbox,        0, 0, 1, 1)
-        visual_layout.addWidget(visual_mode_label,                  0, 1, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.visual_mode_combo,             0, 2, 1, 1)
-        visual_layout.addWidget(max_depth_label,                    0, 3, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.max_depth_dspinbox,            0, 4, 1, 1)
-        visual_layout.addWidget(foreground_intensity_label,         1, 1, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.foreground_intensity_spinbox,  1, 2, 1, 1)
-        visual_layout.addWidget(background_intensity_label,         1, 3, 1, 1, Qt.AlignRight)
-        visual_layout.addWidget(self.background_intensity_spinbox,  1, 4, 1, 1)
-        visual_group = QGroupBox("Vision Feedback")
-        visual_group.setLayout(visual_layout)
+        vision_layout = QGridLayout()
+        vision_layout.addWidget(self.vision_enable_checkbox,        0, 0, 1, 1)
+        vision_layout.addWidget(vision_mode_label,                  0, 1, 1, 1, Qt.AlignRight)
+        vision_layout.addWidget(self.vision_mode_combo,             0, 2, 1, 1)
+        vision_layout.addWidget(max_depth_label,                    0, 3, 1, 1, Qt.AlignRight)
+        vision_layout.addWidget(self.max_depth_dspinbox,            0, 4, 1, 1)
+        vision_layout.addWidget(foreground_intensity_label,         1, 0, 1, 2, Qt.AlignRight)
+        vision_layout.addWidget(self.foreground_intensity_spinbox,  1, 2, 1, 1)
+        vision_layout.addWidget(background_intensity_label,         1, 3, 1, 1, Qt.AlignRight)
+        vision_layout.addWidget(self.background_intensity_spinbox,  1, 4, 1, 1)
+        vision_group = QGroupBox("Vision Feedback")
+        vision_group.setLayout(vision_layout)
 
         # haptic feedback
         # enable
@@ -88,7 +88,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             'Path',
             'Landmark',
         ]
-        haptic_mode_label = QLabel("Feedback Mode: ")
+        haptic_mode_label = QLabel("Mode")
         self.haptic_mode_combo = QComboBox()
         self.haptic_mode_combo.insertItems(0, self.haptic_modes)
         self.haptic_mode_combo.currentIndexChanged.connect(self.gui_state_changed)
@@ -98,7 +98,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.haptic_invert_y_checkbox.clicked.connect(self.gui_state_changed)
         self.haptic_invert_y_checkbox.setChecked(False)
         # pulse rate
-        pulse_rate_label = QLabel("Pulse Rate (Hz):")
+        pulse_rate_label = QLabel("Rate (Hz)")
         self.pulse_rate_qspinbox = QDoubleSpinBox()
         self.pulse_rate_qspinbox.valueChanged.connect(self.gui_state_changed)
         self.pulse_rate_qspinbox.setRange(0., 10.)
@@ -109,7 +109,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         haptic_layout.addWidget(self.haptic_enable_checkbox, 0, 0, 1, 1)
         haptic_layout.addWidget(haptic_mode_label, 0, 1, 1, 1, Qt.AlignRight)
         haptic_layout.addWidget(self.haptic_mode_combo, 0, 2, 1, 1)
-        haptic_layout.addWidget(self.haptic_invert_y_checkbox, 0, 3, 1, 1, Qt.AlignHCenter)
+        #haptic_layout.addWidget(self.haptic_invert_y_checkbox, 0, 3, 1, 1, Qt.AlignHCenter)
+        haptic_layout.addWidget(self.haptic_invert_y_checkbox, 1, 0, 1, 1)
         haptic_layout.addWidget(pulse_rate_label, 0, 4, 1, 1, Qt.AlignRight)
         haptic_layout.addWidget(self.pulse_rate_qspinbox, 0, 5, 1, 1)
         haptic_group = QGroupBox("Haptic Feedback")
@@ -125,20 +126,20 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             'Obstacle',
             'Landmark',
         ]
-        audio_mode_label = QLabel("Feedback Mode: ")
+        audio_mode_label = QLabel("Mode")
         self.audio_mode_combo = QComboBox()
         self.audio_mode_combo.insertItems(0, self.audio_modes)
         self.audio_mode_combo.currentIndexChanged.connect(self.gui_state_changed)    
         self.audio_mode_combo.setCurrentIndex(0)
         # distance threshold
-        audio_distance_threshold_label = QLabel("Distance Threshold (m): ")
+        audio_distance_threshold_label = QLabel("Max Distance (m)")
         self.audio_distance_threshold_qspinbox = QDoubleSpinBox()
         self.audio_distance_threshold_qspinbox.valueChanged.connect(self.gui_state_changed)
         self.audio_distance_threshold_qspinbox.setRange(0., 30.)
         self.audio_distance_threshold_qspinbox.setSingleStep(1.)
         self.audio_distance_threshold_qspinbox.setValue(1.)        
         # speech period
-        speech_period_label = QLabel("Speech Period (s):")
+        speech_period_label = QLabel("Speech Period (s)")
         self.speech_period_qspinbox = QDoubleSpinBox()
         self.speech_period_qspinbox.valueChanged.connect(self.gui_state_changed)
         self.speech_period_qspinbox.setRange(0., 10.)
@@ -149,16 +150,17 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         audio_layout.addWidget(self.audio_enable_checkbox, 0, 0, 1, 1)
         audio_layout.addWidget(audio_mode_label, 0, 1, 1, 1, Qt.AlignRight)
         audio_layout.addWidget(self.audio_mode_combo, 0, 2, 1, 1)
-        audio_layout.addWidget(audio_distance_threshold_label, 0, 3, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.audio_distance_threshold_qspinbox, 0, 4, 1, 1)
-        audio_layout.addWidget(speech_period_label, 0, 5, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.speech_period_qspinbox, 0, 6, 1, 1)
+        audio_layout.addWidget(speech_period_label, 0, 3, 1, 1, Qt.AlignRight)
+        audio_layout.addWidget(self.speech_period_qspinbox, 0, 4, 1, 1)
+        audio_layout.addWidget(audio_distance_threshold_label, 1, 0, 1, 2, Qt.AlignRight)
+        audio_layout.addWidget(self.audio_distance_threshold_qspinbox, 1, 2, 1, 1)
+
         audio_group = QGroupBox("Audio Feedback")
         audio_group.setLayout(audio_layout)
 
         # widget layout
         widget_layout = QVBoxLayout()
-        widget_layout.addWidget(visual_group)
+        widget_layout.addWidget(vision_group)
         widget_layout.addWidget(haptic_group)
         widget_layout.addWidget(audio_group)
         self.setLayout(widget_layout)
@@ -175,27 +177,27 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # propagate to widget children
         settings = WidgetBase.get_state(self, settings)
 
-        # visual
+        # vision
         # enable
-        if self.visual_enable_checkbox.isChecked():
-            settings.visual_enable = True
+        if self.vision_enable_checkbox.isChecked():
+            settings.vision_enable = True
         else:
-            settings.visual_enable = False
+            settings.vision_enable = False
         # mode
-        if self.visual_mode_combo.currentText() == "Argus":
-            settings.visual_mode = "Argus"
-        elif self.visual_mode_combo.currentText() == "Obstacle":
-            settings.visual_mode = "Obstacle"
-        elif self.visual_mode_combo.currentText() == "Depth":
-            settings.visual_mode = "Depth"            
-        elif self.visual_mode_combo.currentText() == "Passthrough":
-            settings.visual_mode = "Passthrough"
-        elif self.visual_mode_combo.currentText() == "None":
-            settings.visual_mode = "None"
+        if self.vision_mode_combo.currentText() == "Argus":
+            settings.vision_mode = "Argus"
+        elif self.vision_mode_combo.currentText() == "Obstacle":
+            settings.vision_mode = "Obstacle"
+        elif self.vision_mode_combo.currentText() == "Depth":
+            settings.vision_mode = "Depth"            
+        elif self.vision_mode_combo.currentText() == "Passthrough":
+            settings.vision_mode = "Passthrough"
+        elif self.vision_mode_combo.currentText() == "None":
+            settings.vision_mode = "None"
         else: assert(False)
-        settings.visual_foreground_intensity = self.foreground_intensity_spinbox.value()
-        settings.visual_background_intensity = self.background_intensity_spinbox.value()
-        settings.visual_max_depth = self.max_depth_dspinbox.value()
+        settings.vision_foreground_intensity = self.foreground_intensity_spinbox.value()
+        settings.vision_background_intensity = self.background_intensity_spinbox.value()
+        settings.vision_max_depth = self.max_depth_dspinbox.value()
 
         # haptic
         # enable
@@ -251,41 +253,41 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # propagate to widget children
         state_change = WidgetBase.set_state(self, settings)
         
-        # visual
+        # vision
         # enable
-        if settings.visual_enable and not self.visual_enable_checkbox.isChecked():
-            self.visual_enable_checkbox.setChecked(True)
+        if settings.vision_enable and not self.vision_enable_checkbox.isChecked():
+            self.vision_enable_checkbox.setChecked(True)
             state_change = True
-        elif not settings.visual_enable and self.visual_enable_checkbox.isChecked():
-            self.visual_enable_checkbox.setChecked(False)
+        elif not settings.vision_enable and self.vision_enable_checkbox.isChecked():
+            self.vision_enable_checkbox.setChecked(False)
             state_change = True
         # mode
-        if settings.visual_mode == "Argus" and self.visual_mode_combo.currentText() != "Argus":
-            self.visual_mode_combo.setCurrentText("Argus")
+        if settings.vision_mode == "Argus" and self.vision_mode_combo.currentText() != "Argus":
+            self.vision_mode_combo.setCurrentText("Argus")
             state_change = True        
-        elif settings.visual_mode == "Obstacle" and self.visual_mode_combo.currentText() != "Obstacle":
-            self.visual_mode_combo.setCurrentText("Obstacle")
+        elif settings.vision_mode == "Obstacle" and self.vision_mode_combo.currentText() != "Obstacle":
+            self.vision_mode_combo.setCurrentText("Obstacle")
             state_change = True
-        elif settings.visual_mode == "Depth" and self.visual_mode_combo.currentText() != "Depth":
-            self.visual_mode_combo.setCurrentText("Depth")
+        elif settings.vision_mode == "Depth" and self.vision_mode_combo.currentText() != "Depth":
+            self.vision_mode_combo.setCurrentText("Depth")
             state_change = True
-        elif settings.visual_mode == "Passthrough" and self.visual_mode_combo.currentText() != "Passthrough":
-            self.visual_mode_combo.setCurrentText("Passthrough")
+        elif settings.vision_mode == "Passthrough" and self.vision_mode_combo.currentText() != "Passthrough":
+            self.vision_mode_combo.setCurrentText("Passthrough")
             state_change = True
-        elif settings.visual_mode == "None" and self.visual_mode_combo.currentText() != "None":
-            self.visual_mode_combo.setCurrentText("None")
+        elif settings.vision_mode == "None" and self.vision_mode_combo.currentText() != "None":
+            self.vision_mode_combo.setCurrentText("None")
             state_change = True
         # foreground intensity
-        if settings.visual_foreground_intensity != self.foreground_intensity_spinbox.value():
-            self.foreground_intensity_spinbox.setValue(settings.visual_foreground_intensity)
+        if settings.vision_foreground_intensity != self.foreground_intensity_spinbox.value():
+            self.foreground_intensity_spinbox.setValue(settings.vision_foreground_intensity)
             state_change = True
         # background intensity
-        if settings.visual_background_intensity != self.background_intensity_spinbox.value():
-            self.background_intensity_spinbox.setValue(settings.visual_background_intensity)
+        if settings.vision_background_intensity != self.background_intensity_spinbox.value():
+            self.background_intensity_spinbox.setValue(settings.vision_background_intensity)
             state_change = True
         # max depth
-        if settings.visual_max_depth != self.max_depth_dspinbox.value():
-            self.max_depth_dspinbox.setValue(settings.visual_max_depth)
+        if settings.vision_max_depth != self.max_depth_dspinbox.value():
+            self.max_depth_dspinbox.setValue(settings.vision_max_depth)
             state_change = True
 
         # haptic

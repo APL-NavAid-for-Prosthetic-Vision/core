@@ -3,7 +3,7 @@
 # Python Imports
 from os import O_SYNC
 import numpy as np
-from threading import Lock
+from threading import Lock, Thread
 from collections import deque
 import time
 from typing import List
@@ -15,27 +15,30 @@ import cv2
 import rospy
 from cv_bridge import CvBridge
 import tf
-from tf.transformations import quaternion_matrix
 from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped, Point
 from std_msgs.msg import Int32, Empty as EmptyMsg
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path
 from std_msgs.msg import Bool as BoolMsg
 from ugv_msgs.msg import Goal, Goals, GoalStatus
+from sensor_msgs.msg import Image
 
 # custom imports
-from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
-from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData, SelectedPointCloud
+
+from rtabmap_ros.srv import (LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest,
+    BaseToCamTransform, BaseToCamTransformRequest)
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesData, MapManagerStats, SelectedPointCloud
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
-from core.msg import StringArray, SetGuiSettings
+from core.msg import StringArray, SetGuiSettings, VRCfg
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
-from core.VisualFeedback import VisualMode, VisualFeedback
+from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
-from core.Implant import Implant
+from core.StimROI import StimROI
 from core.AppCfg import AppCfg
+
 
 
 class CoreNode:
@@ -46,14 +49,21 @@ class CoreNode:
         self.cv_bridge = CvBridge()
         self.listener = tf.TransformListener()
 
-        self.implant = Implant() 
         self.cfg = AppCfg()
+        self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
+
+        self.publish_debug_images = False
+
+        # pass stim image object from here so that updates to
+        # stim image parameters propogate throughout the application
+        self.stimROI = StimROI()
+        self.vr_cfg = VRCfg()
 
         # state information and processing routines for user feedback
-        self.visual = VisualFeedback()
+        self.vision = VisionFeedback(self.stimROI)
         self.haptic = HapticFeedback()
         self.audio = AudioFeedback()
-
+        
         # dynamic settings
         # landmarks
         self.landmark_visibility = 'Selected'    # one of: {'All', 'Selected', 'None'}
@@ -68,9 +78,11 @@ class CoreNode:
 
         # static settings
         self.landmark_update_period = 1.0   # seconds
-        self.odom_update_rate = 20
+        self.auxiliary_feedback_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
+        #self.odom_update_rate = 20
+
         # state parameters
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
@@ -105,25 +117,34 @@ class CoreNode:
         self.obstacle_point_cloud = []
         self.point_cloud_lock = Lock()
         # state
-        # mapping
-        self.mapping_lock = Lock()
+        # mapping        
         self.mapping_msg = None
+        self.mapping_lock = Lock()
+        self.gnd_height_lock = Lock()
+        self.gnd_reference_height = 0
         self.T_map2body_mapping = None    # map pose from last mapping update
-        # create global copies of mapping variables for the odometry callback only 
-        # since odometry is a high rate callback and this will help minimize the
-        # number of lock and copy operations for odometry
+        # --------------
+        # global copies of mapping variables to be used ONLY within the odometry callback;
+        # since odometry is a high rate callback, having these dedicated-use class variables 
+        # will minimize the number of lock and copy operations within odometry since
+        # no other thread should ever access these variables
         self.mapping_time_for_odom = 0
         self.mapping_updated_for_odom = False
         self.T_map2body_mapping_for_odom = None
+        # ---------------
         # odometry
-        self.odom_queue = deque(maxlen=1000)
+        self.odom_queue = deque(maxlen=1000)            # queue for synchronizing odometry with mapping updates
         self.T_body2odom_last_mapping_update = None     # odometry pose matched to last mapping update
         self.last_odom_mapping_time = 0  # time of the odometry message matched to last mapping message
-        self.last_odom_update_time = 0   # time of last user feedback update from odometry
+        #self.last_odom_update_time = 0   # time of last user feedback update from odometry
         # pose tracking
         self.T_map2body_lock = Lock()
-        self.T_map2body = None            # current map pose estimate (including updates from odometry)
-        
+        self.T_map2body = None          # (locked access) current map pose estimate (including updates from odometry)
+        self.T_body2cam = None          # (static) transformation from camera to body frame
+        self.Tmap2body_queue_rgbd = deque(maxlen=1000)  # queue for synchronizing pose with rgbd sensor input
+        self.Tmap2body_queue_rgbd_lock = Lock()
+        self.rgbd_odom_time_offset = 0  # (seconds) latency difference between rgbd and odom input streams
+
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
@@ -141,6 +162,10 @@ class CoreNode:
         self.pub_ugv_pause = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
         self.pub_ugv_goal = rospy.Publisher("/device_base/goal", Goal, queue_size=1)
         self.pub_trajectory = rospy.Publisher("/republish/0_rrt_pre_smooth", Path, queue_size=1)
+        # other
+        self.pub_vr_set_cfg = rospy.Publisher("/vr/set_cfg", VRCfg, queue_size=1)
+        # debug
+        self.pubDebugImg1 = rospy.Publisher("/core/debug_image1", Image, queue_size=1)
         #self.pub_trajectory = rospy.Publisher("/device_base/traj_vis", Path, queue_size=1)
         #self.pub_plan = rospy.Publisher("/ugv/plan", BoolMsg, queue._size=1)
         #self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
@@ -153,9 +178,10 @@ class CoreNode:
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", Path, self.path_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
-        rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
+        rospy.Subscriber("/rtabmap/obstacles_data", ObstaclesData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         rospy.Subscriber("/rviz_plugin_waypoint_selector/rviz_waypoints", Waypoints, self.rviz_waypoints_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/obstacle_points_selected", SelectedPointCloud, self.selected_point_cloud_callback, queue_size=1)
+        rospy.Subscriber("/rtabmap/map_manager_stats", MapManagerStats, self.ground_height_callback, queue_size=1)
         # gui
         rospy.Subscriber("/core_gui/set_goal_coordinate", Point, self.set_goal_coordinate_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
@@ -170,10 +196,27 @@ class CoreNode:
         #self.map_always_update = self.update_map_always_update()
         self.update_map_always_update(self.map_always_update)
 
-        rospy.spin()
+        # Start auxiliary threads
+        self.auxialiary_feedback_thread = Thread(target=self.run_auxiliary_feedback_thread)
+        self.auxialiary_feedback_thread.start()
 
 
-    ### GUI Callbacks
+    def shutdown(self):
+        self.auxialiary_feedback_thread.join()
+
+
+    ### Support Threads
+
+    def run_auxiliary_feedback_thread(self):
+        """
+        Continuously update user auxiliary feedback for haptic and audio
+        """
+        while not rospy.is_shutdown():
+            self.update_auxiliary_feedback()
+            rospy.sleep(1.0/self.auxiliary_feedback_update_rate)
+
+
+    ### ROS Callbacks
 
     def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
         """
@@ -198,45 +241,36 @@ class CoreNode:
             quick_resp = self.build_gui_settings_response()
             return quick_resp
 
-        # goal control
-        if self.goal_type != req.goal_type:
-            self.goal_type = req.goal_type
-            self.update_nav_goal()
-        else:
-            self.goal_type = req.goal_type
-        self.goal_visibility = req.goal_visibility
-        self.goal_shape = req.goal_shape        
-        self.visual.goal_size = req.goal_size
-        self.visual.goal_scaling = req.goal_scaling
-        self.visual.goal_blink_enable = req.goal_blink_enable
-        self.visual.goal_blink_rate = req.goal_blink_rate
+        # app settings
+        self.publish_debug_images = req.debug_images_enabled
 
-        # landmark control
-        self.landmark_visibility = req.landmark_visibility
-        self.landmark_shape = req.landmark_shape
-        self.visual.landmark_size = req.landmark_size
-        self.visual.landmark_scaling = req.landmark_scaling
-        self.visual.landmark_blink_enable = req.landmark_blink_enable
-        self.visual.landmark_blink_rate = req.landmark_blink_rate
-
-        # visual settings
-        self.visual.setEnableFeedback(req.visual_enable)
-        self.visual.enable_override = req.visual_override
-        if req.visual_mode == "Argus":
-            self.visual.mode = VisualMode.ARGUS
-        elif req.visual_mode == "MapObstacle":
-            self.visual.mode = VisualMode.MAP_OBSTACLE
-        elif req.visual_mode == "Depth":
-            self.visual.mode = VisualMode.DEPTH      
-        elif req.visual_mode == "Passthrough":
-            self.visual.mode = VisualMode.PASSTHROUGH
-        elif req.visual_mode == "None":
-            self.visual.mode = VisualMode.NONE
+        # vision settings
+        self.vision.setEnableFeedback(req.vision_enable)
+        self.vision.enable_override = req.vision_override
+        if req.vision_mode == "Argus":
+            self.vision.mode = VisionMode.ARGUS
+        elif req.vision_mode == "Obstacle":
+            self.vision.mode = VisionMode.MAP_OBSTACLE
+        elif req.vision_mode == "Depth":
+            self.vision.mode = VisionMode.DEPTH      
+        elif req.vision_mode == "Passthrough":
+            self.vision.mode = VisionMode.PASSTHROUGH
+        elif req.vision_mode == "None":
+            self.vision.mode = VisionMode.NONE
         else:
-            rospy.logerr("Invalid visual_mode, mode not changed!")
-        self.visual.foreground_intensity = req.visual_foreground_intensity
-        self.visual.background_intensity = req.visual_background_intensity
-        self.visual.max_depth = req.visual_max_depth
+            rospy.logerr("Invalid vision_mode, mode not changed!")
+        self.vision.foreground_intensity = req.vision_foreground_intensity
+        self.vision.background_intensity = req.vision_background_intensity
+        self.vision.max_depth = req.vision_max_depth
+        
+        # stimulation parameters
+        self.stimROI.set_stimulation_parameters(
+            width=req.vision_width,
+            height=req.vision_height,
+            fov_width=req.vision_fov_width,
+            fov_height=req.vision_fov_height,
+            rotation=req.vision_rotation
+        )
         
         # haptic settings
         self.haptic.enable_feedback = req.haptic_enable
@@ -260,6 +294,27 @@ class CoreNode:
         self.audio.dist_threshold = req.audio_distance_threshold
         self.audio.speech_period = req.audio_speech_period
 
+        # landmark control
+        self.landmark_visibility = req.landmark_visibility
+        self.landmark_shape = req.landmark_shape
+        self.vision.landmark_size = req.landmark_size
+        self.vision.landmark_scaling = req.landmark_scaling
+        self.vision.landmark_blink_enable = req.landmark_blink_enable
+        self.vision.landmark_blink_rate = req.landmark_blink_rate
+
+        # goal control
+        if self.goal_type != req.goal_type:
+            self.goal_type = req.goal_type
+            self.update_nav_goal()
+        else:
+            self.goal_type = req.goal_type
+        self.goal_visibility = req.goal_visibility
+        self.goal_shape = req.goal_shape        
+        self.vision.goal_size = req.goal_size
+        self.vision.goal_scaling = req.goal_scaling
+        self.vision.goal_blink_enable = req.goal_blink_enable
+        self.vision.goal_blink_rate = req.goal_blink_rate
+
         # mapping control
         self.update_map_always_update(req.map_always_update)
 
@@ -270,6 +325,32 @@ class CoreNode:
         elif not req.is_navigating and self.is_navigating:
             self.stop_navigation()
         
+        # VR control
+        self.vr_cfg.width = req.vision_width
+        self.vr_cfg.height = req.vision_height
+        self.vr_cfg.fov_width = req.vision_fov_width
+        self.vr_cfg.fov_height = req.vision_fov_height
+        self.vr_cfg.rotation = req.vision_rotation
+        self.vr_cfg.display_depth = req.vr_display_depth
+        self.vr_cfg.blur_kernel_size = req.vr_blur_kernel_size
+        self.vr_cfg.blur_interpolation = req.vr_blur_interpolation
+        self.vr_cfg.blur_downsample = req.vr_blur_downsample
+        self.vr_cfg.blur_iterations = req.vr_blur_iterations
+        self.vr_cfg.blur_gamma_correction = req.vr_blur_gamma_correction
+        self.pub_vr_set_cfg.publish(self.vr_cfg)
+
+        # Argus Settings
+        self.stimROI.set_argus_parameters(
+            offset_x=req.argus_offset_x,
+            offset_y=req.argus_offset_y
+        )
+        self.vision.setArgusFilterParamters(
+            req.argus_filter_dog_weight_center,
+            req.argus_filter_dog_weight_surround,
+            req.argus_filter_ce_contrast_gain,
+            req.argus_filter_ce_invariant_pixel_count
+            )
+
         return self.build_gui_settings_response()
 
 
@@ -284,38 +365,45 @@ class CoreNode:
         resp.goal_type = self.goal_type
         resp.goal_visibility = self.goal_visibility
         resp.goal_shape = self.goal_shape
-        resp.goal_size = self.visual.goal_size
-        resp.goal_scaling = self.visual.goal_scaling
-        resp.goal_blink_enable = self.visual.goal_blink_enable
-        resp.goal_blink_rate = self.visual.goal_blink_rate
+        resp.goal_size = self.vision.goal_size
+        resp.goal_scaling = self.vision.goal_scaling
+        resp.goal_blink_enable = self.vision.goal_blink_enable
+        resp.goal_blink_rate = self.vision.goal_blink_rate
 
         # landmark control
         resp.landmark_visibility = self.landmark_visibility
         resp.landmark_shape = self.landmark_shape
-        resp.landmark_size = self.visual.landmark_size
-        resp.landmark_scaling = self.visual.landmark_scaling
-        resp.landmark_blink_enable = self.visual.landmark_blink_enable
-        resp.landmark_blink_rate = self.visual.landmark_blink_rate
+        resp.landmark_size = self.vision.landmark_size
+        resp.landmark_scaling = self.vision.landmark_scaling
+        resp.landmark_blink_enable = self.vision.landmark_blink_enable
+        resp.landmark_blink_rate = self.vision.landmark_blink_rate
 
-        # visual settings
-        resp.visual_override = self.visual.enable_override
-        resp.visual_enable = self.visual.enable_feedback
-        if self.visual.mode is VisualMode.ARGUS:
-            resp.visual_mode = "Argus"
-        elif self.visual.mode is VisualMode.MAP_OBSTACLE:
-            resp.visual_mode = "MapObstacle"
-        elif self.visual.mode is VisualMode.DEPTH:
-            resp.visual_mode = "Depth"
-        elif self.visual.mode is VisualMode.PASSTHROUGH:
-            resp.visual_mode = "Passthrough"
-        elif self.visual.mode is VisualMode.NONE:
-            resp.visual_mode = "None"
+        # vision settings
+        resp.vision_override = self.vision.enable_override
+        resp.vision_enable = self.vision.enable_feedback
+        if self.vision.mode is VisionMode.ARGUS:
+            resp.vision_mode = "Argus"
+        elif self.vision.mode is VisionMode.MAP_OBSTACLE:
+            resp.vision_mode = "Obstacle"
+        elif self.vision.mode is VisionMode.DEPTH:
+            resp.vision_mode = "Depth"
+        elif self.vision.mode is VisionMode.PASSTHROUGH:
+            resp.vision_mode = "Passthrough"
+        elif self.vision.mode is VisionMode.NONE:
+            resp.vision_mode = "None"
         else: 
-            rospy.logerr("Invalid visual mode, terminating program")
+            rospy.logerr("Invalid vision mode, terminating program")
             assert(False)
-        resp.visual_foreground_intensity = self.visual.foreground_intensity
-        resp.visual_background_intensity = self.visual.background_intensity
-        resp.visual_max_depth = self.visual.max_depth
+        resp.vision_foreground_intensity = self.vision.foreground_intensity
+        resp.vision_background_intensity = self.vision.background_intensity
+        resp.vision_max_depth = self.vision.max_depth
+
+        # stimulation parameters
+        resp.vision_width = self.stimROI.stim_width 
+        resp.vision_height = self.stimROI.stim_height
+        resp.vision_fov_width = self.stimROI.stim_fov_w
+        resp.vision_fov_height = self.stimROI.stim_fov_h
+        resp.vision_rotation = self.stimROI.stim_rotation
 
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
@@ -340,6 +428,23 @@ class CoreNode:
         # mapping control
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
+
+        # VR control
+        resp.vr_display_depth = self.vr_cfg.display_depth
+        resp.vr_blur_kernel_size = self.vr_cfg.blur_kernel_size
+        resp.vr_blur_interpolation = self.vr_cfg.blur_interpolation
+        resp.vr_blur_downsample = self.vr_cfg.blur_downsample
+        resp.vr_blur_iterations = self.vr_cfg.blur_iterations
+        resp.vr_blur_gamma_correction = self.vr_cfg.blur_gamma_correction
+
+        # Argus Settings
+        resp.argus_offset_x = self.stimROI.argus_offset_x
+        resp.argus_offset_y = self.stimROI.argus_offset_y
+
+        resp.argus_filter_dog_weight_center, \
+        resp.argus_filter_dog_weight_surround, \
+        resp.argus_filter_ce_contrast_gain, \
+        resp.argus_filter_ce_invariant_pixel_count = self.vision.getArgusFilterParamters()
 
         #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
@@ -462,34 +567,71 @@ class CoreNode:
         #rospy.logdebug("rgbds_callback()")
 
         # Generate Base Stim Image
-        
+
+        # request the cam to base transformation only once
+        if self.T_body2cam is None:
+            try:
+                self.BaseToCamTransformSrv = rospy.ServiceProxy("/rtabmap/baseToCam_Transform", BaseToCamTransform)
+                baseToCamReq = BaseToCamTransformRequest()
+                baseToCamRes = self.BaseToCamTransformSrv(baseToCamReq)
+
+                if baseToCamRes.status: 
+                    translationMsg = baseToCamRes.T_cam_base.translation
+                    trans_cam_base = np.array([[translationMsg.x], 
+                                            [translationMsg.y], 
+                                            [translationMsg.z]])
+                    q = baseToCamRes.T_cam_base.rotation
+                    T_cam_base = tf.transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
+                    T_cam_base[0:3,3:] = trans_cam_base
+                    self.T_body2cam = tf.transformations.inverse_matrix(T_cam_base)
+                    #rospy.loginfo(f"self.T_body2cam = {self.T_body2cam}")
+            except rospy.ServiceException as e:
+                rospy.logerr("processVisualFeedbackOverlays camToBase Transfrom request Failed : %s"%e)
+            
+        # get time-synchronized pose for this data
+        rgbd_time = msg.header.stamp.to_sec()
+        T_map2body = None
+        with self.Tmap2body_queue_rgbd_lock:
+            while self.Tmap2body_queue_rgbd and self.Tmap2body_queue_rgbd[0][0] < rgbd_time + self.rgbd_odom_time_offset:
+                pose_time, T_map2body = self.Tmap2body_queue_rgbd.popleft()
+
         # Mode: ARGUS
-        if self.visual.mode is VisualMode.ARGUS:
+        if self.vision.mode is VisionMode.ARGUS:
 
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run Argus pipeline
-            image = self.visual.process_argus_filter(rgbImg)
+            image = self.vision.process_argus_filter(rgbImg)
 
         # Mode: DEPTH
-        elif self.visual.mode is VisualMode.DEPTH:
-
+        elif self.vision.mode is VisionMode.DEPTH:
             # get image
             depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
             # run image pipeline
-            image = self.visual.process_depth_filter(depthImg)
+            with self.gnd_height_lock:
+                gnd_height = self.gnd_reference_height
+            # find the transformation camera to map frame
+            T_map2cam = None
+            if self.T_body2cam is not None and T_map2body is not None:
+                T_map2cam = np.matmul(T_map2body, self.T_body2cam)
+
+            if self.publish_debug_images:
+                debug_publisher = self.pubDebugImg1
+            else:
+                debug_publisher = None
+            image = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam, debug_publisher)
 
         # Mode: PASSTHROUGH
-        elif self.visual.mode is VisualMode.PASSTHROUGH:
+        elif self.vision.mode is VisionMode.PASSTHROUGH:
             # get image
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run image pipeline
-            image = self.visual.process_passthrough(rgbImg)
+            image = self.vision.process_passthrough(rgbImg)
 
         # Mode: NONE
-        elif self.visual.mode is VisualMode.NONE:
+        elif self.vision.mode is VisionMode.NONE:
             # generate blank image with background intensity 
-            image = np.ones((self.implant.implant_h, self.implant.implant_w), dtype=np.uint8) * self.visual.background_intensity
+            image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
         
         else:
             # NOTE:
@@ -499,43 +641,42 @@ class CoreNode:
             return
 
         # # Mode: OBSTACLE
-        # elif self.visual.mode is VisualMode.OBSTACLE:
+        # elif self.vision.mode is VisionMode.OBSTACLE:
         #     # # get images
         #     # depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
         #     # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
         #     # # run image pipeline
-        #     # self.visual.process_obstacle_filter(depthImg, semanticImg)
+        #     # self.vision.process_obstacle_filter(depthImg, semanticImg)
 
 
         # process landmark and goal overlays
         # modifies image in-place
-        self.processVisualFeedbackOverlays(image)
+        self.processVisionFeedbackOverlays(image)
 
-        # publish visual feedback image
-        self.visual.sendVisualFeedback(image, rospy.Time.now())
+        # publish vision feedback image
+        self.vision.sendVisionFeedback(image, rospy.Time.now())
 
 
     def obstacle_data_callback(self, msg):
 
         # Mode: MAP_OBSTACLE
-        if self.visual.mode is VisualMode.MAP_OBSTACLE:
+        if self.vision.mode is VisionMode.MAP_OBSTACLE:
             
             # compute obstacle image from map data
-            image = self.visual.process_obstacle_filter2(msg)
+            image = self.vision.process_obstacle_filter2(msg)
 
             # process landmark and goal overlays
-            self.processVisualFeedbackOverlays(image)
+            self.processVisionFeedbackOverlays(image)
 
-            # publish visual feedback image
-            self.visual.sendVisualFeedback(image, rospy.Time.now())
+            # publish vision feedback image
+            self.vision.sendVisionFeedback(image, rospy.Time.now())
 
 
-    def processVisualFeedbackOverlays(self, image):
+    def processVisionFeedbackOverlays(self, image):
 
         # TODO: handle special case where tha nav goal is also a visible landmark?
         # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
         # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range
-
 
         T_map2body = self.get_T_map2body()
         if T_map2body is None:
@@ -548,13 +689,14 @@ class CoreNode:
         # Nav Goal
 
         if self.goal_visibility is True:
-
             # get nav goal offset relative to map
             goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
 
             # process nav goal overlay
-            if goal_distance_map is not None and goal_distance_map is not None:
-                self.visual.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, self.goal_shape)
+            if goal_distance_map is not None and goal_offset_map is not None:
+                with self.path_lock:
+                    path = np.copy(self.path)  # path[0:3,:]
+                self.vision.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, path, self.goal_shape)
 
         # ---------------
         # Landmarks
@@ -576,20 +718,21 @@ class CoreNode:
         else: assert(False)
 
         # process landmarks overlay
-        self.visual.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
+        self.vision.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
 
 
     def path_callback(self, msg):
         """
         Updates path from path planner
         """
-
-        # Get TF tranform from base_link to world coordinates
-        try:
-            (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
-        except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
-            rospy.logerr("CoreNode: TF lookup failed")
-            return
+        # No in use --------------
+        # # Get TF tranform from base_link to world coordinates
+        # try:
+        #     (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
+        # except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
+        #     rospy.logerr("CoreNode: TF lookup failed")
+        #     return
+        #  --------------
 
         # extract path from message
         # a path msg from nav control will always have at least 2 poses:
@@ -761,44 +904,51 @@ class CoreNode:
 
             self.last_odom_mapping_time = self.mapping_time_for_odom
 
+        # apply incremental pose change from odometry to update the map pose estimate
+        t_odom2body = [
+            msg.pose.pose.position.x,
+            msg.pose.pose.position.y,
+            msg.pose.pose.position.z
+        ]
+        q_odom2body = [
+            msg.pose.pose.orientation.x,
+            msg.pose.pose.orientation.y,
+            msg.pose.pose.orientation.z,
+            msg.pose.pose.orientation.w
+        ]
+        R_odom2body = tf.transformations.quaternion_matrix(q_odom2body)
+        T_odom2body = utility.buildXfm3D(R_odom2body[:3,:3], t_odom2body)        
+        with self.T_map2body_lock:
+            T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
+            self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
 
-        # apply incremental pose update from odometry and propogate the new pose 
-        # to user feedback routines at the odometry update rate
-        odom_time = msg.header.stamp.to_sec()
-        if odom_time - self.last_odom_update_time >= 1.0/self.odom_update_rate:
+        with self.Tmap2body_queue_rgbd_lock:
+            self.Tmap2body_queue_rgbd.append((msg.header.stamp.to_sec(), self.T_map2body))
 
-            #rospy.logdebug("odom_callback: update map pose")
-            self.last_odom_update_time = odom_time
+        # # propogate the new pose to user feedback at the auxiliary feedback update rate
+        # odom_time = msg.header.stamp.to_sec()
+        # if odom_time - self.last_odom_update_time >= 1.0/self.odom_update_rate:
 
-            t_odom2body = [
-                msg.pose.pose.position.x,
-                msg.pose.pose.position.y,
-                msg.pose.pose.position.z
-            ]
-            q_odom2body = [
-                msg.pose.pose.orientation.x,
-                msg.pose.pose.orientation.y,
-                msg.pose.pose.orientation.z,
-                msg.pose.pose.orientation.w
-            ]
-            R_odom2body = tf.transformations.quaternion_matrix(q_odom2body)
-            T_odom2body = utility.buildXfm3D(R_odom2body[:3,:3], t_odom2body)        
+        #     #rospy.logdebug("odom_callback: update map pose")
+        #     self.last_odom_update_time = odom_time
 
-            # use odometry to compute change in pose since the last mapping update
-            # and apply the change in pose to update the current map pose estimate
-            with self.T_map2body_lock:
-                T_delta = np.matmul(T_odom2body, self.T_body2odom_last_mapping_update)
-                self.T_map2body = np.matmul(T_delta, self.T_map2body_mapping_for_odom)
+        #     # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
+        #     # rospy.logwarn(f"T_odom2body:         {T_odom2body[:3,3]}  {tf.transformations.quaternion_from_matrix(T_odom2body)}")
+        #     # rospy.logwarn(f"T_odom2body_last_mapping_update: {self.T_odom2body_last_mapping_update[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_odom2body_last_mapping_update)}")
+        #     # rospy.logwarn(f"T_delta:             {T_delta[:3,3]}  {tf.transformations.quaternion_from_matrix(T_delta)}")
+        #     # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
+        #     # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
 
-            # rospy.logwarn(f"=========  odom update  (time: {odom_time})")
-            # rospy.logwarn(f"T_odom2body:         {T_odom2body[:3,3]}  {tf.transformations.quaternion_from_matrix(T_odom2body)}")
-            # rospy.logwarn(f"T_odom2body_last_mapping_update: {self.T_odom2body_last_mapping_update[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_odom2body_last_mapping_update)}")
-            # rospy.logwarn(f"T_delta:             {T_delta[:3,3]}  {tf.transformations.quaternion_from_matrix(T_delta)}")
-            # rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")
-            # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
+        #     # update user feedback
+        #     self.update_auxiliary_feedback()
 
-            # update user feedback
-            self.update_auxiliary_feedback()
+
+    def ground_height_callback(self, msg):
+        """
+        ROS callback updating the ground reference height
+        """
+        with self.gnd_height_lock:
+            self.gnd_reference_height = msg.octomap_gnd_height
 
 
     def publish_gui_waypoints(self):
@@ -848,7 +998,6 @@ class CoreNode:
         """
         Publish next nav goal to ugv controller
         """
-
         with self.nav_goals_lock:
             if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
                 if self.nav_goals[self.nav_goal_idx] is None:
@@ -1269,9 +1418,9 @@ class CoreNode:
         landmark_offsets_map, landmark_distances_map, \
         selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
-        # # visual
-        # if self.visual.enable_feedback and not self.visual.enable_override:
-        #     if self.visual.mode is VisualMode.LANDMARK:
+        # # vision
+        # if self.vision.enable_feedback and not self.vision.enable_override:
+        #     if self.vision.mode is VisionMode.LANDMARK:
         #         # select visible landmarks
         #         if self.landmark_visibility == 'All':
         #             landmark_offsets = landmark_offsets_map
@@ -1283,7 +1432,7 @@ class CoreNode:
         #             landmark_offsets = []
         #             landmark_distances = []
         #         else: assert(False)
-        #         self.visual.process_landmarks(body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
+        #         self.vision.process_landmarks(body_look_dir_map, landmark_offsets, landmark_distances, [self.landmark_shape])
 
         # haptic
         if self.haptic.enable_feedback:
@@ -1443,3 +1592,8 @@ if __name__ == '__main__':
     #rospy.wait_for_service('/rtabmap/landmarks_available')
 
     core = CoreNode()
+
+    rospy.spin()
+
+    core.shutdown()
+    

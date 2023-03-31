@@ -3,20 +3,31 @@
 #
 user_cfg:
 
-  implant:
-    width: 10   # (pixels) width of visual feedback image
-    height: 6     # (pixels) height of visual feedback image
-    fov_w: 18.0   # default 18.0 (degrees) FOV width mapped to visual feedback (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
-    fov_h: 11.0   # default 10.8 (degrees) FOV height mapped to visual feedback
-    argus_rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
-    argus_offset_x: 0   # (pixels) horizontal offset of output FOV relative to the center of input image from the camera
-                          #          (measured relative to the x-axis of the input image)
-    user_offset_y: 0   # (pixels) vertical offset of output FOV relative to the center of input image from the camera
-                          #          (measured relative to the y-axis of the input image)
+  # vision feedback
+  vision:
+    width: 10     # (pixels) width of vision feedback image
+    height: 6     # (pixels) height of vision feedback image
+    fov_width: 18.0   # (degrees), default 18.0, width of FOV mapped to vision feedback (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
+    fov_height: 10.8   # (degrees), default 10.8, height of FOV mapped to vision feedback
+    rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
+
+  # haptic feedback
   haptic:
     invert_y: False   # flip tactor placement for up/down directions
 
-  argus_filters:
+
+  # Settings specific to the Argus II device
+  # These settings apply when using the Argus II as the vision feedback device 
+  argus:
+    # Note: the Argus offsets are specified relative to the camera parameters
+    #       defined for the Argus II system (i.e. they should match the offset
+    #       parameters calibrated for the user's Argus II device); these parameters 
+    #       will go through a conversion to compute the corresponding offset values 
+    #       for the camera used by this system
+    argus_offset_x: 0 # (pixels) horizontal offset of output FOV relative to the center of input image from the camera
+                      #          (measured relative to the x-axis of the input image)
+    argus_offset_y: 0 # (pixels) vertical offset of output FOV relative to the center of input image from the camera
+                      #          (measured relative to the y-axis of the input image)
     # difference of gaussian filter
     DoG:
       weight_center: 8    # weight of center Gaussian kernel (fixed spread of 0.7)
@@ -25,3 +36,14 @@ user_cfg:
     contrast_enhancement:
       contrast_gain: 2    # (valid range [2,10]) contrast gain, set to 2 for min contrast (cannot turn off)
       invariant_pixel_count: 100  # (valid range [1,240]) pixel count (ordered by brightness) at which to set the invariant brightness level (set in CFS - clinical fitting system)
+
+
+  # Settings specific to the VR Headset
+  # These settings apply when using VR as the vision feedback device
+  vr:
+    display_depth: 1.0            # (meters) the apparent distance of the display from the viewpoint of the user (Must be float greater than 0)
+    blur_kernel_size: "Small"     # must be 'Big', 'Medium', or 'Small'
+    blur_interpolation: 0.5       # must be a float between 0 and 1, inclusive
+    blur_downsample: 2            # must be a integer between 0 and 4, inclusive
+    blur_iterations: 2            # must be a integer between 1 and 8, inclusive
+    blur_gamma_correction: False  # a boolean value on whether to use gamma correction
