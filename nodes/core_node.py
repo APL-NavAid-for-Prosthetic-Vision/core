@@ -25,7 +25,7 @@ from ugv_msgs.msg import Goal, Goals, GoalStatus
 
 # custom imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest
-from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleData, SelectedPointCloud
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
 from core.msg import StringArray, SetGuiSettings
@@ -101,7 +101,9 @@ class CoreNode:
         self.path_seg_length = 0 
         self.seg_length_fixed_change = 0.3
         self.path_announce_time = 0
-
+        # obstacles
+        self.obstacle_point_cloud = []
+        self.point_cloud_lock = Lock()
         # state
         # mapping
         self.mapping_lock = Lock()
@@ -153,6 +155,7 @@ class CoreNode:
         rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
         rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         rospy.Subscriber("/rviz_plugin_waypoint_selector/rviz_waypoints", Waypoints, self.rviz_waypoints_callback, queue_size=1)
+        rospy.Subscriber("/rtabmap/obstacle_points_selected", SelectedPointCloud, self.selected_point_cloud_callback, queue_size=1)
         # gui
         rospy.Subscriber("/core_gui/set_goal_coordinate", Point, self.set_goal_coordinate_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
@@ -1403,6 +1406,25 @@ class CoreNode:
 
         return (goal_offset_map, goal_distance_map)
 
+    def selected_point_cloud_callback(self, msg: SelectedPointCloud):
+        # img = self.cv_bridge.imgmsg_to_cv2(msg.component_grid, desired_encoding="passthrough")
+        T_map2body = self.get_T_map2body()
+        t_map2body, vec_look_dir = self.get_body_position_look_direction(T_map2body)
+
+        with self.point_cloud_lock:
+            self.obstacle_point_cloud.clear()
+            closest_component_map = {}
+            for point, component_label in zip(msg.point_cloud.points, msg.point_connected_component):
+                if component_label in closest_component_map:
+                    closest_point_np = np.array([closest_component_map[component_label].x, closest_component_map[component_label].y, closest_component_map[component_label].z])
+                    curr_point_np = np.array([point.x, point.y, point.z])
+                    closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
+                    curr_point_distance = np.linalg.norm(curr_point_np - t_map2body)
+                    closest_component_map[component_label] = closest_component_map[component_label] if closest_point_distance > curr_point_distance else point
+                else:
+                    closest_component_map[component_label] = point   
+            
+            
 
     # def check_goal_reached(self, thresh= 0.10):
     #     curr_pos_x_y = T_map2body[0:2, 3]

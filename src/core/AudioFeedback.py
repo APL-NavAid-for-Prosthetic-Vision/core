@@ -8,6 +8,7 @@ import rospy
 import time
 import math
 from typing import List
+from threading import Lock
 
 import numpy as np
 from cv_bridge import CvBridge
@@ -47,7 +48,7 @@ class AudioFeedback:
 
         self.announce_percent_change = 0.4 #how much percentage change to announce distance
         self.audio_cnt = 0
-    
+        self.current_points = []
         #mapping of landmarkID to object wav file
         self.object_text_map = {
             5 : "chair",
@@ -68,6 +69,9 @@ class AudioFeedback:
         self.curr_time = time.time()
         self.landmarks = []
 
+        self.points_lock = Lock()
+        self.position_lock = Lock()
+
         # ROS publishers
         self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
         self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
@@ -76,8 +80,8 @@ class AudioFeedback:
 
         #rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         # rospy.Subscriber("/rtabmap/obstacles_map_feedback", ObstaclesBBXMapData, self.obstacle_data_callback2, queue_size=1)
-        # rospy.Subscriber("/rtabmap/obstacle_points_selected", SelectedPointCloud, self.selected_point_cloud_callback, queue_size=1)
-        rospy.Subscriber("/rtabmap/obstacle_points_selected", PointCloud, self.selected_point_cloud_callback, queue_size=1)
+        
+        # rospy.Subscriber("/rtabmap/obstacle_points_selected", PointCloud, self.selected_point_cloud_callback, queue_size=1)
 
     def play_goal_audio(self):
         play_goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], self.position)
@@ -86,6 +90,7 @@ class AudioFeedback:
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
         
         listener_msg = AudioListener()
+
         self.position = np.copy(body_pos_map)
         
         orientation = [
@@ -261,8 +266,9 @@ class AudioFeedback:
         camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
         return camPts
 
-    def selected_point_cloud_callback(self, msg: PointCloud):
-        print(msg)
+    
+
+            
         
     # def obstacle_data_callback2(self, msg: ObstaclesBBXMapData):
     #     image = np.zeros((40, 40))
