@@ -60,7 +60,6 @@ class StimROI:
         self.stim_fov_w = userinfo['vision']['fov_width']
         self.stim_fov_h = userinfo['vision']['fov_height']
         self.stim_rotation_deg = userinfo['vision']['rotation']
-
         # initialize patient-specific Argus parameters
         #  x/y offset:  (pixels)  offset of FOV from the center of an Argus camera frame
         #                         (offset applied AFTER rotation)
@@ -74,8 +73,8 @@ class StimROI:
         #                         positive rotation: counter-clockwise rotation of image / 
         #                                            clockwise rotation of camera
         #
-        self.argus_offset_x = userinfo['argus']['argus_offset_x']
-        self.argus_offset_y = userinfo['argus']['argus_offset_y']
+        self.argus_offset_x = userinfo['vision']['argus_offset_x']
+        self.argus_offset_y = userinfo['vision']['argus_offset_y']
 
         # general Argus camera parameters
         # use the camera matrix to convert implant settings for our camera
