@@ -449,8 +449,8 @@ class VisionProcessing:
                 # => use both top and bottom points to estimate x position
                 u = (bottom_pix[0] + top_pix[0]) // 2
             
-        with np.printoptions(precision=1, suppress=True):
-            rospy.logwarn(f"bottom {bottom_cam}  top {top_cam}  u {u}  vt {v_top}  vb {v_bottom}")
+        # with np.printoptions(precision=1, suppress=True):
+        #     rospy.logwarn(f"bottom {bottom_cam}  top {top_cam}  u {u}  vt {v_top}  vb {v_bottom}")
 
         # ensure pixel values lie within the image bounds
         if u < 0 or u >= self.caminfo.width or \

@@ -630,7 +630,7 @@ class CoreNode:
             return
 
         #
-        # NOTE: MAP_OBSTACLE is handled in obstacle_data_feedback
+        # NOTE: MAP_OBSTACLE mode is handled in obstacle_data_callback
         #
         # # Mode: OBSTACLE
         # elif self.vision.mode is VisionMode.OBSTACLE:
@@ -645,7 +645,7 @@ class CoreNode:
             # process vision overlays on the full-res image
             # (image modified in-place)
             if T_map2cam is not None:
-                self.processVisionFeedbackOverlays2(procImg, T_map2cam, gnd_height)
+                self.processVisionOverlays(procImg, T_map2cam, gnd_height)
 
             # now crop to ROI
             roiImg = self.stimROI.crop_to_roi(procImg, interp=cv2.INTER_NEAREST)
@@ -676,13 +676,13 @@ class CoreNode:
             image = self.vision.process_map_obstacles_filter(msg)
 
             # process landmark and goal overlays
-            self.processVisionFeedbackOverlays(image)
+            self.processVisionOverlaysForROI(image)
 
             # publish vision feedback image
             self.vision.sendVisionFeedback(image, rospy.Time.now())
 
 
-    def processVisionFeedbackOverlays2(self, image, T_map2cam, gnd_height):
+    def processVisionOverlays(self, image, T_map2cam, gnd_height):
         """
         This routine processes vision feedback overlays for a full-resolution image
 
@@ -691,7 +691,7 @@ class CoreNode:
         """
 
         # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
-        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range
+        # TODO: scale nav goal brightness for some settings (i.e., Depth)?
 
         T_cam2map = tf.transformations.inverse_matrix(T_map2cam)
 
@@ -712,33 +712,37 @@ class CoreNode:
                 #     path = np.copy(self.path)  # path[0:3,:]
                 # process nav overlay
             
-                self.vision.overlay_nav_goal2(image, nav_pt, T_cam2map, gnd_height, gnd_height+2.3, show_goal_at_unlimited_range=None)
+                # overlay nav point
+                self.vision.overlay_nav_goal2(image, nav_pt, T_cam2map, gnd_height, gnd_height+2)
 
-        # # ---------------
-        # # Landmarks
+        # ---------------
+        # Landmarks
 
-        # # get landmark offsets relative to map
-        # landmark_offsets_map, landmark_distances_map, \
-        # selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
+        # get landmark offsets relative to map
+        landmarks_map, selected_landmarks_map = self.get_landmarks_in_map_frame()
 
-        # # select visible landmarks
-        # if self.vision.show_landmark_mode == 'All':
-        #     landmark_offsets = landmark_offsets_map
-        #     landmark_distances = landmark_distances_map
-        # elif self.vision.show_landmark_mode == 'Selected':
-        #     landmark_offsets = selected_landmark_offsets_map
-        #     landmark_distances = selected_landmark_distances_map
-        # elif self.vision.show_landmark_mode == 'None':
-        #     landmark_offsets = []
-        #     landmark_distances = []
-        # else: assert(False)
-        # # process landmarks overlay
-        # self.vision.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances)
+        # select visible landmarks
+        if self.vision.show_landmark_mode == 'All':
+            landmark_pts = landmarks_map
+        elif self.vision.show_landmark_mode == 'Selected':
+            landmark_pts = selected_landmarks_map
+        elif self.vision.show_landmark_mode == 'None':
+            landmark_pts = []
+        else:
+            rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
+            landmark_pts = []
+
+        # overlay landmark points
+        self.vision.overlay_landmarks2(image, landmark_pts, T_cam2map, gnd_height, gnd_height+2)
 
 
-    def processVisionFeedbackOverlays(self, image):
+    def processVisionOverlaysForROI(self, image):
         """
         This routine processes vision feedback overlays for a pre-cropped ROI image
+
+        WARNING: this routine does not support a rotated ROI that is not horizontal to the
+                 ground plane; it is better to use the routine for a full image overlay
+                 and then extract the ROI from there, which supports any ROI orientation
 
         Params
             image   stimulation image cropped and downscaled 
@@ -747,8 +751,6 @@ class CoreNode:
         # TODO: handle special case where tha nav goal is also a visible landmark?
         # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
         # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range
-
-
         
         # get the current transformation from body to map coordinates
         T_map2body = self.get_T_map2body()
@@ -1626,6 +1628,29 @@ class CoreNode:
         waypoint.position.z = landmark.landmarkPose.translation.z
         waypoint.name = f"landmark_{landmark.landmarkId}"
         return waypoint
+
+
+    def get_landmarks_in_map_frame(self):
+
+        # copy landmark data
+        with self.landmarks_lock:
+            landmarks = self.landmarks
+            landmark_map_locations = self.landmark_map_locations
+            selected_landmark_id = self.selected_landmark_id
+        
+        # selected landmark
+        selected_landmark_map_locations = []
+        if selected_landmark_id is not None:
+            # find selected landmark in landmark list
+            for i, landmark in enumerate(landmarks):
+                if landmark.landmarkId == selected_landmark_id:
+                    selected_landmark_map_locations.append(landmark_map_locations[i])
+            # handle selected landmark not found condition
+            if len(selected_landmark_map_locations) == 0:
+                rospy.logerr(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {selected_landmark_id}")
+
+        return (landmark_map_locations, selected_landmark_map_locations)
+
 
 
     def get_landmark_offsets_in_map_frame(self, body_pos_map):

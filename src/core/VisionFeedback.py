@@ -97,6 +97,7 @@ class VisionFeedback:
         self.invert_depth_intensity = False
         # landmarks
         self.show_landmark_mode = 'Selected' # one of: {'All', 'Selected', 'None'}
+        self.show_landmarks_at_unlimited_range = False
         self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
         self.landmark_size = 1
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
@@ -434,29 +435,7 @@ class VisionFeedback:
     #     # self.sendVisionFeedback(img, rospy.Time.now())
 
 
-    def overlay_nav_goal2(self, image, goal_map, T_cam2map, gnd_height, ceil_height, show_goal_at_unlimited_range=None):
-        """
-        Params:
-            image       full-res image on which to overlay the navigation goal (modified in-place)
-            goal_map    3D position of the goal in map coordinates
-            T_cam2map   transformation from map to camera coordinates
-
-        """
-        #rospy.logwarn("overlay_nav_goal2()")
-
-        # transform goal to camera coordinates
-        goal_cam = utility.applyXfm3D(T_cam2map, goal_map)
-
-        # check goal is forward of the camera
-        if goal_cam[2] < 0:
-            return
-
-        # goal distance check
-        goal_distance = np.linalg.norm(goal_cam)
-        if show_goal_at_unlimited_range is None:
-            show_goal_at_unlimited_range = self.show_goal_at_unlimited_range
-        if not self.show_goal_at_unlimited_range and goal_distance > self.max_depth:
-            return
+    def overlay_nav_goal2(self, image, goal_map, T_cam2map, gnd_height, ceil_height):
 
         # blink state
         if self.goal_blink_enable and self.goal_blink_rate > 0:
@@ -469,36 +448,94 @@ class VisionFeedback:
         if not show_goal:
             return
 
-        # goal size
-        # (scaled to units of stimulation pixels)
-        if self.goal_scaling == 'Fixed':
-            # scale the goal size such that each increment changes the size by one stimulation pixel size
-            stim_pixel_extent_deg = self.stimROI.stim_fow_w_deg / self.stimROI.stim_width
-            cam_pixel_extent_deg = self.cam_fov_w_deg / self.caminfo.width
-            stim_pixel_scale_factor = stim_pixel_extent_deg / cam_pixel_extent_deg
-            goal_size = self.goal_size * stim_pixel_scale_factor
-        elif self.goal_scaling == 'Dynamic':
-            # calculate projected goal size based on distance to goal
-            goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-            goal_size = (goal_extent_theta / self.cam_fov_w_deg) * self.caminfo.width
-            #goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
-        goal_size = max(1, goal_size)    # don't allow zero size
+        # overlay goal point
+        self.overlay_point(image, goal_map, T_cam2map, gnd_height, ceil_height, self.goal_shape, 
+                    self.goal_scaling, self.goal_size, self.show_goal_at_unlimited_range)
 
-        # goal shape
-        if self.goal_shape == 'Point': 
+
+    def overlay_landmarks2(self, image, landmarks_map, T_cam2map, gnd_height, ceil_height):
+
+        if len(landmarks_map) == 0:
+            return
+
+        # blink state
+        if self.landmark_blink_enable and self.landmark_blink_rate > 0:
+            if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
+                self.landmark_blink_state = not self.landmark_blink_state
+                self.landmark_blink_time = time.time()
+            show_landmarks = self.landmark_blink_state
+        else:
+            show_landmarks = True
+        if not show_landmarks:
+            return
+
+        # overlay each landmark
+        for i, landmark_map in enumerate(landmarks_map):
+            self.overlay_point(image, landmark_map, T_cam2map, gnd_height, ceil_height, 
+                        self.landmark_shape, self.landmark_scaling, self.landmark_size, self.show_landmarks_at_unlimited_range)
+
+    
+    def overlay_point(self, image, pt_map, T_cam2map, gnd_height, ceil_height, pt_shape="Point", pt_scaling="Dynamic", pt_size=1, show_at_unlimited_range=False):
+        """
+        Params:
+            image       full-res image on which to add the point overlay (image is modified in-place)
+            pt_map      3D position of overlay point in map coordinates
+            T_cam2map   transformation from map to camera coordinates
+            gnd_height  the z reference height of the ground in map coordinates (meters)
+            ceil_height the z reference height of the celing in map coordinates (meters)
+            pt_shape    must be one of {'Point', 'Pillar'}
+            pt_scaling  must be one of {'Fixed', 'Dynamic'}
+            pt_size     the size of the point overlay in units of stimulation pixel size
+            show_at_unlimited_range     if False then point will only be shown if it is within 'max_depth' distance of the camera
+        """
+        #rospy.logwarn("overlay_point()")
+
+        # transform point to camera coordinates
+        pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
+
+        # check that point is forward of the camera
+        if pt_cam[2] < 0:
+            return
+
+        # point distance check
+        pt_distance = np.linalg.norm(pt_cam)
+        if not show_at_unlimited_range and pt_distance > self.max_depth:
+            return
+
+        # point size
+        # (scaled to units of stimulation pixels)
+        stim_pixel_extent_deg = self.stimROI.stim_fow_w_deg / self.stimROI.stim_width
+        cam_pixel_extent_deg = self.cam_fov_w_deg / self.caminfo.width
+        stim_pixel_scale_factor = stim_pixel_extent_deg / cam_pixel_extent_deg
+        if pt_scaling == 'Fixed':
+            # scale the goal size such that each increment changes the size by one stimulation pixel size
+            point_size = pt_size * stim_pixel_scale_factor
+        elif pt_scaling == 'Dynamic':
+            # calculate projected goal size based on distance to goal
+            # here we select the metric goal size to be 0.2195 meters across
+            # TODO: use pt_size as the metric size instead of hardcoding this?
+            #       pt_size would need to be a floating point rather than integer in this case...
+            pt_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*pt_distance)))
+            point_size = (pt_extent_theta / self.cam_fov_w_deg) * self.caminfo.width
+        else:
+            rospy.logerr("Unrecognized point scaling type, point cannot be overlayed")
+            return
+        # don't let point size be less than the size of one stimulation pixel
+        point_size = max(stim_pixel_scale_factor, point_size)
+
+        # point shape
+        if pt_shape == 'Point': 
             #rospy.logerr("draw Point")
 
             # transform goal to image coordinates
-            goal_pix = self.vision_processing.project3dToPixel(goal_cam, self.projMat)
+            pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
 
             # compute goal bounds
-            goal_half_size = goal_size / 2.0
-            x1 = math.ceil(goal_pix[0] - goal_half_size)
-            x2 = x1 + goal_size
-            y1 = math.ceil(goal_pix[1] - goal_half_size)
-            y2 = y1 + goal_size
-
-            rospy.logwarn(f"point bounds {x1} {x2} {y1} {y2}")
+            pt_half_size = point_size / 2.0
+            x1 = math.ceil(pt_pix[0] - pt_half_size)
+            x2 = x1 + point_size
+            y1 = math.ceil(pt_pix[1] - pt_half_size)
+            y2 = y1 + point_size
         
             # check if any part of goal overlaps the image
             if (x1 <= self.caminfo.width-1 and x2 >= 0 and y1 <= self.caminfo.height-1 and y2 >= 0):
@@ -512,7 +549,7 @@ class VisionFeedback:
                 # draw goal
                 image[y1:y2+1, x1:x2+1] = self.overlay_intensity
 
-        elif self.goal_shape == 'Pillar':
+        elif pt_shape == 'Pillar':
             #rospy.logerr("draw Pillar")
 
             # compute the bottom and top pixels for the vertical pillar center line
@@ -521,7 +558,7 @@ class VisionFeedback:
             #  NOTE: this routine assumes that the roll axis of the camera is level with the horizon
             #
             bottom_pix, top_pix = self.vision_processing.compute_vertical_pillar_pixels(
-                    goal_map, T_cam2map, gnd_height, ceil_height)
+                    pt_map, T_cam2map, gnd_height, ceil_height)
                     
             if bottom_pix is not None and top_pix is not None:
                 # compute the pillar bounds
@@ -529,20 +566,20 @@ class VisionFeedback:
                 #  NOTE: the top of the pillar has the smallest y-value because the y-axis
                 #        is inverted in the image
                 #
-                goal_half_size = goal_size / 2.0
-                x1 = math.ceil(bottom_pix[0] - goal_half_size)
-                x2 = x1 + goal_size
+                pt_half_size = point_size / 2.0
+                x1 = math.ceil(bottom_pix[0] - pt_half_size)
+                x2 = x1 + point_size
                 y1 = math.ceil(top_pix[1])      
                 y2 = math.ceil(bottom_pix[1])
 
                 # with np.printoptions(precision=1, suppress=True):
-                #     rospy.logwarn(f"cam {goal_cam}   bottom {bottom_pix}  top {top_pix}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
-                #     #rospy.logwarn(f"map {goal_map}   cam {goal_cam}   dist {goal_distance:.1f}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
+                #     rospy.logwarn(f"cam {pt_cam}   bottom {bottom_pix}  top {top_pix}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
+                #     #rospy.logwarn(f"map {pt_map}   cam {pt_cam}   dist {pt_distance:.1f}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
 
-                # rospy.logwarn(f"goal_map {goal_map}")
-                # rospy.logwarn(f"goal_cam {goal_cam}")
-                # rospy.logwarn(f"goal_distance {goal_distance}")
-                # rospy.logwarn(f"goal_size {goal_size}")
+                # rospy.logwarn(f"pt_map {pt_map}")
+                # rospy.logwarn(f"pt_cam {pt_cam}")
+                # rospy.logwarn(f"pt_distance {pt_distance}")
+                # rospy.logwarn(f"point_size {point_size}")
                 # rospy.logwarn(f"pillar bounds {x1} {x2} {y1} {y2}")
 
                 # check if any part of the pillar overlaps the image
@@ -557,7 +594,8 @@ class VisionFeedback:
                     image[y1:y2+1, x1:x2+1] = self.overlay_intensity
 
         else:
-            rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
+            rospy.logerr("Unrecognized point type, point cannot be overlayed")
+            return
 
 
 def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path):
