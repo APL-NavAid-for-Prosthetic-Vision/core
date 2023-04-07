@@ -663,6 +663,10 @@ class CoreNode:
             stimImg = procImg
 
         if T_map2cam is not None:
+            # process vision cueing on the final stimulation image
+            #
+            #   NOTE: presently, this is only works properly for a non-rotated ROI
+            #
             self.processVisionCueing(stimImg, T_map2cam)
 
         # publish vision feedback image
@@ -740,27 +744,27 @@ class CoreNode:
 
     def processVisionCueing(self, stimImg, T_map2cam):
 
-        T_cam2map = tf.transformations.inverse_matrix(T_map2cam)
+        # get the current transformation from body to map coordinates
+        T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
+
+        # get body position and look direction relative to map
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
 
         # ---------------
         # Nav Goal
 
         if self.vision.show_goal and self.vision.goal_cueing_outside_fov:
-            # get the nav overlay position
-            nav_goal = self.get_nav_goal()
+
+            # get nav goal offset relative to map
+            goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
             
-            if nav_goal is not None:
-                nav_pt = np.array([
-                    nav_goal.position.x,
-                    nav_goal.position.y,
-                    nav_goal.position.z
-                ])
-                # with self.path_lock:
-                #     path = np.copy(self.path)  # path[0:3,:]
-                # process nav overlay
-            
-                # cue to goal if outside FOV
-                self.vision.cue_point_outside_fov(stimImg, nav_pt, T_cam2map)
+            # process nav goal overlay
+            if goal_distance_map is not None and goal_offset_map is not None:
+                with self.path_lock:
+                    path = np.copy(self.path)  # path[0:3,:]
+                self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, goal_offset_map)
 
         # ---------------
         # Landmarks
@@ -768,22 +772,24 @@ class CoreNode:
         if self.vision.landmark_cueing_outside_fov:
 
             # get landmark offsets relative to map
-            landmarks_map, selected_landmarks_map = self.get_landmarks_in_map_frame()
+            landmark_offsets_map, landmark_distances_map, \
+            selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
             # select visible landmarks
             if self.vision.show_landmark_mode == 'All':
-                landmark_pts = landmarks_map
+                landmark_offsets = landmark_offsets_map
+                landmark_distances = landmark_distances_map
             elif self.vision.show_landmark_mode == 'Selected':
-                landmark_pts = selected_landmarks_map
+                landmark_offsets = selected_landmark_offsets_map
+                landmark_distances = selected_landmark_distances_map
             elif self.vision.show_landmark_mode == 'None':
-                landmark_pts = []
-            else:
-                rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
-                landmark_pts = []
+                landmark_offsets = []
+                landmark_distances = []
+            else: assert(False)
 
             # cue to landmark points
-            for landmark_pt in landmark_pts:
-                self.vision.cue_point_outside_fov(stimImg, landmark_pt, T_cam2map)
+            for landmark_offset in landmark_offsets:
+                self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, landmark_offset)
                 
 
     def processVisionOverlaysForROI(self, image):

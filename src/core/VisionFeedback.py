@@ -51,10 +51,7 @@ class VisionFeedback:
 
         # ROS parameters
         app_cfg = AppCfg()
-
         userinfo = app_cfg.get_user_cfg()
-        self.implant_horiz_fov = userinfo['vision']["fov_width"]    # TODO Check parameter usage; replace
-        self.implant_vert_fov = userinfo['vision']["fov_height"]
 
         self.caminfo = app_cfg.get_cam_cfg()
         self.fx = self.caminfo.K[0]
@@ -600,7 +597,60 @@ class VisionFeedback:
             return
 
 
-    def cue_point_outside_fov(self, roiImage, pt_map, T_cam2map):
+    # This approach has a bug and doesn't work correctly for some
+    # positions behind the camera
+    # def cue_point_outside_roi_fov(self, roiImage, pt_map, T_cam2map):
+    #     """
+    #     Check if point is outside FOV and if so then display a blinking cue on the 
+    #     ROI image border to indicate the direction towards the point
+
+    #     NOTE: this routine only works correctly for a non-rotated ROI since it only
+    #         blinks the left or right border of the ROI grid
+
+    #     Params
+    #         roiImg      the cropped and down-sampled stimulation image 
+    #         pt_map      the point being cued to in map coordinates
+    #         T_cam2map   the time-synchronized transformation from map to camera coordinates
+    #     """
+
+    #     # blink state
+    #     # transition at double the blink rate since we need two transitions (on and off) per blink
+    #     if (time.time() - self.visual_cueing_blink_time) > (1 / (2.*self.visual_cueing_blink_rate)):
+    #         self.visual_cueing_blink_state = not self.visual_cueing_blink_state
+    #         self.visual_cueing_blink_time = time.time()
+    #     if not self.visual_cueing_blink_state:
+    #         return
+
+    #     # transform the point to image coordinates
+    #     pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
+    #     pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
+
+    #     # get image ROI
+    #     roi_rect = self.stimROI.get_roi_rectangle()
+    #     roi_x_ctr = roi_rect.ctr[0]
+    #     roi_x_min = roi_rect.ctr[0] - roi_rect.extent[0]
+    #     roi_x_max = roi_rect.ctr[0] + roi_rect.extent[0]
+
+    #     rospy.loginfo(f'cue_point_outside_roi_fov  pt_pix {pt_pix}')
+
+    #     if ((pt_cam[2] < 0 and pt_pix[0] >= roi_x_ctr)   # if point is behind camera then cue based on projection relative to roi center (note the inversion of direction when projecting from behind)
+    #             or pt_pix[0] < roi_x_min):               # if point is in front of camera, only cue if outside ROI bounds
+            
+    #         # cue left
+    #         roiImage[:, 0:self.visual_cueing_size] = 255
+
+    #         rospy.loginfo(f'cue left')
+
+    #     elif ((pt_cam[2] < 0 and pt_pix[0] < roi_x_ctr)  # if point is behind camera then cue based on projection relative to image center
+    #             or pt_pix[0] >= roi_x_max):              # if point is in front of camera, only cue if outside image bounds
+
+    #         # cue right
+    #         roiImage[:, -self.visual_cueing_size:] = 255
+
+    #         rospy.loginfo(f'cue right')
+
+
+    def cue_point_outside_roi_fov(self, roiImage, body_look_dir, dir_towards_pt):
         """
         Check if point is outside FOV and if so then display a blinking cue on the 
         ROI image border to indicate the direction towards the point
@@ -609,10 +659,12 @@ class VisionFeedback:
             blinks the left or right border of the ROI grid
 
         Params
-            roiImg      the cropped and down-sampled stimulation image 
-            pt_map      the point being cued to in map coordinates
-            T_cam2map   the time-synchronized transformation from map to camera coordinates
+            roiImg          the cropped and down-sampled stimulation image 
+            body_look_dir   the look direction of the body frame in map coordinates (deg)
+            dir_towards_pt  the offset vector from the body origin to the point in map coordinates (deg)
         """
+
+        #rospy.logerr("cue_point_outside_roi_fov")
 
         # blink state
         # transition at double the blink rate since we need two transitions (on and off) per blink
@@ -620,38 +672,42 @@ class VisionFeedback:
             self.visual_cueing_blink_state = not self.visual_cueing_blink_state
             self.visual_cueing_blink_time = time.time()
         if not self.visual_cueing_blink_state:
-            return
+            return        
 
-        # transform the point to image coordinates
-        pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
-        pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
+        # compute pixel location of goal within the FOV
+        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
+        #half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0
+        
+        # compute angular offset of goal from center of FOV
+        angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_pt)
+        #angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_pt)
 
-        # get image ROI
-        roi_rect = self.stimROI.get_roi_rectangle()
-        roi_x_ctr = roi_rect.ctr[0]
-        roi_x_min = roi_rect.ctr[0] - roi_rect.extent[0]
-        roi_x_max = roi_rect.ctr[0] + roi_rect.extent[0]
-
-        rospy.loginfo(f'cue_point_outside_fov  pt_pix {pt_pix}')
-
-        if ((pt_cam[2] < 0 and pt_pix[0] >= roi_x_ctr)   # if point is behind camera then cue based on projection relative to roi center (note the inversion of direction when projecting from behind)
-                or pt_pix[0] < roi_x_min):               # if point is in front of camera, only cue if outside ROI bounds
-            
+        if angle_horiz < -half_horiz_fov:
             # cue left
             roiImage[:, 0:self.visual_cueing_size] = 255
 
-            rospy.loginfo(f'cue left')
-
-        elif ((pt_cam[2] < 0 and pt_pix[0] < roi_x_ctr)  # if point is behind camera then cue based on projection relative to image center
-                or pt_pix[0] >= roi_x_max):              # if point is in front of camera, only cue if outside image bounds
-
+        elif angle_horiz > half_horiz_fov:
             # cue right
             roiImage[:, -self.visual_cueing_size:] = 255
 
-            rospy.loginfo(f'cue right')
+
+        # # determine pixel location on x-axis of the camera's (limited by image size)
+        # if self.show_path_instead_of_goal and path is not None and len(path.shape) == 2:
+        #     if path.shape[1] < 2:
+        #         return
+        #     dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
+
+        #     # compute angular offset of path from center of FOV
+        #     angle_horiz_path = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
+        #     if angle_horiz_path > 0:
+        #         # this is the right side
+        #         goal_pixel_x = image.shape[1] - 1
+        #     else:
+        #         # this is the left side
+        #         goal_pixel_x = 0
 
 
-    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path):
+    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, pt_distance, path):
                             #gnd_height, ceil_height, T_map2cam):
         
         #rospy.logerr("overlay_nav_goal()")
@@ -660,8 +716,8 @@ class VisionFeedback:
         #goal_outside_fov = False
 
         # compute pixel location of goal within the FOV
-        half_horiz_fov = self.implant_horiz_fov / 2.0
-        half_vert_fov = self.implant_vert_fov / 2.0
+        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
+        half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0
         # compute angular offset of goal from center of FOV
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
         angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
@@ -720,7 +776,7 @@ class VisionFeedback:
         elif self.goal_scaling == 'Dynamic':
             # calculate projected goal size based on distance to goal
             goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-            goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
+            goal_size = (goal_extent_theta / self.stimROI.stim_fow_w_deg) * self.stimROI.stim_width
         goal_size = max(1,goal_size)    # don't allow zero size
         
         # goal shape
@@ -836,8 +892,8 @@ class VisionFeedback:
         # compute pixel locations for landmarks within the FOV        
         display_locations = []
         display_distances = []
-        half_horiz_fov = self.implant_horiz_fov / 2.0
-        half_vert_fov = self.implant_vert_fov / 2.0        
+        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
+        half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0        
         for i, landmark_direction in enumerate(dirs_towards_landmarks):
             
             # compute angular offset from center of FOV
@@ -877,7 +933,7 @@ class VisionFeedback:
                 elif self.landmark_scaling == 'Dynamic':
                     # calculate projected landmark size based on distance
                     landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
-                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
+                    landmark_size = (landmark_extent_theta / self.stimROI.stim_fow_w_deg) * self.stimROI.stim_width
                     landmark_size = max(1,landmark_size)    # don't allow zero size
                     
                 if self.landmark_shape == 'Point': 
