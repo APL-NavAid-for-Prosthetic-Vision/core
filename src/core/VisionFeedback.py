@@ -436,7 +436,7 @@ class VisionFeedback:
     #     # self.sendVisionFeedback(img, rospy.Time.now())
 
 
-    def overlay_nav_goal2(self, image, goal_map, T_cam2map, gnd_height, ceil_height):
+    def overlay_nav_goal(self, image, goal_map, T_cam2map, gnd_height, ceil_height):
 
         # blink state
         if self.goal_blink_enable and self.goal_blink_rate > 0:
@@ -454,7 +454,7 @@ class VisionFeedback:
                     self.goal_scaling, self.goal_size, self.show_goal_at_unlimited_range)
 
 
-    def overlay_landmarks2(self, image, landmarks_map, T_cam2map, gnd_height, ceil_height):
+    def overlay_landmarks(self, image, landmarks_map, T_cam2map, gnd_height, ceil_height):
 
         if len(landmarks_map) == 0:
             return
@@ -527,7 +527,6 @@ class VisionFeedback:
 
         # point shape
         if pt_shape == 'Point': 
-            #rospy.logerr("draw Point")
 
             # compute goal bounds
             pt_half_size = point_size / 2.0
@@ -549,7 +548,6 @@ class VisionFeedback:
                 image[y1:y2+1, x1:x2+1] = self.overlay_intensity
 
         elif pt_shape == 'Pillar':
-            #rospy.logerr("draw Pillar")
 
             # compute the bottom and top pixels for the vertical pillar center line
             # centered on the goal location and extendeing from ground to ceiling
@@ -575,12 +573,6 @@ class VisionFeedback:
                 #     rospy.logwarn(f"cam {pt_cam}   bottom {bottom_pix}  top {top_pix}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
                 #     #rospy.logwarn(f"map {pt_map}   cam {pt_cam}   dist {pt_distance:.1f}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
 
-                # rospy.logwarn(f"pt_map {pt_map}")
-                # rospy.logwarn(f"pt_cam {pt_cam}")
-                # rospy.logwarn(f"pt_distance {pt_distance}")
-                # rospy.logwarn(f"point_size {point_size}")
-                # rospy.logwarn(f"pillar bounds {x1} {x2} {y1} {y2}")
-
                 # check if any part of the pillar overlaps the image
                 if (x1 <= self.caminfo.width-1 and x2 >= 0 and y1 <= self.caminfo.height-1 and y2 >= 0):
                     # find portion of pillar bounds within the image
@@ -595,59 +587,6 @@ class VisionFeedback:
         else:
             rospy.logerr("Unrecognized point type, point cannot be overlayed")
             return
-
-
-    # This approach has a bug and doesn't work correctly for some
-    # positions behind the camera
-    # def cue_point_outside_roi_fov(self, roiImage, pt_map, T_cam2map):
-    #     """
-    #     Check if point is outside FOV and if so then display a blinking cue on the 
-    #     ROI image border to indicate the direction towards the point
-
-    #     NOTE: this routine only works correctly for a non-rotated ROI since it only
-    #         blinks the left or right border of the ROI grid
-
-    #     Params
-    #         roiImg      the cropped and down-sampled stimulation image 
-    #         pt_map      the point being cued to in map coordinates
-    #         T_cam2map   the time-synchronized transformation from map to camera coordinates
-    #     """
-
-    #     # blink state
-    #     # transition at double the blink rate since we need two transitions (on and off) per blink
-    #     if (time.time() - self.visual_cueing_blink_time) > (1 / (2.*self.visual_cueing_blink_rate)):
-    #         self.visual_cueing_blink_state = not self.visual_cueing_blink_state
-    #         self.visual_cueing_blink_time = time.time()
-    #     if not self.visual_cueing_blink_state:
-    #         return
-
-    #     # transform the point to image coordinates
-    #     pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
-    #     pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
-
-    #     # get image ROI
-    #     roi_rect = self.stimROI.get_roi_rectangle()
-    #     roi_x_ctr = roi_rect.ctr[0]
-    #     roi_x_min = roi_rect.ctr[0] - roi_rect.extent[0]
-    #     roi_x_max = roi_rect.ctr[0] + roi_rect.extent[0]
-
-    #     rospy.loginfo(f'cue_point_outside_roi_fov  pt_pix {pt_pix}')
-
-    #     if ((pt_cam[2] < 0 and pt_pix[0] >= roi_x_ctr)   # if point is behind camera then cue based on projection relative to roi center (note the inversion of direction when projecting from behind)
-    #             or pt_pix[0] < roi_x_min):               # if point is in front of camera, only cue if outside ROI bounds
-            
-    #         # cue left
-    #         roiImage[:, 0:self.visual_cueing_size] = 255
-
-    #         rospy.loginfo(f'cue left')
-
-    #     elif ((pt_cam[2] < 0 and pt_pix[0] < roi_x_ctr)  # if point is behind camera then cue based on projection relative to image center
-    #             or pt_pix[0] >= roi_x_max):              # if point is in front of camera, only cue if outside image bounds
-
-    #         # cue right
-    #         roiImage[:, -self.visual_cueing_size:] = 255
-
-    #         rospy.loginfo(f'cue right')
 
 
     def cue_point_outside_roi_fov(self, roiImage, body_look_dir, dir_towards_pt):
@@ -707,13 +646,18 @@ class VisionFeedback:
         #         goal_pixel_x = 0
 
 
-    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, pt_distance, path):
-                            #gnd_height, ceil_height, T_map2cam):
-        
-        #rospy.logerr("overlay_nav_goal()")
+    def overlay_nav_goal_on_roi(self, roiImg, body_look_dir, dir_towards_goal, pt_distance, path):
+        """
+        This method overlays the nav goal point on the precropped and downsampled ROI image
 
-        #goal_blink_enable = False
-        #goal_outside_fov = False
+        NOTE: this method does not support a rotated ROI region and can only
+              draw a pillar of unlimited vertical extent
+        """
+
+        #rospy.logerr("overlay_nav_goal_on_roi()")
+
+        # TODO: only draw portion of pillar above ground
+        # TODO: handle rotated roi
 
         # compute pixel location of goal within the FOV
         half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
@@ -721,16 +665,6 @@ class VisionFeedback:
         # compute angular offset of goal from center of FOV
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
         angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
-
-        # if self.show_path_instead_of_goal:
-        #     if  path is not None and len(path.shape) == 2:
-        #         if path.shape[1] >= 2:
-        #             dir_towards_path = path[:2, 1]  # first waypoint [x,y]
-        #             angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
-        #             goal_blink_enable = True
-        # else:
-        #     if self.goal_blink_enable:
-        #         goal_blink_enable = True
         
         # convert angular offset to pixel offset from FOV origin
         # use a linear angular <-> pixel offset relationship across FOV
@@ -748,11 +682,6 @@ class VisionFeedback:
         if goal_pixel_x >= self.stimROI.stim_width or goal_pixel_x < 0:
             rospy.logerr(f"outside fov goal_pixel_x = {goal_pixel_x} goal_pixel_y = {goal_pixel_y}")
             return
-            # if self.goal_cueing_outside_fov:
-            #     goal_outside_fov = True
-            #     goal_blink_enable = True
-            # else:
-            #     return
             
         # blink state
         if self.goal_blink_enable and self.goal_blink_rate > 0:
@@ -764,11 +693,6 @@ class VisionFeedback:
             show_goal = True
         if not show_goal:
             return
-
-        # # goal is overlay on the image
-        # #    when goal is outside FOV range, It can overlayed on the image on the right or left extremety of image,
-        # #    to indicate the angular direction where the goal lies
-        # if not goal_outside_fov:
         
         # goal size (units: implant pixels)
         if self.goal_scaling == 'Fixed':
@@ -781,7 +705,7 @@ class VisionFeedback:
         
         # goal shape
         if self.goal_shape == 'Point': 
-            #rospy.logerr("draw Point")
+            
             # compute goal extent
             goal_half_size = goal_size / 2.0
             x1 = math.ceil(goal_pixel_x - goal_half_size)
@@ -798,10 +722,9 @@ class VisionFeedback:
                 y2 = int(min(self.stimROI.stim_height,y2))
 
             # draw goal in FOV
-            image[y1:y2, x1:x2] = self.overlay_intensity
+            roiImg[y1:y2, x1:x2] = self.overlay_intensity
 
         elif self.goal_shape == 'Pillar':
-            #rospy.logerr("draw Pillar")
 
             # compute goal extent
             goal_half_size = goal_size / 2.0
@@ -814,68 +737,24 @@ class VisionFeedback:
                 x1 = int(max(0,x1))
                 x2 = int(min(self.stimROI.stim_width,x2))
 
-            # TODO: only draw portion of pillar above ground
-            # TODO: handle rotated image
-
             # draw goal in FOV
-            image[:, x1:x2] = self.overlay_intensity
+            roiImg[:, x1:x2] = self.overlay_intensity
 
         else:
             rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
-            
-        # else:
-        #     # when goal outside FOV range is overlay at the extremety of the image as pilar
-        #     # angle_horiz sign direction {positive -> right side ; negative -> left side}
-
-        #     # determine pixel location on x-axis of the camera's (limited by image size)
-        #     if self.show_path_instead_of_goal and path is not None and len(path.shape) == 2:
-        #         if path.shape[1] < 2:
-        #             return
-        #         dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
-
-        #         # compute angular offset of path from center of FOV
-        #         angle_horiz_path = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
-        #         if angle_horiz_path > 0:
-        #             # this is the right side
-        #             goal_pixel_x = image.shape[1] - 1
-        #         else:
-        #             # this is the left side
-        #             goal_pixel_x = 0
-
-        #     # elif self.goal_dir_outside_fov and not self.show_path_instead_of_goal:
-        #     #     if angle_horiz > 0:
-        #     #         # right side
-        #     #         goal_pixel_x = image.shape[1] - 1
-        #     #     else:
-        #     #         # left side
-        #     #         goal_pixel_x = 0
-            
-        #     else:
-        #         # no path nor mode for overlaying in goal_dir_outside_fov
-        #         return
-            
-        #     goal_size = self.visual_cueing_size
-        #     goal_size = max(1,goal_size)    # don't allow zero size
-
-        #     # compute goal extent
-        #     goal_half_size = goal_size / 2.0
-        #     if goal_pixel_x - goal_half_size < 0:
-        #         x1 = 0
-        #     else:
-        #         x1 = math.ceil(goal_pixel_x - goal_half_size)
-
-        #     x2 = x1 + goal_size
-
-        #     # check if any part of goal extent overlaps the FOV
-        #     if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
-        #         # limit extent to portion within FOV
-        #         x1 = int(max(0,x1))
-        #         x2 = int(min(self.stimROI.stim_width,x2))
-
-        #     image[:, x1:x2] = 255
 
 
-    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances):
+
+    def overlay_landmarks_on_roi(self, roiImg, body_look_dir, dirs_towards_landmarks, landmark_distances):
+        """
+        This method overlays the landmark points on the precropped and downsampled ROI image
+
+        NOTE: this method does not support a rotated ROI region and can only
+              draw a pillar of unlimited vertical extent
+        """
+
+        # TODO: only draw portion of pillar above ground
+        # TODO: handle rotated roi
 
         # blink state
         if self.landmark_blink_enable and self.landmark_blink_rate > 0:
@@ -887,7 +766,7 @@ class VisionFeedback:
             show_landmarks = True
 
         if not show_landmarks or len(dirs_towards_landmarks) == 0:
-            return image
+            return
 
         # compute pixel locations for landmarks within the FOV        
         display_locations = []
@@ -917,9 +796,6 @@ class VisionFeedback:
             landmark_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
             display_locations.append((landmark_pixel_y, landmark_pixel_x))
             display_distances.append(landmark_distances[i])
-        
-        # generate blank image with background intensity 
-        #image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.background_intensity
 
         # add landmarks to image
         if self.landmark_blink_state:
@@ -959,7 +835,7 @@ class VisionFeedback:
                         y2 = int(min(self.stimROI.stim_height,y2))
 
                         # draw landmark in FOV
-                        image[y1:y2, x1:x2] = self.overlay_intensity
+                        roiImg[y1:y2, x1:x2] = self.overlay_intensity
 
                 elif self.landmark_shape == 'Pillar':
                     
@@ -976,10 +852,8 @@ class VisionFeedback:
                         x2 = int(min(self.stimROI.stim_width,x2))
 
                         # draw landmark in FOV
-                        image[:, x1:x2] = self.overlay_intensity
+                        roiImg[:, x1:x2] = self.overlay_intensity
 
                 else:
                     rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
-        # # publish image
-        # self.sendVisionFeedback(image, rospy.Time.now())

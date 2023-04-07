@@ -719,7 +719,7 @@ class CoreNode:
                 # process nav overlay
             
                 # overlay nav point
-                self.vision.overlay_nav_goal2(image, nav_pt, T_cam2map, gnd_height, gnd_height+2)
+                self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, gnd_height+2)
 
         # ---------------
         # Landmarks
@@ -739,7 +739,7 @@ class CoreNode:
             landmark_pts = []
 
         # overlay landmark points
-        self.vision.overlay_landmarks2(image, landmark_pts, T_cam2map, gnd_height, gnd_height+2)
+        self.vision.overlay_landmarks(image, landmark_pts, T_cam2map, gnd_height, gnd_height+2)
 
 
     def processVisionCueing(self, stimImg, T_map2cam):
@@ -834,7 +834,7 @@ class CoreNode:
             if goal_distance_map is not None and goal_offset_map is not None:
                 with self.path_lock:
                     path = np.copy(self.path)  # path[0:3,:]
-                self.vision.overlay_nav_goal(image, body_look_dir_map, goal_offset_map, goal_distance_map, path)
+                self.vision.overlay_nav_goal_on_roi(image, body_look_dir_map, goal_offset_map, goal_distance_map, path)
 
         # ---------------
         # Landmarks
@@ -856,7 +856,7 @@ class CoreNode:
         else: assert(False)
 
         # process landmarks overlay
-        self.vision.overlay_landmarks(image, body_look_dir_map, landmark_offsets, landmark_distances)
+        self.vision.overlay_landmarks_on_roi(image, body_look_dir_map, landmark_offsets, landmark_distances)
 
 
     def path_callback(self, msg):
