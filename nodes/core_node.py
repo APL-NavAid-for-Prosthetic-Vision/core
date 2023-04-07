@@ -659,9 +659,11 @@ class CoreNode:
                 debugImg = self.stimROI.draw_roi_on_image(procImg)
                 debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
                 self.publishDebugImg1(debugImg)
-
         else:
-            stimImg = procImg   
+            stimImg = procImg
+
+        if T_map2cam is not None:
+            self.processVisionCueing(stimImg, T_map2cam)
 
         # publish vision feedback image
         self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
@@ -735,6 +737,54 @@ class CoreNode:
         # overlay landmark points
         self.vision.overlay_landmarks2(image, landmark_pts, T_cam2map, gnd_height, gnd_height+2)
 
+
+    def processVisionCueing(self, stimImg, T_map2cam):
+
+        T_cam2map = tf.transformations.inverse_matrix(T_map2cam)
+
+        # ---------------
+        # Nav Goal
+
+        if self.vision.show_goal and self.vision.goal_cueing_outside_fov:
+            # get the nav overlay position
+            nav_goal = self.get_nav_goal()
+            
+            if nav_goal is not None:
+                nav_pt = np.array([
+                    nav_goal.position.x,
+                    nav_goal.position.y,
+                    nav_goal.position.z
+                ])
+                # with self.path_lock:
+                #     path = np.copy(self.path)  # path[0:3,:]
+                # process nav overlay
+            
+                # cue to goal if outside FOV
+                self.vision.cue_point_outside_fov(stimImg, nav_pt, T_cam2map)
+
+        # ---------------
+        # Landmarks
+
+        if self.vision.landmark_cueing_outside_fov:
+
+            # get landmark offsets relative to map
+            landmarks_map, selected_landmarks_map = self.get_landmarks_in_map_frame()
+
+            # select visible landmarks
+            if self.vision.show_landmark_mode == 'All':
+                landmark_pts = landmarks_map
+            elif self.vision.show_landmark_mode == 'Selected':
+                landmark_pts = selected_landmarks_map
+            elif self.vision.show_landmark_mode == 'None':
+                landmark_pts = []
+            else:
+                rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
+                landmark_pts = []
+
+            # cue to landmark points
+            for landmark_pt in landmark_pts:
+                self.vision.cue_point_outside_fov(stimImg, landmark_pt, T_cam2map)
+                
 
     def processVisionOverlaysForROI(self, image):
         """

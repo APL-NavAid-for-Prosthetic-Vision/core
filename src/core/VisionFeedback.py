@@ -114,8 +114,9 @@ class VisionFeedback:
         self.goal_blink_rate = 1.0
         # visual cueing
         self.goal_cueing_outside_fov = True
-        self.goal_cueing_size_outside_fov = 2
-        self.goal_dir_outside_fov = False
+        self.landmark_cueing_outside_fov = True
+        self.visual_cueing_size = 2
+        self.visual_cueing_blink_rate = 1.5
 
         # state
         # landmarks
@@ -124,6 +125,9 @@ class VisionFeedback:
         # nav goals
         self.goal_blink_state = True
         self.goal_blink_time = time.time()
+        # visual cueing
+        self.visual_cueing_blink_state = True
+        self.visual_cueing_blink_time = time.time()
 
         # debug
         self.pub_debug_count = 0
@@ -490,8 +494,9 @@ class VisionFeedback:
         """
         #rospy.logwarn("overlay_point()")
 
-        # transform point to camera coordinates
+        # transform point to camera and image coordinates
         pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
+        pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
 
         # check that point is forward of the camera
         if pt_cam[2] < 0:
@@ -526,9 +531,6 @@ class VisionFeedback:
         # point shape
         if pt_shape == 'Point': 
             #rospy.logerr("draw Point")
-
-            # transform goal to image coordinates
-            pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
 
             # compute goal bounds
             pt_half_size = point_size / 2.0
@@ -598,8 +600,59 @@ class VisionFeedback:
             return
 
 
-def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path):
-                          #gnd_height, ceil_height, T_map2cam):
+    def cue_point_outside_fov(self, roiImage, pt_map, T_cam2map):
+        """
+        Check if point is outside FOV and if so then display a blinking cue on the 
+        ROI image border to indicate the direction towards the point
+
+        NOTE: this routine only works correctly for a non-rotated ROI since it only
+            blinks the left or right border of the ROI grid
+
+        Params
+            roiImg      the cropped and down-sampled stimulation image 
+            pt_map      the point being cued to in map coordinates
+            T_cam2map   the time-synchronized transformation from map to camera coordinates
+        """
+
+        # blink state
+        # transition at double the blink rate since we need two transitions (on and off) per blink
+        if (time.time() - self.visual_cueing_blink_time) > (1 / (2.*self.visual_cueing_blink_rate)):
+            self.visual_cueing_blink_state = not self.visual_cueing_blink_state
+            self.visual_cueing_blink_time = time.time()
+        if not self.visual_cueing_blink_state:
+            return
+
+        # transform the point to image coordinates
+        pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
+        pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
+
+        # get image ROI
+        roi_rect = self.stimROI.get_roi_rectangle()
+        roi_x_ctr = roi_rect.ctr[0]
+        roi_x_min = roi_rect.ctr[0] - roi_rect.extent[0]
+        roi_x_max = roi_rect.ctr[0] + roi_rect.extent[0]
+
+        rospy.loginfo(f'cue_point_outside_fov  pt_pix {pt_pix}')
+
+        if ((pt_cam[2] < 0 and pt_pix[0] >= roi_x_ctr)   # if point is behind camera then cue based on projection relative to roi center (note the inversion of direction when projecting from behind)
+                or pt_pix[0] < roi_x_min):               # if point is in front of camera, only cue if outside ROI bounds
+            
+            # cue left
+            roiImage[:, 0:self.visual_cueing_size] = 255
+
+            rospy.loginfo(f'cue left')
+
+        elif ((pt_cam[2] < 0 and pt_pix[0] < roi_x_ctr)  # if point is behind camera then cue based on projection relative to image center
+                or pt_pix[0] >= roi_x_max):              # if point is in front of camera, only cue if outside image bounds
+
+            # cue right
+            roiImage[:, -self.visual_cueing_size:] = 255
+
+            rospy.loginfo(f'cue right')
+
+
+    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path):
+                            #gnd_height, ceil_height, T_map2cam):
         
         #rospy.logerr("overlay_nav_goal()")
 
@@ -622,7 +675,7 @@ def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance
         # else:
         #     if self.goal_blink_enable:
         #         goal_blink_enable = True
-           
+        
         # convert angular offset to pixel offset from FOV origin
         # use a linear angular <-> pixel offset relationship across FOV
         #  Note: the conversion from angular offset to pixel offset is linear
@@ -745,7 +798,7 @@ def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance
         #         # no path nor mode for overlaying in goal_dir_outside_fov
         #         return
             
-        #     goal_size = self.goal_cueing_size_outside_fov
+        #     goal_size = self.visual_cueing_size
         #     goal_size = max(1,goal_size)    # don't allow zero size
 
         #     # compute goal extent
@@ -766,111 +819,111 @@ def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance
         #     image[:, x1:x2] = 255
 
 
-def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances):
+    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances):
 
-    # blink state
-    if self.landmark_blink_enable and self.landmark_blink_rate > 0:
-        if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
-            self.landmark_blink_state = not self.landmark_blink_state
-            self.landmark_blink_time = time.time()
-        show_landmarks = self.landmark_blink_state
-    else:
-        show_landmarks = True
+        # blink state
+        if self.landmark_blink_enable and self.landmark_blink_rate > 0:
+            if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
+                self.landmark_blink_state = not self.landmark_blink_state
+                self.landmark_blink_time = time.time()
+            show_landmarks = self.landmark_blink_state
+        else:
+            show_landmarks = True
 
-    if not show_landmarks or len(dirs_towards_landmarks) == 0:
-        return image
+        if not show_landmarks or len(dirs_towards_landmarks) == 0:
+            return image
 
-    # compute pixel locations for landmarks within the FOV        
-    display_locations = []
-    display_distances = []
-    half_horiz_fov = self.implant_horiz_fov / 2.0
-    half_vert_fov = self.implant_vert_fov / 2.0        
-    for i, landmark_direction in enumerate(dirs_towards_landmarks):
+        # compute pixel locations for landmarks within the FOV        
+        display_locations = []
+        display_distances = []
+        half_horiz_fov = self.implant_horiz_fov / 2.0
+        half_vert_fov = self.implant_vert_fov / 2.0        
+        for i, landmark_direction in enumerate(dirs_towards_landmarks):
+            
+            # compute angular offset from center of FOV
+            angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
+            angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
+            
+            # skip landmarks that are not forward of camera
+            if abs(angle_horiz) > 90.0:
+                continue
+
+            # convert angular offset to pixel offset from FOV origin
+            # use a linear angular <-> pixel offset relationship across FOV
+            #  Note: the conversion from angular offset to pixel offset is linear
+            #        since we are doing this converion for a rectified pixel space
+            #        (i.e., shifting by one pixel produces the same angular shift across
+            #         the entire image, which requires rectification and would not hold
+            #         for an unrectified pin-hole camera model)
+            angle_norm_horiz = angle_horiz / half_horiz_fov
+            angle_norm_vert = angle_vert / half_vert_fov
+            landmark_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
+            landmark_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
+            display_locations.append((landmark_pixel_y, landmark_pixel_x))
+            display_distances.append(landmark_distances[i])
         
-        # compute angular offset from center of FOV
-        angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
-        angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
+        # generate blank image with background intensity 
+        #image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.background_intensity
+
+        # add landmarks to image
+        if self.landmark_blink_state:
+
+            for i, pixel_loc in enumerate(display_locations):
+
+                # compute landmark size in units of implant pixels
+                if self.landmark_scaling == 'Fixed':
+                    landmark_size = self.landmark_size
+
+                elif self.landmark_scaling == 'Dynamic':
+                    # calculate projected landmark size based on distance
+                    landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
+                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
+                    landmark_size = max(1,landmark_size)    # don't allow zero size
+                    
+                if self.landmark_shape == 'Point': 
+
+                    # compute landmark extent
+                    landmark_half_size = landmark_size / 2.0
+                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
+                    x2 = x1 + landmark_size
+                    y1 = math.ceil(pixel_loc[0] - landmark_half_size)
+                    y2 = y1 + landmark_size
+                    
+                    # python round is screwed up!! :(((((
+                    # x2 = round(pixel_loc[1] + landmark_half_size)
+                    # y2 = round(pixel_loc[0] + landmark_half_size)
+
+                    # check if any part of landmark extent overlaps the FOV
+                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
+
+                        # limit extent to portion within FOV
+                        x1 = int(max(0,x1))
+                        x2 = int(min(self.stimROI.stim_width,x2))
+                        y1 = int(max(0,y1))
+                        y2 = int(min(self.stimROI.stim_height,y2))
+
+                        # draw landmark in FOV
+                        image[y1:y2, x1:x2] = self.overlay_intensity
+
+                elif self.landmark_shape == 'Pillar':
+                    
+                    # compute landmark extent
+                    landmark_half_size = landmark_size / 2.0
+                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
+                    x2 = x1 + landmark_size
+
+                    # check if any part of landmark extent overlaps the FOV
+                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
+
+                        # limit extent to portion within FOV
+                        x1 = int(max(0,x1))
+                        x2 = int(min(self.stimROI.stim_width,x2))
+
+                        # draw landmark in FOV
+                        image[:, x1:x2] = self.overlay_intensity
+
+                else:
+                    rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
-        # skip landmarks that are not forward of camera
-        if abs(angle_horiz) > 90.0:
-            continue
-
-        # convert angular offset to pixel offset from FOV origin
-        # use a linear angular <-> pixel offset relationship across FOV
-        #  Note: the conversion from angular offset to pixel offset is linear
-        #        since we are doing this converion for a rectified pixel space
-        #        (i.e., shifting by one pixel produces the same angular shift across
-        #         the entire image, which requires rectification and would not hold
-        #         for an unrectified pin-hole camera model)
-        angle_norm_horiz = angle_horiz / half_horiz_fov
-        angle_norm_vert = angle_vert / half_vert_fov
-        landmark_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
-        landmark_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
-        display_locations.append((landmark_pixel_y, landmark_pixel_x))
-        display_distances.append(landmark_distances[i])
-    
-    # generate blank image with background intensity 
-    #image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.background_intensity
-
-    # add landmarks to image
-    if self.landmark_blink_state:
-
-        for i, pixel_loc in enumerate(display_locations):
-
-            # compute landmark size in units of implant pixels
-            if self.landmark_scaling == 'Fixed':
-                landmark_size = self.landmark_size
-
-            elif self.landmark_scaling == 'Dynamic':
-                # calculate projected landmark size based on distance
-                landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
-                landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
-                landmark_size = max(1,landmark_size)    # don't allow zero size
-                
-            if self.landmark_shape == 'Point': 
-
-                # compute landmark extent
-                landmark_half_size = landmark_size / 2.0
-                x1 = math.ceil(pixel_loc[1] - landmark_half_size)
-                x2 = x1 + landmark_size
-                y1 = math.ceil(pixel_loc[0] - landmark_half_size)
-                y2 = y1 + landmark_size
-                
-                # python round is screwed up!! :(((((
-                # x2 = round(pixel_loc[1] + landmark_half_size)
-                # y2 = round(pixel_loc[0] + landmark_half_size)
-
-                # check if any part of landmark extent overlaps the FOV
-                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
-
-                    # limit extent to portion within FOV
-                    x1 = int(max(0,x1))
-                    x2 = int(min(self.stimROI.stim_width,x2))
-                    y1 = int(max(0,y1))
-                    y2 = int(min(self.stimROI.stim_height,y2))
-
-                    # draw landmark in FOV
-                    image[y1:y2, x1:x2] = self.overlay_intensity
-
-            elif self.landmark_shape == 'Pillar':
-                
-                # compute landmark extent
-                landmark_half_size = landmark_size / 2.0
-                x1 = math.ceil(pixel_loc[1] - landmark_half_size)
-                x2 = x1 + landmark_size
-
-                # check if any part of landmark extent overlaps the FOV
-                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
-
-                    # limit extent to portion within FOV
-                    x1 = int(max(0,x1))
-                    x2 = int(min(self.stimROI.stim_width,x2))
-
-                    # draw landmark in FOV
-                    image[:, x1:x2] = self.overlay_intensity
-
-            else:
-                rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
-    
-    # # publish image
-    # self.sendVisionFeedback(image, rospy.Time.now())
+        # # publish image
+        # self.sendVisionFeedback(image, rospy.Time.now())
