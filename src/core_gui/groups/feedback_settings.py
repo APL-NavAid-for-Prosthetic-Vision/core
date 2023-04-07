@@ -64,21 +64,21 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.max_depth_dspinbox.setValue(4.)
 
         # foreground max intensity
-        foreground_max_intensity_label = QLabel("Foreground Max")
+        foreground_max_intensity_label = QLabel("Max Intensity")
         self.foreground_max_intensity_spinbox = QSpinBox()
         self.foreground_max_intensity_spinbox.setKeyboardTracking(False)
         self.foreground_max_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.foreground_max_intensity_spinbox.setMaximum(255)
         self.foreground_max_intensity_spinbox.setValue(205)  
         # foreground min intensity
-        foreground_min_intensity_label = QLabel("Foreground Min")
+        foreground_min_intensity_label = QLabel("Min Intensity")
         self.foreground_min_intensity_spinbox = QSpinBox()
         self.foreground_min_intensity_spinbox.setKeyboardTracking(False)
         self.foreground_min_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.foreground_min_intensity_spinbox.setMaximum(255)
         self.foreground_min_intensity_spinbox.setValue(55)
         # background intensity
-        background_intensity_label = QLabel("Background")
+        background_intensity_label = QLabel("Background Int")
         self.background_intensity_spinbox = QSpinBox()
         self.background_intensity_spinbox.setKeyboardTracking(False)
         self.background_intensity_spinbox.valueChanged.connect(self.gui_state_changed)

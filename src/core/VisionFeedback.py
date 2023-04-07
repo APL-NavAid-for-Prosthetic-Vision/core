@@ -36,6 +36,11 @@ class VisionMode(Enum):
     PASSTHROUGH = 4
     NONE = 5
 
+class GoalVisibilityMode(Enum):
+    WAYPOINT = 1
+    FINAL_GOAL = 2
+    PATH = 3
+
 class VisionFeedback:
     """
     The class contains state information and processing routines used
@@ -83,7 +88,7 @@ class VisionFeedback:
         self.enable_feedback = True
         self.enable_vision_override = False
         self.foreground_max_intensity = 205
-        self.foreground_min_intensity = 55
+        self.foreground_min_intensity = 35
         self.background_intensity = 13
         self.overlay_intensity = 255
         self.remove_ground_plane = True
@@ -94,24 +99,26 @@ class VisionFeedback:
         self.invert_depth_intensity = False
         # landmarks
         self.show_landmark_mode = 'Selected' # one of: {'All', 'Selected', 'None'}
-        self.show_landmarks_at_unlimited_range = False
+        self.show_occluded_landmarks = False
+        self.limit_landmark_visibility_depth = False
         self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
         self.landmark_size = 1
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
-        self.landmark_blink_rate = 1.0
+        self.landmark_blink_rate = 1.5
         # nav goals
         self.show_goal = True
-        self.show_goal_at_unlimited_range = False
-        self.show_path_instead_of_goal = False
-        self.goal_shape = 'Point'   #one of: {'Pillar', 'Point'}
+        self.goal_visibility_mode = GoalVisibilityMode.WAYPOINT
+        self.show_occluded_goals = False
+        self.limit_goal_visibility_depth = False
+        self.goal_shape = 'Pillar'   #one of: {'Pillar', 'Point'}
         self.goal_size = 1
-        self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
+        self.goal_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = True
-        self.goal_blink_rate = 1.0
+        self.goal_blink_rate = 1.5
         # visual cueing
-        self.goal_cueing_outside_fov = True
-        self.landmark_cueing_outside_fov = True
+        self.goal_cueing_outside_fov = False
+        self.landmark_cueing_outside_fov = False
         self.visual_cueing_size = 2
         self.visual_cueing_blink_rate = 1.5
 
@@ -451,7 +458,7 @@ class VisionFeedback:
 
         # overlay goal point
         self.overlay_point(image, goal_map, T_cam2map, gnd_height, ceil_height, self.goal_shape, 
-                    self.goal_scaling, self.goal_size, self.show_goal_at_unlimited_range)
+                    self.goal_scaling, self.goal_size, self.limit_goal_visibility_depth)
 
 
     def overlay_landmarks(self, image, landmarks_map, T_cam2map, gnd_height, ceil_height):
@@ -473,10 +480,10 @@ class VisionFeedback:
         # overlay each landmark
         for i, landmark_map in enumerate(landmarks_map):
             self.overlay_point(image, landmark_map, T_cam2map, gnd_height, ceil_height, 
-                        self.landmark_shape, self.landmark_scaling, self.landmark_size, self.show_landmarks_at_unlimited_range)
+                        self.landmark_shape, self.landmark_scaling, self.landmark_size, self.limit_landmark_visibility_depth)
 
     
-    def overlay_point(self, image, pt_map, T_cam2map, gnd_height, ceil_height, pt_shape="Point", pt_scaling="Dynamic", pt_size=1, show_at_unlimited_range=False):
+    def overlay_point(self, image, pt_map, T_cam2map, gnd_height, ceil_height, pt_shape="Point", pt_scaling="Dynamic", pt_size=1, limit_visibility_depth=False):
         """
         Params:
             image       full-res image on which to add the point overlay (image is modified in-place)
@@ -487,7 +494,7 @@ class VisionFeedback:
             pt_shape    must be one of {'Point', 'Pillar'}
             pt_scaling  must be one of {'Fixed', 'Dynamic'}
             pt_size     the size of the point overlay in units of stimulation pixel size
-            show_at_unlimited_range     if False then point will only be shown if it is within 'max_depth' distance of the camera
+            limit_visibility_depth     if True then point will only be shown if it is within the 'max_depth' distance of the camera
         """
         #rospy.logwarn("overlay_point()")
 
@@ -501,7 +508,7 @@ class VisionFeedback:
 
         # point distance check
         pt_distance = np.linalg.norm(pt_cam)
-        if not show_at_unlimited_range and pt_distance > self.max_depth:
+        if limit_visibility_depth and pt_distance > self.max_depth:
             return
 
         # point size
@@ -580,7 +587,6 @@ class VisionFeedback:
                     x2 = int(min(self.caminfo.width-1,x2))
                     y1 = int(max(0,y1))
                     y2 = int(min(self.caminfo.height-1,y2))
-                    #rospy.logwarn(f"restricted pillar bounds {x1} {x2} {y1} {y2}")
                     # draw pillar
                     image[y1:y2+1, x1:x2+1] = self.overlay_intensity
 
@@ -606,7 +612,6 @@ class VisionFeedback:
         #rospy.logerr("cue_point_outside_roi_fov")
 
         # blink state
-        # transition at double the blink rate since we need two transitions (on and off) per blink
         if (time.time() - self.visual_cueing_blink_time) > (1 / (2.*self.visual_cueing_blink_rate)):
             self.visual_cueing_blink_state = not self.visual_cueing_blink_state
             self.visual_cueing_blink_time = time.time()
@@ -628,22 +633,6 @@ class VisionFeedback:
         elif angle_horiz > half_horiz_fov:
             # cue right
             roiImage[:, -self.visual_cueing_size:] = 255
-
-
-        # # determine pixel location on x-axis of the camera's (limited by image size)
-        # if self.show_path_instead_of_goal and path is not None and len(path.shape) == 2:
-        #     if path.shape[1] < 2:
-        #         return
-        #     dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
-
-        #     # compute angular offset of path from center of FOV
-        #     angle_horiz_path = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
-        #     if angle_horiz_path > 0:
-        #         # this is the right side
-        #         goal_pixel_x = image.shape[1] - 1
-        #     else:
-        #         # this is the left side
-        #         goal_pixel_x = 0
 
 
     def overlay_nav_goal_on_roi(self, roiImg, body_look_dir, dir_towards_goal, pt_distance, path):

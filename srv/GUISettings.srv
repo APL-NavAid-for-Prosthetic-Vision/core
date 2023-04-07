@@ -30,14 +30,19 @@ float32 audio_distance_threshold
 float32 audio_speech_period
 
 string landmark_visibility
+bool show_occluded_landmarks
+bool limit_landmark_visibility_depth
 string landmark_shape
 int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
 
-string goal_type
 bool goal_visibility
+bool show_occluded_goals
+bool limit_goal_visibility_depth
+string goal_visibility_mode
+string goal_type
 string goal_shape
 int32 goal_size
 string goal_scaling
@@ -91,14 +96,19 @@ float32 audio_distance_threshold
 float32 audio_speech_period
 
 string landmark_visibility
+bool show_occluded_landmarks
+bool limit_landmark_visibility_depth
 string landmark_shape
 int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
 
-string goal_type
 bool goal_visibility
+bool show_occluded_goals
+bool limit_goal_visibility_depth
+string goal_visibility_mode
+string goal_type
 string goal_shape
 int32 goal_size
 string goal_scaling

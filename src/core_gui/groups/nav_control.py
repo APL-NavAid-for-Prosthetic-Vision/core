@@ -66,18 +66,6 @@ class NavControl(WidgetBase, QGroupBox):
         self.set_goal_coord_button = QPushButton("Set Goal Coord")
         self.set_goal_coord_button.clicked.connect(self.set_goal_coord_button_callback)
         self.set_goal_coord_button.setEnabled(False)
-        # layout
-        goal_coord_layout = QGridLayout()
-        goal_coord_layout.addWidget(self.goal_coord_label,      0, 0, 1, 1)
-        goal_coord_layout.addWidget(self.goalCoordX_Label,      0, 1, 1, 1, Qt.AlignRight)
-        goal_coord_layout.addWidget(self.goalCoordX_LineEdit,   0, 2, 1, 1)
-        goal_coord_layout.addWidget(self.goalCoordY_Label,      0, 3, 1, 1, Qt.AlignRight)
-        goal_coord_layout.addWidget(self.goalCoordY_LineEdit,   0, 4, 1, 1)
-        goal_coord_layout.addWidget(self.set_goal_coord_button, 1, 0, 1, 5)
-        goal_coord_group.setLayout(goal_coord_layout)        
-
-        # Goal Settings Group
-        goal_settings_group = QGroupBox("Goal Settings")
         # goal type
         self.goal_type_options = [
             'Waypoint',
@@ -90,10 +78,56 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_type_combo.insertItems(0, self.goal_type_options)
         self.goal_type_combo.currentIndexChanged.connect(self.goal_type_changed)
         self.goal_type_combo.setCurrentIndex(0)
+        # layout
+        goal_coord_layout = QGridLayout()
+        goal_coord_layout.addWidget(goal_type_label,            0, 0, 1, 1)
+        goal_coord_layout.addWidget(self.goal_type_combo,       0, 1, 1, 2)
+        goal_coord_layout.addWidget(self.set_goal_coord_button, 0, 4, 1, 2)
+        goal_coord_layout.addWidget(self.goal_coord_label,      1, 0, 1, 1)
+        goal_coord_layout.addWidget(self.goalCoordX_Label,      1, 1, 1, 1, Qt.AlignRight)
+        goal_coord_layout.addWidget(self.goalCoordX_LineEdit,   1, 2, 1, 1)
+        goal_coord_layout.addWidget(self.goalCoordY_Label,      1, 3, 1, 1, Qt.AlignRight)
+        goal_coord_layout.addWidget(self.goalCoordY_LineEdit,   1, 4, 1, 1)
+        goal_coord_group.setLayout(goal_coord_layout)        
+
+        # Goal Visibility Group
+        goal_visibility_group = QGroupBox("Goal Visibility")
         # visible
-        self.visible_checkbox = QCheckBox("Visible")
-        self.visible_checkbox.clicked.connect(self.gui_state_changed)
-        self.visible_checkbox.setChecked(True)
+        self.goal_visible_checkbox = QCheckBox("Visible")
+        self.goal_visible_checkbox.clicked.connect(self.gui_state_changed)
+        self.goal_visible_checkbox.setChecked(True)
+        # occlusion control
+        self.show_occluded_goals_checkbox = QCheckBox("Show Occluded")
+        self.show_occluded_goals_checkbox.clicked.connect(self.gui_state_changed)
+        self.show_occluded_goals_checkbox.setChecked(False)
+        # visible depth control
+        self.limit_goal_visibility_depth_checkbox = QCheckBox("Depth Limit")
+        self.limit_goal_visibility_depth_checkbox.clicked.connect(self.gui_state_changed)
+        self.limit_goal_visibility_depth_checkbox.setChecked(False)
+        # visible_type
+        self.show_goal_waypoint_radio = QRadioButton("Waypoint")
+        self.show_goal_final_radio = QRadioButton("Final Goal")
+        self.show_goal_path_radio = QRadioButton("Path")
+        self.show_goal_waypoint_radio.clicked.connect(self.show_goal_waypoint_radio_clicked)
+        self.show_goal_final_radio.clicked.connect(self.show_goal_final_radio_clicked)
+        self.show_goal_path_radio.clicked.connect(self.show_goal_path_radio_clicked)
+        self.show_goal_waypoint_radio.setChecked(True)
+        show_goal_type_layout = QHBoxLayout()
+        show_goal_type_layout.addWidget(self.show_goal_waypoint_radio)
+        show_goal_type_layout.addWidget(self.show_goal_final_radio)
+        show_goal_type_layout.addWidget(self.show_goal_path_radio)
+        show_goal_type_group = QGroupBox()
+        show_goal_type_group.setLayout(show_goal_type_layout)
+        # layout
+        goal_visibility_layout = QGridLayout()
+        goal_visibility_layout.addWidget(self.goal_visible_checkbox,                0, 0, 1, 1)
+        goal_visibility_layout.addWidget(self.show_occluded_goals_checkbox,         0, 1, 1, 1)
+        goal_visibility_layout.addWidget(self.limit_goal_visibility_depth_checkbox,    0, 2, 1, 1)
+        goal_visibility_layout.addWidget(show_goal_type_group,                      1, 0, 1, 3)
+        goal_visibility_group.setLayout(goal_visibility_layout)
+
+        # Goal Settings Group
+        goal_settings_group = QGroupBox("Goal Settings")
         # shape
         self.goal_shape_options = [
             'Point',
@@ -137,25 +171,23 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_scaling_combo.setCurrentIndex(0)    
         # layout
         goal_settings_layout = QGridLayout()
-        goal_settings_layout.addWidget(goal_type_label,         0, 0, 1, 1)
-        goal_settings_layout.addWidget(self.goal_type_combo,    0, 1, 1, 1)
-        goal_settings_layout.addWidget(shape_label,             0, 2, 1, 1, Qt.AlignRight)
-        goal_settings_layout.addWidget(self.goal_shape_combo,   0, 3, 1, 1)
-        goal_settings_layout.addWidget(self.visible_checkbox,   1, 0, 1, 1)
-        goal_settings_layout.addWidget(self.blink_checkbox,     1, 1, 1, 1)
-        goal_settings_layout.addWidget(blink_rate_label,        1, 2, 1, 1, Qt.AlignRight)
-        goal_settings_layout.addWidget(self.blink_rate_dspinbox,1, 3, 1, 1)
-        goal_settings_layout.addWidget(size_label,              2, 0, 1, 1, Qt.AlignRight)
-        goal_settings_layout.addWidget(self.goal_size_spinbox,  2, 1, 1, 1)
-        goal_settings_layout.addWidget(scaling_label,           2, 2, 1, 1, Qt.AlignRight)
-        goal_settings_layout.addWidget(self.goal_scaling_combo, 2, 3, 1, 1)
+        goal_settings_layout.addWidget(shape_label,                 0, 0, 1, 1, Qt.AlignRight)
+        goal_settings_layout.addWidget(self.goal_shape_combo,       0, 1, 1, 1)
+        goal_settings_layout.addWidget(size_label,                  0, 3, 1, 1, Qt.AlignRight)
+        goal_settings_layout.addWidget(self.goal_size_spinbox,      0, 4, 1, 1)
+        goal_settings_layout.addWidget(scaling_label,               1, 0, 1, 1, Qt.AlignRight)
+        goal_settings_layout.addWidget(self.goal_scaling_combo,     1, 1, 1, 1)
+        goal_settings_layout.addWidget(self.blink_checkbox,         1, 2, 1, 1, Qt.AlignCenter)
+        goal_settings_layout.addWidget(blink_rate_label,            1, 3, 1, 1, Qt.AlignRight)
+        goal_settings_layout.addWidget(self.blink_rate_dspinbox,    1, 4, 1, 1)
         goal_settings_group.setLayout(goal_settings_layout)
 
         # widget layout
         layout = QGridLayout()
         layout.addWidget(self.start_nav_button, 0, 0, 1, 1)
         layout.addWidget(self.stop_nav_button,  0, 1, 1, 1)
-        layout.addWidget(goal_coord_group,      2, 0, 1, 2)
+        layout.addWidget(goal_coord_group,      1, 0, 1, 2)
+        layout.addWidget(goal_visibility_group, 2, 0, 1, 2)
         layout.addWidget(goal_settings_group,   3, 0, 1, 2)
         self.setLayout(layout)
 
@@ -187,6 +219,18 @@ class NavControl(WidgetBase, QGroupBox):
         
         if self.widget_initialized:
             self.gui_state_changed()
+
+    def show_goal_final_radio_clicked(self):
+        if self.widget_initialized and self.show_goal_final_radio.isChecked():
+            self.state_changed()
+
+    def show_goal_waypoint_radio_clicked(self):
+        if self.widget_initialized and self.show_goal_waypoint_radio.isChecked():
+            self.state_changed()
+
+    def show_goal_path_radio_clicked(self):
+        if self.widget_initialized and self.show_goal_path_radio.isChecked():
+            self.state_changed()
 
 
     ### ROS Callbacks
@@ -249,6 +293,31 @@ class NavControl(WidgetBase, QGroupBox):
 
     ### Widget Base Methods
 
+    def state_changed(self):
+        """
+        This method should be called whenever a GUI value has been changed
+        by the user. Widgets should handle this event by calling the state changed
+        method of their parent such that the state change passes up the widget
+        chain to the top-level GUI window which then handles the state change.
+        """
+
+        # enable/disable the show waypoint option for show goal mode depending 
+        # on whether waypoint is the active navigation mode
+        if self.goal_type_combo.currentText() == 'Waypoint':
+            # enalbe show waypoint option
+            self.show_goal_waypoint_radio.setEnabled(True)
+        else:
+            # change the show goal mode if waypoint is the current selection
+            if self.show_goal_waypoint_radio.isChecked():
+                self.show_goal_waypoint_radio.setChecked(False)
+                self.show_goal_final_radio.setChecked(True)
+            # disable show waypoint option
+            self.show_goal_waypoint_radio.setEnabled(False)
+
+        # call base class method
+        WidgetBase.state_changed(self)
+
+
     def set_state(self, settings):
         
         rospy.logdebug("NavControl::set_state()")
@@ -257,6 +326,29 @@ class NavControl(WidgetBase, QGroupBox):
         # nav state
         if settings.is_navigating != self.is_navigating():
             self.set_navigating(settings.is_navigating)
+            state_change = True
+
+        # goal visibility
+        if settings.goal_visibility != self.goal_visible_checkbox.isChecked():
+            self.goal_visible_checkbox.setChecked(settings.goal_visibility)
+            state_change = True
+        # occlusion control
+        if settings.show_occluded_goals != self.show_occluded_goals_checkbox.isChecked():
+            self.show_occluded_goals_checkbox.setChecked(settings.show_occluded_goals)
+            state_change = True
+        # visible depth control
+        if settings.limit_goal_visibility_depth != self.limit_goal_visibility_depth_checkbox.isChecked():
+            self.limit_goal_visibility_depth_checkbox.setChecked(settings.limit_goal_visibility_depth)
+            state_change = True
+        # show goal mode
+        if settings.goal_visibility_mode == "Waypoint" and not self.show_goal_waypoint_radio.isChecked():
+            self.show_goal_waypoint_radio.setChecked(True)
+            state_change = True
+        elif settings.goal_visibility_mode == "FinalGoal" and not self.show_goal_final_radio.isChecked():
+            self.show_goal_final_radio.setChecked(True)
+            state_change = True
+        elif settings.goal_visibility_mode == "Path" and not self.show_goal_path_radio.isChecked():
+            self.show_goal_path_radio.setChecked(True)
             state_change = True
 
         # goal type
@@ -272,11 +364,6 @@ class NavControl(WidgetBase, QGroupBox):
                 self.goalCoordX_LineEdit.setEnabled(False)
                 self.goalCoordY_LineEdit.setEnabled(False)
                 self.set_goal_coord_button.setEnabled(False)
-
-        # goal visibility
-        if settings.goal_visibility != self.visible_checkbox.isChecked():
-            self.visible_checkbox.setChecked(settings.goal_visibility)
-            state_change = True
 
         # goal shape
         if settings.goal_shape != self.goal_shape_options[self.goal_shape_combo.currentIndex()]:
@@ -324,10 +411,22 @@ class NavControl(WidgetBase, QGroupBox):
         # nav state
         settings.is_navigating = self.is_navigating()
 
+        # goal visibility
+        settings.goal_visibility = self.goal_visible_checkbox.isChecked()
+        # occlusion control
+        settings.show_occluded_goals = self.show_occluded_goals_checkbox.isChecked()
+        # visible depth control
+        settings.limit_goal_visibility_depth = self.limit_goal_visibility_depth_checkbox.isChecked()
+        # show goal mode
+        if self.show_goal_waypoint_radio.isChecked():
+            settings.goal_visibility_mode = "Waypoint"
+        elif self.show_goal_final_radio.isChecked():
+            settings.goal_visibility_mode = "FinalGoal"
+        elif self.show_goal_path_radio.isChecked():
+            settings.goal_visibility_mode = "Path"
+
         # goal type
         settings.goal_type = self.goal_type_combo.currentText()
-        # goal visibility
-        settings.goal_visibility = self.visible_checkbox.isChecked()
         # goal shape
         settings.goal_shape = self.goal_shape_options[self.goal_shape_combo.currentIndex()]
         # goal size
@@ -339,6 +438,6 @@ class NavControl(WidgetBase, QGroupBox):
         # goal blink rate
         settings.goal_blink_rate = self.blink_rate_dspinbox.value()
 
-        rospy.logdebug("return NavControl::set_state()")
+        rospy.logdebug("return NavControl::get_state()")
 
         return settings

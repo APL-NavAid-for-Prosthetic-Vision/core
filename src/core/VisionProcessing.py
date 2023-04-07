@@ -411,7 +411,6 @@ class VisionProcessing:
             top_pix = self.project3dToPixel(top_cam, P)
             v_top = top_pix[1]
             u = top_pix[0]
-            rospy.logwarn('bottom behind image')
 
         elif top_cam[2] < 0.1:
             # top point of pillar is close to parallel with image plane 
@@ -421,7 +420,6 @@ class VisionProcessing:
             bottom_pix = self.project3dToPixel(bottom_cam, P)
             v_bottom = bottom_pix[1]
             u = bottom_pix[0]
-            rospy.logwarn('top behind image')
 
         else:
             bottom_pix = self.project3dToPixel(bottom_cam, P)
@@ -456,7 +454,6 @@ class VisionProcessing:
         if u < 0 or u >= self.caminfo.width or \
                 v_bottom < 0 or v_top > self.caminfo.height:
             # pillar lies fully outside the bounds of the image
-            rospy.logerr(f"piller out of bounds:  u {u}  v_bottom {v_bottom}  v_top {v_top}")
             return (None, None)
         v_bottom = min(self.caminfo.height-1, v_bottom)
         v_top = max(0, v_top)

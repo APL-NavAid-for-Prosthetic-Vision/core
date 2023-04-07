@@ -32,7 +32,7 @@ from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, Tacto
 from core.msg import StringArray, SetGuiSettings, VRCfg
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
-from core.VisionFeedback import VisionMode, VisionFeedback
+from core.VisionFeedback import VisionMode, GoalVisibilityMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
 from core.StimROI import StimROI
@@ -302,6 +302,8 @@ class CoreNode:
 
         # landmark control
         self.vision.show_landmark_mode = req.landmark_visibility
+        self.vision.show_occluded_landmarks = req.show_occluded_landmarks
+        self.vision.limit_landmark_visibility_depth = req.limit_landmark_visibility_depth
         self.vision.landmark_shape = req.landmark_shape
         self.vision.landmark_size = req.landmark_size
         self.vision.landmark_scaling = req.landmark_scaling
@@ -309,12 +311,24 @@ class CoreNode:
         self.vision.landmark_blink_rate = req.landmark_blink_rate
 
         # goal control
+        self.vision.show_goal = req.goal_visibility
+        self.vision.show_occluded_goals = req.show_occluded_goals
+        self.vision.limit_goal_visibility_depth = req.limit_goal_visibility_depth
+        # goal visibility mode
+        if req.goal_visibility_mode == "Waypoint":
+            self.vision.goal_visibility_mode = GoalVisibilityMode.WAYPOINT
+        elif req.goal_visibility_mode == "FinalGoal":
+            self.vision.goal_visibility_mode = GoalVisibilityMode.FINAL_GOAL
+        elif req.goal_visibility_mode == "Path":
+            self.vision.goal_visibility_mode = GoalVisibilityMode.PATH
+        else:
+            rospy.logerr("Invalid goal_visibility_mode; mode not changed!")
+        # goal type
         if self.goal_type != req.goal_type:
             self.goal_type = req.goal_type
             self.update_nav_goal()
         else:
             self.goal_type = req.goal_type
-        self.vision.show_goal = req.goal_visibility
         self.vision.goal_shape = req.goal_shape        
         self.vision.goal_size = req.goal_size
         self.vision.goal_scaling = req.goal_scaling
@@ -364,8 +378,17 @@ class CoreNode:
         resp = GUISettingsResponse()
 
         # goal control
-        resp.goal_type = self.goal_type
         resp.goal_visibility = self.vision.show_goal
+        resp.show_occluded_goals = self.vision.show_occluded_goals
+        resp.limit_goal_visibility_depth = self.vision.limit_goal_visibility_depth
+        # goal visibility mode        
+        if self.vision.goal_visibility_mode is GoalVisibilityMode.WAYPOINT:
+            resp.goal_visibility_mode = "Waypoint"
+        if self.vision.goal_visibility_mode is GoalVisibilityMode.FINAL_GOAL:
+            resp.goal_visibility_mode = "FinalGoal"
+        if self.vision.goal_visibility_mode is GoalVisibilityMode.PATH:
+            resp.goal_visibility_mode = "Path"
+        resp.goal_type = self.goal_type
         resp.goal_shape = self.vision.goal_shape
         resp.goal_size = self.vision.goal_size
         resp.goal_scaling = self.vision.goal_scaling
@@ -374,6 +397,8 @@ class CoreNode:
 
         # landmark control
         resp.landmark_visibility = self.vision.show_landmark_mode
+        resp.show_occluded_landmarks = self.vision.show_occluded_landmarks
+        resp.limit_landmark_visibility_depth = self.vision.limit_landmark_visibility_depth
         resp.landmark_shape = self.vision.landmark_shape
         resp.landmark_size = self.vision.landmark_size
         resp.landmark_scaling = self.vision.landmark_scaling
@@ -394,7 +419,7 @@ class CoreNode:
         elif self.vision.mode is VisionMode.NONE:
             resp.vision_mode = "None"
         else: 
-            rospy.logerr("Invalid vision mode, terminating program")
+            rospy.logerr(f"Invalid vision mode {self.vision.mode}, terminating program")
             assert(False)
         resp.vision_foreground_min_intensity = self.vision.foreground_min_intensity
         resp.vision_foreground_max_intensity = self.vision.foreground_max_intensity
@@ -667,7 +692,7 @@ class CoreNode:
             #
             #   NOTE: presently, this is only works properly for a non-rotated ROI
             #
-            self.processVisionCueing(stimImg, T_map2cam)
+            self.processVisionCueingOverlaysOnROI(stimImg, T_map2cam)
 
         # publish vision feedback image
         self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
@@ -682,7 +707,7 @@ class CoreNode:
             image = self.vision.process_map_obstacles_filter(msg)
 
             # process landmark and goal overlays
-            self.processVisionOverlaysForROI(image)
+            self.processVisionOverlaysOnROI(image)
 
             # publish vision feedback image
             self.vision.sendVisionFeedback(image, rospy.Time.now())
@@ -700,26 +725,34 @@ class CoreNode:
         # TODO: scale nav goal brightness for some settings (i.e., Depth)?
 
         T_cam2map = tf.transformations.inverse_matrix(T_map2cam)
+        ceil_height = gnd_height + 2
 
         # ---------------
         # Nav Goal
 
         if self.vision.show_goal is True:
-            # get the nav overlay position
-            nav_goal = self.get_nav_goal()
-            
-            if nav_goal is not None:
-                nav_pt = np.array([
-                    nav_goal.position.x,
-                    nav_goal.position.y,
-                    nav_goal.position.z
-                ])
-                # with self.path_lock:
-                #     path = np.copy(self.path)  # path[0:3,:]
-                # process nav overlay
-            
-                # overlay nav point
-                self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, gnd_height+2)
+
+            # next waypoint overlay
+            if self.vision.goal_visibility_mode == GoalVisibilityMode.WAYPOINT:
+                nav_pt = self.get_nav_goal_pt()
+            # final goal overlay
+            elif self.vision.goal_visibility_mode == GoalVisibilityMode.FINAL_GOAL:
+                nav_pt = self.get_final_nav_goal_pt()
+            # path overlay
+            if self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
+                with self.path_lock:
+                    path = np.copy(self.path)  # path[0:3,:]
+                # show the first knot in the computed path trajectory
+                # (path[0] holds the current position therefore we need path[1])
+                if path is not None and len(path.shape) == 2:
+                    if path.shape[1] < 3:
+                        nav_pt = None
+                    else:
+                        nav_pt = path[:3, 1]    # first path knot [x,y,z] 
+
+            # overlay nav point on image
+            if nav_pt is not None:
+                self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, ceil_height)
 
         # ---------------
         # Landmarks
@@ -739,10 +772,19 @@ class CoreNode:
             landmark_pts = []
 
         # overlay landmark points
-        self.vision.overlay_landmarks(image, landmark_pts, T_cam2map, gnd_height, gnd_height+2)
+        self.vision.overlay_landmarks(image, landmark_pts, T_cam2map, gnd_height, ceil_height)
 
 
-    def processVisionCueing(self, stimImg, T_map2cam):
+    def processVisionCueingOverlaysOnROI(self, stimImg, T_map2cam):
+        """
+        This routine processes vision feedback overlays for cueing to points outside
+        the ROI field of view.
+
+        NOTE: this implementation only works properly for non-rotated ROI
+
+        Params
+            stimImg    cropped and downsampled ROI image
+        """
 
         # get the current transformation from body to map coordinates
         T_map2body = self.get_T_map2body()
@@ -757,14 +799,34 @@ class CoreNode:
 
         if self.vision.show_goal and self.vision.goal_cueing_outside_fov:
 
-            # get nav goal offset relative to map
-            goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
-            
-            # process nav goal overlay
-            if goal_distance_map is not None and goal_offset_map is not None:
+            # get the nav overlay point
+            # waypoint 
+            if self.vision.goal_visibility_mode == GoalVisibilityMode.WAYPOINT:
+                nav_pt = self.get_nav_goal_pt()
+            # final goal 
+            elif self.vision.goal_visibility_mode == GoalVisibilityMode.FINAL_GOAL:
+                nav_pt = self.get_final_nav_goal_pt()
+            # path 
+            if self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
                 with self.path_lock:
                     path = np.copy(self.path)  # path[0:3,:]
-                self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, goal_offset_map)
+                # show the first knot in the computed path trajectory
+                # (path[0] holds the current position therefore we need path[1])
+                if path is not None and len(path.shape) == 2:
+                    if path.shape[1] < 3:
+                        nav_pt = None
+                    else:
+                        nav_pt = path[:3, 1]    # first path knot [x,y,z] 
+
+            # overlay nav point on image
+            if nav_pt is not None:
+
+                # get nav goal offset relative to map
+                goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(nav_pt, body_pos_map)
+                
+                # process nav goal overlay
+                if goal_distance_map is not None and goal_offset_map is not None:
+                    self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, goal_offset_map)
 
         # ---------------
         # Landmarks
@@ -792,7 +854,7 @@ class CoreNode:
                 self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, landmark_offset)
                 
 
-    def processVisionOverlaysForROI(self, image):
+    def processVisionOverlaysOnROI(self, stimImg):
         """
         This routine processes vision feedback overlays for a pre-cropped ROI image
 
@@ -800,41 +862,37 @@ class CoreNode:
                  ground plane; it is better to use the routine for a full image overlay
                  and then extract the ROI from there, which supports any ROI orientation
 
+        DEPRECATED: this method has not been maintained with the latest code updates
+
         Params
-            image   stimulation image cropped and downscaled 
+            stimImg   stimulation image cropped and downscaled 
         """
 
-        # TODO: handle special case where tha nav goal is also a visible landmark?
         # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
-        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range
+        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range?
         
         # get the current transformation from body to map coordinates
         T_map2body = self.get_T_map2body()
         if T_map2body is None:
             return
         
-        # # compute the transformation from map to camera coordinates
-        # T_map2cam = None
-        # if T_body2cam is not None and T_map2body is not None:
-        #     T_map2cam = np.matmul(T_map2body, T_body2cam)
-
-
         # get body position and look direction relative to map
         body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-        #self.vision.vision_processing.compute_vertical_pillar_pixels()
 
         # ---------------
         # Nav Goal
+
         if self.vision.show_goal is True:
             # get nav goal offset relative to map
-            goal_offset_map, goal_distance_map = self.get_nav_goal_offset_in_map_frame(body_pos_map)
+            
+            goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(self.get_nav_goal_pt(), body_pos_map)
 
             # process nav goal overlay
             #rospy.logwarn(f"goal_distance_map {goal_distance_map} goal_offset_map {goal_offset_map}")
             if goal_distance_map is not None and goal_offset_map is not None:
                 with self.path_lock:
                     path = np.copy(self.path)  # path[0:3,:]
-                self.vision.overlay_nav_goal_on_roi(image, body_look_dir_map, goal_offset_map, goal_distance_map, path)
+                self.vision.overlay_nav_goal_on_roi(stimImg, body_look_dir_map, goal_offset_map, goal_distance_map, path)
 
         # ---------------
         # Landmarks
@@ -856,7 +914,7 @@ class CoreNode:
         else: assert(False)
 
         # process landmarks overlay
-        self.vision.overlay_landmarks_on_roi(image, body_look_dir_map, landmark_offsets, landmark_distances)
+        self.vision.overlay_landmarks_on_roi(stimImg, body_look_dir_map, landmark_offsets, landmark_distances)
 
 
     def path_callback(self, msg):
@@ -1304,6 +1362,45 @@ class CoreNode:
 
         return nav_goal
 
+    
+    def get_final_nav_goal(self) -> Waypoint:
+        """
+        Returns the final nav goal (thread-safe)
+        This only differs from get_nav_goal when in waypoint mode with
+        multiple waypoints specified.
+        """
+        with self.nav_goals_lock:
+            if len(self.nav_goals) == 0:
+                nav_goal = None
+            else:
+                nav_goal = copy.copy(self.nav_goals[-1])
+
+        return nav_goal
+
+
+    def get_nav_goal_pt(self) -> np.array:
+        """
+        Return the current nav goal position in map coordinates as a 3-element numpy vector
+        """
+        # get current nav goal
+        nav_goal = self.get_nav_goal()
+        if nav_goal is None:
+            return None
+
+        return np.array([nav_goal.position.x, nav_goal.position.y, nav_goal.position.z])
+
+
+    def get_final_nav_goal_pt(self) -> np.array:
+        """
+        Return the final nav goal position in map coordinates as a 3-element numpy vector
+        """
+        # get current nav goal
+        nav_goal = self.get_final_nav_goal()
+        if nav_goal is None:
+            return None
+
+        return np.array([nav_goal.position.x, nav_goal.position.y, nav_goal.position.z])
+
 
     def get_last_pub_nav_goal(self) -> Waypoint:
         """
@@ -1744,24 +1841,12 @@ class CoreNode:
         return (landmark_offsets_map, landmark_distances_map, selected_landmark_offsets_map, selected_landmark_distances_map)
 
 
-    def get_nav_goal_offset_in_map_frame(self, body_pos_map):
+    def get_pt_offset_in_map_frame(self, pt_map, body_pos_map):
 
-        # get current nav goal
-        nav_goal = self.get_nav_goal()
-        if nav_goal is None:
-            return (None, None)
-
-        # get goal offset in map frame
-        # specified as offset vector (x,y,z)
-        goal_map_location = np.array([
-            nav_goal.position.x,
-            nav_goal.position.y,
-            nav_goal.position.z
-        ])
-        goal_offset_map = np.subtract(goal_map_location, body_pos_map)
-        goal_distance_map = np.linalg.norm(goal_offset_map)
-
-        return (goal_offset_map, goal_distance_map)
+        pt_offset_map = np.subtract(pt_map, body_pos_map)
+        pt_distance = np.linalg.norm(pt_offset_map)
+        
+        return (pt_offset_map, pt_distance)
 
 
     # def check_goal_reached(self, thresh= 0.10):
