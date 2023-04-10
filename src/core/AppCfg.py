@@ -76,12 +76,12 @@ class AppCfg:
         cfg['vision']['fov_width'] = rospy.get_param('user_cfg/vision/fov_width', 18.0)
         cfg['vision']['fov_height'] = rospy.get_param('user_cfg/vision/fov_height', 10.8)
         cfg['vision']['rotation'] = rospy.get_param('user_cfg/vision/rotation', 0)
+        cfg['vision']['argus_offset_x'] = rospy.get_param('user_cfg/vision/argus_offset_x', 0)
+        cfg['vision']['argus_offset_y'] = rospy.get_param('user_cfg/vision/argus_offset_y', 0)
         # haptic 
         cfg['haptic']['invert_y'] = rospy.get_param('user_cfg/haptic/invert_y', False)    
         # argus
         cfg['argus'] = {'DoG':{}, 'contrast_enhancement':{}}
-        cfg['argus']['argus_offset_x'] = rospy.get_param('user_cfg/argus/argus_offset_x', 0)
-        cfg['argus']['argus_offset_y'] = rospy.get_param('user_cfg/argus/argus_offset_y', 0)
         cfg['argus']['DoG']['weight_center'] = rospy.get_param('user_cfg/argus/DoG/weight_center', 8)
         cfg['argus']['DoG']['weight_surround'] = rospy.get_param('user_cfg/argus/DoG/weight_surround', -4)
         cfg['argus']['contrast_enhancement']['contrast_gain'] = rospy.get_param('user_cfg/argus/contrast_enhancement/contrast_gain', 2)

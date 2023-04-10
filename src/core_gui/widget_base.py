@@ -64,6 +64,8 @@ class WidgetBase():
     def get_gui_src_dir(self):
         return self.widget_parent.get_gui_src_dir()
 
+    def set_min_display_depth(self, min_depth):
+        self.widget_parent.set_min_display_depth(min_depth)
 
     def set_max_display_depth(self, max_depth):
         self.widget_parent.set_max_display_depth(max_depth)

@@ -415,11 +415,11 @@ def getRot2D(theta):
     return np.array(((c, -s), (s, c)))
 
 
-def rotateImage_angle(img, angle, rot_ctr=None, interp=cv2.INTER_LINEAR):
+def rotateImage_angle(img, angle_rad, rot_ctr=None, interp=cv2.INTER_LINEAR):
     """
     Parameters
         img         input image to rotate
-        angle       (radians) angle of 2D rotation
+        angle_rad       (radians) angle of 2D rotation
         rot_ctr     ((x,y) pixels) center of image rotation
                       Default: center of image
         interp      interpolation method (cv2 supported interpolation)
@@ -429,7 +429,8 @@ def rotateImage_angle(img, angle, rot_ctr=None, interp=cv2.INTER_LINEAR):
         (rows, cols) = img.shape[:2]
         rot_ctr = (cols/2, rows/2)
     scale = 1
-    rotMat = cv2.getRotationMatrix2D(rot_ctr, angle, scale)
+    angle_deg = angle_rad * 180 / math.pi
+    rotMat = cv2.getRotationMatrix2D(rot_ctr, angle_deg, scale)
     return cv2.warpAffine(img, rotMat, (cols, rows), flags=interp)
 
 

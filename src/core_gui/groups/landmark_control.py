@@ -56,20 +56,38 @@ class LandmarkControl(WidgetBase, QGroupBox):
         announce_landmarks_button = QPushButton("Announce Landmarks")
         announce_landmarks_button.clicked.connect(self.announce_landmarks)
 
-        # Landmark Settings Group
-        landmark_settings_group = QGroupBox("Landmark Settings")
+        # Landmark Visibility Group
+        landmark_visibility_group = QGroupBox("Landmark Visibility")
         # visible
         self.landmark_visible_options = [            
             'All',
             'Selected',
             'None'
         ]
-        visible_label = QLabel("Visible")
+        visible_label = QLabel("Visibility")
         self.landmark_visible_combo = QComboBox()
         self.landmark_visible_combo.insertItems(0, self.landmark_visible_options)
         self.landmark_visible_combo.currentIndexChanged.connect(self.gui_state_changed)
         self.landmark_visible_combo.setCurrentIndex(0)
         self.landmark_visible_combo.setMaximumWidth(70)
+        # occlusion control
+        self.show_occluded_landmarks_checkbox = QCheckBox("Show Occluded")
+        self.show_occluded_landmarks_checkbox.clicked.connect(self.gui_state_changed)
+        self.show_occluded_landmarks_checkbox.setChecked(False)
+        # visible depth control
+        self.limit_landmark_visibility_depth_checkbox = QCheckBox("Depth Limit")
+        self.limit_landmark_visibility_depth_checkbox.clicked.connect(self.gui_state_changed)
+        self.limit_landmark_visibility_depth_checkbox.setChecked(False)
+        # layout
+        landmark_visibility_layout = QGridLayout()
+        landmark_visibility_layout.addWidget(visible_label,                                 0, 0, 1, 1, Qt.AlignRight)
+        landmark_visibility_layout.addWidget(self.landmark_visible_combo,                   0, 1, 1, 1)
+        landmark_visibility_layout.addWidget(self.show_occluded_landmarks_checkbox,         0, 2, 1, 1)
+        landmark_visibility_layout.addWidget(self.limit_landmark_visibility_depth_checkbox, 0, 3, 1, 1)
+        landmark_visibility_group.setLayout(landmark_visibility_layout)
+
+        # Landmark Settings Group
+        landmark_settings_group = QGroupBox("Landmark Settings")
         # shape
         self.landmark_shape_options = [            
             'Point',
@@ -115,17 +133,15 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.landmark_scaling_combo.setMaximumWidth(75) 
         # layout
         landmark_settings_layout = QGridLayout()
-        landmark_settings_layout.addWidget(visible_label,               0, 0, 1, 1)
-        landmark_settings_layout.addWidget(self.landmark_visible_combo, 0, 1, 1, 1)
-        landmark_settings_layout.addWidget(shape_label,                 0, 2, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_shape_combo,   0, 3, 1, 1)
-        landmark_settings_layout.addWidget(self.blink_checkbox,         1, 0, 1, 2)
-        landmark_settings_layout.addWidget(blink_rate_label,            1, 2, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.blink_rate_dspinbox,    1, 3, 1, 1)
-        landmark_settings_layout.addWidget(size_label,                  2, 0, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_size_spinbox,  2, 1, 1, 1)
-        landmark_settings_layout.addWidget(scaling_label,               2, 2, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_scaling_combo, 2, 3, 1, 1)
+        landmark_settings_layout.addWidget(shape_label,                 0, 0, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_shape_combo,   0, 1, 1, 1)
+        landmark_settings_layout.addWidget(size_label,                  0, 3, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_size_spinbox,  0, 4, 1, 1)
+        landmark_settings_layout.addWidget(scaling_label,               1, 0, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_scaling_combo, 1, 1, 1, 1)
+        landmark_settings_layout.addWidget(self.blink_checkbox,         1, 2, 1, 1, Qt.AlignCenter)
+        landmark_settings_layout.addWidget(blink_rate_label,            1, 3, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.blink_rate_dspinbox,    1, 4, 1, 1)
         landmark_settings_group.setLayout(landmark_settings_layout)
 
         # Landmark Selector Group
@@ -157,6 +173,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # widget layout
         layout = QVBoxLayout()
         layout.addWidget(announce_landmarks_button)
+        layout.addWidget(landmark_visibility_group)
         layout.addWidget(landmark_settings_group)
         layout.addWidget(landmark_selector_group)
         self.setLayout(layout)
@@ -343,6 +360,16 @@ class LandmarkControl(WidgetBase, QGroupBox):
                 rospy.logerr(traceback.format_exc())
             state_change = True
 
+        # occlusion control
+        if settings.show_occluded_landmarks != self.show_occluded_landmarks_checkbox.isChecked():
+            self.show_occluded_landmarks_checkbox.setChecked(settings.show_occluded_landmarks)
+            state_change = True
+
+        # visible depth control
+        if settings.limit_landmark_visibility_depth != self.limit_landmark_visibility_depth_checkbox.isChecked():
+            self.limit_landmark_visibility_depth_checkbox.setChecked(settings.limit_landmark_visibility_depth)
+            state_change = True
+
         # landmark shape
         if settings.landmark_shape != self.landmark_shape_options[self.landmark_shape_combo.currentIndex()]:
             try:
@@ -385,6 +412,10 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
         # landmark visibility
         settings.landmark_visibility = self.landmark_visible_options[self.landmark_visible_combo.currentIndex()]
+        # occlusion control
+        settings.show_occluded_landmarks = self.show_occluded_landmarks_checkbox.isChecked()
+        # visible depth control
+        settings.limit_landmark_visibility_depth = self.limit_landmark_visibility_depth_checkbox.isChecked()
         # landmark shape
         settings.landmark_shape = self.landmark_shape_options[self.landmark_shape_combo.currentIndex()]
         # landmark size

@@ -68,7 +68,7 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
 
         # Upscale, rotate, downscale
         qpixmap = qpixmap.scaled(160, 160, Qt.KeepAspectRatio)
-        qpixmap = qpixmap.transformed(QTransform().rotate(-self.image_rot), Qt.SmoothTransformation)
+        qpixmap = qpixmap.transformed(QTransform().rotate(self.image_rot), Qt.SmoothTransformation)
         
         # display image
         self.disp_img.setPixmap(qpixmap)

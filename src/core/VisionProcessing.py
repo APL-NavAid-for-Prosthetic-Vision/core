@@ -20,9 +20,9 @@ class VisionProcessing:
 
         # Get camera configuration
         app_cfg = AppCfg()
-        caminfo = app_cfg.get_cam_cfg()
+        self.caminfo = app_cfg.get_cam_cfg()        
         cam_model = PinholeCameraModel()
-        cam_model.fromCameraInfo(caminfo)
+        cam_model.fromCameraInfo(self.caminfo)
         self.projMat = cam_model.projectionMatrix()
 
         self.stimROI = stimROI
@@ -48,9 +48,9 @@ class VisionProcessing:
         # TODO: crop to ROI first to save processing time
 
         # Clear ground pixels
-        procDepthImg = self.clear_ground_pixels(depthImg, semanticImg)        
+        procDepthImg = self.clear_semantic_ground_pixels(depthImg, semanticImg)        
         # if (semanticImg is not None):
-        #     procDepthImg = self.clear_ground_pixels(depthImg, semanticImg)
+        #     procDepthImg = self.clear_semantic_ground_pixels(depthImg, semanticImg)
         # else:
         #     procDepthImg = depthImg.copy()
 
@@ -98,7 +98,7 @@ class VisionProcessing:
         return image_out
 
 
-    def clear_ground_pixels(self, image, semanticImg):
+    def clear_semantic_ground_pixels(self, image, semanticImg):
         """
         Set ground pixels in image to zero, using the semantic image to find the ground pixels
 
@@ -224,7 +224,7 @@ class VisionProcessing:
         return np.array([(uv_rect[0] - P[0,2]) / P[0,0], (uv_rect[1] - P[1,2]) / P[1,1], 1.0]).reshape((3,1))
 
 
-    def projectDepthTo3DPts(self, depth_img, P: PinholeCameraModel.projectionMatrix, pixel_offsets=(0,0)):
+    def projectDepthTo3D(self, depth_img, P: PinholeCameraModel.projectionMatrix, pixel_offsets=(0,0)):
         """
         Deproject a depth image to its corresponding 3d pixel positions and return
         a 3-channel image of the (x,y,z) point locations
@@ -267,6 +267,8 @@ class VisionProcessing:
         Param
             xyz     3D point [x,y,z] in camera coordinates
             P       PinholeCameraModel (consolidated projection and intrinsic parameter 3x4 matrix)
+
+        Returns     (u,v) coordinate of pixel (ordered as x,y not row,col)
         """
         fx = P[0,0]
         fy = P[1,1]
@@ -316,57 +318,20 @@ class VisionProcessing:
             return img_out   
 
 
-    # # return the image crop
-    # def cropImg(self, img):
-    #     img = self.stimROI.crop_to_roi(img)
-    #     return img
-
-
-    def depth_remove_gnd(self, depth_img, gnd_height, T_map2cam, pixel_offsets=(0,0)):
-        """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
-        assumes value gnd_height has been transfromed to camera coordinates
-        
-        Params
-            depth_img       full-res depth image, image is modified
-            gnd_height      ground reference height w.r.t the map frame
-            T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
-            pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
+    def clear_depth_ground_ceiling_pixels(self, depth_img, gnd_height, ceil_height, T_map2cam, pixel_offsets=(0,0)):
         """
-
-        #rospy.logwarn(f"Projection Matrix\n{self.projMat}")
-        #rospy.logwarn(f"T_map2cam\n{T_map2cam}")
-        #rospy.logwarn(f"gnd_height: {gnd_height}\n")
-
-        rot_map_cam = T_map2cam[0:3,0:3]
-        trans_map_cam = T_map2cam[0:3,3:]
-
-        for row_idx, row in enumerate(depth_img):
-            for col_idx, depth in enumerate(row):
-                if depth > 0:
-                    # print(f"({row_idx},{col_idx})")1
-                    row_idx_offset = row_idx + pixel_offsets[0]
-                    col_idx_offset = col_idx + pixel_offsets[1]
-                    ray = self.projectPixelTo3dRay([col_idx_offset, row_idx_offset], self.projMat)
-                    pt_cam = (ray*depth/1000.0)
-                    # convert the point w.r.t to the map
-                    pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
-                    if pt_map[2,0] <= gnd_height:
-                        depth_img[row_idx, col_idx] = 0
-       
-
-    def depth_remove_gnd_ceil_vectorized(self, depth_img, gnd_height, ceil_height, T_map2cam, pixel_offsets=(0,0)):
-        """ Pixels in the depth image corresponding to ground are remove (intensity is set to zero)  
-        assumes value gnd_height has been transfromed to camera coordinates
+        Pixels in the depth image corresponding to ground or cieling are removed (intensity is set to zero)
         
         Params
             depth_img       full-res depth image, image is modified
-            gnd_height      ground reference height w.r.t the map frame
+            gnd_height      ground height with respect to the map frame
+            ceil_height     ceiling height with respect to the map frame
             T_map2cam       homogeneous form matrix (4x4 numpy array); transfroms points from camera to map frame
             pixel_offsets   the (row,col) offset of the first pixel of depth_img (non-zero when depth_img is a crop from the full depth image)
         """
         
         # project every pixel of depth image to its 3D point position
-        pts_img = self.projectDepthTo3DPts(depth_img, self.projMat, pixel_offsets)
+        pts_img = self.projectDepthTo3D(depth_img, self.projMat, pixel_offsets)
 
         # reshape into columns of projected points
         rows, cols = depth_img.shape
@@ -381,3 +346,117 @@ class VisionProcessing:
         z_grid_map = pts_map[2,:].reshape(rows,cols)  # reshape z values to match depth image
         depth_img[z_grid_map <= gnd_height] = 0   # clear ground pixels
         depth_img[z_grid_map >= ceil_height] = 0  # clear ceiling pixels
+
+        # # inefficient looped approach for ground removal
+        # rot_map_cam = T_map2cam[0:3,0:3]
+        # trans_map_cam = T_map2cam[0:3,3:]
+        # for row_idx, row in enumerate(depth_img):
+        #     for col_idx, depth in enumerate(row):
+        #         if depth > 0:
+        #             # print(f"({row_idx},{col_idx})")1
+        #             row_idx_offset = row_idx + pixel_offsets[0]
+        #             col_idx_offset = col_idx + pixel_offsets[1]
+        #             ray = self.projectPixelTo3dRay([col_idx_offset, row_idx_offset], self.projMat)
+        #             pt_cam = (ray*depth/1000.0)
+        #             # convert the point w.r.t to the map
+        #             pt_map = np.matmul(rot_map_cam, pt_cam) + trans_map_cam
+        #             if pt_map[2,0] <= gnd_height:
+        #                 depth_img[row_idx, col_idx] = 0
+
+
+    def compute_vertical_pillar_pixels(self, pillarPt_map, T_cam2map, gnd_height, ceil_height, P: PinholeCameraModel.projectionMatrix=None):
+        """
+        Compute the image coordinates for the top and bottom points of a
+        pillar that extends from ground to ceiling through a given point
+        on the pillar.
+
+        NOTE: to simplify the implementation this routine assumes that the
+              camera is oriented level with respect to roll axis (i.e.
+              that the vertical direction is up in image coordinates)
+
+            pillarPt_map    3D position of a point on the pillar in map coordinates
+            T_cam2map       transformation from map coordinates to camera coordinates
+        """
+
+        if P is None:
+            P = self.projMat
+
+        # compute the top and bottom of the pillar in map coordinates
+        bottom_map = np.array([pillarPt_map[0], pillarPt_map[1], gnd_height])
+        top_map = np.array([pillarPt_map[0], pillarPt_map[1], ceil_height])
+
+        # convert to camera coordinates
+        bottom_cam = np.matmul(T_cam2map[0:3,0:3], bottom_map) + T_cam2map[0:3,3]
+        top_cam = np.matmul(T_cam2map[0:3,0:3], top_map) + T_cam2map[0:3,3]
+
+        # compute the pixel coordinates of the top and bottom of the pillar
+        #
+        #  NOTE: if the camera pitches sufficiently up or down, the top or bottom
+        #        points on the pillar may become parallel or behind the camera
+        #        image plane, which will mess up the projection, so we check for
+        #        this condition
+        # 
+        #  NOTE: it is the bottom pixel not the top pixel that has the 
+        #        largest pixel value since the y-axis is inverted in the image
+        #
+        if bottom_cam[2] < 0.1 and top_cam[2] < 0.1:
+            # pillar effectively lies fully behind the camera
+            return (None, None)
+            
+        elif bottom_cam[2] < 0.1:
+            # bottom point of pillar is close to parallel with image plane 
+            # => we may assume the pillar extends below the image
+            v_bottom = self.caminfo.height-1
+
+            top_pix = self.project3dToPixel(top_cam, P)
+            v_top = top_pix[1]
+            u = top_pix[0]
+
+        elif top_cam[2] < 0.1:
+            # top point of pillar is close to parallel with image plane 
+            # => we may assume the pillar extends above the image
+            v_top = 0
+
+            bottom_pix = self.project3dToPixel(bottom_cam, P)
+            v_bottom = bottom_pix[1]
+            u = bottom_pix[0]
+
+        else:
+            bottom_pix = self.project3dToPixel(bottom_cam, P)
+            top_pix = self.project3dToPixel(top_cam, P)
+
+            v_bottom = int(bottom_pix[1])
+            v_top = int(top_pix[1])
+
+            # if either the top or bottom pixel extend far above or below
+            # the image then use the other to estimate the x-position
+            if v_bottom > self.caminfo.height * 2 and v_top < -self.caminfo.height:
+                # both top and bottom points lie far outside image
+                # => use both top and bottom points to estimate x position
+                u = (bottom_pix[0] + top_pix[0]) // 2                
+            if v_bottom > self.caminfo.height * 2:
+                # only bottom point lies far outside image 
+                # => use top point to estimate x position
+                u = top_pix[0]
+            elif v_top < -self.caminfo.height:
+                # only top point lies far outside image 
+                # => use bottom point to estimate x position
+                u = bottom_pix[0]
+            else:
+                # both top and bottom lie close within the image boundary
+                # => use both top and bottom points to estimate x position
+                u = (bottom_pix[0] + top_pix[0]) // 2
+            
+        # with np.printoptions(precision=1, suppress=True):
+        #     rospy.logwarn(f"bottom {bottom_cam}  top {top_cam}  u {u}  vt {v_top}  vb {v_bottom}")
+
+        # ensure pixel values lie within the image bounds
+        if u < 0 or u >= self.caminfo.width or \
+                v_bottom < 0 or v_top > self.caminfo.height:
+            # pillar lies fully outside the bounds of the image
+            return (None, None)
+        v_bottom = min(self.caminfo.height-1, v_bottom)
+        v_top = max(0, v_top)
+
+        return (np.array([u, v_bottom]), np.array([u, v_top]))
+    

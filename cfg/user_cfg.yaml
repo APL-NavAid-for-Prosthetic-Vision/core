@@ -10,15 +10,6 @@ user_cfg:
     fov_width: 18.0   # (degrees), default 18.0, width of FOV mapped to vision feedback (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
     fov_height: 10.8   # (degrees), default 10.8, height of FOV mapped to vision feedback
     rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
-
-  # haptic feedback
-  haptic:
-    invert_y: False   # flip tactor placement for up/down directions
-
-
-  # Settings specific to the Argus II device
-  # These settings apply when using the Argus II as the vision feedback device 
-  argus:
     # Note: the Argus offsets are specified relative to the camera parameters
     #       defined for the Argus II system (i.e. they should match the offset
     #       parameters calibrated for the user's Argus II device); these parameters 
@@ -28,6 +19,15 @@ user_cfg:
                       #          (measured relative to the x-axis of the input image)
     argus_offset_y: 0 # (pixels) vertical offset of output FOV relative to the center of input image from the camera
                       #          (measured relative to the y-axis of the input image)
+
+  # haptic feedback
+  haptic:
+    invert_y: False   # flip tactor placement for up/down directions
+
+
+  # Settings specific to the Argus II device
+  # These settings apply when using the Argus II as the vision feedback device 
+  argus:
     # difference of gaussian filter
     DoG:
       weight_center: 8    # weight of center Gaussian kernel (fixed spread of 0.7)

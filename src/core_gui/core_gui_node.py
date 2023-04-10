@@ -55,7 +55,8 @@ class CoreGuiNode(WidgetBase, QObject):
         # state params
         rospy.init_node('core_gui_node', anonymous=False)
         self.stimROI = StimROI()
-        self.max_display_depth = 8  # meters
+        self.min_display_depth = 1  # meters
+        self.max_display_depth = 5  # meters
         self.gui_src_dir = os.path.dirname(os.path.realpath(__file__))
         
         # Connect Qt Signals
@@ -137,7 +138,9 @@ class CoreGuiNode(WidgetBase, QObject):
             height=resp.vision_height,
             fov_width=resp.vision_fov_width,
             fov_height=resp.vision_fov_height,
-            rotation=resp.vision_rotation
+            rotation_deg=resp.vision_rotation,
+            argus_offset_x=resp.argus_offset_x,
+            argus_offset_y=resp.argus_offset_y
         )
 
         # update GUI to match the settings response from Core
@@ -321,11 +324,16 @@ class CoreGuiNode(WidgetBase, QObject):
     def process_depth_image(self, depthImg):
         depthImg = depthImg.copy()
         # convert to grayscale
+        min_depth_value = self.min_display_depth*1000
         max_depth_value = self.max_display_depth*1000
+        min_depth_intensity = 35
+        max_depth_intensity = 255
         depthImg[depthImg > max_depth_value] = 0
         zero_idx = np.where(depthImg == 0)
-        grayImg = (255 - (depthImg/max_depth_value)*255).astype(np.uint8)
+        sub_min_idx = np.where((depthImg > 0) & (depthImg < min_depth_value))
+        grayImg = (max_depth_intensity - ((depthImg-min_depth_value)/(max_depth_value-min_depth_value))*(max_depth_intensity - min_depth_intensity)).astype(np.uint8)
         grayImg[zero_idx] = 0 
+        grayImg[sub_min_idx] = max_depth_intensity
         # convert to color
         colorImg = np.stack((grayImg,)*3, axis=-1)
         # resize for qt
@@ -342,7 +350,7 @@ class CoreGuiNode(WidgetBase, QObject):
 
     def process_semantic_image(self, semanticImg):
         # resize image for qt
-        resize_factor = 0.5
+        resize_factor = 0.25
         semanticImg = self.resize_for_qt(semanticImg, semanticImg.shape[0]*resize_factor, semanticImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI border on image
         self.stimROI.draw_roi_on_image(semanticImg)
@@ -437,7 +445,10 @@ class CoreGuiNode(WidgetBase, QObject):
         
     def get_gui_src_dir(self):
         return self.gui_src_dir
-    
+
+    def set_min_display_depth(self, min_depth):
+        self.min_display_depth = min_depth
+
     def set_max_display_depth(self, max_depth):
         self.max_display_depth = max_depth
 

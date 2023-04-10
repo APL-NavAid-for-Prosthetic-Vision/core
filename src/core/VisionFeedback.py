@@ -16,6 +16,7 @@ from sensor_msgs.msg import Image
 from geometry_msgs.msg import Quaternion
 from rtabmap_ros.msg import ObstacleData
 from tf import transformations
+from image_geometry import PinholeCameraModel
 
 from core.AppCfg import AppCfg
 from core.StimROI import StimROI
@@ -35,6 +36,11 @@ class VisionMode(Enum):
     PASSTHROUGH = 4
     NONE = 5
 
+class GoalVisibilityMode(Enum):
+    WAYPOINT = 1
+    FINAL_GOAL = 2
+    PATH = 3
+
 class VisionFeedback:
     """
     The class contains state information and processing routines used
@@ -50,16 +56,21 @@ class VisionFeedback:
 
         # ROS parameters
         app_cfg = AppCfg()
-
         userinfo = app_cfg.get_user_cfg()
-        self.implant_horiz_fov = userinfo['vision']["fov_width"]    # TODO Check parameter usage; replace
-        self.implant_vert_fov = userinfo['vision']["fov_height"]
 
         self.caminfo = app_cfg.get_cam_cfg()
         self.fx = self.caminfo.K[0]
         self.fy = self.caminfo.K[4]
         self.cx = self.caminfo.K[2]
         self.cy = self.caminfo.K[5]
+        self.cam_fov_w_rad = 2. * np.arctan2(self.caminfo.width, 2.*self.fx)
+        self.cam_fov_h_rad = 2. * np.arctan2(self.caminfo.height, 2.*self.fy)
+        self.cam_fov_w_deg = np.rad2deg(self.cam_fov_w_rad)
+        self.cam_fov_h_deg = np.rad2deg(self.cam_fov_h_rad)
+        cam_model = PinholeCameraModel()   
+        cam_model.fromCameraInfo(self.caminfo)
+        self.projMat = cam_model.projectionMatrix()
+
 
         # settings
         # vision feedback parameters
@@ -75,27 +86,41 @@ class VisionFeedback:
         #
         self.mode = VisionMode.DEPTH
         self.enable_feedback = True
-        self.enable_override = False
-        self.foreground_intensity = 255
+        self.enable_vision_override = False
+        self.foreground_max_intensity = 205
+        self.foreground_min_intensity = 35
         self.background_intensity = 13
-        self.max_depth = 5.0    # meters
-        self.depth_filter_invert = False
-
+        self.overlay_intensity = 255
+        self.remove_ground_plane = True
+        # depth settings
+        self.min_depth = 1.0    # meters, this is the depth at which intensity scaling begins
+                                #         (i.e., depths below this value are not actually clipped)
+        self.max_depth = 4.0    # meters, this is the maximum displayed depth
+        self.invert_depth_intensity = False
         # landmarks
+        self.show_landmark_mode = 'Selected' # one of: {'All', 'Selected', 'None'}
+        self.show_occluded_landmarks = False
+        self.limit_landmark_visibility_depth = False
+        self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
         self.landmark_size = 1
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
-        self.landmark_blink_rate = 1.0
+        self.landmark_blink_rate = 1.5
         # nav goals
+        self.show_goal = True
+        self.goal_visibility_mode = GoalVisibilityMode.WAYPOINT
+        self.show_occluded_goals = False
+        self.limit_goal_visibility_depth = False
+        self.goal_shape = 'Pillar'   #one of: {'Pillar', 'Point'}
         self.goal_size = 1
-        self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
-        self.goal_blink_enable = False
-        self.goal_blink_rate = 1.0
+        self.goal_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
+        self.goal_blink_enable = True
+        self.goal_blink_rate = 1.5
         # visual cueing
-        self.goal_nav = True
-        self.goal_visible_outside_fov = True
-        self.goal_size_outside_fov = 2
-        self.goal_dir_outside_fov = False
+        self.goal_cueing_outside_fov = False
+        self.landmark_cueing_outside_fov = False
+        self.visual_cueing_size = 2
+        self.visual_cueing_blink_rate = 1.5
 
         # state
         # landmarks
@@ -104,6 +129,9 @@ class VisionFeedback:
         # nav goals
         self.goal_blink_state = True
         self.goal_blink_time = time.time()
+        # visual cueing
+        self.visual_cueing_blink_state = True
+        self.visual_cueing_blink_time = time.time()
 
         # debug
         self.pub_debug_count = 0
@@ -136,7 +164,7 @@ class VisionFeedback:
 
 
     def sendVisionFeedback(self, img, stamp=None):
-        if self.enable_feedback and not self.enable_override:
+        if self.enable_feedback and not self.enable_vision_override:
             self.publishVisionFeedback(img, stamp)
 
 
@@ -152,335 +180,128 @@ class VisionFeedback:
         self.pubVisionFeedback.publish(msg)
 
 
-    def publishDebugImg(self, img, publisher, stamp=None):
+    # def publishDebugImg(self, img, publisher, stamp=None):
+    #     """
+    #     Publish debug image if any subscribers exist
+    #     """
+    #     if publisher.get_num_connections() > 0:
+    #         self.pub_debug_count += 1
+    #         msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+    #         msg.header.seq = self.pub_debug_count
+    #         if stamp:
+    #             msg.header.stamp = stamp
+    #         publisher.publish(msg)
+
+
+    def process_passthrough(self, rgbImg):
         """
-        Publish debug image if any subscribers exist
+        Params:
+            rgbImg      full resolution RGB image
+        Return:
+            grayImg     full resolution grayscale image
         """
-        if publisher.get_num_connections() > 0:
-            self.pub_debug_count += 1
-            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-            msg.header.seq = self.pub_debug_count
-            if stamp:
-                msg.header.stamp = stamp
-            publisher.publish(msg)
 
+        # compute gray scale image
+        grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) 
+        return grayImg
 
-    def overlay_nav_goal(self, image, body_look_dir, dir_towards_goal, goal_distance, path, goal_shape='Point'):
-        
-        goal_blink_enable = False
-        goal_outside_fov = False
-        # compute pixel location of goal within the FOV
-        half_horiz_fov = self.implant_horiz_fov / 2.0
-        half_vert_fov = self.implant_vert_fov / 2.0
-        # compute angular offset of goal from center of FOV
-        angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
-        angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
-
-        if self.goal_nav:
-            if  path is not None and len(path.shape) == 2:
-                if path.shape[1] >= 2:
-                    dir_towards_path = path[:2, 1]  # first waypoint [x,y]
-                    angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
-                    goal_blink_enable = True
-        else:
-            if self.goal_blink_enable:
-                goal_blink_enable = True
-
-           
-        # convert angular offset to pixel offset from FOV origin
-        # use a linear angular <-> pixel offset relationship across FOV
-        #  Note: the conversion from angular offset to pixel offset is linear
-        #        since we are doing this converion for a rectified pixel space
-        #        (i.e., shifting by one pixel produces the same angular shift across
-        #         the entire image, which requires rectification and would not hold
-        #         for an unrectified pin-hole camera model)
-        angle_norm_horiz = angle_horiz / half_horiz_fov
-        angle_norm_vert = angle_vert / half_vert_fov
-        goal_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
-        goal_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
-
-        # skip visualization if goal is outside the camera's view
-        if goal_pixel_x >= self.stimROI.stim_width or goal_pixel_x < 0:
-            if self.goal_visible_outside_fov:
-                goal_outside_fov = True
-                goal_blink_enable = True
-            else:
-                return
-            
-        # blink state
-        #  goal outside FOV will always be displayed in a blinking state
-        if goal_blink_enable and self.goal_blink_rate > 0:
-            if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
-                self.goal_blink_state = not self.goal_blink_state
-                self.goal_blink_time = time.time()
-            show_goal = self.goal_blink_state
-        else:
-            show_goal = True
-
-        if not show_goal:
-            return
-
-        # goal is overlay on the image
-        #    when goal is outside FOV range, It can overlayed on the image on the right or left extremety of image,
-        #    to indicate the angular direction where the goal lies
-        if not goal_outside_fov:
-            # goal size (units: implant pixels)
-            if self.goal_scaling == 'Fixed':
-                goal_size = self.goal_size
-            elif self.goal_scaling == 'Dynamic':
-                # calculate projected goal size based on distance to goal
-                goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-                goal_size = (goal_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
-            
-            goal_size = max(1,goal_size)    # don't allow zero size
-            
-            # goal shape
-            if goal_shape == 'Point': 
-                # compute goal extent
-                goal_half_size = goal_size / 2.0
-                x1 = math.ceil(goal_pixel_x - goal_half_size)
-                x2 = x1 + goal_size
-                y1 = math.ceil(goal_pixel_y - goal_half_size)
-                y2 = y1 + goal_size
-            
-                # check if any part of goal extent overlaps the FOV
-                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
-                    # limit extent to portion within FOV
-                    x1 = int(max(0,x1))
-                    x2 = int(min(self.stimROI.stim_width,x2))
-                    y1 = int(max(0,y1))
-                    y2 = int(min(self.stimROI.stim_height,y2))
-
-                # draw goal in FOV
-                image[y1:y2, x1:x2] = self.foreground_intensity
-
-            elif goal_shape == 'Pillar':
-                # compute goal extent
-                goal_half_size = goal_size / 2.0
-                x1 = math.ceil(goal_pixel_x - goal_half_size)
-                x2 = x1 + goal_size
-
-                # check if any part of goal extent overlaps the FOV
-                if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
-                    # limit extent to portion within FOV
-                    x1 = int(max(0,x1))
-                    x2 = int(min(self.stimROI.stim_width,x2))
-
-                # TODO: only draw portion of pillar above ground
-                # draw goal in FOV
-                image[:, x1:x2] = self.foreground_intensity
-
-            else:
-                rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
-                
-        else:
-            # when goal outside FOV range is overlay at the extremety of the image as pilar
-            # angle_horiz sign direction {positive -> right side ; negative -> left side}
-
-            # determine pixel location on x-axis of the camera's (limited by image size)
-            if self.goal_nav and path is not None and len(path.shape) == 2:
-                if path.shape[1] < 2:
-                    return
-                dir_towards_path = path[:2, 1]  # first waypoint [x,y] 
-
-                # compute angular offset of path from center of FOV
-                angle_horiz_path = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_path)
-                if angle_horiz_path > 0:
-                    # this is the right side
-                    goal_pixel_x = image.shape[1] - 1
-                else:
-                    # this is the left side
-                    goal_pixel_x = 0
-            elif self.goal_dir_outside_fov and not self.goal_nav:
-                if angle_horiz > 0:
-                    # right side
-                    goal_pixel_x = image.shape[1] - 1
-                else:
-                    # left side
-                    goal_pixel_x = 0
-            else:
-                # no path nor mode for overlaying in goal_dir_outside_fov
-                return
-            
-            goal_size = self.goal_size_outside_fov
-            goal_size = max(1,goal_size)    # don't allow zero size
-
-            # compute goal extent
-            goal_half_size = goal_size / 2.0
-            if goal_pixel_x - goal_half_size < 0:
-                x1 = 0
-            else:
-                x1 = math.ceil(goal_pixel_x - goal_half_size)
-
-            x2 = x1 + goal_size
-
-            # check if any part of goal extent overlaps the FOV
-            if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
-                # limit extent to portion within FOV
-                x1 = int(max(0,x1))
-                x2 = int(min(self.stimROI.stim_width,x2))
-
-            image[:, x1:x2] = self.foreground_intensity
-
-    
-    def overlay_landmarks(self, image, body_look_dir, dirs_towards_landmarks, landmark_distances, landmark_shape=['Point']):
-
-        # blink state
-        if self.landmark_blink_enable and self.landmark_blink_rate > 0:
-            if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
-                self.landmark_blink_state = not self.landmark_blink_state
-                self.landmark_blink_time = time.time()
-            show_landmarks = self.landmark_blink_state
-        else:
-            show_landmarks = True
-
-        if not show_landmarks or len(dirs_towards_landmarks) == 0:
-            return image
-
-        if len(landmark_shape) == 0:
-            rospy.logerr('critical error: landmark_shape is empty; killing program')
-            assert(False)
-        if len(landmark_shape) == 1:
-            landmark_shape = landmark_shape * len(dirs_towards_landmarks)
-
-        elif len(landmark_shape) != len(dirs_towards_landmarks):
-            rospy.logerr('lenth of landmark shape input does not match length of dirs_towards_landmarks; defaulting to first landmark shape')
-            landmark_shape = [landmark_shape[0]] * len(dirs_towards_landmarks)
-
-        # compute pixel locations for landmarks within the FOV        
-        display_locations = []
-        display_distances = []
-        half_horiz_fov = self.implant_horiz_fov / 2.0
-        half_vert_fov = self.implant_vert_fov / 2.0        
-        for i, landmark_direction in enumerate(dirs_towards_landmarks):
-            
-            # compute angular offset from center of FOV
-            angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
-            angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
-            
-            # skip landmarks that are not forward of camera
-            if abs(angle_horiz) > 90.0:
-                continue
-
-            # convert angular offset to pixel offset from FOV origin
-            # use a linear angular <-> pixel offset relationship across FOV
-            #  Note: the conversion from angular offset to pixel offset is linear
-            #        since we are doing this converion for a rectified pixel space
-            #        (i.e., shifting by one pixel produces the same angular shift across
-            #         the entire image, which requires rectification and would not hold
-            #         for an unrectified pin-hole camera model)
-            angle_norm_horiz = angle_horiz / half_horiz_fov
-            angle_norm_vert = angle_vert / half_vert_fov
-            landmark_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
-            landmark_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
-            display_locations.append((landmark_pixel_y, landmark_pixel_x))
-            display_distances.append(landmark_distances[i])
-        
-        # generate blank image with background intensity 
-        #image = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.background_intensity
-
-        # add landmarks to image
-        if self.landmark_blink_state:
-
-            for i, pixel_loc in enumerate(display_locations):
-
-                # compute landmark size in units of implant pixels
-                if self.landmark_scaling == 'Fixed':
-                    landmark_size = self.landmark_size
-
-                elif self.landmark_scaling == 'Dynamic':
-                    # calculate projected landmark size based on distance
-                    landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
-                    landmark_size = (landmark_extent_theta / self.implant_horiz_fov) * self.stimROI.stim_width
-                    landmark_size = max(1,landmark_size)    # don't allow zero size
-                    
-                if landmark_shape[i] == 'Point': 
-
-                    # compute landmark extent
-                    landmark_half_size = landmark_size / 2.0
-                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
-                    x2 = x1 + landmark_size
-                    y1 = math.ceil(pixel_loc[0] - landmark_half_size)
-                    y2 = y1 + landmark_size
-                    
-                    # python round is screwed up!! :(((((
-                    # x2 = round(pixel_loc[1] + landmark_half_size)
-                    # y2 = round(pixel_loc[0] + landmark_half_size)
-
-                    # check if any part of landmark extent overlaps the FOV
-                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
-
-                        # limit extent to portion within FOV
-                        x1 = int(max(0,x1))
-                        x2 = int(min(self.stimROI.stim_width,x2))
-                        y1 = int(max(0,y1))
-                        y2 = int(min(self.stimROI.stim_height,y2))
-
-                        # draw landmark in FOV
-                        image[y1:y2, x1:x2] = self.foreground_intensity
-
-                elif landmark_shape[i] == 'Pillar':
-                    
-                    # compute landmark extent
-                    landmark_half_size = landmark_size / 2.0
-                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
-                    x2 = x1 + landmark_size
-
-                    # check if any part of landmark extent overlaps the FOV
-                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
-
-                        # limit extent to portion within FOV
-                        x1 = int(max(0,x1))
-                        x2 = int(min(self.stimROI.stim_width,x2))
-
-                        # draw landmark in FOV
-                        image[:, x1:x2] = self.foreground_intensity
-
-                else:
-                    rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
-        
-        # # publish image
-        # self.sendVisionFeedback(image, rospy.Time.now())
+        # crop to implant ROI
+        #img = self.stimROI.crop_to_roi(rgbImg)
+        # compute gray scale image
+        #grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) 
+        # downsample to implant resolution
+        #stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
+        #return stimImg
 
 
     def process_argus_filter(self, rgbImg):
         """
-        Run the Argus image pipeline and publish the 10x6 stimulation image
+        Run the Argus image pipeline and return the 10x6 stimulation image
+
+        Note: the 10x6 stimulation image rather than the full-res image is
+              returned from this method because the Argus filter parameters
+              are designed to operate on the specific resolution of the 10x6
+              image stimulation image
         
         Params:
-            rgbImg          full-res RGB image
+            rgbImg      full-res RGB image
+        Return:
+            stimImg     10x6 stimulation image
         """
         # process the Argus vision pipeline
-        stim_img = self.argus_pipeline.RunVisionPipeline(rgbImg)
-        return stim_img
-
-        # # publish image
-        # self.sendVisionFeedback(stim_img, rospy.Time.now())
+        stimImg = self.argus_pipeline.RunVisionPipeline(rgbImg)
+        return stimImg
 
 
-    def process_obstacle_filter(self, depthImg, semanticImg):
+    def process_depth_filter(self, depthImg, gnd_height, ceil_height, T_map2cam, debug_publisher=None):
         """
-        [DEPRECATED]
-        Compute an obstacle image using image processing of the current sensor frame
-        and publish the vision feedback image
+        Compute depth-based visual feedback
 
         Params:
-            depthImg        full-res raw depth image
-            semanticImg     full-res image of semantic label values
-        """
+            depthImg    full-res raw depth image
+            gnd_height  ground reference height w.r.t to map
+            T_map2cam   homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
+        Return:
+            procImg     full-res processed image
+        """        
 
-        # process obstacle filter
-        use_connected_components = False
-        depth_intensity_scaling = True
-        img = self.vision_processing.find_obstacles(depthImg, semanticImg, self.max_depth, 
-                    use_connected_components, depth_intensity_scaling)
-        return img
+        if debug_publisher is not None:
+            img_offsets = (0,0)
+        else:
+            # limit processing to the visual ROI to save computation
+            img_offsets = self.stimROI.get_rotated_square_crop_roi_bounds()[0:2]
+        
+        processImg = np.copy(depthImg)  # for some reason, depthImg is read-only here
 
-        # # publish image
-        # self.sendVisionFeedback(img, rospy.Time.now())
+        min_depth_thresh = self.min_depth * 1000
+        max_depth_thresh = self.max_depth * 1000
+
+        # remove values beyond max depth
+        processImg[(processImg > max_depth_thresh)] = 0
+
+        # remove ground pixels
+        #timer = time.time()
+        if self.remove_ground_plane and T_map2cam is not None:
+            self.vision_processing.clear_depth_ground_ceiling_pixels(processImg, gnd_height, ceil_height, T_map2cam, img_offsets)
+        #rospy.logwarn(f"Time for ground removal {time.time() - timer}")
+        else:
+            rospy.logwarn("VisionProcessing: T_map2cam not initialized, ground not removed from depth image")
+
+        # if debug_publisher is None:
+        #     # crop to ROI in advance to save computation
+        #     processImg = self.stimROI.crop_to_roi(processImg, interp=cv2.INTER_NEAREST)
+
+        # convert to grayscale for visualization
+        if self.invert_depth_intensity:
+            # distant objects are bright
+            sub_min_idx = np.where((processImg > 0) & (processImg < min_depth_thresh))
+            grayImg = (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity) + self.foreground_min_intensity).astype(np.uint8)
+            grayImg[sub_min_idx] = self.foreground_min_intensity    # correct sub min depth threshold values
+        else:
+            # near objects are bright
+            zero_idx = np.where(processImg == 0)
+            sub_min_idx = np.where((processImg > 0) & (processImg < min_depth_thresh))
+            grayImg = self.foreground_max_intensity - (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity)).astype(np.uint8)
+            grayImg[zero_idx] = 0   # restore zero values (since intensity inversion sets these to max brightness)
+            grayImg[sub_min_idx] = self.foreground_max_intensity    # correct sub min depth threshold values
+
+        # # debug publishing
+        # if debug_publisher is not None:
+        #     # publish debug at full-res 
+        #     debugImg = self.stimROI.draw_roi_on_image(grayImg)
+        #     debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
+        #     self.publishDebugImg(debugImg, debug_publisher)
+        #     # now crop to ROI
+        #     grayImg = self.stimROI.crop_to_roi(grayImg, interp=cv2.INTER_NEAREST)
+
+        # # downsample to implant resolution
+        #stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
+        #return stimImg
+
+        return grayImg
 
 
-    def process_obstacle_filter2(self, msg: ObstacleData, depth_intensity_scaling=True, debug_publisher=None):
+    def process_map_obstacles_filter(self, msg: ObstacleData, depth_intensity_scaling=True, debug_publisher=None):
         """
         Compute an obstacle image using obstacle data from mapping (rather than
         using image processing of the current sensor frame) and publish the
@@ -539,11 +360,11 @@ class VisionFeedback:
         # generate vision feedback
         if depth_intensity_scaling:
             img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
-            img[v,u] = ((self.max_depth - depth) / self.max_depth * 255).astype(int)
+            img[v,u] = ((self.max_depth - depth) / self.max_depth * (self.foreground_max_intensity - self.foreground_min_intensity) + self.foreground_min_intensity).astype(int)
         else:
             # build image of obstacle points
             img = np.zeros((self.caminfo.height, self.caminfo.width), np.uint8)
-            img[v,u] = 255   
+            img[v,u] = self.foreground_max_intensity
         
         # crop to implant roi (FOV width/height mapped to visual feedback)
         img_roi = self.stimROI.crop_to_roi(img)
@@ -587,10 +408,10 @@ class VisionFeedback:
         # intesity scaling based correction
         #img_out3 = utility.regionGrowningCorrection(img_out2, centers, 1)
         
-        # debug publisher
-        if debug_publisher is not None:
-            img_debug = self.stimROI.draw_roi_on_image(img)
-            self.publishDebugImg(img_debug, debug_publisher)
+        # # debug publisher
+        # if debug_publisher is not None:
+        #     img_debug = self.stimROI.draw_roi_on_image(img)
+        #     self.publishDebugImg(img_debug, debug_publisher)
 
         # for development
         # msgOut = self.cv_bridge.cv2_to_imgmsg(img_out2, encoding="passthrough")
@@ -600,79 +421,428 @@ class VisionFeedback:
         return img_out2
 
 
-    def process_depth_filter(self, depthImg, gnd_height, ceil_height, T_map2cam, debug_publisher=None):
+    # def process_obstacle_filter(self, depthImg, semanticImg):
+    #     """
+    #     [DEPRECATED]
+    #     Compute an obstacle image using image processing of the current sensor frame
+    #     and publish the vision feedback image
+
+    #     Params:
+    #         depthImg        full-res raw depth image
+    #         semanticImg     full-res image of semantic label values
+    #     """
+
+    #     # process obstacle filter
+    #     use_connected_components = False
+    #     depth_intensity_scaling = True
+    #     img = self.vision_processing.find_obstacles(depthImg, semanticImg, self.max_depth, 
+    #                 use_connected_components, depth_intensity_scaling)
+    #     return img
+
+    #     # # publish image
+    #     # self.sendVisionFeedback(img, rospy.Time.now())
+
+
+    def overlay_nav_goal(self, image, goal_map, T_cam2map, gnd_height, ceil_height):
+
+        # blink state
+        if self.goal_blink_enable and self.goal_blink_rate > 0:
+            if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
+                self.goal_blink_state = not self.goal_blink_state
+                self.goal_blink_time = time.time()
+            show_goal = self.goal_blink_state
+        else:
+            show_goal = True
+        if not show_goal:
+            return
+
+        # overlay goal point
+        self.overlay_point(image, goal_map, T_cam2map, gnd_height, ceil_height, self.goal_shape, 
+                    self.goal_scaling, self.goal_size, self.limit_goal_visibility_depth)
+
+
+    def overlay_landmarks(self, image, landmarks_map, T_cam2map, gnd_height, ceil_height):
+
+        if len(landmarks_map) == 0:
+            return
+
+        # blink state
+        if self.landmark_blink_enable and self.landmark_blink_rate > 0:
+            if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
+                self.landmark_blink_state = not self.landmark_blink_state
+                self.landmark_blink_time = time.time()
+            show_landmarks = self.landmark_blink_state
+        else:
+            show_landmarks = True
+        if not show_landmarks:
+            return
+
+        # overlay each landmark
+        for i, landmark_map in enumerate(landmarks_map):
+            self.overlay_point(image, landmark_map, T_cam2map, gnd_height, ceil_height, 
+                        self.landmark_shape, self.landmark_scaling, self.landmark_size, self.limit_landmark_visibility_depth)
+
+    
+    def overlay_point(self, image, pt_map, T_cam2map, gnd_height, ceil_height, pt_shape="Point", pt_scaling="Dynamic", pt_size=1, limit_visibility_depth=False):
         """
-        Compute depth-encoded image and publish the 10x6 stimulation image
-
         Params:
-            depthImg              full-res raw depth image
-            gnd_height            ground reference height w.r.t to map
-            T_map2cam             homogenuos form matrix (4x4 numpy array) with transfromation camera to map frame 
-        """        
+            image       full-res image on which to add the point overlay (image is modified in-place)
+            pt_map      3D position of overlay point in map coordinates
+            T_cam2map   transformation from map to camera coordinates
+            gnd_height  the z reference height of the ground in map coordinates (meters)
+            ceil_height the z reference height of the celing in map coordinates (meters)
+            pt_shape    must be one of {'Point', 'Pillar'}
+            pt_scaling  must be one of {'Fixed', 'Dynamic'}
+            pt_size     the size of the point overlay in units of stimulation pixel size
+            limit_visibility_depth     if True then point will only be shown if it is within the 'max_depth' distance of the camera
+        """
+        #rospy.logwarn("overlay_point()")
 
-        if debug_publisher is not None:
-            img_offsets = (0,0)
+        # transform point to camera and image coordinates
+        pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
+        pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
+
+        # check that point is forward of the camera
+        if pt_cam[2] < 0:
+            return
+
+        # point distance check
+        pt_distance = np.linalg.norm(pt_cam)
+        if limit_visibility_depth and pt_distance > self.max_depth:
+            return
+
+        # point size
+        # (scaled to units of stimulation pixels)
+        stim_pixel_extent_deg = self.stimROI.stim_fow_w_deg / self.stimROI.stim_width
+        cam_pixel_extent_deg = self.cam_fov_w_deg / self.caminfo.width
+        stim_pixel_scale_factor = stim_pixel_extent_deg / cam_pixel_extent_deg
+        if pt_scaling == 'Fixed':
+            # scale the goal size such that each increment changes the size by one stimulation pixel size
+            point_size = pt_size * stim_pixel_scale_factor
+        elif pt_scaling == 'Dynamic':
+            # calculate projected goal size based on distance to goal
+            # here we select the metric goal size to be 0.2195 meters across
+            # TODO: use pt_size as the metric size instead of hardcoding this?
+            #       pt_size would need to be a floating point rather than integer in this case...
+            pt_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*pt_distance)))
+            point_size = (pt_extent_theta / self.cam_fov_w_deg) * self.caminfo.width
         else:
-            # limit processing to the visual ROI to save computation
-            img_offsets = self.stimROI.get_rotated_square_crop_roi_bounds()[0:2]
+            rospy.logerr("Unrecognized point scaling type, point cannot be overlayed")
+            return
+        # don't let point size be less than the size of one stimulation pixel
+        point_size = max(stim_pixel_scale_factor, point_size)
+
+        # point shape
+        if pt_shape == 'Point': 
+
+            # compute goal bounds
+            pt_half_size = point_size / 2.0
+            x1 = math.ceil(pt_pix[0] - pt_half_size)
+            x2 = x1 + point_size
+            y1 = math.ceil(pt_pix[1] - pt_half_size)
+            y2 = y1 + point_size
         
-        processImg = np.copy(depthImg)  # for some reason, depthImg is read-only here
+            # check if any part of goal overlaps the image
+            if (x1 <= self.caminfo.width-1 and x2 >= 0 and y1 <= self.caminfo.height-1 and y2 >= 0):
+                # find portion of goal bounds within the image
+                x1 = int(max(0,x1))
+                x2 = int(min(self.caminfo.width-1,x2))
+                y1 = int(max(0,y1))
+                y2 = int(min(self.caminfo.height-1,y2))
 
-        # remove values beyond max depth
-        max_depth_value = self.max_depth * 1000
-        processImg[(processImg > max_depth_value)] = 0
+                #rospy.logwarn(f"restricted point bounds {x1} {x2} {y1} {y2}")
+                # draw goal
+                image[y1:y2+1, x1:x2+1] = self.overlay_intensity
 
-        # remove ground pixels
-        #timer = time.time()
-        if T_map2cam is not None:
-            self.vision_processing.depth_remove_gnd_ceil_vectorized(processImg, gnd_height, ceil_height, T_map2cam, img_offsets)
-            #self.vision_processing.depth_remove_gnd(processImg, gnd_height, T_map2cam, img_offsets)
-        #elapsedTime = time.time() - timer 
-        #rospy.logwarn(f"elapsedTime = {elapsedTime}")
+        elif pt_shape == 'Pillar':
+
+            # compute the bottom and top pixels for the vertical pillar center line
+            # centered on the goal location and extendeing from ground to ceiling
+            #
+            #  NOTE: this routine assumes that the roll axis of the camera is level with the horizon
+            #
+            bottom_pix, top_pix = self.vision_processing.compute_vertical_pillar_pixels(
+                    pt_map, T_cam2map, gnd_height, ceil_height)
+                    
+            if bottom_pix is not None and top_pix is not None:
+                # compute the pillar bounds
+                #
+                #  NOTE: the top of the pillar has the smallest y-value because the y-axis
+                #        is inverted in the image
+                #
+                pt_half_size = point_size / 2.0
+                x1 = math.ceil(bottom_pix[0] - pt_half_size)
+                x2 = x1 + point_size
+                y1 = math.ceil(top_pix[1])      
+                y2 = math.ceil(bottom_pix[1])
+
+                # with np.printoptions(precision=1, suppress=True):
+                #     rospy.logwarn(f"cam {pt_cam}   bottom {bottom_pix}  top {top_pix}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
+                #     #rospy.logwarn(f"map {pt_map}   cam {pt_cam}   dist {pt_distance:.1f}   bounds {int(x1)} {int(x2)} {int(y1)} {int(y2)}")
+
+                # check if any part of the pillar overlaps the image
+                if (x1 <= self.caminfo.width-1 and x2 >= 0 and y1 <= self.caminfo.height-1 and y2 >= 0):
+                    # find portion of pillar bounds within the image
+                    x1 = int(max(0,x1))
+                    x2 = int(min(self.caminfo.width-1,x2))
+                    y1 = int(max(0,y1))
+                    y2 = int(min(self.caminfo.height-1,y2))
+                    # draw pillar
+                    image[y1:y2+1, x1:x2+1] = self.overlay_intensity
+
         else:
-            rospy.logwarn("VisionProcessing: T_map2cam not initialized, ground not removed from depth image")
+            rospy.logerr("Unrecognized point type, point cannot be overlayed")
+            return
 
-        if debug_publisher is None:
-            # crop to ROI in advance to save computation
-            processImg = self.stimROI.crop_to_roi(processImg)
 
-        # convert to grayscale for visualization
-        if self.depth_filter_invert:
-            # distant objects bright
-            grayImg = ((processImg / max_depth_value) * 255).astype(np.uint8)
+    def cue_point_outside_roi_fov(self, roiImage, body_look_dir, dir_towards_pt):
+        """
+        Check if point is outside FOV and if so then display a blinking cue on the 
+        ROI image border to indicate the direction towards the point
+
+        NOTE: this routine only works correctly for a non-rotated ROI since it only
+            blinks the left or right border of the ROI grid
+
+        Params
+            roiImg          the cropped and down-sampled stimulation image 
+            body_look_dir   the look direction of the body frame in map coordinates (deg)
+            dir_towards_pt  the offset vector from the body origin to the point in map coordinates (deg)
+        """
+
+        #rospy.logerr("cue_point_outside_roi_fov")
+
+        # blink state
+        if (time.time() - self.visual_cueing_blink_time) > (1 / (2.*self.visual_cueing_blink_rate)):
+            self.visual_cueing_blink_state = not self.visual_cueing_blink_state
+            self.visual_cueing_blink_time = time.time()
+        if not self.visual_cueing_blink_state:
+            return        
+
+        # compute pixel location of goal within the FOV
+        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
+        #half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0
+        
+        # compute angular offset of goal from center of FOV
+        angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_pt)
+        #angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_pt)
+
+        if angle_horiz < -half_horiz_fov:
+            # cue left
+            roiImage[:, 0:self.visual_cueing_size] = 255
+
+        elif angle_horiz > half_horiz_fov:
+            # cue right
+            roiImage[:, -self.visual_cueing_size:] = 255
+
+
+    def overlay_nav_goal_on_roi(self, roiImg, body_look_dir, dir_towards_goal, pt_distance, path):
+        """
+        This method overlays the nav goal point on the precropped and downsampled ROI image
+
+        NOTE: this method does not support a rotated ROI region and can only
+              draw a pillar of unlimited vertical extent
+        """
+
+        #rospy.logerr("overlay_nav_goal_on_roi()")
+
+        # TODO: only draw portion of pillar above ground
+        # TODO: handle rotated roi
+
+        # compute pixel location of goal within the FOV
+        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
+        half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0
+        # compute angular offset of goal from center of FOV
+        angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
+        angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
+        
+        # convert angular offset to pixel offset from FOV origin
+        # use a linear angular <-> pixel offset relationship across FOV
+        #  Note: the conversion from angular offset to pixel offset is linear
+        #        since we are doing this converion for a rectified pixel space
+        #        (i.e., shifting by one pixel produces the same angular shift across
+        #         the entire image, which requires rectification and would not hold
+        #         for an unrectified pin-hole camera model)
+        angle_norm_horiz = angle_horiz / half_horiz_fov
+        angle_norm_vert = angle_vert / half_vert_fov
+        goal_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
+        goal_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
+
+        # skip visualization if goal is outside the camera's view
+        if goal_pixel_x >= self.stimROI.stim_width or goal_pixel_x < 0:
+            rospy.logerr(f"outside fov goal_pixel_x = {goal_pixel_x} goal_pixel_y = {goal_pixel_y}")
+            return
+            
+        # blink state
+        if self.goal_blink_enable and self.goal_blink_rate > 0:
+            if time.time() - self.goal_blink_time > 1 / (2*self.goal_blink_rate):
+                self.goal_blink_state = not self.goal_blink_state
+                self.goal_blink_time = time.time()
+            show_goal = self.goal_blink_state
         else:
-            # near objects bright
-            zero_idx = np.where(processImg == 0)
-            grayImg = 255 - ((processImg / max_depth_value) * 255).astype(np.uint8)
-            grayImg[zero_idx] = 0   # restore zero values (since intensity inversion sets these to max brightness)
+            show_goal = True
+        if not show_goal:
+            return
+        
+        # goal size (units: implant pixels)
+        if self.goal_scaling == 'Fixed':
+            goal_size = self.goal_size
+        elif self.goal_scaling == 'Dynamic':
+            # calculate projected goal size based on distance to goal
+            goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
+            goal_size = (goal_extent_theta / self.stimROI.stim_fow_w_deg) * self.stimROI.stim_width
+        goal_size = max(1,goal_size)    # don't allow zero size
+        
+        # goal shape
+        if self.goal_shape == 'Point': 
+            
+            # compute goal extent
+            goal_half_size = goal_size / 2.0
+            x1 = math.ceil(goal_pixel_x - goal_half_size)
+            x2 = x1 + goal_size
+            y1 = math.ceil(goal_pixel_y - goal_half_size)
+            y2 = y1 + goal_size
+        
+            # check if any part of goal extent overlaps the FOV
+            if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
+                # limit extent to portion within FOV
+                x1 = int(max(0,x1))
+                x2 = int(min(self.stimROI.stim_width,x2))
+                y1 = int(max(0,y1))
+                y2 = int(min(self.stimROI.stim_height,y2))
 
-        # debug publishing
-        if debug_publisher is not None:
-            # publish debug at full-res 
-            debugImg = self.stimROI.draw_roi_on_image(grayImg)
-            debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
-            self.publishDebugImg(debugImg, debug_publisher)
-            # now crop to ROI
-            grayImg = self.stimROI.crop_to_roi(grayImg)
+            # draw goal in FOV
+            roiImg[y1:y2, x1:x2] = self.overlay_intensity
 
-        # downsample to implant resolution
-        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
+        elif self.goal_shape == 'Pillar':
 
-        return stimImg
+            # compute goal extent
+            goal_half_size = goal_size / 2.0
+            x1 = math.ceil(goal_pixel_x - goal_half_size)
+            x2 = x1 + goal_size
+
+            # check if any part of goal extent overlaps the FOV
+            if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
+                # limit extent to portion within FOV
+                x1 = int(max(0,x1))
+                x2 = int(min(self.stimROI.stim_width,x2))
+
+            # draw goal in FOV
+            roiImg[:, x1:x2] = self.overlay_intensity
+
+        else:
+            rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
 
 
-    def process_passthrough(self, rgbImg):
 
-        # crop to implant ROI
-        img = self.stimROI.crop_to_roi(rgbImg)
+    def overlay_landmarks_on_roi(self, roiImg, body_look_dir, dirs_towards_landmarks, landmark_distances):
+        """
+        This method overlays the landmark points on the precropped and downsampled ROI image
 
-        # compute gray scale image
-        grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+        NOTE: this method does not support a rotated ROI region and can only
+              draw a pillar of unlimited vertical extent
+        """
 
-        # downsample to implant resolution
-        stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
+        # TODO: only draw portion of pillar above ground
+        # TODO: handle rotated roi
 
-        return stimImg
+        # blink state
+        if self.landmark_blink_enable and self.landmark_blink_rate > 0:
+            if time.time() - self.landmark_blink_time > 1 / (2*self.landmark_blink_rate):
+                self.landmark_blink_state = not self.landmark_blink_state
+                self.landmark_blink_time = time.time()
+            show_landmarks = self.landmark_blink_state
+        else:
+            show_landmarks = True
 
-        # # publish image
-        # self.sendVisionFeedback(stimImg, rospy.Time.now())        
+        if not show_landmarks or len(dirs_towards_landmarks) == 0:
+            return
+
+        # compute pixel locations for landmarks within the FOV        
+        display_locations = []
+        display_distances = []
+        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
+        half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0        
+        for i, landmark_direction in enumerate(dirs_towards_landmarks):
+            
+            # compute angular offset from center of FOV
+            angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, landmark_direction)
+            angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, landmark_direction)
+            
+            # skip landmarks that are not forward of camera
+            if abs(angle_horiz) > 90.0:
+                continue
+
+            # convert angular offset to pixel offset from FOV origin
+            # use a linear angular <-> pixel offset relationship across FOV
+            #  Note: the conversion from angular offset to pixel offset is linear
+            #        since we are doing this converion for a rectified pixel space
+            #        (i.e., shifting by one pixel produces the same angular shift across
+            #         the entire image, which requires rectification and would not hold
+            #         for an unrectified pin-hole camera model)
+            angle_norm_horiz = angle_horiz / half_horiz_fov
+            angle_norm_vert = angle_vert / half_vert_fov
+            landmark_pixel_x = round(self.stimROI.stim_width/2 + (self.stimROI.stim_width/2 * angle_norm_horiz))
+            landmark_pixel_y = round(self.stimROI.stim_height/2 - (self.stimROI.stim_height/2 * angle_norm_vert))
+            display_locations.append((landmark_pixel_y, landmark_pixel_x))
+            display_distances.append(landmark_distances[i])
+
+        # add landmarks to image
+        if self.landmark_blink_state:
+
+            for i, pixel_loc in enumerate(display_locations):
+
+                # compute landmark size in units of implant pixels
+                if self.landmark_scaling == 'Fixed':
+                    landmark_size = self.landmark_size
+
+                elif self.landmark_scaling == 'Dynamic':
+                    # calculate projected landmark size based on distance
+                    landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
+                    landmark_size = (landmark_extent_theta / self.stimROI.stim_fow_w_deg) * self.stimROI.stim_width
+                    landmark_size = max(1,landmark_size)    # don't allow zero size
+                    
+                if self.landmark_shape == 'Point': 
+
+                    # compute landmark extent
+                    landmark_half_size = landmark_size / 2.0
+                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
+                    x2 = x1 + landmark_size
+                    y1 = math.ceil(pixel_loc[0] - landmark_half_size)
+                    y2 = y1 + landmark_size
+                    
+                    # python round is screwed up!! :(((((
+                    # x2 = round(pixel_loc[1] + landmark_half_size)
+                    # y2 = round(pixel_loc[0] + landmark_half_size)
+
+                    # check if any part of landmark extent overlaps the FOV
+                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0 and y1 <= self.stimROI.stim_height-1 and y2 >= 0):
+
+                        # limit extent to portion within FOV
+                        x1 = int(max(0,x1))
+                        x2 = int(min(self.stimROI.stim_width,x2))
+                        y1 = int(max(0,y1))
+                        y2 = int(min(self.stimROI.stim_height,y2))
+
+                        # draw landmark in FOV
+                        roiImg[y1:y2, x1:x2] = self.overlay_intensity
+
+                elif self.landmark_shape == 'Pillar':
+                    
+                    # compute landmark extent
+                    landmark_half_size = landmark_size / 2.0
+                    x1 = math.ceil(pixel_loc[1] - landmark_half_size)
+                    x2 = x1 + landmark_size
+
+                    # check if any part of landmark extent overlaps the FOV
+                    if (x1 <= self.stimROI.stim_width-1 and x2 >= 0):
+
+                        # limit extent to portion within FOV
+                        x1 = int(max(0,x1))
+                        x2 = int(min(self.stimROI.stim_width,x2))
+
+                        # draw landmark in FOV
+                        roiImg[:, x1:x2] = self.overlay_intensity
+
+                else:
+                    rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
+        
