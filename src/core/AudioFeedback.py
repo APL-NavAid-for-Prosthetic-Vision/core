@@ -7,7 +7,7 @@ from openal import audio, al, loaders
 import rospy
 import time
 import math
-from typing import List
+from typing import List, Tuple
 from threading import Lock
 
 import numpy as np
@@ -19,6 +19,9 @@ from sensor_msgs.msg import PointCloud
 from rtabmap_ros.msg import ObstacleData, ObstaclesBBXMapData, SelectedPointCloud
 from tf import transformations
 import cv2
+from itertools import zip_longest
+
+import heapq
 
 class AudioMode(Enum):
     OBSTACLE = 1
@@ -45,10 +48,16 @@ class AudioFeedback:
         self.secondary_dist_threshold = 20.0 #in feet
         self.speech_period = 3.0
         self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
-
+        self.old_queue = []
+        self.new_queue = []
         self.announce_percent_change = 0.4 #how much percentage change to announce distance
         self.audio_cnt = 0
         self.current_points = []
+
+        #component announcement parameters
+        self.component_tuples = []
+        self.distance_drop_threshold = 0.5
+        self.distance_raise_threshold = 1.25
         #mapping of landmarkID to object wav file
         self.object_text_map = {
             5 : "chair",
@@ -193,7 +202,6 @@ class AudioFeedback:
         self.pubPlayAudio.publish(play_audio_msg)
 
 
-    
     def announce_path(self, path, position):
         dir_towards_path = path[:2, 1]
         next_node_distance = np.linalg.norm(dir_towards_path)
@@ -210,61 +218,129 @@ class AudioFeedback:
         play_audio_msg.positions = position + np.array([1, 0, 0])
         self.pubPlayAudio.publish(play_audio_msg)
 
-    def obstacle_data_callback(self, msg: ObstacleData):
-        camPts = self.get_points_from_obstacle_data(msg)
-        distances = []
-        for cam_point in camPts:
-            distances.append(np.linalg.norm([cam_point[0], cam_point[1], cam_point[2]]))
+
+    # def process_points(self, component_map: dict, T_map2body: np.ndarray):
+    #     if len(self.old_queue) == 0:
+    #         queue = []
+    #         for label, point in component_map.items():
+    #             queue.append((np.linalg.norm(T_map2body[:3, 3] - point),point))
+    #         heapq.heapify(queue)
+    #         self.old_queue = queue
+
+    #         self.old_queue = self.new_queue
+    def process_points(self, component_list: list, t_map2body: np.ndarray, body_look_dir_map) -> None:
         
-    def segment_points_by_angle(points: List[List]):
-        for camPt in points:
-            angle = math.atan2(camPt[1], camPt[0]) * (180/np.pi)
-
-
-
-        
-    def get_points_from_obstacle_data(self, msg: ObstacleData):
-        """
-        Compute an obstacle image using obstacle data from mapping (rather than
-        using image processing of the current sensor frame) and publish the
-        vision feedback image
-        """
-
-        #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
-        #print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
-
-        q = msg.T_cam_pts.orientation
-        T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
-        R_cam_pts = T[0:3,0:3]
-        p_cam_pts = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
-        #print(" T_cam_pts:")
-        #print(np.column_stack((T[0:3,:], p_cam_pts)))
+        new_component_tuples = []
+        print(component_list)
+        for component_list_point, component_tuple in zip_longest(component_list, self.component_tuples):
+            if component_list_point is None:
+                break
+            elif component_tuple is None:
+                #announce
+                new_component_tuples.append((np.linalg.norm(component_list_point - t_map2body), component_list_point))
+            else:
             
-        # parse data to extract 3D points
-        #print(f" pts frame points:")
-        dataImgs = []
-        numTotalPoints = 0
-        for data in msg.pointClouds:
-            dataImg = self.cv_bridge.imgmsg_to_cv2(data, desired_encoding="passthrough")
-            dataImgs.append(dataImg)
-            if dataImg.shape[0] != 1:
-                rospy.logerr("invalid obstacleData format")
-            numTotalPoints += dataImg.shape[1]
-        pts = np.empty([numTotalPoints, 3], dtype=np.float)
-        pt_idx = 0
-        for img_idx, dataImg in enumerate(dataImgs):
-            # if pt_idx < 3:
-            #     print(f" obstacleId: {msg.obstacleIds[img_idx]}")
-            numPoints = dataImg.shape[1]
-            for i in range(0,numPoints):
-                pts[pt_idx,:] = dataImg[0,i,0:3]   # x,y,z (skip rgb)
-                # if pt_idx < 3:
-                #     print(f"  {pts[pt_idx,0]} {pts[pt_idx,1]} {pts[pt_idx,2]}")
-                pt_idx += 1
+                current_distance = np.linalg.norm(component_list_point - t_map2body)
+                if current_distance <= component_tuple[0] * self.distance_drop_threshold:
+                    ##announce
+                    self.announce_point(component_list_point, t_map2body, body_look_dir_map)
+                    new_component_tuple = (current_distance, component_list_point)
+                elif current_distance >= component_tuple[0] * self.distance_raise_threshold:
+                    ##announce
+                    self.announce_point(component_list_point, t_map2body, body_look_dir_map)
+                    new_component_tuple = (current_distance, component_list_point)
+                else:
+                    new_component_tuple = component_tuple
+                
+                new_component_tuples.append(new_component_tuple)
+        
+        self.component_tuples = new_component_tuples
 
-        # transform points from pts frame to camera frame
-        camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
-        return camPts
+    def announce_point(self, point: np.ndarray, t_map2body: np.ndarray, body_look_dir: np.ndarray):
+        point_offset = point - t_map2body
+
+        point_offset[2] = 0
+        body_look_dir[2] = 0
+
+        point_offset = point_offset/np.linalg.norm(point_offset)
+        body_look_dir = body_look_dir/np.linalg.norm(body_look_dir)
+
+        theta = np.degrees(np.arccos(np.dot(point_offset, body_look_dir)))
+        cross = np.cross(point_offset, body_look_dir)
+
+        if cross[2] < 0:
+            theta = -theta
+
+        oclock_angle = round((12 - (theta/(30))) % 12)
+        if oclock_angle == 0:
+            oclock_angle = 12
+
+        words = []         
+        words.append(f"Object at {oclock_angle} o'clock")
+        play_audio_msg = PlayAudio()
+        play_audio_msg.use_openal = False
+        play_audio_msg.seq_id = 0
+        play_audio_msg.sequential = False
+        play_audio_msg.words = words
+        play_audio_msg.positions = np.array([1, 0, 0])
+        self.pubPlayAudio.publish(play_audio_msg)
+
+
+    # def obstacle_data_callback(self, msg: ObstacleData):
+    #     camPts = self.get_points_from_obstacle_data(msg)
+    #     distances = []
+    #     for cam_point in camPts:
+    #         distances.append(np.linalg.norm([cam_point[0], cam_point[1], cam_point[2]]))
+        
+    # def segment_points_by_angle(points: List[List]):
+    #     for camPt in points:
+    #         angle = math.atan2(camPt[1], camPt[0]) * (180/np.pi)
+
+
+
+        
+    # def get_points_from_obstacle_data(self, msg: ObstacleData):
+    #     """
+    #     Compute an obstacle image using obstacle data from mapping (rather than
+    #     using image processing of the current sensor frame) and publish the
+    #     vision feedback image
+    #     """
+
+    #     #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
+    #     #print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
+
+    #     q = msg.T_cam_pts.orientation
+    #     T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
+    #     R_cam_pts = T[0:3,0:3]
+    #     p_cam_pts = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
+    #     #print(" T_cam_pts:")
+    #     #print(np.column_stack((T[0:3,:], p_cam_pts)))
+            
+    #     # parse data to extract 3D points
+    #     #print(f" pts frame points:")
+    #     dataImgs = []
+    #     numTotalPoints = 0
+    #     for data in msg.pointClouds:
+    #         dataImg = self.cv_bridge.imgmsg_to_cv2(data, desired_encoding="passthrough")
+    #         dataImgs.append(dataImg)
+    #         if dataImg.shape[0] != 1:
+    #             rospy.logerr("invalid obstacleData format")
+    #         numTotalPoints += dataImg.shape[1]
+    #     pts = np.empty([numTotalPoints, 3], dtype=np.float)
+    #     pt_idx = 0
+    #     for img_idx, dataImg in enumerate(dataImgs):
+    #         # if pt_idx < 3:
+    #         #     print(f" obstacleId: {msg.obstacleIds[img_idx]}")
+    #         numPoints = dataImg.shape[1]
+    #         for i in range(0,numPoints):
+    #             pts[pt_idx,:] = dataImg[0,i,0:3]   # x,y,z (skip rgb)
+    #             # if pt_idx < 3:
+    #             #     print(f"  {pts[pt_idx,0]} {pts[pt_idx,1]} {pts[pt_idx,2]}")
+    #             pt_idx += 1
+
+    #     # transform points from pts frame to camera frame
+    #     camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
+    #     return camPts
 
     
 

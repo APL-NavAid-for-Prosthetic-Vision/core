@@ -86,6 +86,8 @@ class CoreNode:
         # state parameters
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
+        
+        
         # landmarks
         self.landmarks_lock = Lock()
         self.landmark_update_time = time.time()
@@ -114,8 +116,10 @@ class CoreNode:
         self.seg_length_fixed_change = 0.3
         self.path_announce_time = 0
         # obstacles
-        self.obstacle_point_cloud = []
-        self.point_cloud_lock = Lock()
+        self.closest_component_map = {}
+        self.closest_component_list = []
+        self.all_component_points = []
+        self.component_lock = Lock()
         # state
         # mapping        
         self.mapping_msg = None
@@ -1345,6 +1349,7 @@ class CoreNode:
 
         self.update_path_auxiliary_feedback(T_map2body, current_time)
         self.update_landmark_auxiliary_feedback(T_map2body, current_time)
+        self.update_obstacle_auxiliary_feedback(T_map2body, current_time)
 
 
     def update_path_auxiliary_feedback(self, T_map2body, current_time):
@@ -1454,16 +1459,28 @@ class CoreNode:
                     self.audio_last_update_time = current_time      
                     self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
 
+    def update_obstacle_auxiliary_feedback(self, T_map2body: np.ndarray, current_time: float):
+        
+        t_map2body, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+        closest_component_map = None
+        closest_component_list = None
+        with self.component_lock:
+            closest_component_map = copy.deepcopy(self.closest_component_map)
+            closest_component_list = copy.deepcopy(self.closest_component_list)
+        
+        
+        # self.audio.process_points(closest_component_map, T_map2body)
+        self.audio.process_points(closest_component_list, t_map2body, body_look_dir_map)
 
-    def get_body_position_look_direction(self, Tnew2body):
+    def get_body_position_look_direction(self, T_new2body):
         """
         Get body position and look direction in new coordinate frame
         where look direction is along the x-axis in the body frame
         """
 
         # extract translation
-        body_pos = Tnew2body[:3,3]
-        body_look_dir = Tnew2body[:3,:3].dot(np.array((1,0,0)))
+        body_pos = T_new2body[:3,3]
+        body_look_dir = T_new2body[:3,:3].dot(np.array((1,0,0)))
         return body_pos, body_look_dir
 
 
@@ -1536,7 +1553,7 @@ class CoreNode:
         return (landmark_offsets_map, landmark_distances_map, selected_landmark_offsets_map, selected_landmark_distances_map)
 
 
-    def get_nav_goal_offset_in_map_frame(self, body_pos_map):
+    def get_nav_goal_offset_in_map_frame(self, body_pos_map: np.ndarray):
 
         # get current nav goal
         nav_goal = self.get_nav_goal()
@@ -1555,25 +1572,30 @@ class CoreNode:
 
         return (goal_offset_map, goal_distance_map)
 
-    def selected_point_cloud_callback(self, msg: SelectedPointCloud):
-        # img = self.cv_bridge.imgmsg_to_cv2(msg.component_grid, desired_encoding="passthrough")
-        T_map2body = self.get_T_map2body()
-        t_map2body, vec_look_dir = self.get_body_position_look_direction(T_map2body)
 
-        with self.point_cloud_lock:
-            self.obstacle_point_cloud.clear()
-            closest_component_map = {}
+    def selected_point_cloud_callback(self, msg: SelectedPointCloud):
+        
+        T_map2body = self.get_T_map2body()
+        t_map2body = T_map2body[:3,3]
+        with self.component_lock:
+            self.closest_component_map.clear()
+            # self.all_component_points.clear()
             for point, component_label in zip(msg.point_cloud.points, msg.point_connected_component):
-                if component_label in closest_component_map:
-                    closest_point_np = np.array([closest_component_map[component_label].x, closest_component_map[component_label].y, closest_component_map[component_label].z])
-                    curr_point_np = np.array([point.x, point.y, point.z])
+                # self.all_component_points.append(point)
+                 #np.array([self.closest_component_map[component_label].x, self.closest_component_map[component_label].y, self.closest_component_map[component_label].z])
+                point_np = np.array([point.x, point.y, point.z])
+                if component_label in self.closest_component_map:
+                    closest_point_np = self.closest_component_map[component_label]
                     closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
-                    curr_point_distance = np.linalg.norm(curr_point_np - t_map2body)
-                    closest_component_map[component_label] = closest_component_map[component_label] if closest_point_distance > curr_point_distance else point
+                    curr_point_distance = np.linalg.norm(point_np - t_map2body)
+                    self.closest_component_map[component_label] = self.closest_component_map[component_label] if closest_point_distance < curr_point_distance else point_np
                 else:
-                    closest_component_map[component_label] = point   
-            
-            
+                    self.closest_component_map[component_label] = point_np   
+            self.closest_component_list = list(self.closest_component_map.values())
+            self.closest_component_list.sort(key=lambda point:np.linalg.norm(point - t_map2body))
+            # self.all_component_points.sort(key=lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body))
+            # print(list(map(lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body), self.closest_component_list)))
+            # print(list(map(lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body), self.all_component_points)))
 
     # def check_goal_reached(self, thresh= 0.10):
     #     curr_pos_x_y = T_map2body[0:2, 3]
