@@ -87,8 +87,8 @@ class VisionFeedback:
         self.mode = VisionMode.DEPTH
         self.enable_feedback = True
         self.enable_vision_override = False
-        self.foreground_max_intensity = 205
-        self.foreground_min_intensity = 35
+        self.foreground_max_intensity = 225
+        self.foreground_min_intensity = 20
         self.background_intensity = 13
         self.overlay_intensity = 255
         self.remove_ground_plane = True
@@ -113,7 +113,7 @@ class VisionFeedback:
         self.limit_goal_visibility_depth = False
         self.goal_shape = 'Pillar'   #one of: {'Pillar', 'Point'}
         self.goal_size = 1
-        self.goal_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
+        self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = True
         self.goal_blink_rate = 1.5
         # visual cueing

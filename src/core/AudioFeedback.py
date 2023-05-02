@@ -231,7 +231,7 @@ class AudioFeedback:
     def process_points(self, component_list: list, t_map2body: np.ndarray, body_look_dir_map) -> None:
         
         new_component_tuples = []
-        print(component_list)
+        #print(component_list)
         for component_list_point, component_tuple in zip_longest(component_list, self.component_tuples):
             if component_list_point is None:
                 break
