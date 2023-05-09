@@ -72,6 +72,8 @@ class CoreGuiNode(WidgetBase, QObject):
         # the sensor display methods can be accessed directly from here in the node
         self.sensor_display = SensorDisplay(self)
         self.main_window = MainWindow(self, self.sensor_display)
+
+        # widget base children
         self.widget_children.append(self.main_window)
 
         # Debug Image Window
@@ -132,19 +134,7 @@ class CoreGuiNode(WidgetBase, QObject):
             rospy.logerr("GUISettings service call failed: %s"%e)
             return
 
-        # update stimulation parameters from Core
-        self.stimROI.set_stimulation_parameters(
-            width=resp.vision_width,
-            height=resp.vision_height,
-            fov_width=resp.vision_fov_width,
-            fov_height=resp.vision_fov_height,
-            rotation_deg=resp.vision_rotation,
-            argus_offset_x=resp.argus_offset_x,
-            argus_offset_y=resp.argus_offset_y
-        )
-
-        # update GUI to match the settings response from Core
-        self.main_window.set_state(resp)
+        self.set_state(resp)
 
         rospy.logdebug("  return from send_gui_settings_request()")
 
@@ -442,7 +432,26 @@ class CoreGuiNode(WidgetBase, QObject):
         # send new GUI values to core
         self.send_gui_settings_request()
 
-        
+
+    def set_state(self, settings: GUISettingsRequest):
+
+        # update stimulation parameters received from Core
+        self.stimROI.set_stimulation_parameters(
+            width=settings.vision_width,
+            height=settings.vision_height,
+            fov_width=settings.vision_fov_width,
+            fov_height=settings.vision_fov_height,
+            rotation_deg=settings.vision_rotation,
+            argus_offset_x=settings.argus_offset_x,
+            argus_offset_y=settings.argus_offset_y
+        )
+
+        # propagate to widget children
+        state_change = WidgetBase.set_state(self, settings)
+
+        return state_change
+
+
     def get_gui_src_dir(self):
         return self.gui_src_dir
 

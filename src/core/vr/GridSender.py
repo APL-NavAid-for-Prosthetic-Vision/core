@@ -68,7 +68,7 @@ class GridSender:
                     print(f"GridSender: Error: The height configuration should be a integer greater than 0.")
                     sys.exit(1)
             except json.decoder.JSONDecodeError:
-                print(f"GridSender: Error: {self.file_path} is not a properly formated json file.")
+                print(f"GridSender: Error: {self.cfg_file_path} is not a properly formated json file.")
                 sys.exit(1)    
 
         #set tcp socket information
@@ -108,7 +108,7 @@ class GridSender:
         
         #check if grid is the right size
         if len(grid) != width * height:
-            print(f"Error: Sent integer array has size of {len(grid)}. Must have an array of size {width}x{height}={width*height}, according to {self.file_path}.")
+            print(f"Error: Sent integer array has size of {len(grid)}. Must have an array of size {width}x{height}={width*height}, according to {self.cfg_file_path}.")
         
         #turn the integer array into an array of bytes
         byteArray = bytearray(grid)
@@ -144,7 +144,7 @@ class GridSender:
         t = time.time()
         t_prev = time.time()
         
-        print("Sending Grid")
+        print("Sending Test Grid")
         
         #keep looping for a certain duration
         while duration > t - t_prev:

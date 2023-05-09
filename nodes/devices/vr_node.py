@@ -152,8 +152,10 @@ class VRNode:
             image_uint8 = np.flip(image_uint8, axis=0)
             image_uint8 = np.flip(image_uint8, axis=1)
             array = image_uint8.flatten()
-            
-            
+
+            #if array.shape[0] != 60:
+            #    rospy.logerr(f"Array shape {array.shape}")
+
             # Send array to VR headset
             self.grid_sender.send_grid(array)
 

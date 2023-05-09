@@ -160,11 +160,15 @@ class VisionFeedback:
         if not self.enable_feedback:
             # clear vision feedback if disabled
             img = np.zeros([self.stimROI.stim_width, self.stimROI.stim_height], np.uint8)
+
+            rospy.logwarn(f"setEnableFeedback {img.shape}")
             self.publishVisionFeedback(img, rospy.get_rostime())
 
 
     def sendVisionFeedback(self, img, stamp=None):
         if self.enable_feedback and not self.enable_vision_override:
+            #rospy.logwarn(f"sendVisionFeedback {img.shape}")
+            
             self.publishVisionFeedback(img, stamp)
 
 
