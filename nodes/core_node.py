@@ -1874,6 +1874,9 @@ class CoreNode:
     def selected_point_cloud_callback(self, msg: SelectedPointCloud):
         
         T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            #rospy.logwarn("selected_point_cloud_callback(): T_map2body is None, skipping processing ")
+            return
         t_map2body = T_map2body[:3,3]
         with self.component_lock:
             self.closest_component_map.clear()

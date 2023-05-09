@@ -20,7 +20,7 @@
     <arg name="grid_maxObstacleHeightAboveGnd"      default="2.0"/>
     <!-- core -->
     <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
-    <arg name="use_vision"      default="true"/>
+    <arg name="use_vision"      default="false"/>
     <arg name="use_audio"       default="false"/>
     <arg name="use_haptics"     default="true"/>
     <!-- vr -->
@@ -107,8 +107,7 @@
             <param name="json_output_dir"     value="$(arg vr_json_output_dir)"/>
             <!-- <param name="json_cfg_file"     value="$(arg vr_json_cfg_file)"/> -->
         </node>
-        <node pkg="core" type="argus_node.py"
-            name="argus_node" output="screen" 
+        <node pkg="core" type="argus_node.py" name="argus_node" output="screen" 
             if="$(eval arg('vision_mode') == 'argus')">
             <remap from="/argus_node/vision" to="/user_feedback_node/vision"/>
         </node>
