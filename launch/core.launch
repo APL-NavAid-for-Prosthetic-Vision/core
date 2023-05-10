@@ -6,7 +6,7 @@
     <!-- Arguments -->
 
     <arg name="launch_prefix_str" default=""/>
-    <arg name="jetson_platform"   default="Xavier"/>   <!-- "Orin", "Xavier", or "None" -->
+    <arg name="jetson_platform"   default="Orin"/>   <!-- "Orin", "Xavier", or "None" -->
     
     <!-- visualization -->
     <arg name="use_core_gui"    default="true"/>
