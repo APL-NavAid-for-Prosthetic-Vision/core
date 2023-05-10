@@ -2,12 +2,12 @@
 # App settings that are consistent between different users
 #
 haptic:
-  # tactor_index_functions:
+  # indexed_tactor_functions:
   # should contain 8 string elements ordered by tactor index position
   # comprised of the following string options:
   #
   #   {'far_left,'left','right','far_right','up','down','reserved', 'reserved'}
   # 
   # where 'reserved' means the corresponding tactor index is not used  
-  tactor_index_functions: ['far_left','left','right','far_right','forward','up','reserved','down']
+  indexed_tactor_functions: ['far_left','left','right','far_right','forward','up','reserved','down']
 

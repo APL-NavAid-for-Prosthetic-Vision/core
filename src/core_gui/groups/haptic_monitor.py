@@ -27,24 +27,27 @@ class HapticMonitor(WidgetBase, QGroupBox):
         self.grid_cols = 5
 
         # grid indexes for each tactor function
-        self.functional_grid_indexes = {
+        self.function_to_grid_index = {
             "far_left": (1,0),
             "left": (1,1),
             "right": (1,3),
             "far_right": (1,4),
+            "forward": (1,2),
             "up": (0,2),
             "down": (2,2)
         }
 
         # tactor indexes for each tactor function
         # initialize to some value for now; it will be reconfigured later
-        self.tactor_functional_indexes = {
+        self.function_to_tactor_index = {
             "far_left": 0,
             "left": 1,
             "right": 2,
             "far_right": 3,
-            "up": 4,
-            "down": 5
+            "forward": 4,
+            "up": 5,
+            # reserved: 6
+            "down": 7
         }
 
         self.build_widget()
@@ -53,7 +56,7 @@ class HapticMonitor(WidgetBase, QGroupBox):
     def build_widget(self):
 
         # Haptic Grid
-        self.haptic_grid = HapticGrid(self.grid_size, self.grid_rows, self.grid_cols, self.functional_grid_indexes)
+        self.haptic_grid = HapticGrid(self.grid_size, self.grid_rows, self.grid_cols, self.function_to_grid_index)
 
         # widget layout
         self.layout = QGridLayout()
@@ -61,12 +64,12 @@ class HapticMonitor(WidgetBase, QGroupBox):
         self.setLayout(self.layout)
 
 
-    def set_tactor_functional_indexes(self, tactor_functional_indexes):
+    def set_function_to_tactor_indexes(self, function_to_tactor_index):
         """
         Params
-            tactor_functional_indexes:  {functional_key: tactor_index} dictionary
+            function_to_tactor_index:  {functional_key: tactor_index} dictionary
         """
-        self.tactor_functional_indexes = tactor_functional_indexes
+        self.function_to_tactor_index = function_to_tactor_index
 
 
     def set_tactor_index_states(self, tactor_states):
@@ -76,6 +79,6 @@ class HapticMonitor(WidgetBase, QGroupBox):
         """
 
         functional_tactor_states = {}
-        for key, tactor_index in self.tactor_functional_indexes.items():
+        for key, tactor_index in self.function_to_tactor_index.items():
             functional_tactor_states[key] = tactor_states[tactor_index]
         self.haptic_grid.set_functional_tactor_states(functional_tactor_states)

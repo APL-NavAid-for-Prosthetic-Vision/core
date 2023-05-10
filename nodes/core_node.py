@@ -155,7 +155,7 @@ class CoreNode:
 
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
-        self.tactor_index_function_service = rospy.Service('/core/tactor_index_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
+        self.tactor_index_function_service = rospy.Service('/core/indexed_tactor_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
         #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
 
         # ROS publishers
@@ -236,7 +236,7 @@ class CoreNode:
         resp = TactorIndexFunctionsResponse()
         
         app_cfg = self.cfg.get_app_cfg()
-        resp.tactor_index_functions = app_cfg['haptic']['tactor_index_functions']
+        resp.indexed_tactor_functions = app_cfg['haptic']['indexed_tactor_functions']
         return resp
 
 

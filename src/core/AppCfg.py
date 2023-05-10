@@ -47,14 +47,14 @@ class AppCfg:
     def get_app_cfg(self):
 
         cfg = {'haptic':{}}
-        # haptic cfg
-        tactor_functional_indexes = {}
-        tactor_index_functions = rospy.get_param('haptic/tactor_index_functions', ['far_left','left','right','far_right','reserved','up','reserved','down'])
-        for i,function in enumerate(tactor_index_functions):
+        # haptic cfg        
+        indexed_tactor_functions = rospy.get_param('haptic/indexed_tactor_functions', ['far_left','left','right','far_right','forward','up','reserved','down'])
+        function_to_tactor_index = {}
+        for i,function in enumerate(indexed_tactor_functions):
             if function != 'reserved':
-                tactor_functional_indexes[function] = i
-        cfg['haptic']['tactor_index_functions'] = tactor_index_functions 
-        cfg['haptic']['tactor_functional_indexes'] = tactor_functional_indexes
+                function_to_tactor_index[function] = i
+        cfg['haptic']['indexed_tactor_functions'] = indexed_tactor_functions 
+        cfg['haptic']['function_to_tactor_index'] = function_to_tactor_index
         return cfg
 
 

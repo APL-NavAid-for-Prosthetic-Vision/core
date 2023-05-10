@@ -19,19 +19,19 @@ from core.AppCfg import AppCfg
 ################################################################################
 class HapticGrid(QWidget):
 
-    def __init__(self, diag_size, rows, cols, functional_grid_indexes):
+    def __init__(self, diag_size, rows, cols, function_to_grid_index):
         """
         Params:
             diag_size   pixel size of widget
             rows        number of rows in haptic display grid
             cols        number of columns in haptic display grid
-            functional_grid_indexes      dictionary of {functional_key: grid_idx} pairs for each tactor function (e.g. "left", "right", etc)
+            function_to_grid_index      dictionary of {function: grid_idx} pairs for each configured tactor function (e.g. "left", "right", etc)
         """
 
         cfg = AppCfg()
         
         app_cfg = cfg.get_app_cfg()
-        self.tactor_indecies = app_cfg['haptic']['tactor_functional_indexes']
+        self.tactor_indecies = app_cfg['haptic']['function_to_tactor_index']
 
         print(self.tactor_indecies)
         super().__init__()
@@ -42,13 +42,13 @@ class HapticGrid(QWidget):
         button_size = diag_size / math.sqrt(cols**2 + rows**2)
 
         # validate functional grid indexes
-        self.functional_grid_indexes = {}
-        for key in functional_grid_indexes:
-            grid_idx = functional_grid_indexes[key]
+        self.function_to_grid_index = {}
+        for key in function_to_grid_index:
+            grid_idx = function_to_grid_index[key]
             if grid_idx[0] >= self.rows or grid_idx[1] >= self.cols:
                 rospy.logerr(f"invalid grid index ({grid_idx[0]},{grid_idx[1]}) for {key} function with haptic grid size {rows}x{cols}, removing this function from haptic grid")
             else:
-                self.functional_grid_indexes[key] = grid_idx
+                self.function_to_grid_index[key] = grid_idx
 
         # Set width/height of widget
         self.setFixedSize(button_size*cols, button_size*rows)
@@ -88,18 +88,18 @@ class HapticGrid(QWidget):
                 self.buttons[(i, j)].btn_index = (i, j)
                 # add to the layout
                 layout.addWidget(self.buttons[(i, j)], i, j)
-                
-        for idx, button in self.buttons.items():
         
+        # connect button callbacks
+        for idx, button in self.buttons.items():
             button.pressed.connect(self.on_press)
             button.released.connect(self.on_release)
         
         # apply styling to tactor grid positions
-        for key in self.functional_grid_indexes:
-            grid_idx = self.functional_grid_indexes[key]
+        for key in self.function_to_grid_index:
+            grid_idx = self.function_to_grid_index[key]
             self.buttons[grid_idx].setStyleSheet(self.style_inactive)
 
-        self.inv_functional_grid_indexes = {v: k for k, v in functional_grid_indexes.items()}
+        self.grid_index_to_function = {v: k for k, v in function_to_grid_index.items()}
         # apply layout
         self.setLayout(layout)
 
@@ -114,7 +114,7 @@ class HapticGrid(QWidget):
         """
 
         # update the state of each functional grid index
-        for key, grid_idx in self.functional_grid_indexes.items():
+        for key, grid_idx in self.function_to_grid_index.items():
             if key in functional_tactor_states:
                 tactor_state = functional_tactor_states[key]
                 if tactor_state > 0:
@@ -124,9 +124,9 @@ class HapticGrid(QWidget):
 
     def send_tactor_msg(self, btn_index):
         
-        if btn_index in self.inv_functional_grid_indexes.keys():
+        if btn_index in self.grid_index_to_function.keys():
             actuation_msg = HapticActuation()
-            actuation_msg.tactorIndex = self.tactor_indecies[self.inv_functional_grid_indexes[btn_index]]
+            actuation_msg.tactorIndex = self.tactor_indecies[self.grid_index_to_function[btn_index]]
             actuation_msg.startTime = 0
             actuation_msg.endTime = 0.5
             actuation_msg.intensity = 127

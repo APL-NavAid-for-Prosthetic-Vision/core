@@ -116,8 +116,8 @@ class SensorDisplay(WidgetBase, QWidget):
         self.set_max_display_depth(self.max_display_depth_dspinbox.value())
 
 
-    def set_tactor_functional_indexes(self, tactor_functional_indexes):
-        self.haptic_monitor.set_tactor_functional_indexes(tactor_functional_indexes)
+    def set_function_to_tactor_indexes(self, function_to_tactor_index):
+        self.haptic_monitor.set_function_to_tactor_indexes(function_to_tactor_index)
 
     def set_vision_feedback_image(self, qImg: QImage):
         self.vision_feedback_visualization.setImg(qImg)

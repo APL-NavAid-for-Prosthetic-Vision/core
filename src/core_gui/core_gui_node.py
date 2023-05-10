@@ -84,12 +84,12 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # ROS Services
         self.gui_settings_query = rospy.ServiceProxy('/core/gui_settings', GUISettings)
-        self.tactor_index_functions_query = rospy.ServiceProxy('/core/tactor_index_functions', TactorIndexFunctions)
+        self.tactor_index_functions_query = rospy.ServiceProxy('/core/indexed_tactor_functions', TactorIndexFunctions)
 
         # wait for ROS service in order to query for initial settings
-        rospy.loginfo("waiting for service: /core/gui_settings, /core/tactor_index_functions")
+        rospy.loginfo("waiting for service: /core/gui_settings, /core/indexed_tactor_functions")
         rospy.wait_for_service('/core/gui_settings')
-        rospy.wait_for_service('/core/tactor_index_functions')
+        rospy.wait_for_service('/core/indexed_tactor_functions')
         # initialize GUI with values from Core
         self.send_gui_settings_request(True)
         self.send_tactor_index_functions_request()
@@ -151,12 +151,12 @@ class CoreGuiNode(WidgetBase, QObject):
             return
 
         # update GUI with query response
-        tactor_functional_indexes = {}
-        for i,key in enumerate(resp.tactor_index_functions):
+        function_to_tactor_index = {}
+        for i,key in enumerate(resp.indexed_tactor_functions):
             if key != 'reserved':
-                tactor_functional_indexes[key] = i
+                function_to_tactor_index[key] = i
 
-        self.sensor_display.set_tactor_functional_indexes(tactor_functional_indexes)
+        self.sensor_display.set_function_to_tactor_indexes(function_to_tactor_index)
 
         rospy.logdebug("return from send_tactor_index_functions_request()")
 
