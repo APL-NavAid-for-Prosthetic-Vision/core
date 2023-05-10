@@ -1,0 +1,20 @@
+<launch>
+
+<!-- set logging level -->
+<!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
+
+    <!-- Application -->
+
+    <include file="$(find core)/launch/core.launch">
+        <arg name="jetson_platform"     value="Xavier"/>   <!-- "Orin", "Xavier", or "None" -->
+
+        <!-- core -->
+        <!--
+        <arg name="vision_mode"         value="vr"/>
+        <arg name="use_vision"          value="true"/>
+        <arg name="use_audio"           value="false"/>
+        <arg name="use_haptics"         value="true"/>
+        -->
+    </include>
+
+</launch>

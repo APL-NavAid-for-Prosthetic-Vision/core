@@ -1,7 +1,7 @@
 <launch>
 
-<!-- set logging level -->
-<!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
+    <!-- set logging level -->
+    <!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
 
     <!-- Arguments -->
 
