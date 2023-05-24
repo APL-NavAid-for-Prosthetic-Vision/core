@@ -38,16 +38,16 @@ class ArgusNode:
         self.screen_width = monitor.width
         self.screen_height = monitor.height
         if not (self.screen_width == 720 and self.screen_height == 480):
-            rospy.ERROR(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
+            rospy.logwarn(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
+            rospy.logwarn(f"           to change screen resolution, use terminal command: xrandr --auto --output HDMI-1 --mode 720x480")
 
         # default window size for 720 x 480 screen resolution (experimentally determined)
-        self.window_width = rospy.get_param('~window_width', 0.3653 * self.screen_width)    
-        self.window_height = rospy.get_param('~window_height', 0.2798 * self.screen_height)
+        self.window_width = int(rospy.get_param('~window_width', 0.3653 * self.screen_width))
+        self.window_height = int(rospy.get_param('~window_height', 0.2798 * self.screen_height))
 
         if self.window_width > self.screen_width or self.window_height > self.screen_height:
-            rospy.ERROR(f"ArgusNode: wrong screen resolution, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal")
-        # Note: if assertion fails, run 'xrandr --auto --output HDMI-1 --mode 720x480' in terminal
-        assert (self.window_width <= self.screen_width and self.window_height <= self.screen_height)
+            rospy.logerr(f"ArgusNode: window size exceeds screen size, killing node")
+            assert (self.window_width <= self.screen_width and self.window_height <= self.screen_height)
         
         self.window_ctr_offset_x = rospy.get_param('~window_ctr_offset_x', 0)
         self.window_ctr_offset_y = rospy.get_param('~window_ctr_offset_y', 0)
@@ -59,7 +59,7 @@ class ArgusNode:
         tmp_image = np.zeros([self.window_height, self.window_width, 3], np.uint8)
         self.window_name = 'argus_image'
         cv2.imshow(self.window_name, tmp_image)
-        cv2.moveWindow(self.window_name, argus.window_offset_x, argus.window_offset_y)
+        cv2.moveWindow(self.window_name, self.window_offset_x, self.window_offset_y)
 
         # CV Bridge
         self.cv_bridge = CvBridge()
