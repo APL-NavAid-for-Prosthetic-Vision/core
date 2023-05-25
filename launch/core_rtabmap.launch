@@ -19,7 +19,7 @@
     <arg name="grid_octomap_ground_offset_height"   default="0.5"/>
     <arg name="grid_maxObstacleHeightAboveGnd"      default="2.0"/>
     <!-- core -->
-    <arg name="vision_mode"     default="argus"/>  <!-- vr or argus -->
+    <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
     <arg name="use_vision"      default="true"/>
     <arg name="use_audio"       default="false"/>
     <arg name="use_haptics"     default="true"/>

@@ -13,7 +13,7 @@
     <arg name="use_rviz"        default="false"/>
     <arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
     <!-- core -->
-    <arg name="vision_mode"     default="argus"/>  <!-- vr or argus -->
+    <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
     <arg name="use_vision"      default="true"/>
     <arg name="use_audio"       default="false"/>
     <arg name="use_haptics"     default="true"/>
