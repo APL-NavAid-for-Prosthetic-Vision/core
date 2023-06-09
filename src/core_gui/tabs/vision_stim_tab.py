@@ -9,11 +9,7 @@ from widget_base import WidgetBase
 import rospy
 
 
-################################################################################
-# Main Core GUI
-################################################################################
-
-class VisionCfgTab(WidgetBase, QWidget): 
+class VisionStimTab(WidgetBase, QWidget): 
 
     def __init__(self, parent):
         
@@ -83,7 +79,7 @@ class VisionCfgTab(WidgetBase, QWidget):
         vision_layout.addWidget(self.fov_height_dspinbox,   1, 3, 1, 1)
         vision_layout.addWidget(rotation_label,             2, 0, 1, 1)
         vision_layout.addWidget(self.rotation_dspinbox,     2, 1, 1, 1)
-        vision_group = QGroupBox("Stimulation")
+        vision_group = QGroupBox("Stimulation Image")
         vision_group.setLayout(vision_layout)
 
         # VR Settings
@@ -264,17 +260,17 @@ class VisionCfgTab(WidgetBase, QWidget):
 
     @pyqtSlot()
     def gui_state_changed(self):
-        rospy.logdebug("VisionCfgTab::gui_state_changed()")
+        rospy.logdebug("VisionStimTab::gui_state_changed()")
         if self.widget_initialized:
             self.state_changed()
-        rospy.logdebug("return VisionCfgTab::gui_state_changed()")
+        rospy.logdebug("return VisionStimTab::gui_state_changed()")
 
 
     ### Widget Base Methods
 
     def set_state(self, settings):
         
-        rospy.logdebug("VisionCfgTab::set_state()")
+        rospy.logdebug("VisionStimTab::set_state()")
         state_change = WidgetBase.set_state(self, settings)
 
         # Vision Stimulation Settings
@@ -351,13 +347,13 @@ class VisionCfgTab(WidgetBase, QWidget):
             self.ce_invariant_pixel_count_spinbox.setValue(settings.argus_filter_ce_invariant_pixel_count)
             state_change = True
 
-        rospy.logdebug("return VisionCfgTab::set_state()")
+        rospy.logdebug("return VisionStimTab::set_state()")
         return state_change
 
 
     def get_state(self, settings):
 
-        rospy.logdebug("VisionCfgTab::get_state()")
+        rospy.logdebug("VisionStimTab::get_state()")
 
         settings = WidgetBase.get_state(self, settings)
 
@@ -384,6 +380,6 @@ class VisionCfgTab(WidgetBase, QWidget):
         settings.argus_filter_ce_contrast_gain = self.ce_contrast_gain_spinbox.value()
         settings.argus_filter_ce_invariant_pixel_count = self.ce_invariant_pixel_count_spinbox.value()
 
-        rospy.logdebug("return VisionCfgTab::set_state()")
+        rospy.logdebug("return VisionStimTab::set_state()")
 
         return settings

@@ -42,7 +42,7 @@ class VisionOverride(WidgetBase, QGroupBox):
         self.widget_initialized = False
 
         # child widgets
-        self.img_grid = ImageGrid(self, self.image_grid_changed_callback, 600)
+        self.img_grid = ImageGrid(self, self.image_grid_changed_callback, 450)
         # WidgetBase
         self.widget_children.append(self.img_grid)
 

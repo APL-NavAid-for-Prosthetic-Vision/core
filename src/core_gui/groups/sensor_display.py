@@ -91,12 +91,16 @@ class SensorDisplay(WidgetBase, QWidget):
         self.sensor_display.setLayout(sensor_layout)
 
         # layout
-        main_layout = QGridLayout()
-        main_layout.addWidget(self.show_debug_images_checkbox, 0,0,1,2)
-        main_layout.addWidget(self.sensor_display, 1,0,1,2, Qt.AlignCenter)
-        main_layout.addWidget(self.vision_feedback_visualization, 2,0,1,1, )
-        main_layout.addWidget(self.haptic_monitor, 2,1,1,1)
-        self.setLayout(main_layout)
+        layout = QGridLayout()
+        layout.setAlignment(Qt.AlignTop)
+        layout.addWidget(self.show_debug_images_checkbox, 0,0,1,2)
+        layout.addWidget(self.sensor_display, 1,0,1,2, Qt.AlignCenter)
+        layout.addWidget(self.vision_feedback_visualization, 2,0,1,1, )
+        layout.addWidget(self.haptic_monitor, 2,1,1,1)
+
+        #layout.setRowStretch(4, 1) # expand empty last row to fill available vertical space
+
+        self.setLayout(layout)
 
         self.widget_initialized = True
 

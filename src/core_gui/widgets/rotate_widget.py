@@ -59,14 +59,14 @@ class RotateWidget(WidgetBase, QWidget):
         self.rotation = 0
 
         # Add widgets to layout
-        # lay = QVBoxLayout(self)
-        # lay.addWidget(graphicsview)
-        # lay.addWidget(self.spin_box)
-        lay = QGridLayout(self)
-        lay.setAlignment(Qt.AlignCenter)
-        lay.addWidget(graphicsview, 0,0,1,2)
-        lay.addWidget(spin_box_label, 1,0,1,1)
-        lay.addWidget(self.spin_box, 1,1,1,1)
+        # layout = QVBoxLayout(self)
+        # layout.addWidget(graphicsview)
+        # layout.addWidget(self.spin_box)
+        layout = QGridLayout(self)
+        layout.setAlignment(Qt.AlignCenter)
+        layout.addWidget(graphicsview, 0,0,1,2)
+        layout.addWidget(spin_box_label, 1,0,1,1)
+        layout.addWidget(self.spin_box, 1,1,1,1)
 
         
 

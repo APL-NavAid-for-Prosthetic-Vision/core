@@ -3,23 +3,13 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
-# python modules
-import sys 
-import numpy as np
-
 # custom modules
 from widget_base import WidgetBase
 from groups.landmark_control import LandmarkControl
 from groups.nav_control import NavControl
 from groups.waypoint_selector import WaypointSelector
-from groups.feedback_settings import FeedbackSettingsGroup
 from groups.map_control import MapControl
 
-
-
-################################################################################
-# Main Core GUI
-################################################################################
 
 class MainTab(WidgetBase, QWidget): 
 
@@ -39,24 +29,40 @@ class MainTab(WidgetBase, QWidget):
         self.landmark_control = LandmarkControl(self)
         self.nav_control = NavControl(self)
         self.waypoint_selector = WaypointSelector(self)
-        self.feedback_settings_group = FeedbackSettingsGroup(self) 
 
         # WidgetBase
+        self.widget_children.append(self.map_control)
         self.widget_children.append(self.landmark_control)
         self.widget_children.append(self.nav_control)
         self.widget_children.append(self.waypoint_selector)
-        self.widget_children.append(self.map_control)
-        self.widget_children.append(self.feedback_settings_group)
-
-        # widget layout
-        main_layout = QGridLayout()
-        main_layout.setAlignment(Qt.AlignTop)
-        main_layout.addWidget(self.map_control,             0, 0, 1, 1)
-        main_layout.addWidget(self.landmark_control,        1, 0, 2, 1)
-        main_layout.addWidget(self.nav_control,             0, 1, 2, 1)
-        main_layout.addWidget(self.waypoint_selector,       2, 1, 1, 1)
-        main_layout.addWidget(self.feedback_settings_group, 3, 0, 1, 2)
         
-        main_layout.setRowStretch(1, 1) # expand landmark selector row to max available space
+        # tab layout
+        layout_col1 = QVBoxLayout()
+        layout_col1.setAlignment(Qt.AlignTop)
+        layout_col1.addWidget(self.map_control)
+        layout_col1.addWidget(self.landmark_control)
+        group_col1 = QGroupBox()
+        group_col1.setLayout(layout_col1)
 
-        self.setLayout(main_layout)
+        layout_col2 = QVBoxLayout()
+        layout_col2.setAlignment(Qt.AlignTop)
+        layout_col2.addWidget(self.nav_control)
+        layout_col2.addWidget(self.waypoint_selector)
+        group_col2 = QGroupBox()
+        group_col2.setLayout(layout_col2)
+
+        layout = QGridLayout()
+        layout.setAlignment(Qt.AlignTop)
+        layout.addWidget(group_col1,        0, 1, 1, 1)
+        layout.addWidget(group_col2,        0, 2, 1, 1)
+
+        # layout = QGridLayout()
+        # layout.setAlignment(Qt.AlignTop)
+        # layout.addWidget(self.map_control,             0, 0, 1, 1)
+        # layout.addWidget(self.landmark_control,        1, 0, 2, 1)
+        # layout.addWidget(self.nav_control,             0, 1, 2, 1)
+        # layout.addWidget(self.waypoint_selector,       2, 1, 1, 1)
+        
+        #layout.setRowStretch(1, 1) # expand row to fill available vertical space
+
+        self.setLayout(layout)
