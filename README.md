@@ -1,14 +1,162 @@
-# CORE
+# Core Application README
 
-## Description
-Contains main launch files
+Core is the central application for the SLAMR01 navigation framework from which all other parts of the application are launched. The navigation framework is based on ROS1 and uses launch files to configure and start the application.
 
-## Dependencies
+## Running Application
+
+**Note:** various run-time parameters exist in the ROS launch files referenced below and must be set appropriately, such as whether visual output is configured for use with an Argus II user or for use with a VR system for a sighted user.
+
+### Launching Locally from Jetson Processor
+
+If launching the application directly from a Jetson processor with a display connected to the Jetson, it can be helpful to launch the RTabMap and Core parts of the application independently. If developing the Core application, for example, this allows running the RTabMap part of the application conintually and repeatedly launching and closing the Core applicaiton while making changes to code without having to wait for RTabMap and sensor inputs to come back online.
+
+**Launch sequence**:
+
+Terminal 1: launch RTabMap and sensor inputs
+```bash
+roslaunch core rtabmap.launch
+```
+
+Terminal 2: launch Core applications
+```bash
+roslaunch core core.launch
+```
+
+### Launching Remotely from a PC
+
+The application can also be run remotely from a PC, such as to remotely control and monitor the application while running a human subject user study. To do this, the Jetson and remote PC must be on a common local network and the ROS environment variables must be properly set to enable the remote PC and Jetson to communicate over ROS.
+
+For the test settings below, the IP address of each device must be configured as follows:
+* Jetson IP Address: 192.168.3.2
+* Remote PC IP Address: 192.168.3.1
+
+
+**Jetson Configuration**
+
+Network Settings:
+* IP Address (Static): 192.168.3.2
+* Subnet: 255.255.255.0
+* Gateway: 192.168.3.1
+
+Set ROS environment variables in the ~/.bashrc file:
+```bash
+## ROS
+export ROS_MASTER_URI=http://192.168.3.2:11311
+export ROS_IP=192.168.3.2
+```
+
+**Remote PC Configuration**
+
+Network Settings:
+* IP Address (Static): 192.168.3.1
+* Subnet: 255.255.255.0
+
+**Launch sequence**:
+
+Remote PC Terminal 1:
+
+Run the mapping and core applications on the Jetson as follows:
+
+1. ssh into Jetson:
+
+```bash
+ssh -X slamr01@192.168.3.2
+```
+
+2. If sending visual output to an Argus II user (rather than to VR for a sighted user) then set the `DISPLAY:` environment variable to `0` in order to make the OpenCV output window open on the Jetson display rather than on the remote PC display.
+
+```bash
+export DISPLAY:=0
+```
+
+3. Launch mapping and core applications
+
+```bash
+roslaunch core core_rtabmap.launch
+```
+
+Remote PC Terminal 2:
+
+Run visualization (RVIZ and Core GUI) on the remote PC as follows:
+
+```bash
+roslaunch core visualize.launch
+```
+
+## .bashrc configuration for Jetson device
+
+These are the application-specific contents of the ~/.bashrc file used on the Jetson AGX Orin test device:
+
+```bash
+export PATH=/usr/local/cuda-11.4/bin:$PATH
+export LD_LIBRARY_PATH=/usr/local/cuda-11.4/lib64:$LD_LIBRARY_PATH
+
+# CUSTOM OPENCV
+export LD_LIBRARY_PATH=/usr/local/opencv_v4.5.5/lib:$LD_LIBRARY_PATH
+
+## ROS Noetic
+export ROS_HOME=/home/slamr01/workspace/ros_home
+export ROS_MASTER_URI=http://192.168.3.2:11311
+export ROS_IP=192.168.3.2
+source /opt/ros/noetic/setup.bash
+source /home/slamr01/workspace/catkin_ws/devel/setup.bash
+
+alias force_audio='xprop -root -f PULSE_SERVER 8s -set PULSE_SERVER "{dbfef1aa0b064bcf9d30ec3ad0886edb}unix:/run/user/1000/pulse/native"'
+force_audio
+
+# time_sync
+alias time_sync='source ~/time_sync.sh'
+
+# display resolution for Argus output window
+alias set_argus_resolution='~/set_display_resolution_for_argus.sh'
+```
+
+## time_sync.sh file on Jetson device
+
+Below are the contests of time_sync.sh. This was added in order to enable the time server on the Jetson to work properly while on the JHUAPL network, however, it never seemed to fix the issue.
+
+```bash
+# time_sync.sh file:
+systemctl restart systemd-timesyncd.service
+```
+
+## set_display_resolution_for_argus.sh file on Jetson device
+
+```bash
+# set_display_resolution_for_argus.sh file:
+sudo xrandr --auto --output DP-1 --mode 720x480
+```
+
+## .bashrc configuration for Remote PC
+
+These are the application-specific contents of the ~/.bashrc file used on the Remote PC test device (running Ubuntu 20.04):
+
+```bash
+# ENET
+alias enet_share='~/ENET_share.sh setup 192.168.3.0/24'
+alias vpn='sudo openconnect gpvpn.jhuapl.edu --protocol=gp'
+
+# OpenCV
+export LD_LIBRARY_PATH=/usr/local/opencv_v4.5.5/lib:$LD_LIBRARY_PATH
+
+# For running ROS Master remotely on Jetson
+export ROS_MASTER_URI=http://192.168.3.2:11311
+
+# ROS
+source /opt/ros/noetic/setup.bash
+source /home/slamr01/workspace/catkin_ws/devel/setup.bash
+
+# aliases for Jetson
+alias sshjetson="ssh -X slamr01@192.168.3.2"
+alias jetson_ros='export ROS_MASTER_URI=http://192.168.3.2:11311 && export ROS_IP=192.168.3.1'
+alias apl_ros='export ROS_MASTER_URI=http://192.168.3.2:11311 && export ROS_IP=10.132.193.166'
+```
+
+## Troubleshooting
 
 ### Bug Fix For OpenAL
 
-If you encounter the following error while running:
-
+If you encounter the following error while running audio feedback:
 
 ```bash
 [ERROR] [1670431770.604798]: bad callback: <bound method AudioNode.play_audio_callback of <__main__.AudioNode object at 0xffffaa875df0>>
@@ -27,12 +175,16 @@ This is caused by a bug in OpenAL.  The fix is as follows (in openal/audio.py):
 ```bash
 def play(self, sources):
 ...
-# bug: inputs reversed
+# bug: has inputs reversed
 #al.alSourcePlayv(_to_ctypes(sids, al.ALuint), len(sids))
+
 # fix:
 al.alSourcePlayv(len(sids), _to_ctypes(sids, al.ALuint))
 ```
 
+
+
+# [DEPRECATED] Core Application README (Old Version of Code)
 
 ## Launch files
 

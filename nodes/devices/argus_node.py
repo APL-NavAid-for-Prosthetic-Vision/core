@@ -51,7 +51,7 @@ class ArgusNode:
         self.screen_height = monitor.height
         if not (self.screen_width == 720 and self.screen_height == 480):
             rospy.logwarn(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
-            rospy.logwarn(f"           to change screen resolution, use terminal command: xrandr --auto --output HDMI-1 --mode 720x480")
+            rospy.logwarn(f" To change screen resolution, use terminal command: \n\tJetson Xavier: xrandr --auto --output HDMI-1 --mode 720x480\n\tJetson Orin: xrandr --auto --output DP-1 --mode 720x480")
 
         # Window ROI is the area that we want to map the visual feedback to;
         # but we can optionally make the full window size bigger in order to surround 
