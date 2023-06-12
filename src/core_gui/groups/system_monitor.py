@@ -1,0 +1,143 @@
+# pyqt modules
+from PyQt5.QtCore import *
+from PyQt5.QtGui import *
+from PyQt5.QtWidgets import *
+
+import time
+import threading
+
+import rospy
+from std_msgs.msg import Empty
+
+# custom modules
+from widget_base import WidgetBase
+
+
+################################################################################
+# Group for creating image frames
+################################################################################
+class SystemMonitor(WidgetBase, QGroupBox):
+    
+    def __init__(self, parent):
+        
+        WidgetBase.__init__(self, parent)
+        QGroupBox.__init__(self, "System Monitor")
+
+        self.widget_initialized = False
+        self.heartbeat_period = 1
+
+        self.mapping_is_online = False
+        self.last_mapping_heartbeat_time = 0
+        self.mapping_mutex = threading.Lock()
+
+        self.path_planning_is_online = False
+        self.last_path_planning_heartbeat_time = 0
+        self.path_planning_mutex = threading.Lock()
+
+        # Access to entire GUI
+        self.gui = parent
+        self.build_widget()
+
+        # ROS subscribers
+        rospy.Subscriber('/rtabmap/heartbeat', Empty, self.mapping_heartbeat_callback, queue_size=1)
+
+        # Timer callbacks
+        self.timer = rospy.Timer(rospy.Duration(self.heartbeat_period), self.timer_callback)
+
+
+    def build_widget(self):
+
+        # self.style_online2 = \
+        # "border: 2px solid; " + \
+        # "border-radius: 20px; " + \
+        # "border-style: outset; " + \
+        # "background-color : green; "
+        # #"background: qradialgradient(cx: 0.3, cy: -0.4, fx: 0.3, fy: -0.4, radius: 1.35, stop: 0 #fff, stop: 1 #888)"
+
+        self.style_online = "background-color : green"
+        self.style_offline = "background-color : red"
+
+        LED_size = 20
+        rect = QRect(1,1,LED_size-2,LED_size-2)
+        region = QRegion(rect, QRegion.Ellipse)
+
+        # Mapping Online
+        mapping_online_label = QLabel("Mapping Online")
+        self.mapping_online_button = QPushButton()
+        self.mapping_online_button.setFixedHeight(LED_size)
+        self.mapping_online_button.setFixedWidth(LED_size)
+        self.mapping_online_button.setMask(region)
+        self.mapping_offline()
+        # Path Planning Online
+        path_planning_online_label = QLabel("Path Planning Online")
+        self.path_planning_online_button = QPushButton()
+        self.path_planning_online_button.setFixedHeight(LED_size)
+        self.path_planning_online_button.setFixedWidth(LED_size)
+        self.path_planning_online_button.setMask(region)
+        self.path_planning_offline()
+        
+        # widget layout
+        self.layout = QGridLayout()
+        self.layout.addWidget(mapping_online_label,             0, 0, 1, 1)
+        self.layout.addWidget(self.mapping_online_button,       0, 1, 1, 1)
+        #self.layout.addWidget(path_planning_online_label,       1, 0, 1, 1)
+        #self.layout.addWidget(self.path_planning_online_button, 1, 1, 1, 1)
+        self.setLayout(self.layout)
+
+
+    def mapping_heartbeat_callback(self, msg: Empty):
+
+        rospy.logwarn("mapping heartbeat callback")
+
+        self.mapping_mutex.acquire(blocking=True)
+        self.last_mapping_heartbeat_time = time.time()
+        self.mapping_mutex.release()
+
+
+    def path_planning_heartbeat_callback(self, msg: Empty):
+
+        #rospy.logwarn("path planning heartbeat callback")
+
+        self.mapping_mutex.acquire(blocking=True)
+        self.last_mapping_heartbeat_time = time.time()
+        self.mapping_mutex.release()
+
+
+    def timer_callback(self, timer):
+
+        self.mapping_mutex.acquire(blocking=True)
+        last_mapping_heartbeat = self.last_mapping_heartbeat_time
+        self.mapping_mutex.release()
+
+        if time.time() - last_mapping_heartbeat < self.heartbeat_period*2:
+            if not self.mapping_is_online:
+                self.mapping_online()
+        elif self.mapping_is_online:
+            self.mapping_offline()
+        
+        # self.path_planning_mutex.acquire(blocking=True)
+        # last_path_planning_heartbeat = self.last_path_planning_heartbeat_time
+        # self.path_planning_mutex.release()
+
+        # if time.time() - last_path_planning_heartbeat < self.heartbeat_period*2:
+        #     if not self.path_planning_is_online:
+        #         self.path_planning_online()
+        # elif self.path_planning_is_online:
+        #     self.path_planning_offline()
+
+
+    def mapping_offline(self):
+        self.mapping_online_button.setStyleSheet(self.style_offline)
+        self.mapping_is_online = False
+
+    def mapping_online(self):
+        self.mapping_online_button.setStyleSheet(self.style_online)
+        self.mapping_is_online = True
+
+    def path_planning_offline(self):
+        self.path_planning_online_button.setStyleSheet(self.style_offline)
+        self.path_planning_is_online = False
+
+    def path_planning_online(self):
+        self.path_planning_online_button.setStyleSheet(self.style_online)
+        self.path_planning_is_online = True

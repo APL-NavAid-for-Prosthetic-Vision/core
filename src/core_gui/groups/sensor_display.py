@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import *
 # custom modules
 from core.srv import *
 from widget_base import WidgetBase  
+from groups.system_monitor import SystemMonitor
 from groups.haptic_monitor import HapticMonitor
 from groups.vision_feedback_visualization import VisionFeedbackVisualization
 
@@ -21,9 +22,13 @@ class SensorDisplay(WidgetBase, QWidget):
         WidgetBase.__init__(self, parent)
         QWidget.__init__(self)
 
-        # widget children
+        # child widgets
+        self.system_monitor = SystemMonitor(self)
         self.vision_feedback_visualization = VisionFeedbackVisualization(self)
         self.haptic_monitor = HapticMonitor(self)
+
+        # WidgetBase
+        self.widget_children.append(self.system_monitor)
         self.widget_children.append(self.vision_feedback_visualization)
         self.widget_children.append(self.haptic_monitor)
 
@@ -93,13 +98,13 @@ class SensorDisplay(WidgetBase, QWidget):
         # layout
         layout = QGridLayout()
         layout.setAlignment(Qt.AlignTop)
-        layout.addWidget(self.show_debug_images_checkbox, 0,0,1,2)
-        layout.addWidget(self.sensor_display, 1,0,1,2, Qt.AlignCenter)
-        layout.addWidget(self.vision_feedback_visualization, 2,0,1,1, )
-        layout.addWidget(self.haptic_monitor, 2,1,1,1)
+        layout.addWidget(self.system_monitor,                   0,0,1,2)
+        layout.addWidget(self.vision_feedback_visualization,    1,0,1,1)
+        layout.addWidget(self.haptic_monitor,                   1,1,1,1)
+        layout.addWidget(self.show_debug_images_checkbox,       2,0,1,2)
+        layout.addWidget(self.sensor_display,                   3,0,1,2, Qt.AlignCenter)
 
         #layout.setRowStretch(4, 1) # expand empty last row to fill available vertical space
-
         self.setLayout(layout)
 
         self.widget_initialized = True
