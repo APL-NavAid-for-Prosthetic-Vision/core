@@ -30,16 +30,23 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.last_mapping_heartbeat_time = 0
         self.mapping_mutex = threading.Lock()
 
-        self.path_planning_is_online = False
-        self.last_path_planning_heartbeat_time = 0
-        self.path_planning_mutex = threading.Lock()
+        self.path_planner_is_online = False
+        self.last_path_planner_heartbeat_time = 0
+        self.path_planner_mutex = threading.Lock()
 
         # Access to entire GUI
         self.gui = parent
         self.build_widget()
 
+        ugv_name = rospy.get_param('/device_base/device_base_controller_node/ugv_name', 'device_base')
+        path_planner_heartbeat_topic = '/' + ugv_name + '/controller_alive'
+
+        # ROS publishers
+        self.pub_restart_path_planner = rospy.Publisher('/core_gui/restart_path_planner', Empty, queue_size=1)
+
         # ROS subscribers
         rospy.Subscriber('/rtabmap/heartbeat', Empty, self.mapping_heartbeat_callback, queue_size=1)
+        rospy.Subscriber(path_planner_heartbeat_topic, Empty, self.path_planner_heartbeat_callback, queue_size=1)
 
         # Timer callbacks
         self.timer = rospy.Timer(rospy.Duration(self.heartbeat_period), self.timer_callback)
@@ -52,8 +59,7 @@ class SystemMonitor(WidgetBase, QGroupBox):
         # "border-radius: 20px; " + \
         # "border-style: outset; " + \
         # "background-color : green; "
-        # #"background: qradialgradient(cx: 0.3, cy: -0.4, fx: 0.3, fy: -0.4, radius: 1.35, stop: 0 #fff, stop: 1 #888)"
-
+        # "background: qradialgradient(cx: 0.3, cy: -0.4, fx: 0.3, fy: -0.4, radius: 1.35, stop: 0 #fff, stop: 1 #888)"
         self.style_online = "background-color : green"
         self.style_offline = "background-color : red"
 
@@ -68,20 +74,20 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.mapping_online_button.setFixedWidth(LED_size)
         self.mapping_online_button.setMask(region)
         self.mapping_offline()
-        # Path Planning Online
-        path_planning_online_label = QLabel("Path Planning Online")
-        self.path_planning_online_button = QPushButton()
-        self.path_planning_online_button.setFixedHeight(LED_size)
-        self.path_planning_online_button.setFixedWidth(LED_size)
-        self.path_planning_online_button.setMask(region)
-        self.path_planning_offline()
+        # Path Planner Online
+        path_planner_online_label = QLabel("Path Planner Online")
+        self.path_planner_online_button = QPushButton()
+        self.path_planner_online_button.setFixedHeight(LED_size)
+        self.path_planner_online_button.setFixedWidth(LED_size)
+        self.path_planner_online_button.setMask(region)
+        self.path_planner_offline()
         
         # widget layout
         self.layout = QGridLayout()
         self.layout.addWidget(mapping_online_label,             0, 0, 1, 1)
         self.layout.addWidget(self.mapping_online_button,       0, 1, 1, 1)
-        #self.layout.addWidget(path_planning_online_label,       1, 0, 1, 1)
-        #self.layout.addWidget(self.path_planning_online_button, 1, 1, 1, 1)
+        #self.layout.addWidget(path_planner_online_label,       1, 0, 1, 1)
+        #self.layout.addWidget(self.path_planner_online_button, 1, 1, 1, 1)
         self.setLayout(self.layout)
 
 
@@ -94,9 +100,9 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.mapping_mutex.release()
 
 
-    def path_planning_heartbeat_callback(self, msg: Empty):
+    def path_planner_heartbeat_callback(self, msg: Empty):
 
-        #rospy.logwarn("path planning heartbeat callback")
+        #rospy.logwarn("path planner heartbeat callback")
 
         self.mapping_mutex.acquire(blocking=True)
         self.last_mapping_heartbeat_time = time.time()
@@ -115,15 +121,15 @@ class SystemMonitor(WidgetBase, QGroupBox):
         elif self.mapping_is_online:
             self.mapping_offline()
         
-        # self.path_planning_mutex.acquire(blocking=True)
-        # last_path_planning_heartbeat = self.last_path_planning_heartbeat_time
-        # self.path_planning_mutex.release()
+        # self.path_planner_mutex.acquire(blocking=True)
+        # last_path_planner_heartbeat = self.last_path_planner_heartbeat_time
+        # self.path_planner_mutex.release()
 
-        # if time.time() - last_path_planning_heartbeat < self.heartbeat_period*2:
-        #     if not self.path_planning_is_online:
-        #         self.path_planning_online()
-        # elif self.path_planning_is_online:
-        #     self.path_planning_offline()
+        # if time.time() - last_path_planner_heartbeat < self.heartbeat_period*2:
+        #     if not self.path_planner_is_online:
+        #         self.path_planner_online()
+        # elif self.path_planner_is_online:
+        #     self.path_planner_offline()
 
 
     def mapping_offline(self):
@@ -134,10 +140,13 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.mapping_online_button.setStyleSheet(self.style_online)
         self.mapping_is_online = True
 
-    def path_planning_offline(self):
-        self.path_planning_online_button.setStyleSheet(self.style_offline)
-        self.path_planning_is_online = False
+    def path_planner_offline(self):
+        self.path_planner_online_button.setStyleSheet(self.style_offline)
+        self.path_planner_is_online = False
 
-    def path_planning_online(self):
-        self.path_planning_online_button.setStyleSheet(self.style_online)
-        self.path_planning_is_online = True
+    def path_planner_online(self):
+        self.path_planner_online_button.setStyleSheet(self.style_online)
+        self.path_planner_is_online = True
+
+    
+    def restart_path_planner_button(self):
