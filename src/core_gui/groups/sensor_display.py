@@ -37,13 +37,14 @@ class SensorDisplay(WidgetBase, QWidget):
         # sync GUI state
         self.min_max_depth_display_override_clicked()
 
+
     def build_widget(self):
 
         # initialized variable prevents sending GUI state changes for value initialization
         # while building GUI
         self.widget_initialized = False
 
-        # controls
+        # controls group
         # show debug
         self.show_debug_images_checkbox = QCheckBox("Show Debug Images")
         self.show_debug_images_checkbox.clicked.connect(self.gui_state_changed)
@@ -69,6 +70,14 @@ class SensorDisplay(WidgetBase, QWidget):
         self.max_display_depth_dspinbox.setSingleStep(0.1)
         self.max_display_depth_dspinbox.setValue(5.)
         self.max_display_depth_dspinbox.setEnabled(False)
+        # layout
+        depth_control_layout = QGridLayout()
+        depth_control_layout.addWidget(self.min_max_depth_display_override, 0,0,1,1)
+        depth_control_layout.addWidget(self.min_display_depth_dspinbox,     0,1,1,1)
+        depth_control_layout.addWidget(self.max_display_depth_dspinbox,     0,2,1,1)
+        depth_control_layout.addWidget(self.show_debug_images_checkbox,     1,0,1,3)
+        depth_control_group = QGroupBox()
+        depth_control_group.setLayout(depth_control_layout)
 
         # sensor group
         #  rgb image
@@ -82,31 +91,26 @@ class SensorDisplay(WidgetBase, QWidget):
         self.semantic_qimg = None
         #  layout
         sensor_layout = QGridLayout()
-        sensor_layout.addWidget(self.rgb_img_label,         0,0,1,3)
-        sensor_layout.addWidget(self.depth_img_label,       1,0,1,3)
-        sensor_layout.addWidget(self.min_max_depth_display_override, 2,0,1,1)
-        sensor_layout.addWidget(self.min_display_depth_dspinbox,     2,1,1,1)
-        sensor_layout.addWidget(self.max_display_depth_dspinbox,     2,2,1,1)
-        sensor_layout.addWidget(self.semantic_img_label,    3,0,1,3)
-        # sensor_layout = QVBoxLayout()
-        # sensor_layout.addWidget(self.rgb_img_label)
-        # sensor_layout.addWidget(self.depth_img_label)
-        # sensor_layout.addWidget(self.semantic_img_label)
-        self.sensor_display = QGroupBox("Sensor Inputs")
-        self.sensor_display.setLayout(sensor_layout)
+        sensor_layout.addWidget(self.rgb_img_label,         0,0,1,2, Qt.AlignCenter)        
+        sensor_layout.addWidget(self.semantic_img_label,    1,0,1,1, Qt.AlignCenter)
+        sensor_layout.addWidget(self.depth_img_label,       1,1,1,1, Qt.AlignCenter)
+
+        self.sensor_inputs = QGroupBox("Sensor Inputs")
+        self.sensor_inputs.setLayout(sensor_layout)
 
         # layout
         layout = QGridLayout()
         layout.setAlignment(Qt.AlignTop)
         layout.addWidget(self.system_monitor,                   0,0,1,2)
-        layout.addWidget(self.vision_feedback_visualization,    1,0,1,1)
-        layout.addWidget(self.haptic_monitor,                   1,1,1,1)
-        layout.addWidget(self.show_debug_images_checkbox,       2,0,1,2)
-        layout.addWidget(self.sensor_display,                   3,0,1,2, Qt.AlignCenter)
-
+        layout.addWidget(self.vision_feedback_visualization,    1,0,1,1, Qt.AlignCenter)
+        layout.addWidget(self.haptic_monitor,                   1,1,1,1, Qt.AlignCenter)
+        layout.addWidget(self.sensor_inputs,                    3,0,1,2, Qt.AlignCenter)
+        layout.addWidget(depth_control_group,                   4,0,1,2)
         #layout.setRowStretch(4, 1) # expand empty last row to fill available vertical space
         self.setLayout(layout)
 
+        self.vision_min_depth = self.min_display_depth_dspinbox.value()
+        self.vision_max_depth = self.max_display_depth_dspinbox.value()
         self.widget_initialized = True
 
 
@@ -117,6 +121,8 @@ class SensorDisplay(WidgetBase, QWidget):
         else:
             self.max_display_depth_dspinbox.setEnabled(False)
             self.min_display_depth_dspinbox.setEnabled(False)
+            self.min_display_depth_dspinbox.setValue(self.vision_min_depth)
+            self.max_display_depth_dspinbox.setValue(self.vision_max_depth)
 
     def min_display_depth_changed(self):
         self.set_min_display_depth(self.min_display_depth_dspinbox.value())
@@ -212,9 +218,17 @@ class SensorDisplay(WidgetBase, QWidget):
         # propagate to widget children
         state_change = WidgetBase.set_state(self, settings)
 
-        if not self.min_max_depth_display_override.isChecked():
-            self.min_display_depth_dspinbox.setValue(settings.vision_min_depth)
-            self.max_display_depth_dspinbox.setValue(settings.vision_max_depth)
+        # min / max display depth
+        if self.vision_min_depth != settings.vision_min_depth:
+            self.vision_min_depth = settings.vision_min_depth
+            if not self.min_max_depth_display_override.isChecked():
+                self.min_display_depth_dspinbox.setValue(settings.vision_min_depth)
+            state_change = True
+        if self.vision_max_depth != settings.vision_max_depth:
+            self.vision_max_depth = settings.vision_max_depth
+            if not self.min_max_depth_display_override.isChecked():
+                self.max_display_depth_dspinbox.setValue(settings.vision_max_depth)
+            state_change = True
 
         return state_change
 

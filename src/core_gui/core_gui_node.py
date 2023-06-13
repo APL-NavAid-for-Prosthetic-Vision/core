@@ -327,7 +327,7 @@ class CoreGuiNode(WidgetBase, QObject):
         # convert to color
         colorImg = np.stack((grayImg,)*3, axis=-1)
         # resize for qt
-        resize_factor = 0.5
+        resize_factor = 0.25
         colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
         # draw implant ROI on image
         self.stimROI.draw_roi_on_image(colorImg)

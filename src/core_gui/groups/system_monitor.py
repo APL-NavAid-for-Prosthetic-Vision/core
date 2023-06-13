@@ -41,6 +41,8 @@ class SystemMonitor(WidgetBase, QGroupBox):
         ugv_name = rospy.get_param('/device_base/device_base_controller_node/ugv_name', 'device_base')
         path_planner_heartbeat_topic = '/' + ugv_name + '/controller_alive'
 
+        rospy.logwarn(f'path_planner_heartbeat_topic: {path_planner_heartbeat_topic}')
+
         # ROS publishers
         self.pub_restart_path_planner = rospy.Publisher('/core_gui/restart_path_planner', Empty, queue_size=1)
 
@@ -49,7 +51,7 @@ class SystemMonitor(WidgetBase, QGroupBox):
         rospy.Subscriber(path_planner_heartbeat_topic, Empty, self.path_planner_heartbeat_callback, queue_size=1)
 
         # Timer callbacks
-        self.timer = rospy.Timer(rospy.Duration(self.heartbeat_period), self.timer_callback)
+        status_timer = rospy.Timer(rospy.Duration(self.heartbeat_period), self.status_timer_callback)
 
 
     def build_widget(self):
@@ -81,19 +83,25 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.path_planner_online_button.setFixedWidth(LED_size)
         self.path_planner_online_button.setMask(region)
         self.path_planner_offline()
-        
+        # Restart Path Planner Button
+        self.restart_path_planner_button = QPushButton("Restart Path Planner")
+        self.restart_path_planner_button.clicked.connect(self.restart_path_planner_button_callback)
+        self.restart_path_planner_button.setFixedWidth(200)
+        self.restart_path_planner_button.setStyleSheet("background-color : #ffc93c")
+
         # widget layout
         self.layout = QGridLayout()
         self.layout.addWidget(mapping_online_label,             0, 0, 1, 1)
         self.layout.addWidget(self.mapping_online_button,       0, 1, 1, 1)
-        #self.layout.addWidget(path_planner_online_label,       1, 0, 1, 1)
-        #self.layout.addWidget(self.path_planner_online_button, 1, 1, 1, 1)
+        self.layout.addWidget(path_planner_online_label,        1, 0, 1, 1)
+        self.layout.addWidget(self.path_planner_online_button,  1, 1, 1, 1)
+        self.layout.addWidget(self.restart_path_planner_button, 1, 2, 1, 1)
         self.setLayout(self.layout)
 
 
     def mapping_heartbeat_callback(self, msg: Empty):
 
-        rospy.logwarn("mapping heartbeat callback")
+        #rospy.logwarn("mapping heartbeat callback")
 
         self.mapping_mutex.acquire(blocking=True)
         self.last_mapping_heartbeat_time = time.time()
@@ -104,13 +112,14 @@ class SystemMonitor(WidgetBase, QGroupBox):
 
         #rospy.logwarn("path planner heartbeat callback")
 
-        self.mapping_mutex.acquire(blocking=True)
-        self.last_mapping_heartbeat_time = time.time()
-        self.mapping_mutex.release()
+        self.path_planner_mutex.acquire(blocking=True)
+        self.last_path_planner_heartbeat_time = time.time()
+        self.path_planner_mutex.release()
 
 
-    def timer_callback(self, timer):
+    def status_timer_callback(self, timer):
 
+        # mapping status
         self.mapping_mutex.acquire(blocking=True)
         last_mapping_heartbeat = self.last_mapping_heartbeat_time
         self.mapping_mutex.release()
@@ -121,15 +130,16 @@ class SystemMonitor(WidgetBase, QGroupBox):
         elif self.mapping_is_online:
             self.mapping_offline()
         
-        # self.path_planner_mutex.acquire(blocking=True)
-        # last_path_planner_heartbeat = self.last_path_planner_heartbeat_time
-        # self.path_planner_mutex.release()
+        # path planner status
+        self.path_planner_mutex.acquire(blocking=True)
+        last_path_planner_heartbeat = self.last_path_planner_heartbeat_time
+        self.path_planner_mutex.release()
 
-        # if time.time() - last_path_planner_heartbeat < self.heartbeat_period*2:
-        #     if not self.path_planner_is_online:
-        #         self.path_planner_online()
-        # elif self.path_planner_is_online:
-        #     self.path_planner_offline()
+        if time.time() - last_path_planner_heartbeat < self.heartbeat_period*2:
+            if not self.path_planner_is_online:
+                self.path_planner_online()
+        elif self.path_planner_is_online:
+            self.path_planner_offline()
 
 
     def mapping_offline(self):
@@ -148,5 +158,7 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.path_planner_online_button.setStyleSheet(self.style_online)
         self.path_planner_is_online = True
 
-    
-    def restart_path_planner_button(self):
+
+    def restart_path_planner_button_callback(self):
+        self.pub_restart_path_planner.publish()
+        

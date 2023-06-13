@@ -50,7 +50,8 @@ class NavControl(WidgetBase, QGroupBox):
         # stop nav button
         self.stop_nav_button = QPushButton("Stop Nav")
         self.stop_nav_button.clicked.connect(self.stop_nav_clicked_callback)
-        self.stop_nav_button.setEnabled(False)
+        # initialize start/stop buttons
+        self.set_navigating(False)
 
         # Goal Coordinate Group
         goal_coord_group = QGroupBox()
@@ -285,9 +286,13 @@ class NavControl(WidgetBase, QGroupBox):
         if enable_nav:
             self.start_nav_button.setEnabled(False)
             self.stop_nav_button.setEnabled(True)
+            self.start_nav_button.setStyleSheet("")
+            self.stop_nav_button.setStyleSheet("background-color : #bc5148")
         else:
             self.start_nav_button.setEnabled(True)
             self.stop_nav_button.setEnabled(False)
+            self.start_nav_button.setStyleSheet("background-color : #85c88a")
+            self.stop_nav_button.setStyleSheet("")
         rospy.logdebug(" return NavControl::set_navigating()")
 
 
