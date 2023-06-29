@@ -23,6 +23,9 @@ from std_msgs.msg import Bool as BoolMsg
 from ugv_msgs.msg import Goal, Goals, GoalStatus
 from sensor_msgs.msg import Image
 
+import roslaunch
+import rosnode
+
 # custom imports
 
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
@@ -84,7 +87,9 @@ class CoreNode:
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
         
-        
+        self.restart_path_planner_flag_lock = Lock()
+        self.restart_path_planner_flag = False
+
         # landmarks
         self.landmarks_lock = Lock()
         self.landmark_update_time = time.time()
@@ -197,6 +202,7 @@ class CoreNode:
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
         rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", StringArray, self.add_landmarks_to_waypoints_callback)
         rospy.Subscriber("/core_gui/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/restart_path_planner", EmptyMsg, self.restart_path_planner_callback, queue_size=1)
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
 
@@ -227,6 +233,218 @@ class CoreNode:
 
 
     ### ROS Callbacks
+
+    def restart_path_planner_callback(self, msg: EmptyMsg):
+
+        rospy.logwarn("restart_path_planner_callback()")
+
+        with self.restart_path_planner_flag_lock:
+            self.restart_path_planner_flag = True
+
+    def restart_path_planner(self):
+
+        #
+        # NOTE: in cpython, this must be called from the main thread (not a callback thread)
+        #       in order to avoid the error: "Value Error: signal only works in main thread"
+        #         
+
+        # ROS nodes corresponding to the RTK path planner include:
+        #
+        #   /device_base/device_base_interface_node
+        #   /device_base/device_base_state_publisher
+        #   /device_base/device_base_controller_node
+        #   /device_base/ugv_odometry_estimator_node
+        #
+        #       where "device_base" is the value of the "/platform_names" parameter
+        #
+
+        # This launch file method works when only core is running, but fails
+        # to execute properly when RTabMap is running
+        if True:   # launch file method
+
+            restart_nav = self.is_navigating
+            
+            # set internal state to stop navigation
+            if self.is_navigating:
+                rospy.logwarn("stopping navigation")
+                self.stop_navigation()
+
+            # stop the path planner nodes that are still running:
+            platform_name = rospy.get_param('/platform_names', 'device_base')
+            node_namespace = platform_name
+            node_names = [
+                platform_name + '_controller_node',
+                platform_name + '_interface_node',
+                platform_name + '_state_publisher',
+                'ugv_odometry_estimator_node'
+            ]
+            node_full_names = ['/' + node_namespace + '/' + node_name for node_name in node_names]
+            nodes_list = rosnode.get_node_names()
+            for node in nodes_list:
+                if node in node_full_names:
+                    rospy.logwarn(f'Killing node: {node}')
+                    rosnode.kill_nodes([node])
+            rospy.logwarn("sleep")
+            time.sleep(2)
+
+            # launch the path planner launch file
+            uuid = roslaunch.rlutil.get_or_generate_uuid(None, False)
+            roslaunch.configure_logging(uuid)
+            package = 'navmap_core'
+            launch_file = 'rtk.launch'
+            roslaunch_file = roslaunch.rlutil.resolve_launch_arguments([package, launch_file])
+            
+            rospy.logwarn(f'Prepping launch file')
+            launch = roslaunch.parent.ROSLaunchParent(uuid, roslaunch_file)
+            #launch = roslaunch.parent.ROSLaunchParent(uuid, ["/home/haier/catkin_ws/src/testapi/launch/test_node.launch"])
+            rospy.logwarn(f'Executing launch file: {package} {launch_file} ...')
+            launch.start()
+            rospy.logwarn("...launch file started")
+            #rospy.sleep(3)
+            #launch.shutdown()
+
+            time.sleep(1)
+            # restart navigation if it was running before
+            if restart_nav:
+                rospy.loginfo(f'Restarting navigation')
+                self.start_navigation()
+
+
+        # This single-node method does not work consistently; sometimes the
+        # node starts and sometimes it doesn't
+        if False:    # single-node method
+
+            #
+            # Generally, it is the "device_base_controller_node" that crashes,
+            # so lets begin by just attempting to restart this node
+            #
+            restart_nav = self.is_navigating
+            
+            # set internal state to stop navigation
+            if self.is_navigating:
+                self.stop_navigation()
+
+            # stop the path planner controller node if it is running:
+            platform_name = rospy.get_param('/platform_names', None)
+            node_namespace = platform_name
+            node_name = platform_name + '_controller_node'
+            node_full_name = '/' + node_namespace + '/' + node_name
+            nodes_list = rosnode.get_node_names()
+            for node in nodes_list:
+                if node == node_full_name:
+                    rospy.logwarn(f'Killing node: {node}')
+                    rosnode.kill_nodes([node])
+                    time.sleep(2)
+
+            # restart the path planner controller node
+            package = 'ugv_controller'
+            executable = 'ugv_controller_node'
+            node_args = 'ugv_name:=' + platform_name
+            node = roslaunch.core.Node(package, executable, 
+                                    name=node_name,
+                                    namespace=node_namespace,
+                                    args=node_args)
+            launch = roslaunch.scriptapi.ROSLaunch()
+            launch.start()
+            rospy.loginfo(f'Restarting path planner node: {node_full_name}')
+            process = launch.launch(node)
+            if process.is_alive() is True:
+                rospy.loginfo(f'Path planner node {node_full_name} is running')
+            else:
+                rospy.logerr(f'Node {node_full_name} failed to start')
+            #process.stop()
+            time.sleep(1)
+
+            # restart navigation if it was running before
+            if restart_nav:
+                rospy.loginfo(f'Restarting navigation')
+                self.start_navigation()
+            
+
+        # This multi-node method also gets stuck during node launch
+        if False:   # multi-node method
+
+            restart_nav = self.is_navigating
+            
+            # set internal state to stop navigation
+            if self.is_navigating:
+                rospy.logwarn("stopping navigation")
+                self.stop_navigation()
+
+            # stop the path planner nodes that are still running:
+            platform_name = rospy.get_param('/platform_names', 'device_base')
+            node_namespace = platform_name
+            node_names = [
+                platform_name + '_interface_node',
+                platform_name + '_state_publisher',
+                platform_name + '_controller_node',
+                'ugv_odometry_estimator_node'
+            ]
+            node_full_names = ['/' + node_namespace + '/' + node_name for node_name in node_names]
+            nodes_list = rosnode.get_node_names()
+            for node in nodes_list:
+                if node in node_full_names:
+                    rospy.logwarn(f'Killing node: {node}')
+                    rosnode.kill_nodes([node])
+            rospy.logwarn("sleep")
+            rospy.sleep(2)
+            rospy.logwarn("wakeup")
+            #time.sleep(2)
+
+            # restart the path planner nodes
+            packages = [
+                'ugv_interface',
+                'robot_state_publisher',
+                'ugv_controller',
+                'ugv_estimator'
+            ]
+            executables = [
+                'ugv_interface_node',
+                'robot_state_publisher',
+                'ugv_controller_node',
+                'ugv_odometry_estimator_node'
+            ]
+            node_args = [
+                'ugv_name:=' + platform_name,
+                '',
+                'ugv_name:=' + platform_name,
+                ''
+            ]
+            remap_args = [
+                None,
+                [('robot_description','/'+platform_name+'/robot_description'), ('joint_states','/'+platform_name+'/joint_states')],
+                None,
+                None
+            ]
+            rospy.logwarn("build launch")
+            launch = roslaunch.scriptapi.ROSLaunch()
+            rospy.logwarn("start launch")
+            launch.start()
+            for package, exec, node_name, args, remap_args in zip(packages,executables,node_names,node_args,remap_args):
+                rospy.logwarn(f'build node {node_name}')
+                node = roslaunch.core.Node(package, exec, 
+                                    name=node_name,
+                                    namespace=node_namespace,
+                                    args=args,
+                                    remap_args=remap_args)
+                node_full_name = '/'+platform_name+'/'+node_name
+                rospy.logwarn(f'Launching node: {node_full_name}')
+                process = launch.launch(node)
+                if process.is_alive() is True:
+                    rospy.logwarn(f'Node {node_full_name} is running')
+                else:
+                    rospy.logerr(f'Node {node_full_name} failed to start')
+                #process.stop()
+
+            rospy.sleep(2)
+
+            # restart navigation if it was running before
+            if restart_nav:
+                rospy.loginfo(f'Restarting navigation')
+                self.start_navigation()
+
+        rospy.logwarn('done')
+
 
     def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
         """
@@ -1746,6 +1964,7 @@ class CoreNode:
                     self.audio_last_update_time = current_time      
                     self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
 
+
     def update_obstacle_auxiliary_feedback(self, T_map2body: np.ndarray, current_time: float):
         
         t_map2body, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
@@ -1758,6 +1977,7 @@ class CoreNode:
         
         # self.audio.process_points(closest_component_map, T_map2body)
         self.audio.process_points(closest_component_list, t_map2body, body_look_dir_map)
+
 
     def get_body_position_look_direction(self, T_new2body):
         """
@@ -1916,7 +2136,18 @@ if __name__ == '__main__':
 
     core = CoreNode()
 
-    rospy.spin()
+    rate = rospy.Rate(2)
+    while not rospy.is_shutdown():
+        rate.sleep()
+        # check if path planner needs a restart
+        with core.restart_path_planner_flag_lock:
+            if core.restart_path_planner_flag is True:
+                rospy.logwarn("restart_path_planner_flag is True")
+                core.restart_path_planner_flag = False
+                # restart path planner
+                core.restart_path_planner()
+            
+    #rospy.spin()
 
     core.shutdown()
     
