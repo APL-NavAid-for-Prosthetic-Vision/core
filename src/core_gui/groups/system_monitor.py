@@ -44,7 +44,8 @@ class SystemMonitor(WidgetBase, QGroupBox):
         rospy.logwarn(f'path_planner_heartbeat_topic: {path_planner_heartbeat_topic}')
 
         # ROS publishers
-        self.pub_restart_path_planner = rospy.Publisher('/core_gui/restart_path_planner', Empty, queue_size=1)
+        # programmatically restarting path planner from GUI didn't work consistently and was abandoned
+        #self.pub_restart_path_planner = rospy.Publisher('/core_gui/restart_path_planner', Empty, queue_size=1)
 
         # ROS subscribers
         rospy.Subscriber('/rtabmap/heartbeat', Empty, self.mapping_heartbeat_callback, queue_size=1)
@@ -83,19 +84,22 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.path_planner_online_button.setFixedWidth(LED_size)
         self.path_planner_online_button.setMask(region)
         self.path_planner_offline()
-        # Restart Path Planner Button
-        self.restart_path_planner_button = QPushButton("Restart Path Planner")
-        self.restart_path_planner_button.clicked.connect(self.restart_path_planner_button_callback)
-        self.restart_path_planner_button.setFixedWidth(200)
-        self.restart_path_planner_button.setStyleSheet("background-color : #ffc93c")
+
+        # programmatically restarting path planner from GUI didn't work consistently and was abandoned
+        # # Restart Path Planner Button
+        # self.restart_path_planner_button = QPushButton("Restart Path Planner")
+        # self.restart_path_planner_button.clicked.connect(self.restart_path_planner_button_callback)
+        # self.restart_path_planner_button.setFixedWidth(200)
+        # self.restart_path_planner_button.setStyleSheet("background-color : #ffc93c")
 
         # widget layout
         self.layout = QGridLayout()
+        self.layout.setHorizontalSpacing(30)
         self.layout.addWidget(mapping_online_label,             0, 0, 1, 1)
         self.layout.addWidget(self.mapping_online_button,       0, 1, 1, 1)
-        self.layout.addWidget(path_planner_online_label,        1, 0, 1, 1)
-        self.layout.addWidget(self.path_planner_online_button,  1, 1, 1, 1)
-        self.layout.addWidget(self.restart_path_planner_button, 1, 2, 1, 1)
+        self.layout.addWidget(path_planner_online_label,        0, 2, 1, 1)
+        self.layout.addWidget(self.path_planner_online_button,  0, 3, 1, 1)
+        #self.layout.addWidget(self.restart_path_planner_button, 1, 2, 1, 1)
         self.setLayout(self.layout)
 
 
@@ -159,6 +163,7 @@ class SystemMonitor(WidgetBase, QGroupBox):
         self.path_planner_is_online = True
 
 
-    def restart_path_planner_button_callback(self):
-        self.pub_restart_path_planner.publish()
+    # programmatically restarting path planner from GUI didn't work consistently and was abandoned
+    # def restart_path_planner_button_callback(self):
+    #     self.pub_restart_path_planner.publish()
         
