@@ -376,9 +376,10 @@ def RPY2Rot(rpy):
 
     NOTE: Roll, Pitch, Yaw XYZ about a fixed basis vectors for the axes (the RPY convention)
     is equivalent to the Euler ZYX convention for rotation about moving basis vectors
-    while swapping the order of the rotation angles.
+    while swapping the order of the rotation angles (YPR convention).
 
-    Reference:  http://web.mit.edu/2.05/www/Handout/HO2.PDF
+    Reference:  https://en.wikipedia.org/wiki/Euler_angles
+                http://web.mit.edu/2.05/www/Handout/HO2.PDF
     """
     # precompute
     roll = rpy[0]

@@ -42,8 +42,7 @@
 
     <!-- Global ROS Parameters -->
     <param name="jetson_platform"   value="$(arg jetson_platform)"/>
-    <param name= "/rtabmap/obstacles_feedback/grid_res_x" value="10"/>
-    <param name= "/rtabmap/obstacles_feedback/grid_res_y" value="10"/>
+    <param name= "/rtabmap/obstacles_feedback/grid_resolutino" value="10"/>
     <param name= "/rtabmap/obstacles_feedback/print_grid" value="false"/>
     <param name= "/rtabmap/obstacles_feedback/min_connect_component_size" value="2"/>
     <include file="$(find core)/launch/include/common.launch"/>

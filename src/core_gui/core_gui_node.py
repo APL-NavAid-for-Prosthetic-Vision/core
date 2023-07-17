@@ -19,7 +19,7 @@ from sensor_msgs.msg import Image
 
 # custom modules
 from rtabmap_ros.srv import *
-from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesLocalMap
 from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, TactorIndexFunctionsRequest
 from core.msg import SetGuiSettings
 from core.StimROI import StimROI
@@ -40,6 +40,7 @@ class CoreGuiNode(WidgetBase, QObject):
     # Qt signals must be defined as class variables
     haptic_feedback_signal = pyqtSignal(list)
     vision_feedback_image_signal = pyqtSignal(QImage)
+    local_obstacle_map_image_signal = pyqtSignal(QImage)
     rgb_image_signal = pyqtSignal(QImage)
     depth_image_signal = pyqtSignal(QImage)
     semantic_image_signal = pyqtSignal(QImage)
@@ -62,6 +63,7 @@ class CoreGuiNode(WidgetBase, QObject):
         # Connect Qt Signals
         self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
         self.vision_feedback_image_signal.connect(self.vision_feedback_image_slot)
+        self.local_obstacle_map_image_signal.connect(self.local_obstacle_map_image_slot)
         self.rgb_image_signal.connect(self.rgb_image_slot)
         self.depth_image_signal.connect(self.depth_image_slot)        
         self.semantic_image_signal.connect(self.semantic_image_slot)
@@ -97,11 +99,13 @@ class CoreGuiNode(WidgetBase, QObject):
         # ROS Subscribers
         rospy.Subscriber("/core/set_gui_settings", SetGuiSettings, self.set_gui_settings_callback, queue_size=1)
         rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
-        rospy.Subscriber("/feedback/vision", Image, self.vision_feedback_callback, queue_size=1)
-        rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=1024*1024)
-        rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=1024*1024)
+        rospy.Subscriber("/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/core/local_obstacle_map_image", Image, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=2*1024*1024)
+        rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
+        
 
     
     def debug_window_close_event_callback(self):
@@ -211,6 +215,11 @@ class CoreGuiNode(WidgetBase, QObject):
         #rospy.logdebug("return from vision_feedback_callback()")
 
 
+    def local_obstacle_map_image_callback(self, msg):
+        obstacleImg = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        self.process_local_obstacle_map_image(obstacleImg)
+        
+
     def rgb_callback(self, msg):
         """
         Callback for rgb image from camera
@@ -237,19 +246,19 @@ class CoreGuiNode(WidgetBase, QObject):
         self.process_semantic_image(semanticImg)
 
 
-    def rgbds_callback(self, msg):
-        """
-        Callback for consolidated {rgb, depth, semantic} image from navmap
+    # def rgbds_callback(self, msg):
+    #     """
+    #     Callback for consolidated {rgb, depth, semantic} image from navmap
 
-            NOTE: for each type of data either this callback or the callback directly 
-                  from the sensor should be used, but not both
-        """
-        rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-        depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-        #semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+    #         NOTE: for each type of data either this callback or the callback directly 
+    #               from the sensor should be used, but not both
+    #     """
+    #     rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+    #     depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+    #     #semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
 
-        self.process_rgb_image(rgbImg)
-        self.process_depth_image(depthImg)
+    #     self.process_rgb_image(rgbImg)
+    #     self.process_depth_image(depthImg)
 
 
     def debug_image1_callback(self, msg):
@@ -259,6 +268,10 @@ class CoreGuiNode(WidgetBase, QObject):
         debugImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
         self.process_debug_image1(debugImg)
 
+
+    #---------------------
+    # Processing Routines
+    #---------------------
 
     def process_vision_feedback_image(self, img):
         # resize for qt        
@@ -296,6 +309,19 @@ class CoreGuiNode(WidgetBase, QObject):
         #qImg = QImage(img.data, img.shape[1], img.shape[0], img.shape[1], QImage.Format_Grayscale8)
         # send image to GUI event loop
         self.vision_feedback_image_signal.emit(qImg)        
+
+
+    def process_local_obstacle_map_image(self, obstacleImg):
+        # convert to color
+        colorImg = np.stack((obstacleImg,)*3, axis=-1)
+        # resize for qt
+        resize_factor = 2.0
+        obstacleImg = self.resize_for_qt(obstacleImg, obstacleImg.shape[0]*resize_factor, obstacleImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+
+        # convert to Qt image type
+        qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_RGB888)
+        # send image to GUI event loop
+        self.local_obstacle_map_image_signal.emit(qImg)
 
 
     def process_rgb_image(self, rgbImg):
@@ -395,6 +421,11 @@ class CoreGuiNode(WidgetBase, QObject):
     def vision_feedback_image_slot(self, img: QImage):
         # display image on GUI
         self.sensor_display.set_vision_feedback_image(img)
+
+    @pyqtSlot(QImage)
+    def local_obstacle_map_image_slot(self, img: QImage):
+        # display image on GUI
+        self.sensor_display.set_local_obstacle_map_image(img)
 
     @pyqtSlot(QImage)
     def rgb_image_slot(self, img: QImage):

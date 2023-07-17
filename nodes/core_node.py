@@ -30,7 +30,7 @@ import rosnode
 
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
     BaseToCamTransform, BaseToCamTransformRequest
-from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesData, MapManagerStats, SelectedPointCloud #, TrackedVisibilityPt, TrackedVisibilityPts
+from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleFrameData, MapManagerStats, ObstaclesLocalMap #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
 from core.msg import StringArray, SetGuiSettings, VRCfg
@@ -41,6 +41,7 @@ from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
 from core.StimROI import StimROI
 from core.AppCfg import AppCfg
+import core.utility
 
 
 
@@ -57,7 +58,6 @@ class CoreNode:
         self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
 
         self.publish_debug_images = False
-        self.pub_debug_count1 = 0
 
         # pass stim image object from here so that updates to
         # stim image parameters propogate throughout the application
@@ -87,6 +87,7 @@ class CoreNode:
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
         
+        # these are unused
         self.restart_path_planner_flag_lock = Lock()
         self.restart_path_planner_flag = False
 
@@ -171,6 +172,8 @@ class CoreNode:
         self.pub_gui_landmarks = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
         self.pub_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/set_waypoints", Waypoints, queue_size=1)
         self.pub_clear_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/clear_waypoints", EmptyMsg, queue_size=1)
+        self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
+        self.pub_local_obstacle_map_image_count = 0
         # path planner
         self.pub_ugv_launch = rospy.Publisher("/ugv/launch", BoolMsg, queue_size=1)
         self.pub_ugv_pause = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
@@ -179,7 +182,8 @@ class CoreNode:
         # other
         self.pub_vr_set_cfg = rospy.Publisher("/vr/set_cfg", VRCfg, queue_size=1)
         # debug
-        self.pubDebugImg1 = rospy.Publisher("/core/debug_image1", Image, queue_size=1)
+        self.pub_debug_img_1 = rospy.Publisher("/core/debug_image1", Image, queue_size=1)
+        self.pub_debug_img_1_count = 0
         #self.pub_trajectory = rospy.Publisher("/device_base/traj_vis", Path, queue_size=1)
         #self.pub_plan = rospy.Publisher("/ugv/plan", BoolMsg, queue._size=1)
         #self.pub_goal_status = rospy.Publisher("/ugv/goal_status", GoalStatus, queue_size=1)
@@ -192,9 +196,9 @@ class CoreNode:
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
         rospy.Subscriber("/republish/0_rrt_pre_smooth", Path, self.path_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/rgbd_semantic_detection_msg", RGBDSemanticDetection, self.rgbds_callback, queue_size=1, buff_size=12*1024*1024)
-        rospy.Subscriber("/rtabmap/obstacles_data", ObstaclesData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
+        rospy.Subscriber("/rtabmap/obstacle_frame_data", ObstacleFrameData, self.obstacle_frame_data_callback, queue_size=1, buff_size=20*1024*1024)
         rospy.Subscriber("/rviz_plugin_waypoint_selector/rviz_waypoints", Waypoints, self.rviz_waypoints_callback, queue_size=1)
-        rospy.Subscriber("/rtabmap/obstacle_points_selected", SelectedPointCloud, self.selected_point_cloud_callback, queue_size=1)
+        rospy.Subscriber("/rtabmap/obstacles_local_map", ObstaclesLocalMap, self.obstacles_local_map_callback, queue_size=1)
         rospy.Subscriber("/rtabmap/map_manager_stats", MapManagerStats, self.ground_height_callback, queue_size=1)
         #rospy.Subscriber("rtabmap/object_of_interest_map", TrackedVisibilityPts, self.tracked_visibility_pts_callback, queue_size=1)
         # gui
@@ -381,7 +385,7 @@ class CoreNode:
             req.argus_filter_dog_weight_surround,
             req.argus_filter_ce_contrast_gain,
             req.argus_filter_ce_invariant_pixel_count
-            )
+        )
 
         return self.build_gui_settings_response()
 
@@ -671,7 +675,7 @@ class CoreNode:
             return
 
         #
-        # NOTE: MAP_OBSTACLE mode is handled in obstacle_data_callback
+        # NOTE: MAP_OBSTACLE mode is handled in obstacle_frame_data_callback
         #
         # # Mode: OBSTACLE
         # elif self.vision.mode is VisionMode.OBSTACLE:
@@ -699,7 +703,7 @@ class CoreNode:
                 # publish full-res processed image as debug
                 debugImg = self.stimROI.draw_roi_on_image(procImg)
                 debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
-                self.publishDebugImg1(debugImg)
+                self.publish_debug_img_1(debugImg)
         else:
             stimImg = procImg
 
@@ -714,7 +718,7 @@ class CoreNode:
         self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
 
 
-    def obstacle_data_callback(self, msg):
+    def obstacle_frame_data_callback(self, msg):
 
         # Mode: MAP_OBSTACLE
         if self.vision.mode is VisionMode.MAP_OBSTACLE:
@@ -1163,18 +1167,31 @@ class CoreNode:
             self.gnd_reference_height = msg.octomap_gnd_height
 
 
-    def publishDebugImg1(self, img, stamp=None):
+    def publish_debug_img_1(self, img, stamp=None):
         """
         Publish debug image if any subscribers exist
         """
-        if self.pubDebugImg1.get_num_connections() > 0:
-            self.pub_debug_count1 += 1
+        if self.pub_debug_img_1.get_num_connections() > 0:
+            self.pub_debug_img_1_count += 1
             msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-            msg.header.seq = self.pub_debug_count1
+            msg.header.seq = self.pub_debug_img_1_count
             if stamp:
                 msg.header.stamp = stamp
-            self.pubDebugImg1.publish(msg)
+            self.pub_debug_img_1.publish(msg)
 
+
+    def publish_local_obstacle_map_image(self, img, stamp=None):
+        """
+        Publish debug image if any subscribers exist
+        """
+        if self.pub_local_obstacle_map_image.get_num_connections() > 0:
+            self.pub_local_obstacle_map_image_count += 1
+            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+            msg.header.seq = self.pub_local_obstacle_map_image_count
+            if stamp:
+                msg.header.stamp = stamp
+            self.pub_local_obstacle_map_image.publish(msg)
+    
 
     def publish_gui_waypoints(self):
         """
@@ -1764,8 +1781,8 @@ class CoreNode:
             closest_component_list = copy.deepcopy(self.closest_component_list)
         
         
-        # self.audio.process_points(closest_component_map, T_map2body)
-        self.audio.process_points(closest_component_list, t_map2body, body_look_dir_map)
+        # self.audio.process_local_obstacles(closest_component_map, T_map2body)
+        self.audio.process_local_obstacles(closest_component_list, t_map2body, body_look_dir_map)
 
 
     def get_body_position_look_direction(self, T_new2body):
@@ -1880,37 +1897,157 @@ class CoreNode:
         return (pt_offset_map, pt_distance)
 
 
-    def selected_point_cloud_callback(self, msg: SelectedPointCloud):
-        
+    def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):     
+
+        # load the x,y components of the map points into a numpy array
+        points_map_2d = np.empty((2,len(msg.point_cloud.points)))
+        for i, point in enumerate(msg.point_cloud.points):
+            points_map_2d[:,i] = np.array([point.x, point.y])
+
+        # get the current body to map transformation
         T_map2body = self.get_T_map2body()
         if T_map2body is None:
-            #rospy.logwarn("selected_point_cloud_callback(): T_map2body is None, skipping processing ")
+            rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing")
             return
-        t_map2body = T_map2body[:3,3]
-        with self.component_lock:
-            self.closest_component_map.clear()
-            # self.all_component_points.clear()
-            for point, component_label in zip(msg.point_cloud.points, msg.point_connected_component):
-                # self.all_component_points.append(point)
-                 #np.array([self.closest_component_map[component_label].x, self.closest_component_map[component_label].y, self.closest_component_map[component_label].z])
-                point_np = np.array([point.x, point.y, point.z])
-                if component_label in self.closest_component_map:
-                    closest_point_np = self.closest_component_map[component_label]
-                    closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
-                    curr_point_distance = np.linalg.norm(point_np - t_map2body)
-                    self.closest_component_map[component_label] = self.closest_component_map[component_label] if closest_point_distance < curr_point_distance else point_np
-                else:
-                    self.closest_component_map[component_label] = point_np   
-            self.closest_component_list = list(self.closest_component_map.values())
-            self.closest_component_list.sort(key=lambda point:np.linalg.norm(point - t_map2body))
-            # self.all_component_points.sort(key=lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body))
-            # print(list(map(lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body), self.closest_component_list)))
-            # print(list(map(lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body), self.all_component_points)))
+        # invert to get the map to body transformation
+        T_body2map = utility.invertXfm3D(T_map2body)
+
+
+        # Local Obstacle Map Image
+
+        # build a top-down 2D image of the local obstacles centered on the body frame
+        # with body heading oriented upwards with respect to the image
+        #
+        #  Note:  this is not the same as transforming the points completely into the body frame
+        #         as the body frame may be pitched or rolled off-level, here we want to
+        #         remain level with the ground (level wrt map x,y axes) and only reorient
+        #         wrt heading
+        #  Note:  to simplify this partial transformation, first recenter the points at the body
+        #         origin and then apply the rotation for change in heading; note that this
+        #         is different from the customary transformation procedure of rotate-first,
+        #         translate-second
+        #
+
+        # get the location of the body origin in map coordinates
+        bodyOrigin_map_2d = T_map2body[:2,3].reshape((-1,1))  # reshape to 2D array with 1 column
+        # compute the body-heading rotation
+        roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
+        zaxis = (0, 0, 1)
+        Rz_2d = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # extract the 2d component
+
+        # first recenter on the body origin, second rotate to level, body-oriented heading
+        rospy.logwarn(f"bodyOrigin_map_2d: \n{bodyOrigin_map_2d}")
+        rospy.logwarn(f"points_map_2d: \n{points_map_2d}")
+        tmp = points_map_2d - bodyOrigin_map_2d
+        points_bodylevel_2d = np.matmul(Rz_2d, tmp)
+        points_bodylevel_2d = np.matmul(Rz_2d, (points_map_2d - bodyOrigin_map_2d))
+
+        # transform to image-based pixel coordinates
+        # image coordinates follow the convention:
+        #    x = right, y = down
+        # we want the body frame axes to map into the image as follows:
+        #    x = up, y = left
+        # therefore, apply a further transformation to map to conventional image coordinates:
+        #   x_body => -y_img
+        #   y_body => -x_img
+        points_img_2d = np.empty((2,len(msg.point_cloud.points)))
+        points_img_2d[0,:] = -points_bodylevel_2d[1,:]
+        points_img_2d[1,:] = -points_bodylevel_2d[0,:]
+        # convert to pixel coordinates
+        img_width = int(msg.grid_resolution_per_meter * msg.grid_size_meters_x)
+        img_height = int(msg.grid_resolution_per_meter * msg.grid_size_meters_y)
+        img_center = np.array([[img_width//2],[img_height//2]], np.int32)
+        points_pixel = points_img_2d.astype(np.int32) + img_center
+        # clip to image bounds
+        valid_x = np.logical_and(points_pixel[0,:] >= 0, points_pixel[0,:] < img_width)
+        valid_y = np.logical_and(points_pixel[1,:] >= 0, points_pixel[1,:] < img_height)
+        valid_pts = np.logical_and(valid_x, valid_y)
+        points_pixel_valid = points_pixel[:,valid_pts]
+        if True:
+            invalid_pts = np.logical_not(valid_pts)
+            points_pixel_invalid = points_pixel[:,invalid_pts]
+            if len(points_pixel_invalid) > 0:
+                rospy.logwarn(f"invalid points\n{points_pixel_invalid}")
+        obstacleImg = np.zeros((img_height, img_width), np.uint8)
+        obstacleImg[points_pixel_valid[0,:],points_pixel_valid[1,:]] = 255
+
+        # publish local obstacle image
+        self.publish_local_obstacle_map_image(obstacleImg)
+
+
+        # if component_label in self.closest_component_map:
+        #     closest_point_np = self.closest_component_map[component_label]
+        #     closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
+        #     curr_point_distance = np.linalg.norm(point_np - t_map2body)
+        #     self.closest_component_map[component_label] = self.closest_component_map[component_label] if closest_point_distance < curr_point_distance else point_np
+        # else:
+        #     self.closest_component_map[component_label] = point_np   
+        # with self.component_lock:
+        #     self.closest_component_map.clear()
+        #     # self.all_component_points.clear()
+        #     for point, component_label in zip(msg.point_cloud.points, msg.point_connected_component):
+        #         # self.all_component_points.append(point)
+        #         #np.array([self.closest_component_map[component_label].x, self.closest_component_map[component_label].y, self.closest_component_map[component_label].z])
+        #         point_np = np.array([point.x, point.y, point.z])
+        #         if component_label in self.closest_component_map:
+        #             closest_point_np = self.closest_component_map[component_label]
+        #             closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
+        #             curr_point_distance = np.linalg.norm(point_np - t_map2body)
+        #             self.closest_component_map[component_label] = self.closest_component_map[component_label] if closest_point_distance < curr_point_distance else point_np
+        #         else:
+        #             self.closest_component_map[component_label] = point_np   
+        #     self.closest_component_list = list(self.closest_component_map.values())
+        #     self.closest_component_list.sort(key=lambda point:np.linalg.norm(point - t_map2body))
+
+
+
+    def get_horiz_path_angle(self, path, body_pos, body_look_dir, thresh):
+
+        path_offset = path[:3, 1] - body_pos
+
+        path_offset[2] = 0
+        body_look_dir[2] = 0
+
+        path_offset = path_offset/np.linalg.norm(path_offset)
+        body_look_dir = body_look_dir/np.linalg.norm(body_look_dir)
+
+        theta = np.degrees(np.arccos(np.dot(path_offset, body_look_dir)))
+        cross = np.cross(path_offset, body_look_dir)
+
+        if cross[2] < 0:
+            theta = -theta
+        
+
+
+    # def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):
+    #     T_map2body = self.get_T_map2body()
+    #     if T_map2body is None:
+    #         #rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing ")
+    #         return
+    #     t_map2body = T_map2body[:3,3]
+    #     with self.component_lock:
+    #         self.closest_component_map.clear()
+    #         # self.all_component_points.clear()
+    #         for point, component_label in zip(msg.point_cloud.points, msg.point_connected_component):
+    #             # self.all_component_points.append(point)
+    #              #np.array([self.closest_component_map[component_label].x, self.closest_component_map[component_label].y, self.closest_component_map[component_label].z])
+    #             point_np = np.array([point.x, point.y, point.z])
+    #             if component_label in self.closest_component_map:
+    #                 closest_point_np = self.closest_component_map[component_label]
+    #                 closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
+    #                 curr_point_distance = np.linalg.norm(point_np - t_map2body)
+    #                 self.closest_component_map[component_label] = self.closest_component_map[component_label] if closest_point_distance < curr_point_distance else point_np
+    #             else:
+    #                 self.closest_component_map[component_label] = point_np   
+    #         self.closest_component_list = list(self.closest_component_map.values())
+    #         self.closest_component_list.sort(key=lambda point:np.linalg.norm(point - t_map2body))
+    #         # self.all_component_points.sort(key=lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body))
+    #         # print(list(map(lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body), self.closest_component_list)))
+    #         # print(list(map(lambda point:np.linalg.norm(np.array([point.x, point.y, point.z]) - t_map2body), self.all_component_points)))
 
     # def check_goal_reached(self, thresh= 0.10):
     #     curr_pos_x_y = T_map2body[0:2, 3]
     #     current_goal_pose = np.array([self.current_goal.pose.pose.position.x, self.current_goal.pose.pose.position.y]) 
-
     #     dir_to_end_goal= current_goal_pose - curr_pos_x_y
     #     dist = np.linalg.norm(dir_to_end_goal)
     #     if dist <= thresh:
@@ -1919,13 +2056,15 @@ class CoreNode:
     #         return False
         
 
-    # These routines for on-demand restart of the path planner,
-    # was unable to get the path planner to relaunch on-demand consistently
-    # (generally would get stuck when relaunching a node from here)
+
+    #-------------------------
+    #
+    # These routines for on-demand restart of the path planner are unused;
+    # they were unable to relaunch path planner consistently
+    # (generally would get stuck when relaunching a node)
+    #
     def restart_path_planner_callback(self, msg: EmptyMsg):
-
         rospy.logwarn("restart_path_planner_callback()")
-
         with self.restart_path_planner_flag_lock:
             self.restart_path_planner_flag = True
 
@@ -2132,6 +2271,7 @@ class CoreNode:
                 self.start_navigation()
 
         rospy.logwarn('done')
+    #-------------------------
 
 
 if __name__ == '__main__':

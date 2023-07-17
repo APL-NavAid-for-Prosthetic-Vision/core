@@ -16,7 +16,7 @@ from core.msg import Audio3D, AudioListener, AudioSource, PlayAudio
 from rtabmap_ros.srv import *
 from geometry_msgs.msg import Point
 from sensor_msgs.msg import PointCloud
-from rtabmap_ros.msg import ObstacleData, ObstaclesBBXMapData, SelectedPointCloud
+from rtabmap_ros.msg import ObstacleMapData, ObstaclesBBXMapData, ObstaclesLocalMap
 from tf import transformations
 import cv2
 from itertools import zip_longest
@@ -87,14 +87,16 @@ class AudioFeedback:
         self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
-        #rospy.Subscriber("/rtabmap/obstacle_data", ObstacleData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
+        #rospy.Subscriber("/rtabmap/obstacle_data", ObstacleMapData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         # rospy.Subscriber("/rtabmap/obstacles_map_feedback", ObstaclesBBXMapData, self.obstacle_data_callback2, queue_size=1)
         
-        # rospy.Subscriber("/rtabmap/obstacle_points_selected", PointCloud, self.selected_point_cloud_callback, queue_size=1)
+        # rospy.Subscriber("/rtabmap/obstacles_local_map", PointCloud, self.obstacles_local_map_callback, queue_size=1)
+
 
     def play_goal_audio(self):
         play_goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], self.position)
         self.pubPlayAudio.publish(play_goal_audio_msg)
+
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
         
@@ -174,7 +176,6 @@ class AudioFeedback:
         self.pubPlayAudio.publish(play_audio_msg)
         
         
-    
 
         # state = al.ALint(0)
         # if len(sources) == 0:
@@ -184,11 +185,13 @@ class AudioFeedback:
         #     self.update_source_state(sources[0], state)
         #     time.sleep(0.01)
 
+
     def get_segment_length(self, path):
         total_seg_length = 0.0
         for i in range(1, path.shape[1]):
             total_seg_length += np.linalg.norm(path[0:3, i] - path[0:3, i - 1])
         return total_seg_length
+
 
     def announce_segment_length(self, segment_length, position):    
         words = []         
@@ -219,16 +222,15 @@ class AudioFeedback:
         self.pubPlayAudio.publish(play_audio_msg)
 
 
-    # def process_points(self, component_map: dict, T_map2body: np.ndarray):
+    # def process_local_obstacles(self, component_map: dict, T_map2body: np.ndarray):
     #     if len(self.old_queue) == 0:
     #         queue = []
     #         for label, point in component_map.items():
     #             queue.append((np.linalg.norm(T_map2body[:3, 3] - point),point))
     #         heapq.heapify(queue)
     #         self.old_queue = queue
-
     #         self.old_queue = self.new_queue
-    def process_points(self, component_list: list, t_map2body: np.ndarray, body_look_dir_map) -> None:
+    def process_local_obstacles(self, component_list: list, t_map2body: np.ndarray, body_look_dir_map) -> None:
         
         new_component_tuples = []
         #print(component_list)
@@ -255,6 +257,7 @@ class AudioFeedback:
                 new_component_tuples.append(new_component_tuple)
         
         self.component_tuples = new_component_tuples
+
 
     def announce_point(self, point: np.ndarray, t_map2body: np.ndarray, body_look_dir: np.ndarray):
         point_offset = point - t_map2body
@@ -286,7 +289,7 @@ class AudioFeedback:
         self.pubPlayAudio.publish(play_audio_msg)
 
 
-    # def obstacle_data_callback(self, msg: ObstacleData):
+    # def obstacle_data_callback(self, msg: ObstacleMapData):
     #     camPts = self.get_points_from_obstacle_data(msg)
     #     distances = []
     #     for cam_point in camPts:
@@ -297,9 +300,7 @@ class AudioFeedback:
     #         angle = math.atan2(camPt[1], camPt[0]) * (180/np.pi)
 
 
-
-        
-    # def get_points_from_obstacle_data(self, msg: ObstacleData):
+    # def get_points_from_obstacle_data(self, msg: ObstacleMapData):
     #     """
     #     Compute an obstacle image using obstacle data from mapping (rather than
     #     using image processing of the current sensor frame) and publish the
@@ -342,10 +343,8 @@ class AudioFeedback:
     #     camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
     #     return camPts
 
-    
 
-            
-        
+
     # def obstacle_data_callback2(self, msg: ObstaclesBBXMapData):
     #     image = np.zeros((40, 40))
         

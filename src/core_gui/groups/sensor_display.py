@@ -44,6 +44,29 @@ class SensorDisplay(WidgetBase, QWidget):
         # while building GUI
         self.widget_initialized = False
 
+        # local obstacle map
+        self.local_obstacle_map_label = QLabel("Local Obstacle Map")
+        self.local_obstacle_map_qimg = None
+        
+        # sensor group
+        #  rgb image
+        self.rgb_img_label = QLabel("RGB")
+        self.rgb_qimg = None
+        #  depth image
+        self.depth_img_label = QLabel("Depth")
+        self.depth_qimg = None
+        #  semantic image
+        self.semantic_img_label = QLabel("Semantic")        
+        self.semantic_qimg = None
+        #  layout
+        sensor_layout = QGridLayout()
+        sensor_layout.addWidget(self.rgb_img_label,         0,0,1,2, Qt.AlignCenter)        
+        sensor_layout.addWidget(self.semantic_img_label,    1,0,1,1, Qt.AlignCenter)
+        sensor_layout.addWidget(self.depth_img_label,       1,1,1,1, Qt.AlignCenter)
+
+        self.sensor_inputs = QGroupBox("Sensor Inputs")
+        self.sensor_inputs.setLayout(sensor_layout)
+
         # controls group
         # show debug
         self.show_debug_images_checkbox = QCheckBox("Show Debug Images")
@@ -71,41 +94,23 @@ class SensorDisplay(WidgetBase, QWidget):
         self.max_display_depth_dspinbox.setValue(5.)
         self.max_display_depth_dspinbox.setEnabled(False)
         # layout
-        depth_control_layout = QGridLayout()
-        depth_control_layout.addWidget(self.min_max_depth_display_override, 0,0,1,1)
-        depth_control_layout.addWidget(self.min_display_depth_dspinbox,     0,1,1,1)
-        depth_control_layout.addWidget(self.max_display_depth_dspinbox,     0,2,1,1)
-        depth_control_layout.addWidget(self.show_debug_images_checkbox,     1,0,1,3)
-        depth_control_group = QGroupBox()
-        depth_control_group.setLayout(depth_control_layout)
+        controls_layout = QGridLayout()
+        controls_layout.addWidget(self.min_max_depth_display_override, 0,0,1,1)
+        controls_layout.addWidget(self.min_display_depth_dspinbox,     0,1,1,1)
+        controls_layout.addWidget(self.max_display_depth_dspinbox,     0,2,1,1)
+        controls_layout.addWidget(self.show_debug_images_checkbox,     1,0,1,3)
+        controls_group = QGroupBox()
+        controls_group.setLayout(controls_layout)
 
-        # sensor group
-        #  rgb image
-        self.rgb_img_label = QLabel("RGB")
-        self.rgb_qimg = None
-        #  depth image
-        self.depth_img_label = QLabel("Depth")
-        self.depth_qimg = None
-        #  semantic image
-        self.semantic_img_label = QLabel("Semantic")        
-        self.semantic_qimg = None
-        #  layout
-        sensor_layout = QGridLayout()
-        sensor_layout.addWidget(self.rgb_img_label,         0,0,1,2, Qt.AlignCenter)        
-        sensor_layout.addWidget(self.semantic_img_label,    1,0,1,1, Qt.AlignCenter)
-        sensor_layout.addWidget(self.depth_img_label,       1,1,1,1, Qt.AlignCenter)
-
-        self.sensor_inputs = QGroupBox("Sensor Inputs")
-        self.sensor_inputs.setLayout(sensor_layout)
-
-        # layout
+        # widget layout
         layout = QGridLayout()
         layout.setAlignment(Qt.AlignTop)
         layout.addWidget(self.system_monitor,                   0,0,1,2)
         layout.addWidget(self.vision_feedback_visualization,    1,0,1,1, Qt.AlignCenter)
         layout.addWidget(self.haptic_monitor,                   1,1,1,1, Qt.AlignCenter)
+        layout.addWidget(self.local_obstacle_map_label,         2,0,1,2, Qt.AlignCenter)
         layout.addWidget(self.sensor_inputs,                    3,0,1,2, Qt.AlignCenter)
-        layout.addWidget(depth_control_group,                   4,0,1,2)
+        layout.addWidget(controls_group,                        4,0,1,2)
         #layout.setRowStretch(4, 1) # expand empty last row to fill available vertical space
         self.setLayout(layout)
 
@@ -136,6 +141,12 @@ class SensorDisplay(WidgetBase, QWidget):
 
     def set_vision_feedback_image(self, qImg: QImage):
         self.vision_feedback_visualization.setImg(qImg)
+
+    def set_local_obstacle_map_image(self, qImg: QImage):
+        # a local copy of QImage is needed since QImage shares memory with the
+        # img.data used to create the QImage and may drop out of scope any time
+        self.local_obstacle_map_qimg = qImg.copy()
+        self.local_obstacle_map_label.setPixmap(QPixmap.fromImage(self.local_obstacle_map_qimg))
 
     def set_rgb_image(self, qImg: QImage):
         # a local copy of QImage is needed since QImage shares memory with the

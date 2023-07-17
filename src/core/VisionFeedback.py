@@ -14,7 +14,7 @@ import rospy
 from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Quaternion
-from rtabmap_ros.msg import ObstacleData
+from rtabmap_ros.msg import ObstacleMapData
 from tf import transformations
 from image_geometry import PinholeCameraModel
 
@@ -305,7 +305,7 @@ class VisionFeedback:
         return grayImg
 
 
-    def process_map_obstacles_filter(self, msg: ObstacleData, depth_intensity_scaling=True, debug_publisher=None):
+    def process_map_obstacles_filter(self, msg: ObstacleMapData, depth_intensity_scaling=True, debug_publisher=None):
         """
         Compute an obstacle image using obstacle data from mapping (rather than
         using image processing of the current sensor frame) and publish the
