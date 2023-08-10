@@ -154,13 +154,13 @@ class SensorDisplay(WidgetBase, QWidget):
         self.rgb_qimg = qImg.copy()
         self.rgb_img_label.setPixmap(QPixmap.fromImage(self.rgb_qimg))
 
-    def set_depth_image(self, qImg: QImage, qt_format=QImage.Format_RGB888):
+    def set_depth_image(self, qImg: QImage):
         # a local copy of QImage is needed since QImage shares memory with the
         # img.data used to create the QImage and may drop out of scope any time
         self.depth_qimg = qImg.copy()
         self.depth_img_label.setPixmap(QPixmap.fromImage(self.depth_qimg))
 
-    def set_semantic_image(self, qImg: QImage, qt_format=QImage.Format_RGB888):
+    def set_semantic_image(self, qImg: QImage):
         # a local copy of QImage is needed since QImage shares memory with the
         # img.data used to create the QImage and may drop out of scope any time
         self.semantic_qimg = qImg.copy()

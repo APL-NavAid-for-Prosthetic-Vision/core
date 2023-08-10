@@ -11,6 +11,7 @@ import sys
 import numpy as np
 import cv2
 import os
+import math
 
 # ROS Imports
 import rospy
@@ -280,26 +281,20 @@ class CoreGuiNode(WidgetBase, QObject):
         #  => must resize 10x6 to 20x12 for display on Qt window
         height, width = img.shape[:2]
         if width % 4 != 0:
-
             # resize to achieve 32-bit alignment
-            # as long as image remains within 200 pixels per side
+            # as long as resulting image remains within 200 pixels per side
+            # (only resize by whole factors to prevent aliasing)
             if width % 2 == 0 and width < 100:
                 width, height = 2*width, 2*height
-                img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
-
+                img = self.resize_for_qt(img, height, width)
             elif width < 50:
                 width, height = 4*width, 4*height
-                img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
-
-            # pad to achieve 32-bit alignment
+                img = self.resize_for_qt(img, height, width)
+            # pad to achieve 32-bit alignment for larger images
             else:
-                pad_right = width % 4
-                img = np.pad(img, ((0,0),(0,pad_right)), 'constant', constant_values=25)
-
-        # if width == 10 and height == 6:
-        #     width = 20
-        #     height = 12
-        #img = self.resize_for_qt(img, height, width, cv2.INTER_NEAREST)
+                img = self.pad_for_qt(img)
+                # pad_right = width % 4
+                # img = np.pad(img, ((0,0),(0,pad_right)), 'constant', constant_values=25)
 
         # convert image data type if needed
         img = np.require(img.data, np.uint8, 'C')
@@ -312,14 +307,20 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def process_local_obstacle_map_image(self, obstacleImg):
-        # convert to color
-        colorImg = np.stack((obstacleImg,)*3, axis=-1)
-        # resize for qt
-        resize_factor = 2.0
-        obstacleImg = self.resize_for_qt(obstacleImg, obstacleImg.shape[0]*resize_factor, obstacleImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+        desired_width = 100
+        resize_factor = math.ceil(desired_width / obstacleImg.shape[1])
+        #resize_factor = 1.0
+        obstacleImg = self.resize_for_qt(obstacleImg, obstacleImg.shape[0]*resize_factor, obstacleImg.shape[1]*resize_factor)
 
         # convert to Qt image type
-        qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_RGB888)
+
+        # 3-channel color
+        #colorImg = np.stack((obstacleImg,)*3, axis=-1)
+        #qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_RGB888)
+
+        # grayscale
+        qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_Grayscale8)
+
         # send image to GUI event loop
         self.local_obstacle_map_image_signal.emit(qImg)
 
@@ -327,7 +328,7 @@ class CoreGuiNode(WidgetBase, QObject):
     def process_rgb_image(self, rgbImg):
         # resize for qt
         resize_factor = 0.5
-        rgbImg = self.resize_for_qt(rgbImg, rgbImg.shape[0]*resize_factor, rgbImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+        rgbImg = self.resize_for_qt(rgbImg, rgbImg.shape[0]*resize_factor, rgbImg.shape[1]*resize_factor)
         # draw implant ROI border on image
         self.stimROI.draw_roi_on_image(rgbImg)
 
@@ -354,7 +355,7 @@ class CoreGuiNode(WidgetBase, QObject):
         colorImg = np.stack((grayImg,)*3, axis=-1)
         # resize for qt
         resize_factor = 0.25
-        colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+        colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor)
         # draw implant ROI on image
         self.stimROI.draw_roi_on_image(colorImg)
 
@@ -367,7 +368,7 @@ class CoreGuiNode(WidgetBase, QObject):
     def process_semantic_image(self, semanticImg):
         # resize image for qt
         resize_factor = 0.25
-        semanticImg = self.resize_for_qt(semanticImg, semanticImg.shape[0]*resize_factor, semanticImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+        semanticImg = self.resize_for_qt(semanticImg, semanticImg.shape[0]*resize_factor, semanticImg.shape[1]*resize_factor)
         # draw implant ROI border on image
         self.stimROI.draw_roi_on_image(semanticImg)
 
@@ -380,7 +381,7 @@ class CoreGuiNode(WidgetBase, QObject):
     def process_debug_image1(self, debugImg):
         # resize image for qt
         resize_factor = 1.0
-        debugImg = self.resize_for_qt(debugImg, debugImg.shape[0]*resize_factor, debugImg.shape[1]*resize_factor, cv2.INTER_NEAREST)
+        debugImg = self.resize_for_qt(debugImg, debugImg.shape[0]*resize_factor, debugImg.shape[1]*resize_factor)
 
         # convert to Qt image type
         qImg = QImage(debugImg.data, debugImg.shape[1], debugImg.shape[0], QImage.Format_RGB888)
@@ -388,9 +389,9 @@ class CoreGuiNode(WidgetBase, QObject):
         self.debug_image1_signal.emit(qImg)
 
 
-    def resize_for_qt(self, img, height, width, interp=cv2.INTER_LINEAR):
+    def resize_for_qt(self, img, height, width, interp=cv2.INTER_NEAREST):
         """
-        Resize image while satisfying 32-bit alignment constraints for Qt
+        Resize image while satisfying 32-bit alignment constraint for Qt
         """
         # set 32-bit aligned image size
         # both the image and each scan-line of data must be 32-bit aligned
@@ -401,6 +402,24 @@ class CoreGuiNode(WidgetBase, QObject):
         if img.shape[0] != height or img.shape[1] != width:
             # resize image
             img = cv2.resize(img, (int(width), int(height)), interpolation=interp)
+        return img
+
+
+    def pad_for_qt(self, img, pad_value=25):
+        """
+        Pad image as needed in order to satisfy the 32-bit alignment constraint for Qt
+        """
+        if len(img.shape > 2):
+            height, width, channel = img.shape
+        else:
+            height, width = img.shape
+            channel = 1
+        pad_right = width % 4
+        if pad_right > 0:
+            if channel == 1:
+                img = np.pad(img, ((0,0),(0,pad_right)), 'constant', constant_values=pad_value)
+            else:
+                img = np.pad(img, ((0,0),(0,pad_right),(0,0)), 'constant', constant_values=pad_value)
         return img
 
 

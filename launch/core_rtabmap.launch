@@ -18,6 +18,9 @@
     <arg name="database_path"   default="/home/slamr01/workspace/rtabmap/rtabmap.db"/>
     <arg name="grid_octomap_ground_offset_height"   default="0.5"/>
     <arg name="grid_maxObstacleHeightAboveGnd"      default="2.0"/>
+    <arg name="obstacle_feedback_grid_resolution"     default="10"/>
+    <arg name="obstacle_feedback_min_connected_component_size" default="5"/>
+    <arg name="obstacle_feedback_print_grid"          default="false"/>
     <!-- core -->
     <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
     <arg name="use_vision"      default="true"/>
@@ -32,20 +35,20 @@
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov36x22.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im40x24_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im80x48_fov36x22.json"/> -->
-
-    
     
     <!-- rosbags -->
     <arg name="rosbag_file_path"    default="/home/slamr01/workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"       default="false" />
 
-
     <!-- Global ROS Parameters -->
     <param name="jetson_platform"   value="$(arg jetson_platform)"/>
-    <param name= "/rtabmap/obstacles_feedback/grid_resolutino" value="10"/>
-    <param name= "/rtabmap/obstacles_feedback/print_grid" value="false"/>
-    <param name= "/rtabmap/obstacles_feedback/min_connect_component_size" value="2"/>
     <include file="$(find core)/launch/include/common.launch"/>
+    
+    <!--
+    <param name= "/rtabmap/obstacle_feedback/grid_resolution" value="3"/>
+    <param name= "/rtabmap/obstacle_feedback/print_grid" value="true"/>
+    <param name= "/rtabmap/obstacle_feedback/min_connected_component_size" value="1"/>
+    -->
     
 
     <!-- Mapping -->
@@ -61,6 +64,9 @@
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
             <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
             <arg name="grid_maxObstacleHeightAboveGnd"        value="$(arg grid_maxObstacleHeightAboveGnd)"/>
+            <arg name="obstacle_feedback_grid_resolution"     default="$(arg obstacle_feedback_grid_resolution)"/>
+            <arg name="obstacle_feedback_min_connected_component_size" default="$(arg obstacle_feedback_min_connected_component_size)"/>
+            <arg name="obstacle_feedback_print_grid"          default="$(arg obstacle_feedback_print_grid)"/>
         </include>  
     </group>
     <group if="$(eval arg('rtabmap_mode') == 'localization')">
@@ -73,6 +79,9 @@
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
             <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
             <arg name="grid_maxObstacleHeightAboveGnd"        value="$(arg grid_maxObstacleHeightAboveGnd)"/>
+            <arg name="obstacle_feedback_grid_resolution"     default="$(arg obstacle_feedback_grid_resolution)"/>
+            <arg name="obstacle_feedback_min_connected_component_size" default="$(arg obstacle_feedback_min_connected_component_size)"/>
+            <arg name="obstacle_feedback_print_grid"          default="$(arg obstacle_feedback_print_grid)"/>
         </include>  
     </group>
     

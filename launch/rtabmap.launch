@@ -15,6 +15,10 @@
     <arg name="use_landmarks"   default="true"/>
     <arg name="database_path"   default="/home/slamr01/workspace/rtabmap/rtabmap.db"/>
     <arg name="grid_octomap_ground_offset_height"   default="0.5"/>
+    
+    <arg name="obstacle_feedback_grid_resolution"     default="3"/>
+    <arg name="obstacle_feedback_min_connected_component_size" default="1"/>
+    <arg name="obstacle_feedback_print_grid"          default="false"/>
 
     <!-- rosbags -->
     <arg name="rosbag_file_path"         default="/home/slamr01/workspace/rosbags/test.bag"/>
@@ -36,6 +40,9 @@
             <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
             <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
+            <arg name="obstacle_feedback_grid_resolution"     default="$(arg obstacle_feedback_grid_resolution)"/>
+            <arg name="obstacle_feedback_min_connected_component_size" default="$(arg obstacle_feedback_min_connected_component_size)"/>
+            <arg name="obstacle_feedback_print_grid"          default="$(arg obstacle_feedback_print_grid)"/>
         </include>  
     </group>
     <group if="$(eval arg('rtabmap_mode') == 'localization')">
@@ -47,6 +54,9 @@
             <arg name="output_file_path"    value="$(arg rosbag_file_path)"/>
             <arg name="record_rosbag"       value="$(arg record_rosbag)"/>
             <arg name="grid_octomap_ground_offset_height"     value="$(arg grid_octomap_ground_offset_height)"/>
+            <arg name="obstacle_feedback_grid_resolution"     default="$(arg obstacle_feedback_grid_resolution)"/>
+            <arg name="obstacle_feedback_min_connected_component_size" default="$(arg obstacle_feedback_min_connected_component_size)"/>
+            <arg name="obstacle_feedback_print_grid"          default="$(arg obstacle_feedback_print_grid)"/>
         </include>  
     </group>
     

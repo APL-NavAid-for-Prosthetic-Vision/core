@@ -1912,6 +1912,8 @@ class CoreNode:
         # invert to get the map to body transformation
         T_body2map = utility.invertXfm3D(T_map2body)
 
+        rospy.logwarn(f"Core: T_map_base: {T_map2body[:3,3]}")
+
 
         # Local Obstacle Map Image
 
@@ -1933,31 +1935,32 @@ class CoreNode:
         # compute the body-heading rotation
         roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
         zaxis = (0, 0, 1)
-        Rz_2d = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # extract the 2d component
+        Rz_2d = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # save the 2d rotation component
 
-        # first recenter on the body origin, second rotate to level, body-oriented heading
-        rospy.logwarn(f"bodyOrigin_map_2d: \n{bodyOrigin_map_2d}")
-        rospy.logwarn(f"points_map_2d: \n{points_map_2d}")
-        tmp = points_map_2d - bodyOrigin_map_2d
-        points_bodylevel_2d = np.matmul(Rz_2d, tmp)
-        points_bodylevel_2d = np.matmul(Rz_2d, (points_map_2d - bodyOrigin_map_2d))
+        rospy.loginfo(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
 
-        # transform to image-based pixel coordinates
+        # first recenter on the body origin, then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
+        # rospy.logwarn(f"bodyOrigin_map_2d: \n{bodyOrigin_map_2d}")
+        # rospy.logwarn(f"points_map_2d: \n{points_map_2d}")
+        points_bodycentered_2d = np.matmul(Rz_2d, (points_map_2d - bodyOrigin_map_2d))
+
+        # transform to pixel coordinates
         # image coordinates follow the convention:
-        #    x = right, y = down
+        #    img_x = right in img, img_y = down in img
         # we want the body frame axes to map into the image as follows:
-        #    x = up, y = left
-        # therefore, apply a further transformation to map to conventional image coordinates:
-        #   x_body => -y_img
-        #   y_body => -x_img
+        #    body_x => up in img
+        #    body_y => left in img
+        # therefore, apply a further body to image transformation:
+        #   body_x => -img_y
+        #   body_y => -img_x
         points_img_2d = np.empty((2,len(msg.point_cloud.points)))
-        points_img_2d[0,:] = -points_bodylevel_2d[1,:]
-        points_img_2d[1,:] = -points_bodylevel_2d[0,:]
-        # convert to pixel coordinates
-        img_width = int(msg.grid_resolution_per_meter * msg.grid_size_meters_x)
-        img_height = int(msg.grid_resolution_per_meter * msg.grid_size_meters_y)
+        points_img_2d[0,:] = -points_bodycentered_2d[1,:]
+        points_img_2d[1,:] = -points_bodycentered_2d[0,:]
+        # now convert from image (metric) to pixel coordinates
+        img_width = msg.grid_cols
+        img_height = msg.grid_rows
         img_center = np.array([[img_width//2],[img_height//2]], np.int32)
-        points_pixel = points_img_2d.astype(np.int32) + img_center
+        points_pixel = (points_img_2d * msg.grid_resolution_per_meter).astype(np.int32) + img_center  # shift the body origin to the image center
         # clip to image bounds
         valid_x = np.logical_and(points_pixel[0,:] >= 0, points_pixel[0,:] < img_width)
         valid_y = np.logical_and(points_pixel[1,:] >= 0, points_pixel[1,:] < img_height)
@@ -1967,9 +1970,9 @@ class CoreNode:
             invalid_pts = np.logical_not(valid_pts)
             points_pixel_invalid = points_pixel[:,invalid_pts]
             if len(points_pixel_invalid) > 0:
-                rospy.logwarn(f"invalid points\n{points_pixel_invalid}")
+                rospy.logwarn(f"invalid points {len(points_pixel_invalid)}\n{points_pixel_invalid}")
         obstacleImg = np.zeros((img_height, img_width), np.uint8)
-        obstacleImg[points_pixel_valid[0,:],points_pixel_valid[1,:]] = 255
+        obstacleImg[points_pixel_valid[1,:],points_pixel_valid[0,:]] = 255
 
         # publish local obstacle image
         self.publish_local_obstacle_map_image(obstacleImg)
