@@ -309,7 +309,6 @@ class CoreGuiNode(WidgetBase, QObject):
     def process_local_obstacle_map_image(self, obstacleImg):
         desired_width = 100
         resize_factor = math.ceil(desired_width / obstacleImg.shape[1])
-        #resize_factor = 1.0
         obstacleImg = self.resize_for_qt(obstacleImg, obstacleImg.shape[0]*resize_factor, obstacleImg.shape[1]*resize_factor)
 
         # convert to Qt image type

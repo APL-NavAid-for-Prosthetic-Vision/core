@@ -1853,7 +1853,6 @@ class CoreNode:
         return (landmark_map_locations, selected_landmark_map_locations)
 
 
-
     def get_landmark_offsets_in_map_frame(self, body_pos_map):
 
         # copy landmark data
@@ -1899,7 +1898,7 @@ class CoreNode:
 
     def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):     
 
-        # load the x,y components of the map points into a numpy array
+        # load the map points into a numpy array (x,y components only)
         points_map_2d = np.empty((2,len(msg.point_cloud.points)))
         for i, point in enumerate(msg.point_cloud.points):
             points_map_2d[:,i] = np.array([point.x, point.y])
@@ -1912,13 +1911,13 @@ class CoreNode:
         # invert to get the map to body transformation
         T_body2map = utility.invertXfm3D(T_map2body)
 
-        rospy.logwarn(f"Core: T_map_base: {T_map2body[:3,3]}")
+        #rospy.logwarn(f"Core: T_map_base: {T_map2body[:3,3]}")
 
 
         # Local Obstacle Map Image
 
         # build a top-down 2D image of the local obstacles centered on the body frame
-        # with body heading oriented upwards with respect to the image
+        # and with the body heading oriented upwards with respect to the image
         #
         #  Note:  this is not the same as transforming the points completely into the body frame
         #         as the body frame may be pitched or rolled off-level, here we want to
@@ -1937,22 +1936,21 @@ class CoreNode:
         zaxis = (0, 0, 1)
         Rz_2d = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # save the 2d rotation component
 
-        rospy.loginfo(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
+        #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
 
-        # first recenter on the body origin, then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
-        # rospy.logwarn(f"bodyOrigin_map_2d: \n{bodyOrigin_map_2d}")
-        # rospy.logwarn(f"points_map_2d: \n{points_map_2d}")
+        # first recenter on the body origin
+        # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
         points_bodycentered_2d = np.matmul(Rz_2d, (points_map_2d - bodyOrigin_map_2d))
 
         # transform to pixel coordinates
-        # image coordinates follow the convention:
-        #    img_x = right in img, img_y = down in img
-        # we want the body frame axes to map into the image as follows:
-        #    body_x => up in img
-        #    body_y => left in img
-        # therefore, apply a further body to image transformation:
-        #   body_x => -img_y
-        #   body_y => -img_x
+        # NOTE: image coordinates follow the convention:
+        #     img_x = right in img, img_y = down in img
+        #   we want the body frame axes to map into the image as follows:
+        #     body_x => up in img
+        #     body_y => left in img
+        #   therefore, apply a further body to image transformation:
+        #     body_x => -img_y
+        #     body_y => -img_x
         points_img_2d = np.empty((2,len(msg.point_cloud.points)))
         points_img_2d[0,:] = -points_bodycentered_2d[1,:]
         points_img_2d[1,:] = -points_bodycentered_2d[0,:]
@@ -1966,42 +1964,19 @@ class CoreNode:
         valid_y = np.logical_and(points_pixel[1,:] >= 0, points_pixel[1,:] < img_height)
         valid_pts = np.logical_and(valid_x, valid_y)
         points_pixel_valid = points_pixel[:,valid_pts]
-        if True:
-            invalid_pts = np.logical_not(valid_pts)
-            points_pixel_invalid = points_pixel[:,invalid_pts]
-            if len(points_pixel_invalid) > 0:
-                rospy.logwarn(f"invalid points {len(points_pixel_invalid)}\n{points_pixel_invalid}")
+
+        # Debug for invalid points
+        # if True:
+        #     invalid_pts = np.logical_not(valid_pts)
+        #     points_pixel_invalid = points_pixel[:,invalid_pts]
+        #     if len(points_pixel_invalid) > 0:
+        #         rospy.logwarn(f"invalid points {len(points_pixel_invalid)}\n{points_pixel_invalid}")
+
         obstacleImg = np.zeros((img_height, img_width), np.uint8)
         obstacleImg[points_pixel_valid[1,:],points_pixel_valid[0,:]] = 255
 
         # publish local obstacle image
         self.publish_local_obstacle_map_image(obstacleImg)
-
-
-        # if component_label in self.closest_component_map:
-        #     closest_point_np = self.closest_component_map[component_label]
-        #     closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
-        #     curr_point_distance = np.linalg.norm(point_np - t_map2body)
-        #     self.closest_component_map[component_label] = self.closest_component_map[component_label] if closest_point_distance < curr_point_distance else point_np
-        # else:
-        #     self.closest_component_map[component_label] = point_np   
-        # with self.component_lock:
-        #     self.closest_component_map.clear()
-        #     # self.all_component_points.clear()
-        #     for point, component_label in zip(msg.point_cloud.points, msg.point_connected_component):
-        #         # self.all_component_points.append(point)
-        #         #np.array([self.closest_component_map[component_label].x, self.closest_component_map[component_label].y, self.closest_component_map[component_label].z])
-        #         point_np = np.array([point.x, point.y, point.z])
-        #         if component_label in self.closest_component_map:
-        #             closest_point_np = self.closest_component_map[component_label]
-        #             closest_point_distance = np.linalg.norm(closest_point_np - t_map2body)
-        #             curr_point_distance = np.linalg.norm(point_np - t_map2body)
-        #             self.closest_component_map[component_label] = self.closest_component_map[component_label] if closest_point_distance < curr_point_distance else point_np
-        #         else:
-        #             self.closest_component_map[component_label] = point_np   
-        #     self.closest_component_list = list(self.closest_component_map.values())
-        #     self.closest_component_list.sort(key=lambda point:np.linalg.norm(point - t_map2body))
-
 
 
     def get_horiz_path_angle(self, path, body_pos, body_look_dir, thresh):
