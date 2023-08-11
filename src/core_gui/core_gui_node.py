@@ -313,12 +313,12 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # convert to Qt image type
 
+        # grayscale
+        #qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_Grayscale8)
+        
         # 3-channel color
         #colorImg = np.stack((obstacleImg,)*3, axis=-1)
-        #qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_RGB888)
-
-        # grayscale
-        qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_Grayscale8)
+        qImg = QImage(obstacleImg.data, obstacleImg.shape[1], obstacleImg.shape[0], QImage.Format_RGB888)
 
         # send image to GUI event loop
         self.local_obstacle_map_image_signal.emit(qImg)

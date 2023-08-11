@@ -1972,8 +1972,23 @@ class CoreNode:
         #     if len(points_pixel_invalid) > 0:
         #         rospy.logwarn(f"invalid points {len(points_pixel_invalid)}\n{points_pixel_invalid}")
 
-        obstacleImg = np.zeros((img_height, img_width), np.uint8)
-        obstacleImg[points_pixel_valid[1,:],points_pixel_valid[0,:]] = 255
+        # build image
+        obstacleImg = np.zeros((img_height, img_width, 3), np.uint8)
+        # mark obstacles in white
+        obstacleImg[points_pixel_valid[1,:],points_pixel_valid[0,:], :] = 255
+        # mark user position in color
+        # if grid has an even number of rows & columns then mark the 4 pixels surrounding the center point of the grid
+        # otherwise mark the one center pixel
+        center_row = img_height//2
+        center_col = img_width//2
+        if img_height % 2 == 0 and img_width % 2 == 0:
+            obstacleImg[center_row:center_row+1,center_col:center_col+1,0] = 255    # R
+            obstacleImg[center_row:center_row+1,center_col:center_col+1,1] = 0      # G
+            obstacleImg[center_row:center_row+1,center_col:center_col+1,2] = 0      # B
+        else:
+            obstacleImg[center_row,center_col,0] = 255    # R
+            obstacleImg[center_row,center_col,1] = 0      # G
+            obstacleImg[center_row,center_col,2] = 0      # B
 
         # publish local obstacle image
         self.publish_local_obstacle_map_image(obstacleImg)
