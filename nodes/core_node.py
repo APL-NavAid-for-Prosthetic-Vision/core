@@ -118,11 +118,19 @@ class CoreNode:
         self.path_seg_length = 0 
         self.seg_length_fixed_change = 0.3
         self.path_announce_time = 0
-        # obstacles
-        self.closest_component_map = {}
-        self.closest_component_list = []
-        self.all_component_points = []
-        self.component_lock = Lock()
+
+        # # obstacles
+        # self.closest_component_map = {}
+        # self.closest_component_list = []
+        # self.all_component_points = []
+        # self.component_lock = Lock()
+
+        # local obstacles
+        self.local_obstacles_lock = Lock()
+        self.local_obstacles_map_2d = None
+        self.local_obstacles_msg = None
+        
+
         # visibility tracking
         self.tracked_visibility_pts = []
 
@@ -613,6 +621,17 @@ class CoreNode:
     #     Update the visibility status of visible-point tracking
     #     """
     #     pass
+
+
+    def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):     
+
+        # load the map points into a numpy array (x,y components only)
+        points_map_2d = np.empty((2,len(msg.point_cloud.points)))
+        for i, point in enumerate(msg.point_cloud.points):
+            points_map_2d[:,i] = np.array([point.x, point.y])
+
+        with self.local_obstacles_lock:
+            self.local_obstacles_map_2d = points_map_2d
 
 
     def rgbds_callback(self, msg: RGBDSemanticDetection):
@@ -1199,7 +1218,7 @@ class CoreNode:
         """
         msg = Waypoints()
         with self.waypoints_lock:
-            msg.waypoints = self.waypoints.copy()
+            msg.waypoints = self.waypoints.copy()   # shallow copy
             msg.current_waypoint_index = self.current_waypoint_index
 
         self.pub_gui_waypoints.publish(msg)
@@ -1212,7 +1231,7 @@ class CoreNode:
         # publish the active goal
         if self.nav_goal_idx >= 0 and self.nav_goal_idx < len(self.nav_goals):
             with self.nav_goals_lock:
-                msg = self.nav_goals[self.nav_goal_idx].position
+                msg = copy.copy(self.nav_goals[self.nav_goal_idx].position)     # shallow copy
 
         # publish zero goal point if no active goal
         self.pub_gui_goal_coord.publish(msg)
@@ -1222,7 +1241,7 @@ class CoreNode:
 
         msg = Waypoints()
         with self.nav_goals_lock:
-            msg.waypoints = self.nav_goals.copy()
+            msg.waypoints = self.nav_goals.copy()   # shallow copy
             msg.current_waypoint_index = self.nav_goal_idx
 
         self.pub_rviz_waypoints.publish(msg)
@@ -1344,7 +1363,7 @@ class CoreNode:
         if self.goal_type == "Waypoint":
 
             with self.waypoints_lock:
-                waypoints = self.waypoints.copy()
+                waypoints = self.waypoints.copy()   # shallow copy
                 current_waypoint_index = self.current_waypoint_index
             
             with self.nav_goals_lock:
@@ -1364,8 +1383,9 @@ class CoreNode:
         elif self.goal_type == "Coordinate":
             goal = Waypoint()
             goal.name = "coordinate"
+
             with self.gui_goal_coordinate_lock:
-                goal.position = copy.copy(self.gui_goal_coordinate)
+                goal.position = copy.copy(self.gui_goal_coordinate) # shallow copy
 
             with self.nav_goals_lock:
                 self.nav_goals = [goal]
@@ -1391,7 +1411,7 @@ class CoreNode:
             if self.nav_goal_idx < 0 or self.nav_goal_idx >= len(self.nav_goals):
                 nav_goal = None
             else:
-                nav_goal = copy.copy(self.nav_goals[self.nav_goal_idx])
+                nav_goal = self.nav_goals[self.nav_goal_idx]
 
         return nav_goal
 
@@ -1406,7 +1426,7 @@ class CoreNode:
             if len(self.nav_goals) == 0:
                 nav_goal = None
             else:
-                nav_goal = copy.copy(self.nav_goals[-1])
+                nav_goal = self.nav_goals[-1]
 
         return nav_goal
 
@@ -1437,10 +1457,10 @@ class CoreNode:
 
     def get_last_pub_nav_goal(self) -> Waypoint:
         """
-        Returns the last published nav goal (thread-safe)
+        Returns a shallow copy of the last published nav goal (thread-safe)
         """
         with self.last_pub_nav_goal_lock:
-            nav_goal = copy.copy(self.last_pub_nav_goal)
+            nav_goal = copy.copy(self.last_pub_nav_goal)    # shallow copy
         return nav_goal
 
 
@@ -1449,7 +1469,7 @@ class CoreNode:
         Returns a shallow copied list of the current waypoints (thread-safe)
         """
         with self.waypoints_lock:
-            waypoints = self.waypoints.copy()
+            waypoints = self.waypoints.copy()   # shallow copy
         return waypoints
 
 
@@ -1458,7 +1478,7 @@ class CoreNode:
         Returns a shallow copied list of the current landmarks (thread-safe)
         """
         with self.landmarks_lock:
-            landmarks = self.landmarks.copy()
+            landmarks = self.landmarks.copy()   # shallow copy
         return landmarks
 
 
@@ -1536,7 +1556,7 @@ class CoreNode:
 
         with self.T_map2body_lock:
             if self.T_map2body is not None:
-                T_map2body = np.copy(self.T_map2body)
+                T_map2body = np.copy(self.T_map2body)   # shallow copy
             else:
                 T_map2body = None
         return T_map2body
@@ -1729,7 +1749,7 @@ class CoreNode:
         # get landmarks data
         with self.landmarks_lock:
             landmarks = self.landmarks
-            landmark_map_locations = self.landmark_map_locations
+            landmark_map_locations = copy.deepcopy(self.landmark_map_locations)
 
         landmark_offsets_map, landmark_distances_map, \
         selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
@@ -1773,16 +1793,109 @@ class CoreNode:
 
     def update_obstacle_auxiliary_feedback(self, T_map2body: np.ndarray, current_time: float):
         
-        t_map2body, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-        closest_component_map = None
-        closest_component_list = None
-        with self.component_lock:
-            closest_component_map = copy.deepcopy(self.closest_component_map)
-            closest_component_list = copy.deepcopy(self.closest_component_list)
-        
-        
-        # self.audio.process_local_obstacles(closest_component_map, T_map2body)
-        self.audio.process_local_obstacles(closest_component_list, t_map2body, body_look_dir_map)
+        with self.local_obstacles_lock:
+            points_map_2d = copy.deepcopy(self.local_obstacles_map_2d)
+
+
+        # transform points to horizon-level, body-centered coordinates
+        #
+        #  Note:  this is not the same as transforming the points completely into the body frame
+        #         as the body frame may be pitched or rolled off-level, here we want to
+        #         remain level with the ground (level wrt map x,y axes) and only yaw
+        #         to align the x-axis with the body heading
+        #
+        #  Note:  to simplify this partial transformation, first recenter the points at the body
+        #         origin and then apply the rotation for change in heading; note that this
+        #         is different from the customary transformation procedure of rotate-first,
+        #         translate-second
+        #
+        # get the current body to map transformation
+        T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing")
+            return
+        # invert to get the map to body transformation
+        T_body2map = utility.invertXfm3D(T_map2body)
+        # get the location of the body origin in map coordinates
+        bodyOrigin_map_2d = T_map2body[:2,3].reshape((-1,1))  # reshape to 2D array with 1 column
+        # compute the yaw to rotate to body heading
+        roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
+        zaxis = (0, 0, 1)
+        Rz_2d = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # save the 2d rotation component
+        # first recenter on the body origin
+        # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
+        points_body_2d = np.matmul(Rz_2d, (points_map_2d - bodyOrigin_map_2d))
+
+        #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
+
+
+        # Send local obstacle data to Audio node
+        self.audio.process_local_obstacles(points_body_2d)
+
+
+        # Build local obstacle image
+        #
+        # build a 2D image with top-down view of local obstacles centered and yawed
+        # wrt the body frame such that the body heading points towards the top of the image
+        #
+        # transform to image coordinates
+        # NOTE: image coordinates follow the convention:
+        #     img_x = right in img, img_y = down in img
+        #   we want the body frame axes to map into the image as follows:
+        #     body_x => up in img
+        #     body_y => left in img
+        #   therefore, apply a further body to image transformation:
+        #     body_x => -img_y
+        #     body_y => -img_x
+        points_img_2d = np.empty(points_body_2d.shape)
+        points_img_2d[0,:] = -points_body_2d[1,:]
+        points_img_2d[1,:] = -points_body_2d[0,:]
+        # now convert from image (metric) to pixel coordinates
+        img_width = msg.grid_cols
+        img_height = msg.grid_rows
+        img_center = np.array([[img_width//2],[img_height//2]], np.int32)
+        points_pixel = (points_img_2d * msg.grid_resolution_per_meter).astype(np.int32) + img_center  # shift the body origin to the image center
+        # clip to image bounds
+        valid_x = np.logical_and(points_pixel[0,:] >= 0, points_pixel[0,:] < img_width)
+        valid_y = np.logical_and(points_pixel[1,:] >= 0, points_pixel[1,:] < img_height)
+        valid_pts = np.logical_and(valid_x, valid_y)
+        points_pixel_valid = points_pixel[:,valid_pts]
+        # build image
+        obstacleImg = np.zeros((img_height, img_width, 3), np.uint8)
+        # mark obstacles in white
+        obstacleImg[points_pixel_valid[1,:],points_pixel_valid[0,:], :] = 255
+        # mark user position in color
+        # if grid has an even number of rows & columns then mark the 4 pixels surrounding the center point of the grid
+        # otherwise mark the one center pixel
+        center_row = img_height//2
+        center_col = img_width//2
+        if img_height % 2 == 0 and img_width % 2 == 0:
+            obstacleImg[center_row:center_row+1,center_col:center_col+1,0] = 255    # R
+            obstacleImg[center_row:center_row+1,center_col:center_col+1,1] = 0      # G
+            obstacleImg[center_row:center_row+1,center_col:center_col+1,2] = 0      # B
+        else:
+            obstacleImg[center_row,center_col,0] = 255    # R
+            obstacleImg[center_row,center_col,1] = 0      # G
+            obstacleImg[center_row,center_col,2] = 0      # B
+        # publish local obstacle image
+        self.publish_local_obstacle_map_image(obstacleImg)
+
+        # Debug for invalid points
+        # if True:
+        #     invalid_pts = np.logical_not(valid_pts)
+        #     points_pixel_invalid = points_pixel[:,invalid_pts]
+        #     if len(points_pixel_invalid) > 0:
+        #         rospy.logwarn(f"invalid points {len(points_pixel_invalid)}\n{points_pixel_invalid}")
+
+
+        # t_map2body, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+        # closest_component_map = None
+        # closest_component_list = None
+        # with self.component_lock:
+        #     closest_component_map = copy.deepcopy(self.closest_component_map)
+        #     closest_component_list = copy.deepcopy(self.closest_component_list)
+        # # self.audio.process_local_obstacles(closest_component_map, T_map2body)
+        # self.audio.process_local_obstacles(closest_component_list, t_map2body, body_look_dir_map)
 
 
     def get_body_position_look_direction(self, T_new2body):
@@ -1835,8 +1948,8 @@ class CoreNode:
 
         # copy landmark data
         with self.landmarks_lock:
-            landmarks = self.landmarks
-            landmark_map_locations = self.landmark_map_locations
+            landmarks = self.landmarks.copy()   # shallow copy
+            landmark_map_locations = self.landmark_map_locations.copy()   # shallow copy
             selected_landmark_id = self.selected_landmark_id
         
         # selected landmark
@@ -1857,8 +1970,8 @@ class CoreNode:
 
         # copy landmark data
         with self.landmarks_lock:
-            landmarks = self.landmarks
-            landmark_map_locations = self.landmark_map_locations
+            landmarks = self.landmarks.copy()   # shallow copy
+            landmark_map_locations = self.landmark_map_locations.copy()   # shallow copy
             selected_landmark_id = self.selected_landmark_id
 
         # get landmark offsets in map frame
@@ -1894,104 +2007,6 @@ class CoreNode:
         pt_distance = np.linalg.norm(pt_offset_map)
         
         return (pt_offset_map, pt_distance)
-
-
-    def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):     
-
-        # load the map points into a numpy array (x,y components only)
-        points_map_2d = np.empty((2,len(msg.point_cloud.points)))
-        for i, point in enumerate(msg.point_cloud.points):
-            points_map_2d[:,i] = np.array([point.x, point.y])
-
-        # get the current body to map transformation
-        T_map2body = self.get_T_map2body()
-        if T_map2body is None:
-            rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing")
-            return
-        # invert to get the map to body transformation
-        T_body2map = utility.invertXfm3D(T_map2body)
-
-        #rospy.logwarn(f"Core: T_map_base: {T_map2body[:3,3]}")
-
-
-        # Local Obstacle Map Image
-
-        # build a top-down 2D image of the local obstacles centered on the body frame
-        # and with the body heading oriented upwards with respect to the image
-        #
-        #  Note:  this is not the same as transforming the points completely into the body frame
-        #         as the body frame may be pitched or rolled off-level, here we want to
-        #         remain level with the ground (level wrt map x,y axes) and only reorient
-        #         wrt heading
-        #  Note:  to simplify this partial transformation, first recenter the points at the body
-        #         origin and then apply the rotation for change in heading; note that this
-        #         is different from the customary transformation procedure of rotate-first,
-        #         translate-second
-        #
-
-        # get the location of the body origin in map coordinates
-        bodyOrigin_map_2d = T_map2body[:2,3].reshape((-1,1))  # reshape to 2D array with 1 column
-        # compute the body-heading rotation
-        roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
-        zaxis = (0, 0, 1)
-        Rz_2d = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # save the 2d rotation component
-
-        #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
-
-        # first recenter on the body origin
-        # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
-        points_bodycentered_2d = np.matmul(Rz_2d, (points_map_2d - bodyOrigin_map_2d))
-
-        # transform to pixel coordinates
-        # NOTE: image coordinates follow the convention:
-        #     img_x = right in img, img_y = down in img
-        #   we want the body frame axes to map into the image as follows:
-        #     body_x => up in img
-        #     body_y => left in img
-        #   therefore, apply a further body to image transformation:
-        #     body_x => -img_y
-        #     body_y => -img_x
-        points_img_2d = np.empty((2,len(msg.point_cloud.points)))
-        points_img_2d[0,:] = -points_bodycentered_2d[1,:]
-        points_img_2d[1,:] = -points_bodycentered_2d[0,:]
-        # now convert from image (metric) to pixel coordinates
-        img_width = msg.grid_cols
-        img_height = msg.grid_rows
-        img_center = np.array([[img_width//2],[img_height//2]], np.int32)
-        points_pixel = (points_img_2d * msg.grid_resolution_per_meter).astype(np.int32) + img_center  # shift the body origin to the image center
-        # clip to image bounds
-        valid_x = np.logical_and(points_pixel[0,:] >= 0, points_pixel[0,:] < img_width)
-        valid_y = np.logical_and(points_pixel[1,:] >= 0, points_pixel[1,:] < img_height)
-        valid_pts = np.logical_and(valid_x, valid_y)
-        points_pixel_valid = points_pixel[:,valid_pts]
-
-        # Debug for invalid points
-        # if True:
-        #     invalid_pts = np.logical_not(valid_pts)
-        #     points_pixel_invalid = points_pixel[:,invalid_pts]
-        #     if len(points_pixel_invalid) > 0:
-        #         rospy.logwarn(f"invalid points {len(points_pixel_invalid)}\n{points_pixel_invalid}")
-
-        # build image
-        obstacleImg = np.zeros((img_height, img_width, 3), np.uint8)
-        # mark obstacles in white
-        obstacleImg[points_pixel_valid[1,:],points_pixel_valid[0,:], :] = 255
-        # mark user position in color
-        # if grid has an even number of rows & columns then mark the 4 pixels surrounding the center point of the grid
-        # otherwise mark the one center pixel
-        center_row = img_height//2
-        center_col = img_width//2
-        if img_height % 2 == 0 and img_width % 2 == 0:
-            obstacleImg[center_row:center_row+1,center_col:center_col+1,0] = 255    # R
-            obstacleImg[center_row:center_row+1,center_col:center_col+1,1] = 0      # G
-            obstacleImg[center_row:center_row+1,center_col:center_col+1,2] = 0      # B
-        else:
-            obstacleImg[center_row,center_col,0] = 255    # R
-            obstacleImg[center_row,center_col,1] = 0      # G
-            obstacleImg[center_row,center_col,2] = 0      # B
-
-        # publish local obstacle image
-        self.publish_local_obstacle_map_image(obstacleImg)
 
 
     def get_horiz_path_angle(self, path, body_pos, body_look_dir, thresh):
