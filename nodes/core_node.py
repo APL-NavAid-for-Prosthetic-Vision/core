@@ -1680,7 +1680,7 @@ class CoreNode:
 
         self.update_path_auxiliary_feedback(T_map2body, current_time)
         self.update_landmark_auxiliary_feedback(T_map2body, current_time)
-        self.update_obstacle_auxiliary_feedback(T_map2body, current_time)
+        self.update_local_obstacle_map_auxiliary_feedback(T_map2body, current_time)
 
 
     def update_path_auxiliary_feedback(self, T_map2body, current_time):
@@ -1791,7 +1791,7 @@ class CoreNode:
                     self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
 
 
-    def update_obstacle_auxiliary_feedback(self, T_map2body: np.ndarray, current_time: float):
+    def update_local_obstacle_map_auxiliary_feedback(self, T_map2body: np.ndarray, current_time: float):
         
         with self.local_obstacles_lock:
             points_map_2d = copy.deepcopy(self.local_obstacles_map_2d)
@@ -1830,7 +1830,7 @@ class CoreNode:
 
 
         # Send local obstacle data to Audio node
-        self.audio.process_local_obstacles(points_body_2d)
+        self.audio.process_local_obstacle_map(points_body_2d)
 
 
         # Build local obstacle image
@@ -1894,7 +1894,7 @@ class CoreNode:
         # with self.component_lock:
         #     closest_component_map = copy.deepcopy(self.closest_component_map)
         #     closest_component_list = copy.deepcopy(self.closest_component_list)
-        # # self.audio.process_local_obstacles(closest_component_map, T_map2body)
+        # # self.audio.process_local_obstacle_map(closest_component_map, T_map2body)
         # self.audio.process_local_obstacles(closest_component_list, t_map2body, body_look_dir_map)
 
 
