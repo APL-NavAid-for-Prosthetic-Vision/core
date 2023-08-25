@@ -237,14 +237,22 @@ class AudioFeedback:
         self.pubPlayAudio.publish(play_audio_msg)
 
 
-    def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, obstacles_body_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_2d: np.ndarray) -> None:
+    def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, obstacles_body_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray) -> None:
         """
-        obstacles_body_2d      numpy array (2 x num_pts)
+        obstacles_map_2d    numpy array (num_pts x 2)
+                            local obstacle points in the x-y plane wrt 2D map coordinates
+        obstacles_body_2d   numpy array (num_pts x 2)
                             local obstacle points in the x-y plane wrt 2D body coordinates
                             (i.e., coordinate frame is cenetered on the body origin 
                             and has same yaw as body frame)
                             Axis Alignment:  x: forward, y: left
+        bodyOrigin_map_2d   numpy array (1 x 2)
+                            location of the body origin specified in map coordinates
+        Rz_map_body         2D rotation from map to body coordinates for row-formatted vectors
+                            (for column-formatted vectors, this rotation transform in the reverse from body to map coordinates)
         """
+
+        rospy.loginfo("process_local_obstacle_map()")
 
         # convert distance thresholds to meters
         ft_to_meters = 12 * 2.54 / 100
@@ -282,22 +290,28 @@ class AudioFeedback:
         #       during iteration as needed (since if a point is removed while iterating forward
         #       then the point after it will be skipped in the next iteration)
         #
-        near_zones = [[]] * num_zones_total
-        far_zones = [[]] * num_zones_total
+
+        # don't do this; it duplicates the same list object at all element positions
+        #near_zones = [[]] * num_zones_total 
+        #far_zones = [[]] * num_zones_total
+
+        near_zones = [[] for i in range(num_zones_total)]
+        far_zones = [[] for i in range(num_zones_total)]
         near_zones_closest_index = [None] * num_zones_total
         far_zones_closest_index = [None] * num_zones_total
         near_unzoned = []
         far_unzoned = []
-        
+
         # near announcement history
         for i, point_map in enumerate(reversed(self.near_points_announced_map)):
 
             # 1. compute the local point parameters
             #    (body coordinate, heading, and distance to point)
-            point_body = np.matmul(Rz_2d, (point_map - bodyOrigin_map_2d))
+            point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
+            #point_body = np.matmul(Rz_body_map, (point_map - bodyOrigin_map_2d))   # multiplication for column-vector format
             square_distance = np.sum(point_body**2)
             point_heading_deg = self.heading_to_bodypoint2d(point_body)
-            zoneElement = self.ZoneElement(point_body, square_distance, point_heading_deg)
+            zoneElement = self.ZoneElement(point_body, square_distance, point_heading_deg, point_map)
 
             # 2. clear distant points from announcement history
             if square_distance > clear_square_distance_near:
@@ -305,6 +319,7 @@ class AudioFeedback:
                 del self.near_points_announced_map[-i-1] # correct the index for reversed iteration
                 # transfer point to far announcment history to retain far memory of this announcement
                 self.far_points_announced_map.append(point_map)
+                rospy.logerr(f"clear near point {point_map}")
                 continue
 
             # 3. categorize the point by announcement zone, keeping the closest point in each zone
@@ -314,7 +329,7 @@ class AudioFeedback:
             # compute the zone index
             zone_index = (point_heading_deg + zone_origin_offset_from_center) // 30
             # bound the zone index for edge conditions and for partial end-zone clipping
-            zone_index = min(max(0, zone_index), num_zones_total-1)
+            zone_index = int(min(max(0, zone_index), num_zones_total-1))
             # add point to zone
             near_zones[zone_index].append(zoneElement)
             # update the closest point index for this zone
@@ -326,14 +341,17 @@ class AudioFeedback:
 
             # 1. compute the local point parameters
             #    (body coordinate, heading, and distance to point)
-            point_body = np.matmul(Rz_2d, (point_map - bodyOrigin_map_2d))
+            point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
+            #point_body = np.matmul(Rz_body_map, (point_map - bodyOrigin_map_2d))   # multiplication for column-vector format
+
             point_heading_deg = self.heading_to_bodypoint2d(point_body)
             square_distance = np.sum(point_body**2)
-            zoneElement = self.ZoneElement(point_body, square_distance, point_heading_deg)
+            zoneElement = self.ZoneElement(point_body, square_distance, point_heading_deg, point_map)
 
             # 2. clear distant points from announcment history
             if square_distance > clear_square_distance_far:
                 del self.far_points_announced_map[-i-1] # correct the index for reversed iteration
+                rospy.logerr(f"clear far point {point_map}")
                 continue
 
             # 3. categorize the point by announcment zone, keeping the closest point in each zone
@@ -343,99 +361,138 @@ class AudioFeedback:
             # compute the zone index
             zone_index = (point_heading_deg + zone_origin_offset_from_center) // 30
             # bound the zone index for edge conditions and for partial end-zone clipping
-            zone_index = min(max(0, zone_index), num_zones_total-1)
+            zone_index = int(min(max(0, zone_index), num_zones_total-1))
             # add point to zone
             far_zones[zone_index].append(zoneElement)
             # update the closest point index for this zone
             if far_zones_closest_index[zone_index] is None or square_distance < far_zones[zone_index][far_zones_closest_index[zone_index]].square_distance:
                 far_zones_closest_index[zone_index] = len(far_zones[zone_index])-1
 
+
         #
         # Process new obstacle points
         #
 
-        near_zones_new = [None] * num_zones_total
-        far_zones_new = [None] * num_zones_total
-        for i in range(obstacles_body_2d.shape[1]):
+        new_near_zones = [None] * num_zones_total
+        new_far_zones = [None] * num_zones_total
+        num_obstacle_points = obstacles_body_2d.shape[0]    # row-vector format
+        # num_obstacle_points = obstacles_body_2d.shape[1]    # column-vector format
+        for i in range(num_obstacle_points):
 
             # compute point parameters
-            point_body = obstacles_body_2d[:,i]
-            square_distance = np.sum(point_body**2)
-            point_heading_deg = self.heading_to_bodypoint2d(point_body)
+            # row-vector format
+            obstacle_point_map = obstacles_map_2d[i,:]
+            obstacle_point_body = obstacles_body_2d[i,:]
+            # # column-vector format
+            # point_map = obstacles_map_2d[:,i].reshape((-1,1))  # reshape to column vector (i.e. 2D array with 1 column)
+            # obstacle_point_body = obstacles_body_2d[:,i].reshape((-1,1))
+            obstacle_square_distance = np.sum(obstacle_point_body**2)
+            obstacle_point_heading = self.heading_to_bodypoint2d(obstacle_point_body)
 
             # compute zone parameters
             # skip points lieing outside all announcement zones
-            if abs(point_heading_deg) > self.announcement_range_from_center_deg:
+            if abs(obstacle_point_heading) > self.announcement_range_from_center_deg:
                 continue
-            zone_index = (point_heading_deg + zone_origin_offset_from_center) // 30
-            zone_index = min(max(0, zone_index), num_zones_total-1)
+            obstacle_zone_index = (obstacle_point_heading + zone_origin_offset_from_center) // 30
+            obstacle_zone_index = int(min(max(0, obstacle_zone_index), num_zones_total-1))
 
             # check near announcement threshold
-            if square_distance <= announce_square_distance_near:
+            if obstacle_square_distance <= announce_square_distance_near:
                 # process point further if it is the closest point in its zone
-                if (len(near_zones[zone_index]) == 0 or square_distance < near_zones[zone_index][near_zones_closest_index[zone_index]].square_distance) and \
-                   (near_zones_new[zone_index] is None or square_distance < near_zones_new[zone_index].square_distance):
+                if (len(near_zones[obstacle_zone_index]) == 0 or obstacle_square_distance < near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance) and \
+                   (new_near_zones[obstacle_zone_index] is None or obstacle_square_distance < new_near_zones[obstacle_zone_index].square_distance):
 
-                    # check for required spatial clearance from previous near announcements
+                    # check for required spatial clearance from previous announcements
                     clearance_met = True
                     # inspect the current zone and bordering zones
-                    for zone_index in range(max(0,zone_index-1), min(num_zones_total-1,zone_index+1)):
-                        # as an approximation that should work sufficiently well,
-                        # just check the nearest point in each zone
-                        zone_point = near_zones[zone_index][near_zones_closest_index[zone_index]].point_body
-                        square_clearance = np.sum((point_body - zone_point)**2)
-                        if square_clearance < announce_square_clearance_near:
-                            clearance_met = False
-                            break
-                    # also inspect the non-zoned points if current zone is an end zone
-                    if clearance_met and (zone_index == 0 or zone_index == num_zones_total-1):
-                        for unzoned_element in near_unzoned:
-                            square_clearance = np.sum((point_body - unzoned_element.point_body)**2)
+                    for zidx in range(max(0,obstacle_zone_index-1), min(num_zones_total,obstacle_zone_index+2)): # range should include obstacle_zone_index + 1
+                        if len(near_zones[zidx]) > 0:
+                            # as an approximation that should work sufficiently well,
+                            # just check the nearest point in each zone
+                            zone_point = near_zones[zidx][near_zones_closest_index[zidx]].point_body
+                            square_clearance = np.sum((obstacle_point_body - zone_point)**2)
                             if square_clearance < announce_square_clearance_near:
                                 clearance_met = False
                                 break
- 
+                    # also inspect the non-zoned points if current zone is an end zone
+                    if clearance_met and (obstacle_zone_index == 0 or obstacle_zone_index == num_zones_total-1):
+                        for unzoned_element in near_unzoned:
+                            square_clearance = np.sum((obstacle_point_body - unzoned_element.point_body)**2)
+                            if square_clearance < announce_square_clearance_near:
+                                clearance_met = False
+                                break
                     if clearance_met:
                         # queue this point for announcment
-                        near_zones_new[zone_index] = self.ZoneElement(point_body, square_distance, point_heading_deg)
+                        new_near_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
 
             # check far announcement threshold
-            elif square_distance <= announce_square_distance_far:
-                
+            elif obstacle_square_distance <= announce_square_distance_far:                
                 # process point further if it is the closest point in its zone
-                if (len(far_zones[zone_index]) == 0 or square_distance < far_zones[zone_index][far_zones_closest_index[zone_index]].square_distance) and \
-                   (far_zones_new[zone_index] is None or square_distance < far_zones_new[zone_index].square_distance):
+                if (len(far_zones[obstacle_zone_index]) == 0 or obstacle_square_distance < far_zones[obstacle_zone_index][far_zones_closest_index[obstacle_zone_index]].square_distance) and \
+                   (new_far_zones[obstacle_zone_index] is None or obstacle_square_distance < new_far_zones[obstacle_zone_index].square_distance):
 
-                    # check for required spatial clearance from previous near announcements
+                    # check for required spatial clearance from previous announcements
                     clearance_met = True
                     # inspect the current zone and bordering zones
-                    for zone_index in range(max(0,zone_index-1), min(num_zones_total-1,zone_index+1)):
-                        # as an approximation that should work sufficiently well,
-                        # just check the nearest point in each zone
-                        zone_point = far_zones[zone_index][far_zones_closest_index[zone_index]].point_body
-                        square_clearance = np.sum((point_body - zone_point)**2)
-                        if square_clearance < announce_square_clearance_far:
-                            clearance_met = False
-                            break
+                    for zidx in range(max(0,obstacle_zone_index-1), min(num_zones_total,obstacle_zone_index+2)): # range should include obstacle_zone_index + 1
+                        if len(far_zones[zidx]) > 0:
+                            # as an approximation that should work sufficiently well,
+                            # just check the nearest point in each zone
+                            zone_point = far_zones[zidx][far_zones_closest_index[zidx]].point_body
+                            square_clearance = np.sum((obstacle_point_body - zone_point)**2)
+                            if square_clearance < announce_square_clearance_far:
+                                clearance_met = False
+                                break
                     # also inspect the non-zoned points if current zone is an end zone
-                    if clearance_met and (zone_index == 0 or zone_index == num_zones_total-1):
+                    if clearance_met and (obstacle_zone_index == 0 or obstacle_zone_index == num_zones_total-1):
                         for unzoned_element in far_unzoned:
-                            square_clearance = np.sum((point_body - unzoned_element.point_body)**2)
+                            square_clearance = np.sum((obstacle_point_body - unzoned_element.point_body)**2)
                             if square_clearance < announce_square_clearance_far:
                                 clearance_met = False
                                 break
  
                     if clearance_met:
                         # queue this point for announcment
-                        far_zones_new[zone_index] = self.ZoneElement(point_body, square_distance, point_heading_deg)
+                        new_far_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
 
-        # announce the newly queued zones
-        for zoneElement in near_zones_new:
+        # announce the newly queued zones and update announcement history
+        far_points_changed = False
+        near_points_changed = False
+        for zoneElement in new_near_zones:
             if zoneElement is not None:
                 self.announce_zoneElement(zoneElement)
-        for zoneElement in far_zones_new:
+                self.near_points_announced_map.append(zoneElement.point_map)
+                rospy.logwarn(f"near announcement: map_point {zoneElement.point_map}")
+                near_points_changed = True
+        for zoneElement in new_far_zones:
             if zoneElement is not None:
                 self.announce_zoneElement(zoneElement)
+                self.far_points_announced_map.append(zoneElement.point_map)
+                rospy.logwarn(f"far announcement: map_point {zoneElement.point_map}")
+                far_points_changed = True
+
+        # if near_points_changed:
+        #     rospy.logwarn("\nAll Announced Near Points:")
+        #     for i, pt in enumerate(self.near_points_announced_map):
+        #         rospy.logwarn(f" {i} near_pt: {pt}")
+        if far_points_changed:
+            rospy.logwarn("\nAll Far Announcements:")
+            for i, pt in enumerate(self.far_points_announced_map):
+                rospy.logwarn(f" {i} far_pt: {pt}")
+
+            rospy.logwarn("\nAll Far Pre-Zones:")
+            for zone_index in range(0,num_zones_total):
+                for i, element in enumerate(far_zones[zone_index]):
+                    rospy.logwarn(f" Zone {zone_index}: {i}  map: {element.point_map}, body: {element.point_body}, square_dist: {element.square_distance}")
+            for i, element in enumerate(far_unzoned):
+                rospy.logwarn(f" Un-Zoned: {i}  map: {element.point_map}, body: {element.point_body}, square_dist: {element.square_distance}")
+
+            rospy.logwarn("\nAll Far New-Zones:")
+            for zone_index in range(0,num_zones_total):
+                if new_far_zones[zone_index] is not None:
+                    element = new_far_zones[zone_index]
+                    rospy.logwarn(f" Zone {zone_index}: {0} map: {element.point_map}, body: {element.point_body}, square_dist: {element.square_distance}")
+
 
         # # sort obstacle points by square distance using min heap with tuple elements:
         # #   0: square distance to point
@@ -458,6 +515,8 @@ class AudioFeedback:
         points_2d      numpy array (2 x 1), 2D point in body coordinates
         return         [-180.0, 180.0] deg
         """
+
+        #rospy.logerr(f"heading_to_bodypoint2d: point_2d {point_2d}")
 
         return math.atan2(point_2d[0], point_2d[1]) * 180 / math.pi
 
@@ -514,7 +573,6 @@ class AudioFeedback:
         self.pubPlayAudio.publish(play_audio_msg)
 
 
-
     # def process_local_obstacles(self, component_map: dict, T_map2body: np.ndarray):
     #     if len(self.old_queue) == 0:
     #         queue = []
@@ -567,17 +625,14 @@ class AudioFeedback:
     #     using image processing of the current sensor frame) and publish the
     #     vision feedback image
     #     """
-
     #     #rospy.logwarn(f"\nsignatureId: {msg.signatureId}")
     #     #print(f" cameraModel (fx,fy,cx,cy,width,height): {self.fx} {self.fy} {self.cx} {self.cy} {self.caminfo.width} {self.caminfo.height}")
-
     #     q = msg.T_cam_pts.orientation
     #     T = transformations.quaternion_matrix(np.array([q.x, q.y, q.z, q.w]))
     #     R_cam_pts = T[0:3,0:3]
     #     p_cam_pts = np.array([msg.T_cam_pts.position.x, msg.T_cam_pts.position.y, msg.T_cam_pts.position.z])
     #     #print(" T_cam_pts:")
     #     #print(np.column_stack((T[0:3,:], p_cam_pts)))
-            
     #     # parse data to extract 3D points
     #     #print(f" pts frame points:")
     #     dataImgs = []
@@ -599,7 +654,6 @@ class AudioFeedback:
     #             # if pt_idx < 3:
     #             #     print(f"  {pts[pt_idx,0]} {pts[pt_idx,1]} {pts[pt_idx,2]}")
     #             pt_idx += 1
-
     #     # transform points from pts frame to camera frame
     #     camPts = np.matmul(pts, R_cam_pts.T) + p_cam_pts
     #     return camPts
@@ -608,20 +662,16 @@ class AudioFeedback:
 
     # def obstacle_data_callback2(self, msg: ObstaclesBBXMapData):
     #     image = np.zeros((40, 40))
-        
     #     max_distance = 2.5
     #     for occupancy_type_list in msg.occupancyTypesData:
     #         for j, obstacle in enumerate(occupancy_type_list.obstaclesData):
     #             # print(f"object {occupancy_type_list.obstaclesId[j]}\ncentroid: ({obstacle.center.x},{obstacle.center.y})")
-                
     #             x_ratio = obstacle.center.x / max_distance
     #             y_ratio = obstacle.center.y / max_distance
     #             x = math.floor((image.shape[1]/2) + (x_ratio * image.shape[1]/2))
     #             y = math.floor((image.shape[0]/2) - (y_ratio * image.shape[0]/2))
     #             image[y, x] = 127
-            
     #     cv2.namedWindow("image", cv2.WINDOW_KEEPRATIO)
     #     cv2.imshow("image", image)
     #     cv2.resizeWindow("image", 300, 300)
-        
     #     cv2.waitKey(5)
