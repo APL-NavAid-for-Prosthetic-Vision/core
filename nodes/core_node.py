@@ -181,8 +181,8 @@ class CoreNode:
         self.pub_gui_landmarks = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
         self.pub_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/set_waypoints", Waypoints, queue_size=1)
         self.pub_clear_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/clear_waypoints", EmptyMsg, queue_size=1)
-        self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
-        self.pub_local_obstacle_map_image_count = 0
+        # self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
+        # self.pub_local_obstacle_map_image_count = 0
         # path planner
         self.pub_ugv_launch = rospy.Publisher("/ugv/launch", BoolMsg, queue_size=1)
         self.pub_ugv_pause = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
@@ -1806,8 +1806,8 @@ class CoreNode:
         
         with self.local_obstacles_lock:
             points_map_2d = copy.deepcopy(self.local_obstacles_map_2d)
-            img_width = self.local_obstacles_map_grid_cols
-            img_height = self.local_obstacles_map_grid_rows
+            grid_width = self.local_obstacles_map_grid_cols
+            grid_height = self.local_obstacles_map_grid_rows
             grid_resolution_per_meter = self.local_obstacles_map_grid_resolution_per_meter
 
         if points_map_2d is None:
@@ -1834,21 +1834,22 @@ class CoreNode:
         # invert to get the map to body transformation
         T_body2map = utility.invertXfm3D(T_map2body)
 
-        # compute the yaw to rotate to body heading
+        # Rotation
+        # compute the yaw to rotate from 2D map coordinates to body heading
         roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
         zaxis = (0, 0, 1)
         Rz_body_map = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # extract the 2d rotation component
+        # row vector format:
+        # take rotation transpose for use with row-vector format
+        Rz_map_body = np.transpose(Rz_body_map) 
         #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
 
-        # row vector format:
+        # Translation
         # get the location of the body origin in map coordinates
-        bodyOrigin_map_2d = T_map2body[:2,3]    # this extracts the matrix column as a 1D row vector
-        Rz_map_body = np.transpose(Rz_body_map) # use rotation transpose for row-vector format
-        # first recenter on the body origin
-        # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
-        points_body_2d = np.matmul((points_map_2d - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
-        # Send local obstacle data to Audio node
-        self.audio.process_local_obstacle_map(points_map_2d, points_body_2d, bodyOrigin_map_2d, Rz_map_body)
+        bodyOrigin_map_2d = T_map2body[:2,3]    # becomes a 1D row vector
+
+        # Send to Audio feedback
+        self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, grid_width, grid_height, grid_resolution_per_meter)
 
         # # column vector format:
         # # get the location of the body origin in map coordinates
@@ -1858,70 +1859,6 @@ class CoreNode:
         # points_body_2d = np.matmul(Rz_body_map, (points_map_2d - bodyOrigin_map_2d))
         # # Send local obstacle data to Audio node
         # self.audio.process_local_obstacle_map(points_map_2d, points_body_2d, bodyOrigin_map_2d, Rz_body_map)
-
-
-        # Build local obstacle image
-        # (implementation for row-vector format)
-        #
-        # build a 2D image with top-down view of local obstacles centered and yawed
-        # wrt the body frame such that the body heading points towards the top of the image
-        #
-        # transform to image coordinates
-        # NOTE: image coordinates follow the convention:
-        #     img_x = right in img, img_y = down in img
-        #   we want the body frame axes to map into the image as follows:
-        #     body_x => up in img
-        #     body_y => left in img
-        #   therefore, apply a further body to image transformation:
-        #     body_x => -img_y
-        #     body_y => -img_x
-        points_img_2d = np.empty(points_body_2d.shape)
-        points_img_2d[:,0] = -points_body_2d[:,1]
-        points_img_2d[:,1] = -points_body_2d[:,0]
-        # now convert from image (metric) to pixel coordinates
-        img_center = np.array([img_width//2,img_height//2], np.int32)
-        points_pixel = (points_img_2d * grid_resolution_per_meter).astype(np.int32) + img_center  # shift the body origin to the image center
-        # clip to image bounds
-        valid_x = np.logical_and(points_pixel[:,0] >= 0, points_pixel[:,0] < img_width)
-        valid_y = np.logical_and(points_pixel[:,1] >= 0, points_pixel[:,1] < img_height)
-        valid_pts = np.logical_and(valid_x, valid_y)
-        points_pixel_valid = points_pixel[valid_pts,:]
-        # build image
-        obstacleImg = np.zeros((img_height, img_width, 3), np.uint8)
-        # mark obstacles in white
-        obstacleImg[points_pixel_valid[:,1],points_pixel_valid[:,0], :] = 255
-        # mark user position in color
-        # if grid has an even number of rows & columns then mark the 4 pixels surrounding the grid center
-        # otherwise mark the one center pixel
-        center_row = img_height//2
-        center_col = img_width//2
-        if img_height % 2 == 0 and img_width % 2 == 0:
-            obstacleImg[center_row:center_row+1,center_col:center_col+1,0] = 255    # R
-            obstacleImg[center_row:center_row+1,center_col:center_col+1,1] = 0      # G
-            obstacleImg[center_row:center_row+1,center_col:center_col+1,2] = 0      # B
-        else:
-            obstacleImg[center_row,center_col,0] = 255    # R
-            obstacleImg[center_row,center_col,1] = 0      # G
-            obstacleImg[center_row,center_col,2] = 0      # B
-        # publish local obstacle image
-        self.publish_local_obstacle_map_image(obstacleImg)
-
-        # Debug for invalid points
-        # if True:
-        #     invalid_pts = np.logical_not(valid_pts)
-        #     points_pixel_invalid = points_pixel[:,invalid_pts]
-        #     if len(points_pixel_invalid) > 0:
-        #         rospy.logwarn(f"invalid points {len(points_pixel_invalid)}\n{points_pixel_invalid}")
-
-
-        # t_map2body, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-        # closest_component_map = None
-        # closest_component_list = None
-        # with self.component_lock:
-        #     closest_component_map = copy.deepcopy(self.closest_component_map)
-        #     closest_component_list = copy.deepcopy(self.closest_component_list)
-        # # self.audio.process_local_obstacles(closest_component_map, T_map2body)
-        # self.audio.process_local_obstacles(closest_component_list, t_map2body, body_look_dir_map)
 
 
     def get_body_position_look_direction(self, T_new2body):

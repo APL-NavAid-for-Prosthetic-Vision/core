@@ -107,6 +107,9 @@ class CoreGuiNode(WidgetBase, QObject):
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
         
+        # cv2.namedWindow("Tmp1")
+        # cv2.namedWindow("Tmp2")
+
 
     
     def debug_window_close_event_callback(self):
@@ -307,9 +310,17 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def process_local_obstacle_map_image(self, obstacleImg):
-        desired_width = 100
+
+        # img_copy = np.copy(obstacleImg)
+        # img_copy = cv2.resize(img_copy, (img_copy.shape[1]*4, img_copy.shape[0]*4), interpolation=cv2.INTER_NEAREST)
+        # cv2.imshow("Tmp1", img_copy)
+
+        desired_width = max(128, obstacleImg.shape[1])
         resize_factor = math.ceil(desired_width / obstacleImg.shape[1])
         obstacleImg = self.resize_for_qt(obstacleImg, obstacleImg.shape[0]*resize_factor, obstacleImg.shape[1]*resize_factor)
+
+        # cv2.imshow("Tmp2", obstacleImg)
+        # cv2.waitKey(1)
 
         # convert to Qt image type
 
@@ -388,7 +399,7 @@ class CoreGuiNode(WidgetBase, QObject):
         self.debug_image1_signal.emit(qImg)
 
 
-    def resize_for_qt(self, img, height, width, interp=cv2.INTER_NEAREST):
+    def resize_for_qt(self, img, height, width, interpolation=cv2.INTER_NEAREST):
         """
         Resize image while satisfying 32-bit alignment constraint for Qt
         """
@@ -400,7 +411,7 @@ class CoreGuiNode(WidgetBase, QObject):
             width = int(width//4*4)
         if img.shape[0] != height or img.shape[1] != width:
             # resize image
-            img = cv2.resize(img, (int(width), int(height)), interpolation=interp)
+            img = cv2.resize(img, (int(width), int(height)), interpolation=interpolation)
         return img
 
 

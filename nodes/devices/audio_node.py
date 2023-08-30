@@ -34,7 +34,7 @@ class AudioNode:
         self.sink.activate()
         self.text_source_map = {}   #Dictonary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
         self.init_sources()
-
+        
         self.playing = False        #audio_node is currently playing sounds 
         
         # Subscribers
