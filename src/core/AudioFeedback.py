@@ -81,6 +81,7 @@ class AudioFeedback:
         # TODO: move audio driver into Audio Feedback loop to prevent problem of dropped messages
         #       an not knowing whether an announcement was actually completed or not
         self.announce_only_closest_obstacle = True
+        self.limit_closest_obstacle_to_announcement_range = True
         self.announcement_range_from_center_deg = 45
         self.announce_distance_near_ft = 2
         self.announce_distance_far_ft = 6
@@ -407,40 +408,6 @@ class AudioFeedback:
         self.near_points_announced_map = tmp_near_pts_map
         self.far_points_announced_map = tmp_far_pts_map
 
-        # # far announcement history
-        # for i, point_map in enumerate(reversed(self.far_points_announced_map)):
-
-        #     # 1. compute the local point parameters
-        #     #    (body coordinate, heading, and distance to point)
-        #     point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
-        #     #point_body = np.matmul(Rz_body_map, (point_map - bodyOrigin_map_2d))   # multiplication for column-vector format
-
-        #     point_heading_deg = self.heading_from_bodypoint2d(point_body)
-        #     square_distance = np.sum(point_body**2)
-        #     zoneElement = self.ZoneElement(point_body, square_distance, point_heading_deg, point_map)
-
-        #     # 2. clear distant points from announcment history
-        #     if square_distance > clear_square_distance_far:
-        #         rospy.logerr(f"clear far point {point_map}")
-        #         del self.far_points_announced_map[-i-1] # correct the index for reversed iteration
-        #         continue
-
-        #     # 3. categorize the point by announcment zone, keeping the closest point in each zone
-        #     if abs(point_heading_deg) > self.announcement_range_from_center_deg:
-        #         # point lies outside all announcement zones
-        #         far_unzoned.append(zoneElement)
-        #     else:
-        #         # compute the zone index
-        #         zone_index = (point_heading_deg + zone_origin_offset_from_center) // 30
-        #         # bound the zone index for edge conditions and for partial end-zone clipping
-        #         zone_index = int(min(max(0, zone_index), num_zones-1))
-        #         # add point to zone
-        #         far_zones[zone_index].append(zoneElement)
-        #         # update the closest point index for this zone
-        #         if far_zones_closest_index[zone_index] is None or square_distance < far_zones[zone_index][far_zones_closest_index[zone_index]].square_distance:
-        #             far_zones_closest_index[zone_index] = len(far_zones[zone_index])-1
-
-
         #
         # Process new obstacle points
         #
@@ -465,7 +432,9 @@ class AudioFeedback:
         heapq.heapify(obstacles_min_heap)
         
         # process obstacle points in sorted order
-        while len(obstacles_min_heap) > 0:
+        closest_obstacle_processed = False
+        while len(obstacles_min_heap) > 0 and \
+                not (self.announce_only_closest_obstacle and closest_obstacle_processed): # if enabled, process only the first (closest point)
 
             # get point parameters
             obstacle_square_distance, obstacle_point_map, obstacle_point_body = heapq.heappop(obstacles_min_heap)
@@ -476,7 +445,11 @@ class AudioFeedback:
             # compute zone parameters
             # skip points lieing outside all announcement zones
             if abs(obstacle_point_heading) > self.announcement_range_from_center_deg:
+                if not self.limit_closest_obstacle_to_announcement_range:
+                    closest_obstacle_processed = True
                 continue
+            else:
+                closest_obstacle_processed = True
             obstacle_zone_index = (obstacle_point_heading + zone_origin_offset_from_center) // 30
             obstacle_zone_index = int(min(max(0, obstacle_zone_index), num_zones-1))
 
@@ -497,6 +470,17 @@ class AudioFeedback:
                 if (len(near_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance) or \
                     (new_near_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_near_zones[obstacle_zone_index].square_distance):
                     continue    # a closer point exists
+
+                # for the globally closest obstacle setting, check if a closer
+                # prior announcement exists anywhere
+                if self.announce_only_closest_obstacle and not self.limit_closest_obstacle_to_announcement_range:
+                    for zone_idx in range(num_zones):
+                        if len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance:
+                            continue    # a closer announcement exists
+                    for zone_element in near_unzoned:
+                        if obstacle_square_distance >= zone_element.square_distance:
+                            continue    # a closer announcement exists
+
             # far announcement
             elif obstacle_square_distance <= announce_square_distance_far:
                 far_threshold_met = True
@@ -514,6 +498,16 @@ class AudioFeedback:
                     (len(far_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= far_zones[obstacle_zone_index][far_zones_closest_index[obstacle_zone_index]].square_distance) or \
                     (new_far_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_far_zones[obstacle_zone_index].square_distance):
                     continue    # a closer point exists
+
+                # for the globally closest obstacle setting, check if a closer
+                # prior announcement exists anywhere
+                if self.announce_only_closest_obstacle and not self.limit_closest_obstacle_to_announcement_range:
+                    for zone_idx in range(num_zones):
+                        if len(far_zones[zone_idx]) > 0 and obstacle_square_distance >= far_zones[zone_idx][far_zones_closest_index[zone_idx]].square_distance:
+                            continue    # a closer announcement exists
+                    for zone_element in far_unzoned:
+                        if obstacle_square_distance >= zone_element.square_distance:
+                            continue    # a closer announcement exists
             else:
                 # point is out-of-range
                 continue
@@ -521,7 +515,7 @@ class AudioFeedback:
             # clearance check
             # check that point has sufficient clearance from previous announcements
             clearance_met = True
-            
+
             # near zone check applies to both near and far points
             if near_threshold_met or far_threshold_met:
                 # consolidate near zone announcements into one list
@@ -547,7 +541,7 @@ class AudioFeedback:
                             abs(obstacle_point_heading - zone_element.point_heading) < self.clearance_angle_deg:
                         clearance_met = False
                         break
-            
+
             # far zone check applies only to far points
             if clearance_met and far_threshold_met:
                 # consolidate far zone announcements into one list
@@ -584,7 +578,7 @@ class AudioFeedback:
             else:
                 if self.one_shot_debug: print("  clearance not met")
                 continue
-        
+
 
         # announce the newly queued zones
         far_points_changed = False
