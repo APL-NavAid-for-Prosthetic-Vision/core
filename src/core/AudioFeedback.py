@@ -78,12 +78,15 @@ class AudioFeedback:
             3 : "piano"
         }
 
+        # TODO: move audio driver into Audio Feedback loop to prevent problem of dropped messages
+        #       an not knowing whether an announcement was actually completed or not
+        self.announce_only_closest_obstacle = True
         self.announcement_range_from_center_deg = 45
         self.announce_distance_near_ft = 2
         self.announce_distance_far_ft = 6
         self.clearance_distance_near_ft = 2
         self.clearance_distance_far_ft = 3
-        self.clearance_angle_deg = 10
+        self.clearance_angle_deg = 30
         self.clear_distance_near_ft = 4
         self.clear_distance_far_ft = 8
         self.near_points_announced_map = []
@@ -115,7 +118,6 @@ class AudioFeedback:
         # rospy.Subscriber("/rtabmap/obstacles_local_map", PointCloud, self.obstacles_local_map_callback, queue_size=1)
 
         self.one_shot_debug = True
-
 
 
     def play_goal_audio(self):
@@ -519,23 +521,22 @@ class AudioFeedback:
             # clearance check
             # check that point has sufficient clearance from previous announcements
             clearance_met = True
-            # near zones
-            # applies to both near and far points
+            
+            # near zone check applies to both near and far points
             if near_threshold_met or far_threshold_met:
-
-                # consolidated all announcements into one list
-                near_zone_elements = []
+                # consolidate near zone announcements into one list
+                clearance_zone_elements = []
                 for zidx in range(num_zones):
                     # prior announced zoned points
-                    near_zone_elements += near_zones[zidx]
+                    clearance_zone_elements += near_zones[zidx]
                     # newly queued announcements
                     if new_near_zones[zidx] is not None:
-                        near_zone_elements.append(new_near_zones[zidx])
+                        clearance_zone_elements.append(new_near_zones[zidx])
                 # prior announced unzoned points
-                near_zone_elements += near_unzoned
+                clearance_zone_elements += near_unzoned
 
-                # check consolidated announcements
-                for zone_element in near_zone_elements:
+                # check consolidated list
+                for zone_element in clearance_zone_elements:
                     # clearance distance
                     square_clearance = np.sum((obstacle_point_body - zone_element.point_body)**2)
                     if square_clearance < clearance_square_distance_near:
@@ -546,23 +547,22 @@ class AudioFeedback:
                             abs(obstacle_point_heading - zone_element.point_heading) < self.clearance_angle_deg:
                         clearance_met = False
                         break
-            # far zones
-            # applies to only far points
+            
+            # far zone check applies only to far points
             if clearance_met and far_threshold_met:
-
-                # consolidated all announcements into one list
-                far_zone_elements = []
+                # consolidate far zone announcements into one list
+                clearance_zone_elements = []
                 for zidx in range(num_zones):
                     # prior announced zoned points
-                    far_zone_elements += far_zones[zidx]
+                    clearance_zone_elements += far_zones[zidx]
                     # newly queued announcements
                     if new_far_zones[zidx] is not None:
-                        far_zone_elements.append(new_far_zones[zidx])
+                        clearance_zone_elements.append(new_far_zones[zidx])
                 # prior announced unzoned points
-                far_zone_elements += far_unzoned
+                clearance_zone_elements += far_unzoned
 
-                # check consolidated announcements
-                for zone_element in far_zone_elements:
+                # check consolidated list
+                for zone_element in clearance_zone_elements:
                     # clearance distance
                     square_clearance = np.sum((obstacle_point_body - zone_element.point_body)**2)
                     if square_clearance < clearance_square_distance_far:
@@ -578,7 +578,7 @@ class AudioFeedback:
             if clearance_met:
                 if near_threshold_met:
                     new_near_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
-                else:
+                elif far_threshold_met:
                     new_far_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
                 if self.one_shot_debug: print("  queue announcement")
             else:
