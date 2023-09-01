@@ -81,7 +81,7 @@ class AudioFeedback:
         # TODO: move audio driver into Audio Feedback loop to prevent problem of dropped messages
         #       an not knowing whether an announcement was actually completed or not
         self.announce_only_closest_obstacle = True
-        self.limit_closest_obstacle_to_announcement_range = True
+        self.limit_closest_obstacle_to_announcement_range = False
         self.announcement_range_from_center_deg = 45
         self.announce_distance_near_ft = 2
         self.announce_distance_far_ft = 6
@@ -476,10 +476,10 @@ class AudioFeedback:
                 if self.announce_only_closest_obstacle and not self.limit_closest_obstacle_to_announcement_range:
                     for zone_idx in range(num_zones):
                         if len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance:
-                            continue    # a closer announcement exists
+                            continue    # a closer global announcement exists
                     for zone_element in near_unzoned:
                         if obstacle_square_distance >= zone_element.square_distance:
-                            continue    # a closer announcement exists
+                            continue    # a closer global announcement exists
 
             # far announcement
             elif obstacle_square_distance <= announce_square_distance_far:
@@ -504,10 +504,10 @@ class AudioFeedback:
                 if self.announce_only_closest_obstacle and not self.limit_closest_obstacle_to_announcement_range:
                     for zone_idx in range(num_zones):
                         if len(far_zones[zone_idx]) > 0 and obstacle_square_distance >= far_zones[zone_idx][far_zones_closest_index[zone_idx]].square_distance:
-                            continue    # a closer announcement exists
+                            continue    # a closer global announcement exists
                     for zone_element in far_unzoned:
                         if obstacle_square_distance >= zone_element.square_distance:
-                            continue    # a closer announcement exists
+                            continue    # a closer global announcement exists
             else:
                 # point is out-of-range
                 continue
