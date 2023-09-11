@@ -106,10 +106,6 @@ class CoreGuiNode(WidgetBase, QObject):
         rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
-        
-        # cv2.namedWindow("Tmp1")
-        # cv2.namedWindow("Tmp2")
-
 
     
     def debug_window_close_event_callback(self):

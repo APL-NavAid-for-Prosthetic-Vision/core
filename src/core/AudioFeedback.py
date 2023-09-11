@@ -43,31 +43,14 @@ class AudioFeedback:
 
 
     def __init__(self):
-        #create a mapping of landmark id to objects
-        #create a list of landmarks within a threshold
-        #have the ability for user to query location/announcements of all objects
-        #update the sound position while its talking
         #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
 
-        # Application parameters
-        self.mode = AudioMode.LANDMARK
-        self.enable_feedback = True
-        self.feedback_update_rate = 6
-        self.dist_threshold = 5.0 #in feet
-        self.secondary_dist_threshold = 20.0 #in feet
-        self.speech_period = 3.0
-        self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
-        self.old_queue = []
-        self.new_queue = []
-        self.announce_percent_change = 0.4 #how much percentage change to announce distance
-        self.audio_cnt = 0
-        self.current_points = []
+        # TODO: move audio driver into Audio Feedback loop to prevent problem of dropped messages
+        #       an not knowing whether an announcement was actually completed or not
 
-        #component announcement parameters
-        self.component_tuples = []
-        self.distance_drop_threshold = 0.5
-        self.distance_raise_threshold = 1.25
-        #mapping of landmarkID to object wav file
+        self.cv_bridge = CvBridge()
+
+        # mapping of landmarkID to object wav file
         self.object_text_map = {
             5 : "chair",
             13 : "monitor",
@@ -78,47 +61,55 @@ class AudioFeedback:
             3 : "piano"
         }
 
-        # TODO: move audio driver into Audio Feedback loop to prevent problem of dropped messages
-        #       an not knowing whether an announcement was actually completed or not
-        self.announce_only_closest_obstacle = True
-        self.limit_closest_obstacle_to_announcement_range = False
-        self.announcement_range_from_center_deg = 45
-        self.announce_distance_near_ft = 2
-        self.announce_distance_far_ft = 6
-        self.clearance_distance_near_ft = 2
-        self.clearance_distance_far_ft = 3
-        self.clearance_angle_deg = 30
-        self.clear_distance_near_ft = 4
-        self.clear_distance_far_ft = 8
-        self.near_points_announced_map = []
-        self.far_points_announced_map = []
+        # Application Parameters
 
-        self.object_distance_saved_map = {}
-        self.cv_bridge = CvBridge()
+        self.mode = AudioMode.LANDMARK  # used externally
+        self.enable_feedback = True     # used externally
+        self.feedback_update_rate = 6   # used externally
 
-        #self.landmark_sources_map = self.create_sources_map(self.object_text_map)
+        self.landmark_dist_threshold_ft = 5.0
+        self.landmark_secondary_dist_threshold_ft = 20.0
+        self.landmark_speech_period = 3.0
+        self.landmark_announce_percent_change = 0.4     # how much percentage change to announce distance
+        #self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
 
-        # Application state
-        self.curr_time = time.time()
-        self.landmarks = []
+        self.obstacle_announce_enable = True    # used externally
+        self.obstacle_announce_only_closest = True
+        self.obstacle_limit_closest_to_announcement_range = False
+        self.obstacle_announce_range_from_center_deg = 45
+        self.obstacle_announce_distance_near_ft = 2
+        self.obstacle_announce_distance_far_ft = 6
+        self.obstacle_clear_distance_near_ft = 6
+        self.obstacle_clear_distance_far_ft = 10
+        self.obstacle_clearance_angle_deg = 30
+        self.obstacle_clearance_distance_near_ft = 2
+        self.obstacle_clearance_distance_far_ft = 3
 
-        self.points_lock = Lock()
-        self.position_lock = Lock()
+
+        # Application State
+
+        self.landmark_last_process_time = time.time()
+        self.landmark_Id_to_distance_map = {}
+        self.landmark_announce_count = 0
+
+        self.obstacles_near_announced_map = []
+        self.obstacles_far_announced_map = []
+
 
         # ROS publishers
+        
         self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
         self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
         self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
-
-        self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
+        self.pubLocalObstacleMapImage = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
         self.pub_local_obstacle_map_image_count = 0
 
         # rospy.Subscriber("/rtabmap/obstacle_data", ObstacleMapData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         # rospy.Subscriber("/rtabmap/obstacles_map_feedback", ObstaclesBBXMapData, self.obstacle_data_callback2, queue_size=1)
         # rospy.Subscriber("/rtabmap/obstacles_local_map", PointCloud, self.obstacles_local_map_callback, queue_size=1)
 
-        self.one_shot_debug = True
+        self.one_shot_debug = False
 
 
     def play_goal_audio(self):
@@ -147,9 +138,9 @@ class AudioFeedback:
 
         self.pubAudioListener.publish(listener_msg)
 
-        if time.time() - self.curr_time < self.speech_period:
+        if time.time() - self.landmark_last_process_time < self.landmark_speech_period:
             return
-        self.curr_time = time.time()
+        self.landmark_last_process_time = time.time()
 
         sequential = False
         positions = []
@@ -170,19 +161,19 @@ class AudioFeedback:
             distance = 3.28084 * distance #feet conversion
 
             
-            if landmark.landmarkId not in self.object_distance_saved_map.keys():
-                self.object_distance_saved_map[landmark.landmarkId] = distance
+            if landmark.landmarkId not in self.landmark_Id_to_distance_map.keys():
+                self.landmark_Id_to_distance_map[landmark.landmarkId] = distance
             
-            if distance < self.dist_threshold:
+            if distance < self.landmark_dist_threshold_ft:
                 announce_dist = True
 
-            saved_distance = self.object_distance_saved_map[landmark.landmarkId]
+            saved_distance = self.landmark_Id_to_distance_map[landmark.landmarkId]
 
-            if abs(saved_distance - distance) > saved_distance * self.announce_percent_change:
-                if distance <= self.secondary_dist_threshold:
+            if abs(saved_distance - distance) > saved_distance * self.landmark_announce_percent_change:
+                if distance <= self.landmark_secondary_dist_threshold_ft:
                     announce_dist = True
                 
-                self.object_distance_saved_map[landmark.landmarkId] = distance
+                self.landmark_Id_to_distance_map[landmark.landmarkId] = distance
             
             
             text = self.object_text_map[landmark.landmarkId]
@@ -192,11 +183,11 @@ class AudioFeedback:
                 positions.append(location)
                 words.append(text)
 
-        #print(self.object_distance_saved_map)
+        #print(self.landmark_Id_to_distance_map)
         positions = np.array(positions).flatten()
         play_audio_msg = PlayAudio()
-        self.audio_cnt += 1
-        play_audio_msg.seq_id = self.audio_cnt
+        self.landmark_announce_count += 1
+        play_audio_msg.seq_id = self.landmark_announce_count
         play_audio_msg.use_openal = True
         play_audio_msg.sequential = sequential
         play_audio_msg.words = words
@@ -274,18 +265,18 @@ class AudioFeedback:
         if self.one_shot_debug: rospy.logwarn(f"grid size: {grid_width}x{grid_height}, distance_per_grid_pixel (ft): {(1/grid_resolution_per_meter)*meters_to_ft}")
 
         # convert distance thresholds to meters
-        announce_square_distance_near = (self.announce_distance_near_ft * ft_to_meters) ** 2
-        announce_square_distance_far = (self.announce_distance_far_ft * ft_to_meters) ** 2
-        clearance_square_distance_near = (self.clearance_distance_near_ft * ft_to_meters) ** 2
-        clearance_square_distance_far = (self.clearance_distance_far_ft * ft_to_meters) ** 2
-        clear_square_distance_near = (self.clear_distance_near_ft * ft_to_meters) ** 2
-        clear_square_distance_far = (self.clear_distance_far_ft * ft_to_meters) ** 2
+        announce_square_distance_near = (self.obstacle_announce_distance_near_ft * ft_to_meters) ** 2
+        announce_square_distance_far = (self.obstacle_announce_distance_far_ft * ft_to_meters) ** 2
+        clearance_square_distance_near = (self.obstacle_clearance_distance_near_ft * ft_to_meters) ** 2
+        clearance_square_distance_far = (self.obstacle_clearance_distance_far_ft * ft_to_meters) ** 2
+        clear_square_distance_near = (self.obstacle_clear_distance_near_ft * ft_to_meters) ** 2
+        clear_square_distance_far = (self.obstacle_clear_distance_far_ft * ft_to_meters) ** 2
 
         # divide the local space into directional "o'clock" zones (30 deg zones)
         # to compute the number of zones on one side of center, subtract 15 deg 
         # to account for half of the central zone
-        num_zones_each_side = (self.announcement_range_from_center_deg - 15) // 30
-        partial_end_zone_width = (self.announcement_range_from_center_deg - 15) % 30
+        num_zones_each_side = int((self.obstacle_announce_range_from_center_deg - 15) // 30)
+        partial_end_zone_width = (self.obstacle_announce_range_from_center_deg - 15) % 30
         if partial_end_zone_width > 5:
             # add additional end-zones if the announcement range extends at least
             # 5 degrees into partial ending zone regions
@@ -325,21 +316,21 @@ class AudioFeedback:
         # # Compute body coordinates of previously announced points
         # near_points_announced_body = None
         # far_points_announced_body = None
-        # if len(self.near_points_announced_map) > 0:
-        #     near_pts_map = np.concatenate(self.near_points_announced_map, axis=0).reshape(-1,2) # list -> np array
+        # if len(self.obstacles_near_announced_map) > 0:
+        #     near_pts_map = np.concatenate(self.obstacles_near_announced_map, axis=0).reshape(-1,2) # list -> np array
         #     # use left matrix multiplication for row-vector format
         #     # first recenter on the body origin
         #     # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
         #     near_points_announced_body = np.matmul((near_pts_map - bodyOrigin_map_2d), Rz_map_body)
-        # if len(self.far_points_announced_map) > 0:
-        #     far_pts_map = np.concatenate(self.far_points_announced_map, axis=0).reshape(-1,2) # list -> np array
+        # if len(self.obstacles_far_announced_map) > 0:
+        #     far_pts_map = np.concatenate(self.obstacles_far_announced_map, axis=0).reshape(-1,2) # list -> np array
         #     # use left matrix multiplication for row-vector format
         #     # first recenter on the body origin
         #     # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
         #     far_points_announced_body = np.matmul((far_pts_map - bodyOrigin_map_2d), Rz_map_body)
 
         # near announcement history
-        for point_map in self.near_points_announced_map:
+        for point_map in self.obstacles_near_announced_map:
 
             # 1. compute point parameters
             point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
@@ -352,7 +343,7 @@ class AudioFeedback:
                 rospy.logerr(f"clear near point {point_map}")
                 # clear point
                 # transfer to far announcement history to retain a far memory of this announcment
-                self.far_points_announced_map.append(point_map)
+                self.obstacles_far_announced_map.append(point_map)
                 continue
             else:
                 # keep point
@@ -360,7 +351,7 @@ class AudioFeedback:
                 near_points_announced_body.append(point_body)
 
             # 3. categorize points by zone and find the closest point for each zoned region
-            if abs(point_heading_deg) > self.announcement_range_from_center_deg:
+            if abs(point_heading_deg) > self.obstacle_announce_range_from_center_deg:
                 # add point to unzoned region
                 near_unzoned.append(zoneElement)
             else:
@@ -373,7 +364,7 @@ class AudioFeedback:
                     near_zones_closest_index[zone_index] = len(near_zones[zone_index])-1
 
         # far announcement history
-        for point_map in self.far_points_announced_map:
+        for point_map in self.obstacles_far_announced_map:
 
             # 1. compute point parameters
             point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
@@ -392,7 +383,7 @@ class AudioFeedback:
                 far_points_announced_body.append(point_body)
 
             # 3. categorize points by zone and find the closest point for each zoned region
-            if abs(point_heading_deg) > self.announcement_range_from_center_deg:
+            if abs(point_heading_deg) > self.obstacle_announce_range_from_center_deg:
                 # add point to unzoned region
                 far_unzoned.append(zoneElement)
             else:
@@ -405,8 +396,8 @@ class AudioFeedback:
                     far_zones_closest_index[zone_index] = len(far_zones[zone_index])-1
 
         # update histories to remove the cleared elements
-        self.near_points_announced_map = tmp_near_pts_map
-        self.far_points_announced_map = tmp_far_pts_map
+        self.obstacles_near_announced_map = tmp_near_pts_map
+        self.obstacles_far_announced_map = tmp_far_pts_map
 
         #
         # Process new obstacle points
@@ -434,18 +425,18 @@ class AudioFeedback:
         # process obstacle points in sorted order
         closest_obstacle_processed = False
         while len(obstacles_min_heap) > 0 and \
-                not (self.announce_only_closest_obstacle and closest_obstacle_processed): # if enabled, process only the first (closest point)
+                not (self.obstacle_announce_only_closest and closest_obstacle_processed): # if enabled, process only the first (closest point)
 
             # get point parameters
             obstacle_square_distance, obstacle_point_map, obstacle_point_body = heapq.heappop(obstacles_min_heap)
             obstacle_point_heading = self.heading_from_bodypoint2d(obstacle_point_body)
 
-            if self.one_shot_debug: print(f"  {i}:  heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*meters_to_ft}")
+            if self.one_shot_debug: print(f"heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*meters_to_ft}")
 
             # compute zone parameters
             # skip points lieing outside all announcement zones
-            if abs(obstacle_point_heading) > self.announcement_range_from_center_deg:
-                if not self.limit_closest_obstacle_to_announcement_range:
+            if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_deg:
+                if not self.obstacle_limit_closest_to_announcement_range:
                     closest_obstacle_processed = True
                 continue
             else:
@@ -473,7 +464,7 @@ class AudioFeedback:
 
                 # for the globally closest obstacle setting, check if a closer
                 # prior announcement exists anywhere
-                if self.announce_only_closest_obstacle and not self.limit_closest_obstacle_to_announcement_range:
+                if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
                     for zone_idx in range(num_zones):
                         if len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance:
                             continue    # a closer global announcement exists
@@ -501,7 +492,7 @@ class AudioFeedback:
 
                 # for the globally closest obstacle setting, check if a closer
                 # prior announcement exists anywhere
-                if self.announce_only_closest_obstacle and not self.limit_closest_obstacle_to_announcement_range:
+                if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
                     for zone_idx in range(num_zones):
                         if len(far_zones[zone_idx]) > 0 and obstacle_square_distance >= far_zones[zone_idx][far_zones_closest_index[zone_idx]].square_distance:
                             continue    # a closer global announcement exists
@@ -538,7 +529,7 @@ class AudioFeedback:
                         break
                     # clearance angle from closer points
                     if zone_element.square_distance < obstacle_square_distance and \
-                            abs(obstacle_point_heading - zone_element.point_heading) < self.clearance_angle_deg:
+                            abs(obstacle_point_heading - zone_element.point_heading) < self.obstacle_clearance_angle_deg:
                         clearance_met = False
                         break
 
@@ -564,7 +555,7 @@ class AudioFeedback:
                         break
                     # clearance angle from closer points
                     if zone_element.square_distance < obstacle_square_distance and \
-                            abs(obstacle_point_heading - zone_element.point_heading) < self.clearance_angle_deg:
+                            abs(obstacle_point_heading - zone_element.point_heading) < self.obstacle_clearance_angle_deg:
                         clearance_met = False
                         break
 
@@ -590,14 +581,14 @@ class AudioFeedback:
                 new_announcements.append(zoneElement)
                 #self.announce_obstacle(zoneElement)
                 # append to announcement history
-                self.near_points_announced_map.append(zoneElement.point_map)
+                self.obstacles_near_announced_map.append(zoneElement.point_map)
                 near_points_changed = True
                 rospy.logwarn(f"near announcement: map {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*meters_to_ft} at {zoneElement.point_heading}")
         for zoneElement in new_far_zones:
             if zoneElement is not None:
                 new_announcements.append(zoneElement)
                 #self.announce_obstacle(zoneElement)
-                self.far_points_announced_map.append(zoneElement.point_map)
+                self.obstacles_far_announced_map.append(zoneElement.point_map)
                 far_points_changed = True
                 rospy.logwarn(f"far announcement: map_point {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*meters_to_ft} at {zoneElement.point_heading}")
         # announce all new obstacles
@@ -608,7 +599,7 @@ class AudioFeedback:
         if near_points_changed or far_points_changed:
             print("\n")
             rospy.logwarn("All Near Announcements:")
-            for i, pt in enumerate(self.near_points_announced_map):
+            for i, pt in enumerate(self.obstacles_near_announced_map):
                 rospy.logwarn(f" {i}  map: {pt}")
 
             rospy.logwarn("All Near Pre-Zones:")
@@ -627,7 +618,7 @@ class AudioFeedback:
             print("-------------------------")
 
             rospy.logwarn("All Far Announcements:")
-            for i, pt in enumerate(self.far_points_announced_map):
+            for i, pt in enumerate(self.obstacles_far_announced_map):
                 rospy.logwarn(f" {i}  map: {pt}")
 
             rospy.logwarn("All Far Pre-Zones:")
@@ -686,7 +677,7 @@ class AudioFeedback:
         else:
             obstacleImg[center_row,center_col,:] = np.array([150,150,150])
         # green:  far announcements 
-        for i, point_map in enumerate(self.far_points_announced_map):
+        for i, point_map in enumerate(self.obstacles_far_announced_map):
             point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
             point_img = np.array([-point_body[1], -point_body[0]])
             point_pixel = np.round((point_img * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
@@ -698,7 +689,7 @@ class AudioFeedback:
             else:
                 rospy.logerr(f"obstacleImg point ({point_pixel[0]},{point_pixel[1]}) is out of bounds")
         # red:  near announcements 
-        for i, point_map in enumerate(self.near_points_announced_map):
+        for i, point_map in enumerate(self.obstacles_near_announced_map):
             point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
             point_img = np.array([-point_body[1], -point_body[0]])
             point_pixel = np.round((point_img * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
@@ -720,13 +711,13 @@ class AudioFeedback:
         """
         Publish debug image if any subscribers exist
         """
-        if self.pub_local_obstacle_map_image.get_num_connections() > 0:
+        if self.pubLocalObstacleMapImage.get_num_connections() > 0:
             self.pub_local_obstacle_map_image_count += 1
             msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
             msg.header.seq = self.pub_local_obstacle_map_image_count
             if stamp:
                 msg.header.stamp = stamp
-            self.pub_local_obstacle_map_image.publish(msg)
+            self.pubLocalObstacleMapImage.publish(msg)
 
         # # sort obstacle points by square distance using min heap with tuple elements:
         # #   0: square distance to point

@@ -40,9 +40,10 @@ class HapticFeedback:
         self.invert_y = user_cfg['haptic']["invert_y"]
 
         # Application parameters
-        self.mode = HapticMode.PATH
-        self.enable_feedback = True
-        self.feedback_update_rate = 4
+        self.mode = HapticMode.PATH     # used externally
+        self.enable_feedback = True     # used externally
+        self.feedback_update_rate = 4   # used externally
+        
         self.actuation_duration = 0.02
         
         # configure actuation intensities

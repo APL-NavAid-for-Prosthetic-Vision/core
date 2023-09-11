@@ -325,9 +325,22 @@ class CoreNode:
         elif req.audio_mode == "Landmark":
             self.audio.mode = AudioMode.LANDMARK
         else:
-            rospy.logerr("Invalid audio_mode; mode not changed!")    
-        self.audio.dist_threshold = req.audio_distance_threshold
-        self.audio.speech_period = req.audio_speech_period
+            rospy.logerr("Invalid audio_mode; mode not changed!")
+        #self.audio.dist_threshold = req.audio_distance_threshold
+        self.audio.feedback_update_rate = req.audio_update_rate
+
+        # audio obstacle settings
+        self.audio.obstacle_announce_enable = req.audio_obstacle_announce_enable
+        self.audio.obstacle_announce_only_closest = req.audio_obstacle_announce_only_closest
+        self.audio.obstacle_limit_closest_to_announcement_range = req.audio_obstacle_limit_closest_to_announcement_range
+        self.audio.obstacle_announce_range_from_center_deg = req.audio_obstacle_announce_range_from_center_deg
+        self.audio.obstacle_announce_distance_near_ft = req.audio_obstacle_announce_distance_near_ft
+        self.audio.obstacle_announce_distance_far_ft = req.audio_obstacle_announce_distance_far_ft
+        self.audio.obstacle_clear_distance_near_ft = req.audio_obstacle_clear_distance_near_ft
+        self.audio.obstacle_clear_distance_far_ft = req.audio_obstacle_clear_distance_far_ft
+        self.audio.obstacle_clearance_angle_deg = req.audio_obstacle_clearance_angle_deg
+        self.audio.obstacle_clearance_distance_near_ft = req.audio_obstacle_clearance_distance_near_ft
+        self.audio.obstacle_clearance_distance_far_ft = req.audio_obstacle_clearance_distance_far_ft
 
         # landmark control
         self.vision.show_landmark_mode = req.landmark_visibility
@@ -483,8 +496,20 @@ class CoreNode:
         elif self.audio.mode is AudioMode.LANDMARK:
             resp.audio_mode = "Landmark"
         else: assert(False)
-        resp.audio_distance_threshold = self.audio.dist_threshold
-        resp.audio_speech_period = self.audio.speech_period
+        resp.audio_update_rate = self.audio.feedback_update_rate
+
+        # audio obstacle settings
+        resp.audio_obstacle_announce_enable = self.audio.obstacle_announce_enable
+        resp.audio_obstacle_announce_only_closest = self.audio.obstacle_announce_only_closest
+        resp.audio_obstacle_limit_closest_to_announcement_range = self.audio.obstacle_limit_closest_to_announcement_range
+        resp.audio_obstacle_announce_range_from_center_deg = self.audio.obstacle_announce_range_from_center_deg
+        resp.audio_obstacle_announce_distance_near_ft = self.audio.obstacle_announce_distance_near_ft
+        resp.audio_obstacle_announce_distance_far_ft = self.audio.obstacle_announce_distance_far_ft
+        resp.audio_obstacle_clear_distance_near_ft = self.audio.obstacle_clear_distance_near_ft
+        resp.audio_obstacle_clear_distance_far_ft = self.audio.obstacle_clear_distance_far_ft
+        resp.audio_obstacle_clearance_angle_deg = self.audio.obstacle_clearance_angle_deg
+        resp.audio_obstacle_clearance_distance_near_ft = self.audio.obstacle_clearance_distance_near_ft
+        resp.audio_obstacle_clearance_distance_far_ft = self.audio.obstacle_clearance_distance_far_ft
 
         # mapping control
         resp.map_always_update = self.map_always_update

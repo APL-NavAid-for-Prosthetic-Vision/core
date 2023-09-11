@@ -155,29 +155,131 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.audio_mode_combo.insertItems(0, self.audio_modes)
         self.audio_mode_combo.currentIndexChanged.connect(self.gui_state_changed)    
         self.audio_mode_combo.setCurrentIndex(0)
-        # distance threshold
-        audio_distance_threshold_label = QLabel("Max Distance (m)")
-        self.audio_distance_threshold_qspinbox = QDoubleSpinBox()
-        self.audio_distance_threshold_qspinbox.valueChanged.connect(self.gui_state_changed)
-        self.audio_distance_threshold_qspinbox.setRange(0., 30.)
-        self.audio_distance_threshold_qspinbox.setSingleStep(1.)
-        self.audio_distance_threshold_qspinbox.setValue(1.)        
+        # # distance threshold
+        # audio_distance_threshold_label = QLabel("Max Distance (m)")
+        # self.audio_distance_threshold_qspinbox = QDoubleSpinBox()
+        # self.audio_distance_threshold_qspinbox.valueChanged.connect(self.gui_state_changed)
+        # self.audio_distance_threshold_qspinbox.setRange(0., 30.)
+        # self.audio_distance_threshold_qspinbox.setSingleStep(1.)
+        # self.audio_distance_threshold_qspinbox.setValue(1.)        
         # speech period
-        speech_period_label = QLabel("Speech Period (s)")
-        self.speech_period_qspinbox = QDoubleSpinBox()
-        self.speech_period_qspinbox.valueChanged.connect(self.gui_state_changed)
-        self.speech_period_qspinbox.setRange(0., 10.)
-        self.speech_period_qspinbox.setSingleStep(1.)
-        self.speech_period_qspinbox.setValue(1.)
+        audio_update_rate_label = QLabel("Rate (Hz)")
+        self.audio_update_rate_qspinbox = QDoubleSpinBox()
+        self.audio_update_rate_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.audio_update_rate_qspinbox.setRange(0., 10.)
+        self.audio_update_rate_qspinbox.setSingleStep(1.)
+        self.audio_update_rate_qspinbox.setValue(1.)
+
+
+        # Obstacle Avoidance:
+
+        # Enable Audio Obstacle Avoidance
+        self.enable_audio_obstacle_avoidance_checkbox = QCheckBox("Enable Obstacle Avoidance")
+        self.enable_audio_obstacle_avoidance_checkbox.clicked.connect(self.gui_state_changed)
+        self.enable_audio_obstacle_avoidance_checkbox.setChecked(True)
+        # Closest Obstacle Control
+        self.announce_closest_obstacle_checkbox = QCheckBox("Announce Only Closest Obstacle")
+        self.announce_closest_obstacle_checkbox.clicked.connect(self.gui_state_changed)
+        self.announce_closest_obstacle_checkbox.setChecked(True)
+        # Limit Closest Obstacle to Announcement Range
+        self.limit_closest_obstacle_range_checkbox = QCheckBox("Limit Closest Obstacles to Announcement Range")
+        self.limit_closest_obstacle_range_checkbox.clicked.connect(self.gui_state_changed)
+        self.limit_closest_obstacle_range_checkbox.setChecked(False)
+        # Announcement Angle Range (deg)
+        announcement_angle_range_label = QLabel("Announcement Angle (+/- deg)")
+        self.announcement_range_qspinbox = QDoubleSpinBox()
+        self.announcement_range_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.announcement_range_qspinbox.setRange(0., 180.)
+        self.announcement_range_qspinbox.setSingleStep(1.)
+        self.announcement_range_qspinbox.setValue(45.)
+        # Announce Distance Near (ft)
+        announcement_distance_near_label = QLabel("Near Announce Distance (ft)")
+        self.announcement_distance_near_qspinbox = QDoubleSpinBox()
+        self.announcement_distance_near_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.announcement_distance_near_qspinbox.setRange(0., 6.)
+        self.announcement_distance_near_qspinbox.setSingleStep(1.)
+        self.announcement_distance_near_qspinbox.setValue(2.)
+        # Announce Distance Far (ft)
+        announcement_distance_far_label = QLabel("Far Announce Distance (ft)")
+        self.announcement_distance_far_qspinbox = QDoubleSpinBox()
+        self.announcement_distance_far_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.announcement_distance_far_qspinbox.setRange(0., 20.)
+        self.announcement_distance_far_qspinbox.setSingleStep(1.)
+        self.announcement_distance_far_qspinbox.setValue(6.)
+        # Clear Distance Near (ft)
+        clear_distance_near_label = QLabel("Near Clear Distance (ft)")
+        self.clear_distance_near_qspinbox = QDoubleSpinBox()
+        self.clear_distance_near_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.clear_distance_near_qspinbox.setRange(0., 10.)
+        self.clear_distance_near_qspinbox.setSingleStep(1.)
+        self.clear_distance_near_qspinbox.setValue(6.)
+        # Clear Distance Far (ft)
+        clear_distance_far_label = QLabel("Far Clear Distance (ft)")
+        self.clear_distance_far_qspinbox = QDoubleSpinBox()
+        self.clear_distance_far_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.clear_distance_far_qspinbox.setRange(0., 30.)
+        self.clear_distance_far_qspinbox.setSingleStep(1.)
+        self.clear_distance_far_qspinbox.setValue(10.)
+        # Clearance Angle (deg)
+        clearance_angle_label = QLabel("Clearance Angle Between Announcements (deg)")
+        self.clearance_angle_qspinbox = QDoubleSpinBox()
+        self.clearance_angle_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.clearance_angle_qspinbox.setRange(0., 90.)
+        self.clearance_angle_qspinbox.setSingleStep(1.)
+        self.clearance_angle_qspinbox.setValue(30.)
+        # Clearance Distance Near (ft)
+        clearance_distance_near_label = QLabel("Clearance Between Near Announcments (ft)")
+        self.clearance_distance_near_qspinbox = QDoubleSpinBox()
+        self.clearance_distance_near_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.clearance_distance_near_qspinbox.setRange(0., 6.)
+        self.clearance_distance_near_qspinbox.setSingleStep(1.)
+        self.clearance_distance_near_qspinbox.setValue(2.)
+        # Clearance Distance Far (ft)
+        clearance_distance_far_label = QLabel("Clearance Between Far Announcments (ft)")
+        self.clearance_distance_far_qspinbox = QDoubleSpinBox()
+        self.clearance_distance_far_qspinbox.valueChanged.connect(self.gui_state_changed)
+        self.clearance_distance_far_qspinbox.setRange(0., 10.)
+        self.clearance_distance_far_qspinbox.setSingleStep(1.)
+        self.clearance_distance_far_qspinbox.setValue(3.)
+
+
+        # audio obstacle layout
+        audio_obstacle_layout = QGridLayout()
+        audio_obstacle_layout.addWidget(self.enable_audio_obstacle_avoidance_checkbox, 0, 0, 1, 2)
+        audio_obstacle_layout.addWidget(self.announce_closest_obstacle_checkbox,    1, 0, 1, 2)
+        audio_obstacle_layout.addWidget(self.limit_closest_obstacle_range_checkbox, 1, 2, 1, 2)
+
+        audio_obstacle_layout.addWidget(announcement_angle_range_label,     2, 0, 1, 1)
+        audio_obstacle_layout.addWidget(self.announcement_range_qspinbox,   2, 1, 1, 1)
+        audio_obstacle_layout.addWidget(announcement_distance_near_label,   3, 0, 1, 1)
+        audio_obstacle_layout.addWidget(self.announcement_distance_near_qspinbox, 3, 1, 1, 1)
+        audio_obstacle_layout.addWidget(announcement_distance_far_label,    4, 0, 1, 1)
+        audio_obstacle_layout.addWidget(self.announcement_distance_far_qspinbox, 4, 1, 1, 1)
+        audio_obstacle_layout.addWidget(clear_distance_near_label,          5, 0, 1, 1)
+        audio_obstacle_layout.addWidget(self.clear_distance_near_qspinbox,  5, 1, 1, 1)
+        audio_obstacle_layout.addWidget(clear_distance_far_label,           6, 0, 1, 1)
+        audio_obstacle_layout.addWidget(self.clear_distance_far_qspinbox,   6, 1, 1, 1)
+        audio_obstacle_layout.addWidget(clearance_angle_label,              2, 2, 1, 1)
+        audio_obstacle_layout.addWidget(self.clearance_angle_qspinbox,      2, 3, 1, 1)
+        audio_obstacle_layout.addWidget(clearance_distance_near_label,      3, 2, 1, 1)
+        audio_obstacle_layout.addWidget(self.clearance_distance_near_qspinbox, 3, 3, 1, 1)
+        audio_obstacle_layout.addWidget(clearance_distance_far_label,       4, 2, 1, 1)
+        audio_obstacle_layout.addWidget(self.clearance_distance_far_qspinbox, 4, 3, 1, 1)
+
+        # obstacle avoidance group
+        audio_obstacle_group = QGroupBox("Obstacle Avoidance")
+        audio_obstacle_group.setLayout(audio_obstacle_layout)
+        
         # layout
         audio_layout = QGridLayout()
-        audio_layout.addWidget(self.audio_enable_checkbox, 0, 0, 1, 1)
-        audio_layout.addWidget(audio_mode_label, 0, 1, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.audio_mode_combo, 0, 2, 1, 1)
-        audio_layout.addWidget(speech_period_label, 0, 3, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.speech_period_qspinbox, 0, 4, 1, 1)
-        audio_layout.addWidget(audio_distance_threshold_label, 1, 0, 1, 2, Qt.AlignRight)
-        audio_layout.addWidget(self.audio_distance_threshold_qspinbox, 1, 2, 1, 1)
+        audio_layout.addWidget(self.audio_enable_checkbox,  0, 0, 1, 1)
+        audio_layout.addWidget(audio_mode_label,            0, 1, 1, 1, Qt.AlignRight)
+        audio_layout.addWidget(self.audio_mode_combo,       0, 2, 1, 1)
+        audio_layout.addWidget(audio_update_rate_label,         0, 3, 1, 1, Qt.AlignRight)
+        audio_layout.addWidget(self.audio_update_rate_qspinbox, 0, 4, 1, 1)
+        #audio_layout.addWidget(audio_distance_threshold_label, 1, 0, 1, 2, Qt.AlignRight)
+        #audio_layout.addWidget(self.audio_distance_threshold_qspinbox, 1, 2, 1, 1)
+        audio_layout.addWidget(audio_obstacle_group,        1, 0, 1, 5)
 
         audio_group = QGroupBox("Audio Feedback")
         audio_group.setLayout(audio_layout)
@@ -262,8 +364,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif self.audio_mode_combo.currentText() == "Landmark":
             settings.audio_mode = "Landmark"     
         else: assert(False)
-        settings.audio_distance_threshold = self.audio_distance_threshold_qspinbox.value()
-        settings.audio_speech_period = self.speech_period_qspinbox.value()
+        #settings.audio_distance_threshold = self.audio_distance_threshold_qspinbox.value()
+        settings.audio_update_rate = self.audio_update_rate_qspinbox.value()
 
         return settings
 
@@ -378,13 +480,13 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif settings.audio_mode == "Landmark" and self.audio_mode_combo.currentText() != "Landmark":
             self.audio_mode_combo.setCurrentText("Landmark")
             state_change = True
-        # distance threshold
-        if settings.audio_distance_threshold != self.audio_distance_threshold_qspinbox.value():
-            self.audio_distance_threshold_qspinbox.setValue(settings.audio_distance_threshold)
-            state_change = True
+        # # distance threshold
+        # if settings.audio_distance_threshold != self.audio_distance_threshold_qspinbox.value():
+        #     self.audio_distance_threshold_qspinbox.setValue(settings.audio_distance_threshold)
+        #     state_change = True
         # speech period
-        if settings.audio_speech_period != self.speech_period_qspinbox.value():
-            self.speech_period_qspinbox.setValue(settings.audio_speech_period)
+        if settings.audio_update_rate != self.audio_update_rate_qspinbox.value():
+            self.audio_update_rate_qspinbox.setValue(settings.audio_update_rate)
             state_change = True
 
         return state_change
