@@ -23,8 +23,8 @@
     <!-- core -->
     <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
     <arg name="use_vision"      default="true"/>
-    <arg name="use_audio"       default="false"/>
     <arg name="use_haptics"     default="true"/>
+    <!-- <arg name="use_audio"       default="false"/> -->
     <!-- vr -->
     <arg name="oculus_ip_address"     default="192.168.3.100"/>
     <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
@@ -121,9 +121,9 @@
     <!-- Haptic Feedback -->
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" if="$(arg use_haptics)" />
     
-    <!-- Audio Feedback -->
+    <!-- Audio Feedback 
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" if="$(arg use_audio)"/>
-
+    -->
 
     <!-- Visualization -->
 

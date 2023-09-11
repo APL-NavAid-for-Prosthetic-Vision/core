@@ -245,10 +245,11 @@ core_localization.launch
         * Subscribes to visual feedback signal
     * vr_node: Sends image to oculus go for vr display
         * Subscribes to visual feedback signal
-    * audio_node: Performs text to speech with spatial sound
-        * Subscribes to audio feedback signal
     * haptic_node: drives haptic devices
         * Subscribes to haptic feedback signal
+    * [Deprecated] audio_node: Performs text to speech with spatial sound
+        * Subscribes to audio feedback signal
+        * NOTE: this was moved to AudioDriver class in core and no longer used as an independent node
 
 
 ## Messages

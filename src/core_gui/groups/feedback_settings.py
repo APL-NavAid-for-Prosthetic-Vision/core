@@ -174,9 +174,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # Obstacle Avoidance:
 
         # Enable Audio Obstacle Avoidance
-        self.enable_audio_obstacle_avoidance_checkbox = QCheckBox("Enable Obstacle Avoidance")
-        self.enable_audio_obstacle_avoidance_checkbox.clicked.connect(self.gui_state_changed)
-        self.enable_audio_obstacle_avoidance_checkbox.setChecked(True)
+        self.enable_audio_obstacle_announcement_checkbox = QCheckBox("Enable Obstacle Avoidance")
+        self.enable_audio_obstacle_announcement_checkbox.clicked.connect(self.gui_state_changed)
+        self.enable_audio_obstacle_announcement_checkbox.setChecked(True)
         # Closest Obstacle Control
         self.announce_closest_obstacle_checkbox = QCheckBox("Announce Only Closest Obstacle")
         self.announce_closest_obstacle_checkbox.clicked.connect(self.gui_state_changed)
@@ -245,7 +245,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
         # audio obstacle layout
         audio_obstacle_layout = QGridLayout()
-        audio_obstacle_layout.addWidget(self.enable_audio_obstacle_avoidance_checkbox, 0, 0, 1, 2)
+        audio_obstacle_layout.addWidget(self.enable_audio_obstacle_announcement_checkbox, 0, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.announce_closest_obstacle_checkbox,    1, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.limit_closest_obstacle_range_checkbox, 1, 2, 1, 2)
 
@@ -367,6 +367,32 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         #settings.audio_distance_threshold = self.audio_distance_threshold_qspinbox.value()
         settings.audio_update_rate = self.audio_update_rate_qspinbox.value()
 
+        # audio obstacle settings
+        # announce obstacle enable
+        if self.enable_audio_obstacle_announcement_checkbox.isChecked():
+            settings.audio_obstacle_announce_enable = True
+        else:
+            settings.audio_obstacle_announce_enable = False
+        # announce only closest obstacle
+        if self.announce_closest_obstacle_checkbox.isChecked():
+            settings.audio_obstacle_announce_only_closest = True
+        else:
+            settings.audio_obstacle_announce_only_closest = False
+        # limit closest obstacle to announcement range
+        if self.limit_closest_obstacle_range_checkbox.isChecked():
+            settings.audio_obstacle_limit_closest_to_announcement_range = True
+        else:
+            settings.audio_obstacle_limit_closest_to_announcement_range = False
+        # numeric settings
+        settings.audio_obstacle_announce_range_from_center_deg = self.announcement_range_qspinbox.value()
+        settings.audio_obstacle_announce_distance_near_ft = self.announcement_distance_near_qspinbox.value()
+        settings.audio_obstacle_announce_distance_far_ft = self.announcement_distance_far_qspinbox.value()
+        settings.audio_obstacle_clear_distance_near_ft = self.clear_distance_near_qspinbox.value()
+        settings.audio_obstacle_clear_distance_far_ft = self.clear_distance_far_qspinbox.value()
+        settings.audio_obstacle_clearance_angle_deg = self.clearance_angle_qspinbox.value()
+        settings.audio_obstacle_clearance_distance_near_ft = self.clearance_distance_near_qspinbox.value()
+        settings.audio_obstacle_clearance_distance_far_ft = self.clearance_distance_far_qspinbox.value()
+
         return settings
 
 
@@ -487,6 +513,54 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # speech period
         if settings.audio_update_rate != self.audio_update_rate_qspinbox.value():
             self.audio_update_rate_qspinbox.setValue(settings.audio_update_rate)
+            state_change = True
+
+        # audio obstacle settings
+        # announce obstacle enable
+        if settings.audio_obstacle_announce_enable and not self.enable_audio_obstacle_announcement_checkbox.isChecked():
+            self.enable_audio_obstacle_announcement_checkbox.setChecked(True)
+            state_change = True
+        elif not settings.audio_obstacle_announce_enable and self.enable_audio_obstacle_announcement_checkbox.isChecked():
+            self.enable_audio_obstacle_announcement_checkbox.setChecked(False)
+            state_change = True
+        # announce only closest obstacle
+        if settings.audio_obstacle_announce_only_closest and not self.announce_closest_obstacle_checkbox.isChecked():
+            self.announce_closest_obstacle_checkbox.setChecked(True)
+            state_change = True
+        elif not settings.audio_obstacle_announce_only_closest and self.announce_closest_obstacle_checkbox.isChecked():
+            self.announce_closest_obstacle_checkbox.setChecked(False)
+            state_change = True
+        # limit closest obstacle to announcement range
+        if settings.audio_obstacle_limit_closest_to_announcement_range and not self.limit_closest_obstacle_range_checkbox.isChecked():
+            self.limit_closest_obstacle_range_checkbox.setChecked(True)
+            state_change = True
+        elif not settings.audio_obstacle_limit_closest_to_announcement_range and self.limit_closest_obstacle_range_checkbox.isChecked():
+            self.limit_closest_obstacle_range_checkbox.setChecked(False)
+            state_change = True
+        # numeric settings
+        if settings.audio_obstacle_announce_range_from_center_deg != self.announcement_range_qspinbox.value():
+            self.announcement_range_qspinbox.setValue(settings.audio_obstacle_announce_range_from_center_deg)
+            state_change = True
+        if settings.audio_obstacle_announce_distance_near_ft != self.announcement_distance_near_qspinbox.value():
+            self.announcement_distance_near_qspinbox.setValue(settings.audio_obstacle_announce_distance_near_ft)
+            state_change = True
+        if settings.audio_obstacle_announce_distance_far_ft != self.announcement_distance_far_qspinbox.value():
+            self.announcement_distance_far_qspinbox.setValue(settings.audio_obstacle_announce_distance_far_ft)
+            state_change = True
+        if settings.audio_obstacle_clear_distance_near_ft != self.clear_distance_near_qspinbox.value():
+            self.clear_distance_near_qspinbox.setValue(settings.audio_obstacle_clear_distance_near_ft)
+            state_change = True
+        if settings.audio_obstacle_clear_distance_far_ft != self.clear_distance_far_qspinbox.value():
+            self.clear_distance_far_qspinbox.setValue(settings.audio_obstacle_clear_distance_far_ft)
+            state_change = True
+        if settings.audio_obstacle_clearance_angle_deg != self.clearance_angle_qspinbox.value():
+            self.clearance_angle_qspinbox.setValue(settings.audio_obstacle_clearance_angle_deg)
+            state_change = True
+        if settings.audio_obstacle_clearance_distance_near_ft != self.clearance_distance_near_qspinbox.value():
+            self.clearance_distance_near_qspinbox.setValue(settings.audio_obstacle_clearance_distance_near_ft)
+            state_change = True
+        if settings.audio_obstacle_clearance_distance_far_ft != self.clearance_distance_far_qspinbox.value():
+            self.clearance_distance_far_qspinbox.setValue(settings.audio_obstacle_clearance_distance_far_ft)
             state_change = True
 
         return state_change

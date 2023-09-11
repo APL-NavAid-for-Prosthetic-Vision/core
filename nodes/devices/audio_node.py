@@ -1,7 +1,5 @@
 #!/usr/bin/env python
 
-
-
 # Python Imports
 from turtle import position
 import numpy as np
@@ -23,27 +21,28 @@ from core.tts.TTSGoogle import TTSGoogle
 ################################################################################
 class AudioNode:
 
+
     # Initializer
     def __init__(self):
 
-        # Start Node
         rospy.init_node('audio_node', anonymous=True)
+
         self.engine = TTSGoogle()
-        #setting up link to audio drivers
+        
+        # set up audio drivers
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.text_source_map = {}   #Dictonary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
+        self.text_source_map = {}   # Dictonary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
+
         self.init_sources()
         
-        self.playing = False        #audio_node is currently playing sounds 
-        
+        self.playing = False        # true when currently playing sounds 
+
         # Subscribers
         #rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
+        #rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
         rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
-        rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
         rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=1)
-        # Keep python alive
-        rospy.spin()
 
     
     def init_sources(self):
@@ -58,15 +57,6 @@ class AudioNode:
             self.text_source_map[text] = (source, sounddata)
         
         #rospy.logerr(f"SOURCES {self.text_source_map}")
-        
-            
-    def audio_source_callback(self, msg):
-        """
-        Updates the position of a source for the corresponding text
-        """
-        if msg.text in self.text_source_map.keys():
-            source, soundata = self.text_source_map[msg.text]
-            source.position = [msg.position.x, msg.position.y, msg.position.z]
 
 
     def create_source_from_text(self, text, directory="objects"):
@@ -76,6 +66,7 @@ class AudioNode:
         source, sounddata = self.engine.create_source(text, directory=directory)
         self.text_source_map[text] = (source, sounddata)
         return self.text_source_map[text]
+
 
     def create_audio_source(self, text, position = None):
         """
@@ -100,12 +91,12 @@ class AudioNode:
         self.sink.process_listener()
         #rospy.logerr(f"LISTENER UPDATED \nnew position: {self.sink.listener.position} \nnew orientation: {self.sink.listener.orientation}")
 
+
     def play_audio_callback(self, msg):
 
         """
         General audio playback callback, takes in a playaudio message with words to say, position and whether to play them sequentially or parallel
         """
-        
 
         self.playing = True
         if not msg.use_openal:
@@ -127,7 +118,6 @@ class AudioNode:
             self.queue_source(source, sounddata)
             sources.append(source)
             source_state_map[source] = al.ALint(0)
-
 
         self.wait_for_silence() #block until silence TODO -> add priority, so that things with higher priority get played first (use priority queue for this)
 
@@ -155,40 +145,8 @@ class AudioNode:
                 for source, state in source_state_map.items():
                     self.update_source_state(source, state)
                 time.sleep(0.02)
-            
-                
     
         self.playing = False
-
-
-    # Audio Callback
-    # def audio3d_callback(self, msg: Audio3D):
-        
-    #     if len(msg.sink.orientation) != 6:
-    #         rospy.logerr(f"audio3d_callback: sink.orientation field must have 6 elements but it has {len(msg.sink.orientation)} elements")
-    #         return
-
-    #     # setup sink
-    #     self.sink.listener.position = msg.position
-    #     self.sink.listener.orientation = msg.sink.orientation
-    #     self.sink.listener.velocity = [msg.sink.velocity.x, msg.sink.velocity.y, msg.sink.velocity.z]
-    #     self.sink.process_listener()
-
-    #     # setup source
-    #     self.source.position = [msg.source.position.x, msg.source.position.y, msg.source.position.z]
-    #     self.source.bufferqueue.clear()
-    #     self.source.queue(self.wavsound)
-    #     self.sink.update()
-
-    #     # play sound
-    #     self.sink.play(self.source)
-    #     self.sink.update()
-
-    #     state = al.ALint(0)
-    #     al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
-    #     while(state.value == al.AL_PLAYING):
-    #         al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
-    #         time.sleep(0.01)
 
 
     def queue_source(self, source, sounddata):
@@ -229,9 +187,48 @@ class AudioNode:
             time.sleep(0.01)
  
 
-    
+    # Audio Callback
+    # def audio3d_callback(self, msg: Audio3D):
+        
+    #     if len(msg.sink.orientation) != 6:
+    #         rospy.logerr(f"audio3d_callback: sink.orientation field must have 6 elements but it has {len(msg.sink.orientation)} elements")
+    #         return
+
+    #     # setup sink
+    #     self.sink.listener.position = msg.position
+    #     self.sink.listener.orientation = msg.sink.orientation
+    #     self.sink.listener.velocity = [msg.sink.velocity.x, msg.sink.velocity.y, msg.sink.velocity.z]
+    #     self.sink.process_listener()
+
+    #     # setup source
+    #     self.source.position = [msg.source.position.x, msg.source.position.y, msg.source.position.z]
+    #     self.source.bufferqueue.clear()
+    #     self.source.queue(self.wavsound)
+    #     self.sink.update()
+
+    #     # play sound
+    #     self.sink.play(self.source)
+    #     self.sink.update()
+
+    #     state = al.ALint(0)
+    #     al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+    #     while(state.value == al.AL_PLAYING):
+    #         al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+    #         time.sleep(0.01)
+
+
+    # def audio_source_callback(self, msg):
+    #     """
+    #     Updates the position of a source for the corresponding text
+    #     """
+    #     if msg.text in self.text_source_map.keys():
+    #         source, soundata = self.text_source_map[msg.text]
+    #         source.position = [msg.position.x, msg.position.y, msg.position.z]
+
 
 # main function
 if __name__ == '__main__':
     
     an = AudioNode()
+
+    rospy.spin()
