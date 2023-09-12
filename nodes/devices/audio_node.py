@@ -11,6 +11,7 @@ from openal import audio, al, loaders
 import rospy
 
 # Custom Imports
+from core.srv import PlayAudioSrv, PlayAudioSrvRequest, PlayAudioSrvResponse
 from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio
 from core.tts.TTSGoogle import TTSGoogle
 
@@ -38,11 +39,15 @@ class AudioNode:
         
         self.playing = False        # true when currently playing sounds 
 
-        # Subscribers
+        # ROS services
+        self.play_audio_service = rospy.Service('/feedback/playAudioSrv', PlayAudioSrv, self.play_audio_service_callback)
+
+        # ROS subscribers
+        rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
+        rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=10)
+        
         #rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
         #rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
-        rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
-        rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=1)
 
     
     def init_sources(self):
@@ -81,7 +86,7 @@ class AudioNode:
             source.position = position
     
 
-    def audio_listener_callback(self, msg):
+    def audio_listener_callback(self, msg: AudioListener):
         """
         Updates the current listener position
         """
@@ -92,11 +97,31 @@ class AudioNode:
         #rospy.logerr(f"LISTENER UPDATED \nnew position: {self.sink.listener.position} \nnew orientation: {self.sink.listener.orientation}")
 
 
-    def play_audio_callback(self, msg):
+    def play_audio_callback(self, msg: PlayAudio):
 
         """
         General audio playback callback, takes in a playaudio message with words to say, position and whether to play them sequentially or parallel
         """
+
+        self.play_audio(self, msg)
+
+
+    def play_audio_service_callback(self, req: PlayAudioRequest) -> PlayAudioSrvResponse:
+
+        """
+        Like play_audio_callback, except returns a service acknowledgement when playback is complete
+        """
+        
+        self.play_audio(self, req.msg)
+        return PlayAudioSrvResponse()
+
+
+    def play_audio(self, msg: PlayAudio):
+
+        # wait for prior playback to complete (in case of multi-threaded call)
+        while self.playing:
+            rospy.logwarn("AudioNode: play_audio() called while another playback is still underway")
+            time.sleep(0.02)
 
         self.playing = True
         if not msg.use_openal:
@@ -119,7 +144,7 @@ class AudioNode:
             sources.append(source)
             source_state_map[source] = al.ALint(0)
 
-        self.wait_for_silence() #block until silence TODO -> add priority, so that things with higher priority get played first (use priority queue for this)
+        self.wait_for_silence() # block until silence
 
         if msg.sequential:
             
@@ -134,12 +159,9 @@ class AudioNode:
                 while(state.value == al.AL_PLAYING):
                     self.update_source_state(source, state)
                     time.sleep(0.01)
-                 
         else:
-
             self.sink.update()
             self.sink.play(sources)
-            
 
             while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
                 for source, state in source_state_map.items():
@@ -166,24 +188,23 @@ class AudioNode:
         if source in self.sink._sources:
             sid = self.sink._sources[source]
             al.alGetSourcei(sid, al.AL_SOURCE_STATE, state)
-            return
-        state.value = al.AL_STOPPED
+        else:
+            state.value = al.AL_STOPPED
 
 
-    #TODO -> add priority, so that things with higher priority get played first (use priority queue for this)
     def wait_for_silence(self):
         
         """
         Blocks until there are no sources that are currently playing in the soundsink
         """
-        states = [al.ALint(0) for source in self.sink._sources] #create a list of ints representing state for each source
-        for state in states: #each state starts off with AL_PLAYING
+        states = [al.ALint(0) for source in self.sink._sources] # create a list of ints representing state for each source
+        for state in states: # initialize state to AL_PLAYING in order to enter the while loop
             state.value = al.AL_PLAYING 
         
-        while al.AL_PLAYING in [state.value for state in states]: #loop until there are no AL_PLAYING states in the list
-            for id, source in enumerate(self.sink._sources): #update the current state for each source
-                sid = self.sink._sources[source] #get the sid for a source (for use in al functions [because al likes referencing things by id for some reason])
-                al.alGetSourcei(sid, al.AL_SOURCE_STATE, states[id]) #python pass by reference: states[id] (ALint) is passed by reference and is updated with the current source's (sid) state. AL_SOURCE_STATE tells al which type of data to get
+        while al.AL_PLAYING in [state.value for state in states]: # loop until there are no AL_PLAYING states in the list
+            for id, source in enumerate(self.sink._sources): # update the current state for each source
+                sid = self.sink._sources[source] # get the sid for a source (for use in al functions [because al likes referencing things by id for some reason])
+                al.alGetSourcei(sid, al.AL_SOURCE_STATE, states[id]) # python pass by reference: states[id] (ALint) is passed by reference and is updated with the current source's (sid) state. AL_SOURCE_STATE tells al which type of data to get
             time.sleep(0.01)
  
 

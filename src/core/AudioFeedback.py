@@ -20,11 +20,12 @@ from geometry_msgs.msg import Point
 from sensor_msgs.msg import PointCloud
 from sensor_msgs.msg import Image
 
+from core.srv import PlayAudioSrv, PlayAudioSrvRequest, PlayAudioSrvResponse
 from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio
 from rtabmap_ros.msg import ObstacleMapData, ObstaclesBBXMapData, ObstaclesLocalMap
 from rtabmap_ros.srv import *
-
 from core.AudioDriver import AudioDriver
+
 
 
 class AudioMode(Enum):
@@ -37,7 +38,7 @@ class AudioFeedback:
     by CoreNode for audio feedback.
     """    
     
-    use_audio_driver_node = False
+    use_audio_driver_node = True
     one_shot_debug = False
 
     
@@ -69,13 +70,7 @@ class AudioFeedback:
 
         self.mode = AudioMode.LANDMARK  # used externally
         self.enable_feedback = True     # used externally
-        self.feedback_update_rate = 6   # used externally
-
-        self.landmark_dist_threshold_ft = 5.0
-        self.landmark_secondary_dist_threshold_ft = 20.0
-        self.landmark_speech_period = 3.0
-        self.landmark_announce_percent_change = 0.4     # how much percentage change to announce distance
-        #self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
+        self.feedback_update_rate = 2   # used externally
 
         self.obstacle_announce_enable = True    # used externally
         self.obstacle_announce_only_closest = True
@@ -89,15 +84,25 @@ class AudioFeedback:
         self.obstacle_clearance_distance_near_ft = 2
         self.obstacle_clearance_distance_far_ft = 3
 
+        self.destination_announce_enable = True    # used externally
+
+        self.landmark_dist_threshold_ft = 5.0
+        self.landmark_secondary_dist_threshold_ft = 20.0
+        self.landmark_speech_period = 3.0
+        self.landmark_announce_percent_change = 0.4     # how much percentage change to announce distance
+        #self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
 
         # Application State
+
+        self.audio_playing_lock = Lock()
+        self.audio_playing = False  # used externally
+
+        self.obstacles_near_announced_map = []
+        self.obstacles_far_announced_map = []
 
         self.landmark_last_process_time = time.time()
         self.landmark_Id_to_distance_map = {}
         self.landmark_announce_count = 0
-
-        self.obstacles_near_announced_map = []
-        self.obstacles_far_announced_map = []
 
         # Audio Driver
         if self.use_audio_driver_node:
@@ -105,21 +110,35 @@ class AudioFeedback:
         else:
             self.audio_driver = AudioDriver()
 
-            # ROS publishers
+            # ROS service queries
+            self.play_audio_query = rospy.ServiceProxy('/feedback/playAudioSrv', PlayAudioSrv)
 
+            # ROS publishers
             #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
             #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
             self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
             self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
         # ROS publishers
-        
         self.pubLocalObstacleMapImage = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
         self.pub_local_obstacle_map_image_count = 0
 
+        # ROS subscribers
         # rospy.Subscriber("/rtabmap/obstacle_data", ObstacleMapData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
         # rospy.Subscriber("/rtabmap/obstacles_map_feedback", ObstaclesBBXMapData, self.obstacle_data_callback2, queue_size=1)
         # rospy.Subscriber("/rtabmap/obstacles_local_map", PointCloud, self.obstacles_local_map_callback, queue_size=1)
+
+
+    def get_audio_playing_status(self):
+
+        with self.audio_playing_lock:
+            audio_playing = self.audio_playing
+        return audio_playing
+
+
+    def process_path(self):
+        pass
+
 
 
     def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray,
@@ -161,7 +180,7 @@ class AudioFeedback:
         num_zones_each_side = int((self.obstacle_announce_range_from_center_deg - 15) // 30)
         partial_end_zone_width = (self.obstacle_announce_range_from_center_deg - 15) % 30
         if partial_end_zone_width > 5:
-            # add additional end-zones if the announcement range extends at least
+            # add additional end-zones when the announcement range extends at least
             # 5 degrees into partial ending zone regions
             num_zones_each_side = num_zones_each_side + 1
         # else: for partial end zones that have less than 5 degree overlap, these partial end-zone 
@@ -185,7 +204,8 @@ class AudioFeedback:
         #       during iteration as needed (since if a point is removed while iterating forward
         #       then the point after it will be skipped in the next iteration)
         #
-        near_zones = [[] for i in range(num_zones)]
+
+        near_zones = [[] for i in range(num_zones)] # don't do [[]] * num_zones (it puts the same list object at all element positions)
         far_zones = [[] for i in range(num_zones)]
         near_zones_closest_index = [None] * num_zones
         far_zones_closest_index = [None] * num_zones
@@ -195,25 +215,6 @@ class AudioFeedback:
         far_points_announced_body = []
         tmp_near_pts_map = []   # tmp lists support element removal
         tmp_far_pts_map = []
-        # don't do this (it puts the same list object at all element positions)
-        #near_zones = [[]] * num_zones 
-        #far_zones = [[]] * num_zones
-
-        # # Compute body coordinates of previously announced points
-        # near_points_announced_body = None
-        # far_points_announced_body = None
-        # if len(self.obstacles_near_announced_map) > 0:
-        #     near_pts_map = np.concatenate(self.obstacles_near_announced_map, axis=0).reshape(-1,2) # list -> np array
-        #     # use left matrix multiplication for row-vector format
-        #     # first recenter on the body origin
-        #     # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
-        #     near_points_announced_body = np.matmul((near_pts_map - bodyOrigin_map_2d), Rz_map_body)
-        # if len(self.obstacles_far_announced_map) > 0:
-        #     far_pts_map = np.concatenate(self.obstacles_far_announced_map, axis=0).reshape(-1,2) # list -> np array
-        #     # use left matrix multiplication for row-vector format
-        #     # first recenter on the body origin
-        #     # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
-        #     far_points_announced_body = np.matmul((far_pts_map - bodyOrigin_map_2d), Rz_map_body)
 
         # near announcement history
         for point_map in self.obstacles_near_announced_map:
@@ -480,7 +481,6 @@ class AudioFeedback:
         # announce all new obstacles
         if len(new_announcements) > 0:
             self.announce_obstacles(new_announcements)
-
 
         # # Debug
         # if near_points_changed or far_points_changed:
@@ -859,13 +859,34 @@ class AudioFeedback:
         
 
     def play_goal_audio(self):
+
         goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], self.position)
         self.play_audio_msg(goal_audio_msg)
 
     
-    def play_audio_msg(self, msg: PlayAudio):
+    def play_audio_msg(self, msg: PlayAudio, blocking: bool=True):
 
-        if self.use_audio_driver_node:
-            self.pubPlayAudio.publish(msg)
-        else:
-            self.audio_driver.play_audio(msg)
+        # wait for prior messages to finish
+        # (in case of multithreaded calls)
+        with self.audio_playing_lock:
+
+            self.audio_playing = True
+
+            # send audio message
+            if self.use_audio_driver_node:
+                if blocking:
+                    # send audio using ROS service
+                    # (blocks until response received)
+                    try:
+                        response = self.gui_settings_query(PlayAudioSrvRequest(msg=msg))
+                    except rospy.ServiceException as e:
+                        rospy.logerr("PlayAudioSrv service call failed: %s"%e)
+                        self.audio_playing = False
+                        return
+                else:
+                    # send audio using ROS message
+                    self.pubPlayAudio.publish(msg)
+            else:
+                self.audio_driver.play_audio(msg)
+            
+            self.audio_playing = False

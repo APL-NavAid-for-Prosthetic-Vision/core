@@ -29,7 +29,7 @@ class AudioDriver:
         # set up audio drivers
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.text_source_map = {}   #Dictonary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
+        self.text_source_map = {}   #Dictionary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
 
         self.init_sources()
         
@@ -84,7 +84,6 @@ class AudioDriver:
 
 
     def play_audio(self, msg: PlayAudio):
-
         """
         General audio playback callback, takes in a playaudio message with words to say, position and whether to play them sequentially or parallel
         """
@@ -113,7 +112,7 @@ class AudioDriver:
         self.wait_for_silence() # block until silence
 
         if msg.sequential:
-            
+
             for id, source in enumerate(sources):
             
                 self.sink.update()
@@ -125,7 +124,6 @@ class AudioDriver:
                 while(state.value == al.AL_PLAYING):
                     self.update_source_state(source, state)
                     time.sleep(0.01)
-                 
         else:
             self.sink.update()
             self.sink.play(sources)
@@ -159,9 +157,8 @@ class AudioDriver:
         state.value = al.AL_STOPPED
 
 
-    #TODO -> add priority, so that things with higher priority get played first (use priority queue for this)
+    # TODO -> add priority, so that things with higher priority get played first (use priority queue for this)
     def wait_for_silence(self):
-        
         """
         Blocks until there are no sources that are currently playing in the soundsink
         """

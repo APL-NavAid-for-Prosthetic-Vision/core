@@ -88,6 +88,7 @@ add_service_files(
   FILES
     GUISettings.srv
     TactorIndexFunctions.srv
+    PlayAudioSrv.srv
 )
 
 ## Generate actions in the 'action' folder

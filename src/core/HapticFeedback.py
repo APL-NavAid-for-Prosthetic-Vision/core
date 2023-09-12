@@ -65,6 +65,7 @@ class HapticFeedback:
         # ROS publishers
         self.pubHapticFeedback = rospy.Publisher("/feedback/haptic", HapticPatternMsg, queue_size=1)
 
+
     def play_goal_pattern(self):
         haptic_pattern = HapticPatternMsg()
         haptic_pattern.actuations.extend([HapticActuationMsg(0, 0, 0.2, 63),
@@ -85,6 +86,7 @@ class HapticFeedback:
                                           HapticActuationMsg(7, 0.4, 0.6, 63)])
 
         self.pubHapticFeedback.publish(haptic_pattern)
+
 
     def process_path(self, path, body_pos_map, body_look_dir):
         angle = self.get_horiz_path_angle(path, body_pos_map, body_look_dir, 0.6096)

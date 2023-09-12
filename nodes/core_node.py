@@ -78,7 +78,6 @@ class CoreNode:
 
         # static settings
         self.landmark_update_period = 1.0   # seconds
-        self.auxiliary_feedback_update_rate = 20
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
         #self.odom_update_rate = 20
@@ -226,24 +225,42 @@ class CoreNode:
         #self.map_always_update = self.update_map_always_update()
         self.update_map_always_update(self.map_always_update)
 
-        # Start auxiliary threads
-        self.auxialiary_feedback_thread = Thread(target=self.run_auxiliary_feedback_thread)
-        self.auxialiary_feedback_thread.start()
+        # Auxiliary threads
+        self.haptic_feedback_thread_rate_hz = 20
+        self.audio_feedback_thread_rate_hz = 10
+                
+        self.haptic_feedback_thread = Thread(target=self.run_haptic_feedback_thread)
+        self.haptic_feedback_thread.start()
+
+        self.audio_feedback_thread = Thread(target=self.run_audio_feedback_thread)
+        self.audio_feedback_thread.start()
 
 
     def shutdown(self):
-        self.auxialiary_feedback_thread.join()
+        self.haptic_feedback_thread.join()
+        self.audio_feedback_thread.join()
 
 
-    ### Support Threads
+    ### Auxiliary Thread Routines
 
-    def run_auxiliary_feedback_thread(self):
+    def run_haptic_feedback_thread(self):
         """
-        Continuously update user auxiliary feedback for haptic and audio
+        Continuously update haptic feedback
         """
+
         while not rospy.is_shutdown():
-            self.update_auxiliary_feedback()
-            rospy.sleep(1.0/self.auxiliary_feedback_update_rate)
+            self.update_haptic_feedback()
+            rospy.sleep(1.0/self.haptic_feedback_thread_rate_hz)
+
+
+    def run_audio_feedback_thread(self):
+        """
+        Continuously update audio feedback
+        """
+
+        while not rospy.is_shutdown():
+            self.update_audio_feedback()
+            rospy.sleep(1.0/self.audio_feedback_thread_rate_hz)
 
 
     ### ROS Callbacks
@@ -912,19 +929,16 @@ class CoreNode:
             landmark_offsets_map, landmark_distances_map, \
             selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
-            # select visible landmarks
+            # select what landmarks to display
             if self.vision.show_landmark_mode == 'All':
                 landmark_offsets = landmark_offsets_map
-                landmark_distances = landmark_distances_map
             elif self.vision.show_landmark_mode == 'Selected':
                 landmark_offsets = selected_landmark_offsets_map
-                landmark_distances = selected_landmark_distances_map
             elif self.vision.show_landmark_mode == 'None':
                 landmark_offsets = []
-                landmark_distances = []
             else: assert(False)
 
-            # cue to landmark points
+            # process landmark cue overlay
             for landmark_offset in landmark_offsets:
                 self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, landmark_offset)
                 
@@ -976,7 +990,7 @@ class CoreNode:
         landmark_offsets_map, landmark_distances_map, \
         selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
-        # select visible landmarks
+        # select what landmarks to display
         if self.vision.show_landmark_mode == 'All':
             landmark_offsets = landmark_offsets_map
             landmark_distances = landmark_distances_map
@@ -988,7 +1002,7 @@ class CoreNode:
             landmark_distances = []
         else: assert(False)
 
-        # process landmarks overlay
+        # process landmark overlay
         self.vision.overlay_landmarks_on_roi(stimImg, body_look_dir_map, landmark_offsets, landmark_distances)
 
 
@@ -1211,7 +1225,7 @@ class CoreNode:
         #     # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
 
         #     # update user feedback
-        #     self.update_auxiliary_feedback()
+        #     self.update_haptic_feedback()
 
 
     def ground_height_callback(self, msg):
@@ -1702,59 +1716,85 @@ class CoreNode:
                     self.publish_ugv_goal()
 
 
-    def update_auxiliary_feedback(self):
+    def update_haptic_feedback(self):
         """
-        Update user auxiliary feedback for haptic and audio
+        Update haptic feedback
         """
 
-        # get local copy of map to body transform
-        T_map2body = self.get_T_map2body()
-        if T_map2body is None:
+        if not self.haptic.enable_feedback:
             return
-
+        
         current_time = rospy.get_time()
 
-        self.update_path_auxiliary_feedback(T_map2body, current_time)
-        self.update_landmark_auxiliary_feedback(T_map2body, current_time)
-        self.update_local_obstacle_map_auxiliary_feedback(T_map2body, current_time)
-
-
-    def update_path_auxiliary_feedback(self, T_map2body, current_time):
-
-        if not self.path_last_update_time:
+        # limit feedback rate
+        if current_time - self.haptic_last_update_time < 1.0/self.haptic.feedback_update_rate:
             return
+
+        self.update_haptic_feedback_path(current_time)
+        self.update_haptic_feedback_landmarks(current_time)
+
+
+    def update_haptic_feedback_path(self, T_map2body, current_time):
+        """
+        Process haptic feedback for path following
+        """
+
+        if self.haptic.mode is HapticMode.PATH:
             
-        if self.path is None:
-            #rospy.logwarn("There are currently no paths to follow")
-            return  
+            # check that a path plan exists
+            if self.path is None:
+                return
 
-        with self.path_lock:
-            # copy path values asynchronously modified by other routines
-            path = np.copy(self.path)
-            path_last_update_time = self.path_last_update_time
+            # copy path values asynchronously modified by other threads
+            with self.path_lock:
+                path = np.copy(self.path)
+                path_last_update_time = self.path_last_update_time
 
-        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+            # check that path was recently updated
+            if current_time - path_last_update_time > self.path_max_update_interval:
+                # this condition is not an error as it will regularly occur if path goal is not set
+                # but we should not keep sending path guidance in this case
+                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+                return
 
-        # check that path was recently updated
-        if current_time - path_last_update_time > self.path_max_update_interval:
-            # this condition is not an error as it will regularly occur if path goal is not set
-            # but we should not keep sending path guidance in this case
-            rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
-            return
+            # get local copy of map to body transform
+            T_map2body = self.get_T_map2body()
+            if T_map2body is None:
+                return
 
-        path_seg_length = self.audio.get_segment_length(path)
-        if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
-            self.path_seg_length = path_seg_length
-            self.audio.announce_path(path, T_map2body[:3, 3])
-            self.path_announce_time = time.time()
-        
-        if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
-            self.path_segment_length_time = time.time()
-            self.audio.announce_segment_length(path_seg_length, T_map2body[:3, 3])
-    
-        if time.time() - self.path_announce_time > 5:
-            self.path_announce_time = time.time()
-            self.audio.announce_path(path, T_map2body[:3, 3])
+            # get body position and look direction relative to map
+            body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+
+            # run haptic feedback
+            self.haptic.process_path(path, body_pos_map, body_look_dir_map)
+            self.haptic_last_update_time = current_time
+
+
+    def update_haptic_feedback_landmarks(self, T_map2body, current_time):
+        """
+        Process haptic feedback for landmark localization
+        """
+
+        if self.haptic.mode is HapticMode.LANDMARK:
+
+            # check that landmarks exist
+            if len(selected_landmark_offsets_map) == 0:
+                return
+
+            # get local copy of map to body transform
+            T_map2body = self.get_T_map2body()
+            if T_map2body is None:
+                return
+
+            # get body position and look direction relative to map
+            body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+            
+            # get selected landmark data
+            selected_landmark_offsets_map, selected_landmark_distances_map = self.get_selected_landmark_offsets_in_map_frame(body_pos_map)
+
+            # run haptic feedback
+            self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
+            self.haptic_last_update_time = current_time
 
         #goal_reached = self.check_goal_reached(thresh=0.6) 
         # if goal_reached:
@@ -1767,28 +1807,6 @@ class CoreNode:
         #     self.nav_goal_idx += 1
         #     self.publish_nav_goals_visualization()
         #     return
-
-        # haptic
-        if self.haptic.enable_feedback and self.haptic.mode is HapticMode.PATH:
-
-            # limit update rate to the haptic update period
-            if current_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
-                self.haptic_last_update_time = current_time
-                self.haptic.process_path(path, body_pos_map, body_look_dir_map)
-
-
-    def update_landmark_auxiliary_feedback(self, T_map2body, current_time):
-
-        # get body position and look direction relative to map
-        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-        
-        # get landmarks data
-        with self.landmarks_lock:
-            landmarks = self.landmarks
-            landmark_map_locations = copy.deepcopy(self.landmark_map_locations)
-
-        landmark_offsets_map, landmark_distances_map, \
-        selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
         # # vision
         # if self.vision.enable_feedback and not self.vision.enable_vision_override:
@@ -1806,84 +1824,155 @@ class CoreNode:
         #         else: assert(False)
         #         self.vision.process_landmarks(body_look_dir_map, landmark_offsets, landmark_distances)
 
-        # haptic
-        if self.haptic.enable_feedback:
-            if self.haptic.mode is HapticMode.LANDMARK:
-                if len(selected_landmark_offsets_map) > 0:
-                    # limit update rate to the haptic update period
-                    if current_time - self.haptic_last_update_time > 1.0/self.haptic.feedback_update_rate:
-                        self.haptic_last_update_time = current_time                
-                        self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
-            elif self.haptic.mode is HapticMode.PATH:
-                pass
 
-        # audio
-        landmarks = self.get_landmarks()
-        if self.audio.enable_feedback:
-            if len(landmark_map_locations) > 0:
-                # limit update rate to the audio update period
-                if current_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
-                    self.audio_last_update_time = current_time      
-                    self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
+    def update_audio_feedback(self):
+        """
+        Update audio feedback
+        """
 
-
-    def update_local_obstacle_map_auxiliary_feedback(self, T_map2body: np.ndarray, current_time: float):
+        if not self.audio.enable_feedback:
+            return
         
-        with self.local_obstacles_lock:
-            points_map_2d = copy.deepcopy(self.local_obstacles_map_2d)
-            grid_width = self.local_obstacles_map_grid_cols
-            grid_height = self.local_obstacles_map_grid_rows
-            grid_resolution_per_meter = self.local_obstacles_map_grid_resolution_per_meter
+        current_time = rospy.get_time()
 
-        if points_map_2d is None:
-            rospy.logwarn("obstacles_local_map_callback(): no obstacle points")
+        # limit feedback rate
+        if current_time - self.audio_last_update_time < 1.0/self.audio.feedback_update_rate:
             return
 
-        # transform points to horizon-level, body-centered coordinates
-        #
-        #  Note:  this is not the same as transforming the points completely into the body frame
-        #         as the body frame may be pitched or rolled off-level, here we want to
-        #         remain level with the ground (level wrt map x,y axes) and only yaw
-        #         to align the x-axis with the body heading
-        #
-        #  Note:  to simplify this partial transformation, first recenter the points at the body
-        #         origin and then apply the rotation for change in heading; note that this
-        #         is different from the customary transformation procedure of rotate-first,
-        #         translate-second
-        #
-        # get the current body to map transformation
-        T_map2body = self.get_T_map2body()
-        if T_map2body is None:
-            rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing")
-            return
-        # invert to get the map to body transformation
-        T_body2map = utility.invertXfm3D(T_map2body)
+        self.update_audio_feedback_local_obstacle_map(current_time)
+        self.update_audio_feedback_path(current_time)
+        #self.update_audio_feedback_landmarks(T_map2body, current_time)
 
-        # Rotation
-        # compute the yaw to rotate from 2D map coordinates to body heading
-        roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
-        zaxis = (0, 0, 1)
-        Rz_body_map = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # extract the 2d rotation component
-        # row vector format:
-        # take rotation transpose for use with row-vector format
-        Rz_map_body = np.transpose(Rz_body_map) 
-        #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
 
-        # Translation
-        # get the location of the body origin in map coordinates
-        bodyOrigin_map_2d = T_map2body[:2,3]    # becomes a 1D row vector
+    def update_audio_feedback_local_obstacle_map(self, current_time: float):
+        
+        if self.audio.obstacle_announce_enable:
+                
+            # copy local obstacle map data modified by other threads
+            with self.local_obstacles_lock:
+                points_map_2d = copy.deepcopy(self.local_obstacles_map_2d)
+                grid_width = self.local_obstacles_map_grid_cols
+                grid_height = self.local_obstacles_map_grid_rows
+                grid_resolution_per_meter = self.local_obstacles_map_grid_resolution_per_meter
 
-        # Send to Audio feedback
-        self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, grid_width, grid_height, grid_resolution_per_meter)
+            if points_map_2d is None:
+                return
 
-        # # column vector format:
-        # # get the location of the body origin in map coordinates
-        # bodyOrigin_map_2d = T_map2body[:2,3].reshape((-1,1))  # reshape to column vector (i.e. 2D array with 1 column)
-        # # first recenter on the body origin
-        # # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
-        # points_body_2d = np.matmul(Rz_body_map, (points_map_2d - bodyOrigin_map_2d))
-        # # Send local obstacle data to Audio node
-        # self.audio.process_local_obstacle_map(points_map_2d, points_body_2d, bodyOrigin_map_2d, Rz_body_map)
+            # transform points to horizon-level, body-centered coordinates
+            #
+            #  Note:  this is not the same as transforming the points completely into the body frame
+            #         as the body frame may be pitched or rolled off-level, here we want to
+            #         remain level with the ground (level wrt map x,y axes) and only yaw
+            #         to align the x-axis with the body heading
+            #
+            #  Note:  to simplify this partial transformation, first recenter the points at the body
+            #         origin and then apply the rotation for change in heading; note that this
+            #         is different from the customary transformation procedure of rotate-first,
+            #         translate-second
+            #
+            # get the current body to map transformation
+            T_map2body = self.get_T_map2body()
+            if T_map2body is None:
+                rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing")
+                return
+            # invert to get the map to body transformation
+            T_body2map = utility.invertXfm3D(T_map2body)
+
+            # Rotation
+            # compute the yaw to rotate from 2D map coordinates to body heading
+            roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
+            zaxis = (0, 0, 1)
+            Rz_body_map = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # extract the 2d rotation component
+            # row vector format:
+            # take rotation transpose for use with row-vector format
+            Rz_map_body = np.transpose(Rz_body_map) 
+            #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
+
+            # Translation
+            # get the location of the body origin in map coordinates
+            bodyOrigin_map_2d = T_map2body[:2,3]    # becomes a 1D row vector
+
+            # Send to Audio feedback
+            self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, grid_width, grid_height, grid_resolution_per_meter)
+
+            self.audio_last_update_time = current_time
+
+            # # column vector format:
+            # # get the location of the body origin in map coordinates
+            # bodyOrigin_map_2d = T_map2body[:2,3].reshape((-1,1))  # reshape to column vector (i.e. 2D array with 1 column)
+            # # first recenter on the body origin
+            # # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
+            # points_body_2d = np.matmul(Rz_body_map, (points_map_2d - bodyOrigin_map_2d))
+            # # Send local obstacle data to Audio node
+            # self.audio.process_local_obstacle_map(points_map_2d, points_body_2d, bodyOrigin_map_2d, Rz_body_map)
+
+
+    def update_audio_feedback_path(self, current_time):
+
+        if self.audio.destination_announce_enable:
+
+            # check that a path plan exists
+            if self.path is None:
+                return
+
+            # copy path values asynchronously modified by other threads
+            with self.path_lock:
+                path = np.copy(self.path)
+                path_last_update_time = self.path_last_update_time
+
+            # check that path was recently updated
+            if current_time - path_last_update_time > self.path_max_update_interval:
+                # this condition is not an error as it will regularly occur if path goal is not set
+                # but we should not keep sending path guidance in this case
+                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+                return
+
+            # get local copy of map to body transform
+            T_map2body = self.get_T_map2body()
+            if T_map2body is None:
+                return
+
+            path_seg_length = self.audio.get_segment_length(path)
+            if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
+                self.path_seg_length = path_seg_length
+                self.audio.announce_path(path, T_map2body[:3, 3])
+                self.path_announce_time = time.time()
+            
+            if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
+                self.path_segment_length_time = time.time()
+                self.audio.announce_segment_length(path_seg_length, T_map2body[:3, 3])
+        
+            if time.time() - self.path_announce_time > 5:
+                self.path_announce_time = time.time()
+                self.audio.announce_path(path, T_map2body[:3, 3])
+
+            self.audio_last_update_time = current_time
+
+            #goal_reached = self.check_goal_reached(thresh=0.6) 
+            # if goal_reached:
+            #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
+            #     self.pub_goal_status.publish(goal_satus_msg)
+            #     self.path = None
+            #     if self.nav_goal_idx == len(self.nav_goals) - 1:
+            #         self.haptic.play_goal_pattern()
+            #         self.audio.play_goal_audio()
+            #     self.nav_goal_idx += 1
+            #     self.publish_nav_goals_visualization()
+            #     return
+
+
+    # def update_audio_feedback_landmarks(self, T_map2body, current_time):
+    #     """
+    #     Process haptic feedback for landmark localization
+    #     """
+    #     # audio
+    #     landmarks = self.get_landmarks()
+    #     if self.audio.enable_feedback:
+    #         if len(landmark_map_locations) > 0:
+    #             # limit update rate to the audio update period
+    #             if current_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
+    #                 self.audio_last_update_time = current_time      
+    #                 self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
 
 
     def get_body_position_look_direction(self, T_new2body):
@@ -1987,6 +2076,32 @@ class CoreNode:
                 rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {selected_landmark_id}")
 
         return (landmark_offsets_map, landmark_distances_map, selected_landmark_offsets_map, selected_landmark_distances_map)
+
+
+    def get_selected_landmark_offsets_in_map_frame(self, body_pos_map):
+
+        # copy landmark data
+        with self.landmarks_lock:
+            landmarks = self.landmarks.copy()   # shallow copy
+            landmark_map_locations = self.landmark_map_locations.copy()   # shallow copy
+            selected_landmark_id = self.selected_landmark_id
+
+        # selected landmark
+        selected_landmark_offsets_map = []
+        selected_landmark_distances_map = []
+        if selected_landmark_id is not None:
+            # find selected landmark in landmark list
+            for i, landmark in enumerate(landmarks):
+                if landmark.landmarkId == selected_landmark_id:
+                    landmark_location = landmark_map_locations[i]
+                    landmark_offset = np.subtract(landmark_location, body_pos_map)
+                    selected_landmark_offsets_map.append(landmark_offset)
+                    selected_landmark_distances_map.append(np.linalg.norm(landmark_offset))
+            # handle selected landmark not found condition
+            if len(selected_landmark_offsets_map) == 0:
+                rospy.logwarn(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {selected_landmark_id})")
+
+        return (selected_landmark_offsets_map, selected_landmark_distances_map)
 
 
     def get_pt_offset_in_map_frame(self, pt_map, body_pos_map):
