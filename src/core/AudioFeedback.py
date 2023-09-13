@@ -32,15 +32,17 @@ class AudioMode(Enum):
     OBSTACLE = 1
     LANDMARK = 2
 
+
 class AudioFeedback:
     """
     The class contains state information and processing routines used
     by CoreNode for audio feedback.
     """    
     
-    use_audio_driver_node = True
+    use_audio_node = True
     one_shot_debug = False
 
+    meters_to_ft = 3.28084
     
     class ZoneElement:
         def __init__(self, point_body=None, square_distance=None, point_heading=None, point_map=None):
@@ -72,6 +74,9 @@ class AudioFeedback:
         self.enable_feedback = True     # used externally
         self.feedback_update_rate = 2   # used externally
 
+        self.path_announce_enable = True    # used externally
+        self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
+
         self.obstacle_announce_enable = True    # used externally
         self.obstacle_announce_only_closest = True
         self.obstacle_limit_closest_to_announcement_range = False
@@ -84,23 +89,18 @@ class AudioFeedback:
         self.obstacle_clearance_distance_near_ft = 2
         self.obstacle_clearance_distance_far_ft = 3
 
-        self.destination_announce_enable = True    # used externally
-        self.path_segment_length_time = 0
-        self.path_seg_length = 0 
-        self.seg_length_fixed_change = 0.3
-        self.path_announce_time = 0
-
-
-        self.landmark_dist_threshold_ft = 5.0
-        self.landmark_secondary_dist_threshold_ft = 20.0
-        self.landmark_speech_period = 3.0
-        self.landmark_announce_percent_change = 0.4     # how much percentage change to announce distance
-        #self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
+        # self.landmark_dist_threshold_ft = 5.0
+        # self.landmark_secondary_dist_threshold_ft = 20.0
+        # self.landmark_speech_period = 3.0
+        # self.landmark_announce_percent_change = 0.4     # how much percentage change to announce distance
+        # #self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
 
         # Application State
 
         self.audio_playing_lock = Lock()
         self.playing = False  # used externally
+
+        self.last_announced_path_length = None
 
         self.obstacles_near_announced_map = []
         self.obstacles_far_announced_map = []
@@ -110,19 +110,19 @@ class AudioFeedback:
         self.landmark_announce_count = 0
 
         # Audio Driver
-        if self.use_audio_driver_node:
+        if self.use_audio_node:
             self.audio_driver = None
-        else:
-            self.audio_driver = AudioDriver()
 
             # ROS service queries
             self.play_audio_query = rospy.ServiceProxy('/feedback/playAudioSrv', PlayAudioSrv)
 
             # ROS publishers
-            #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
-            #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
             self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
             self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
+            #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
+            #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
+        else:
+            self.audio_driver = AudioDriver()
 
         # ROS publishers
         self.pubLocalObstacleMapImage = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
@@ -134,38 +134,31 @@ class AudioFeedback:
         # rospy.Subscriber("/rtabmap/obstacles_local_map", PointCloud, self.obstacles_local_map_callback, queue_size=1)
 
 
-    def process_path(self, path):
+    def process_path(self, path, bodyOrigin_map):
         """
         path    numpy array (2xn) with (x,y) values
         """
 
-        path_seg_length = self.get_path_length(path)
-        if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
-            self.path_seg_length = path_seg_length
-            self.audio.announce_path(path, T_map2body[:3, 3])
-            self.path_announce_time = time.time()
-        
-        if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
-            self.path_segment_length_time = time.time()
-            self.audio.announce_segment_length(path_seg_length, T_map2body[:3, 3])
-    
-        if time.time() - self.path_announce_time > 5:
-            self.path_announce_time = time.time()
-            self.audio.announce_path(path, T_map2body[:3, 3])
+        if path is None or not self.path_announce_enable:
+            self.last_announced_path_length = None
+            return
 
-        self.audio_last_update_time = current_time
+        path_length = self.get_path_length(path)
 
-        #goal_reached = self.check_goal_reached(thresh=0.6) 
-        # if goal_reached:
-        #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
-        #     self.pub_goal_status.publish(goal_satus_msg)
-        #     self.path = None
-        #     if self.nav_goal_idx == len(self.nav_goals) - 1:
-        #         self.haptic.play_goal_pattern()
-        #         self.audio.play_goal_audio()
-        #     self.nav_goal_idx += 1
-        #     self.publish_nav_goals_visualization()
-        #     return
+        announce_path_length = False
+        if self.last_announced_path_length is None:
+            # always announce initial path length
+            announce_path_length = True
+        else:
+            # otherwise only announce if we crossed a path announcement interval
+            for interval in self.path_length_announcement_intervals:
+                if path_length <= interval and self.last_announced_path_length > interval:
+                    announce_path_length = True
+                    break
+
+        if announce_path_length:
+            self.announce_path_length(path_length, bodyOrigin_map)
+            self.last_announced_path_length = path_length
 
 
     def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray,
@@ -643,7 +636,7 @@ class AudioFeedback:
         listener_msg.orientation = orientation
         listener_msg.velocity = velocity
 
-        if self.use_audio_driver_node:
+        if self.use_audio_node:
             self.pubAudioListener.publish(listener_msg)
         else:
             self.audio_driver.set_audio_listener(listener_msg)
@@ -763,9 +756,9 @@ class AudioFeedback:
         return path_length
 
 
-    def announce_segment_length(self, segment_length, position):    
+    def announce_path_length(self, path_length, position):
         words = []         
-        words.append(f"Total distance remaining {round(3.28084 * segment_length)} feet")
+        words.append(f"Destination {round(3.28084 * path_length)} feet")
         audio_msg = PlayAudio()
         audio_msg.use_openal = False
         audio_msg.seq_id = 0
@@ -778,11 +771,11 @@ class AudioFeedback:
     def announce_path(self, path, position):
         dir_towards_path = path[:2, 1]
         next_node_distance = np.linalg.norm(dir_towards_path)
-        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi)) // 30) % 12)
+        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi) + 15) // 30) % 12)
         if ang_oclock == 0:
             ang_oclock = 12
         words = []         
-        words.append(f"{ang_oclock} o'clock. {round(3.28084 * next_node_distance)} feet")
+        words.append(f"{ang_oclock} o'clock. {round(next_node_distance * self.meters_to_ft)} feet")
         audio_msg = PlayAudio()
         audio_msg.use_openal = False
         audio_msg.seq_id = 0
@@ -887,7 +880,7 @@ class AudioFeedback:
 
     def play_goal_audio(self):
 
-        goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], self.position)
+        goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], [1,0,0])
         self.play_audio_msg(goal_audio_msg)
 
     
@@ -900,12 +893,12 @@ class AudioFeedback:
             self.playing = True
 
             # send audio message
-            if self.use_audio_driver_node:
+            if self.use_audio_node:
                 if blocking:
                     # send audio using ROS service
                     # (blocks until response received)
                     try:
-                        response = self.gui_settings_query(PlayAudioSrvRequest(msg=msg))
+                        response = self.play_audio_query(PlayAudioSrvRequest(msg=msg))
                     except rospy.ServiceException as e:
                         rospy.logerr("PlayAudioSrv service call failed: %s"%e)
                         self.playing = False

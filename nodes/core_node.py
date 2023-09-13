@@ -1528,6 +1528,32 @@ class CoreNode:
         return landmarks
 
 
+    def get_path_for_feedback(self):
+        """
+        Returns a shallow copy of the path.
+        For use with user feedback, the final destination is also appended to the end of the path because
+        the path tends to end a couple feet from the final destination.
+        """
+        # copy path values asynchronously modified by other threads
+        with self.path_lock:
+            if self.path is None:
+                path = None     # don't do np.copy(self.path) here (that will create a numpy array of None)
+            else:
+                path = np.copy(self.path)   # shallow copy (but like deep copy for an array of literals)
+            path_last_update_time = self.path_last_update_time
+
+        # append final destination to end of path
+        #  NOTE:  path is a 3xN np.array => append new point to last column
+        final_nav_goal = self.get_final_nav_goal_pt()
+        if path is None or final_nav_goal is None:
+            path = None
+        else:
+            goal_col = np.array([final_nav_goal[0], final_nav_goal[1], 0.0]).reshape(3,1) # set z-value to zero
+            path = np.append(path, goal_col, 1)
+
+        return path, path_last_update_time
+
+
     def clear_nav_goals(self):
         with self.nav_goals_lock:
             self.nav_goals = []
@@ -1730,21 +1756,17 @@ class CoreNode:
         self.update_haptic_feedback_landmarks(current_time)
 
 
-    def update_haptic_feedback_path(self, T_map2body, current_time):
+    def update_haptic_feedback_path(self, current_time):
         """
         Process haptic feedback for path following
         """
 
         if self.haptic.mode is HapticMode.PATH:
             
-            # check that a path plan exists
-            if self.path is None:
+            # get current path to destination
+            path, path_last_update_time = self.get_path_for_feedback()
+            if path is None:
                 return
-
-            # copy path values asynchronously modified by other threads
-            with self.path_lock:
-                path = np.copy(self.path)
-                path_last_update_time = self.path_last_update_time
 
             # check that path was recently updated
             if current_time - path_last_update_time > self.path_max_update_interval:
@@ -1766,7 +1788,7 @@ class CoreNode:
             self.haptic_last_update_time = current_time
 
 
-    def update_haptic_feedback_landmarks(self, T_map2body, current_time):
+    def update_haptic_feedback_landmarks(self, current_time):
         """
         Process haptic feedback for landmark localization
         """
@@ -1896,7 +1918,6 @@ class CoreNode:
 
             # Send to Audio feedback
             self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, grid_width, grid_height, grid_resolution_per_meter)
-
             self.audio_last_update_time = current_time
 
             # # column vector format:
@@ -1911,16 +1932,12 @@ class CoreNode:
 
     def update_audio_feedback_path(self, current_time):
 
-        if self.audio.destination_announce_enable:
+        if self.audio.path_announce_enable:
 
-            # check that a path plan exists
-            if self.path is None:
+            # get current path to destination
+            path, path_last_update_time = self.get_path_for_feedback()
+            if path is None:
                 return
-
-            # copy path values asynchronously modified by other threads
-            with self.path_lock:
-                path = np.copy(self.path)
-                path_last_update_time = self.path_last_update_time
 
             # check that path was recently updated
             if current_time - path_last_update_time > self.path_max_update_interval:
@@ -1929,15 +1946,28 @@ class CoreNode:
                 rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
                 return
 
-            # get local copy of map to body transform
+            # get the current location of the body origin in map coordinates
             T_map2body = self.get_T_map2body()
             if T_map2body is None:
                 return
+            bodyOrigin_map = T_map2body[:3, 3]
 
             # Send to Audio feedback
-            self.audio.process_path(path)
-
+            self.audio.process_path(path, bodyOrigin_map)
             self.audio_last_update_time = current_time
+
+
+        #goal_reached = self.check_goal_reached(thresh=0.6) 
+        # if goal_reached:
+        #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
+        #     self.pub_goal_status.publish(goal_satus_msg)
+        #     self.path = None
+        #     if self.nav_goal_idx == len(self.nav_goals) - 1:
+        #         self.haptic.play_goal_pattern()
+        #         self.audio.play_goal_audio()
+        #     self.nav_goal_idx += 1
+        #     self.publish_nav_goals_visualization()
+        #     return
 
 
     # def update_audio_feedback_landmarks(self, T_map2body, current_time):

@@ -106,13 +106,13 @@ class AudioNode:
         self.play_audio(self, msg)
 
 
-    def play_audio_service_callback(self, req: PlayAudioRequest) -> PlayAudioSrvResponse:
+    def play_audio_service_callback(self, req: PlayAudioSrvRequest) -> PlayAudioSrvResponse:
 
         """
         Like play_audio_callback, except returns a service acknowledgement when playback is complete
         """
         
-        self.play_audio(self, req.msg)
+        self.play_audio(req.msg)
         return PlayAudioSrvResponse()
 
 
