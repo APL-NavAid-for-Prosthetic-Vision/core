@@ -52,42 +52,54 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # while building GUI
         self.widget_initialized = False
 
-        # Announce Landmarks
+        # Announce Landmarks Button
         announce_landmarks_button = QPushButton("Announce Landmarks")
         announce_landmarks_button.clicked.connect(self.announce_landmarks)
+        announce_landmarks_button.setEnabled(False)
 
-        # Landmark Visibility Group
-        landmark_visibility_group = QGroupBox("Landmark Visibility")
-        # visible
-        self.landmark_visible_options = [            
-            'All',
+
+        # Landmark Settings Group
+        landmark_settings_group = QGroupBox()
+        # visibility
+        self.landmark_visibility_options = [            
+            'None',
             'Selected',
-            'None'
+            'All'
         ]
         visible_label = QLabel("Visibility")
-        self.landmark_visible_combo = QComboBox()
-        self.landmark_visible_combo.insertItems(0, self.landmark_visible_options)
-        self.landmark_visible_combo.currentIndexChanged.connect(self.gui_state_changed)
-        self.landmark_visible_combo.setCurrentIndex(0)
-        self.landmark_visible_combo.setMaximumWidth(70)
+        self.landmark_visibility_combo = QComboBox()
+        self.landmark_visibility_combo.insertItems(0, self.landmark_visibility_options)
+        self.landmark_visibility_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.landmark_visibility_combo.setCurrentIndex(0)
+        self.landmark_visibility_combo.setMaximumWidth(70)
         # occlusion control
         self.show_occluded_landmarks_checkbox = QCheckBox("Show Occluded")
         self.show_occluded_landmarks_checkbox.clicked.connect(self.gui_state_changed)
         self.show_occluded_landmarks_checkbox.setChecked(False)
-        # visible depth control
-        self.limit_landmark_visibility_depth_checkbox = QCheckBox("Depth Limit")
-        self.limit_landmark_visibility_depth_checkbox.clicked.connect(self.gui_state_changed)
-        self.limit_landmark_visibility_depth_checkbox.setChecked(False)
-        # layout
-        landmark_visibility_layout = QGridLayout()
-        landmark_visibility_layout.addWidget(visible_label,                                 0, 0, 1, 1, Qt.AlignRight)
-        landmark_visibility_layout.addWidget(self.landmark_visible_combo,                   0, 1, 1, 1)
-        landmark_visibility_layout.addWidget(self.show_occluded_landmarks_checkbox,         0, 2, 1, 1)
-        landmark_visibility_layout.addWidget(self.limit_landmark_visibility_depth_checkbox, 0, 3, 1, 1)
-        landmark_visibility_group.setLayout(landmark_visibility_layout)
-
-        # Landmark Settings Group
-        landmark_settings_group = QGroupBox("Landmark Settings")
+        # blink
+        self.blink_checkbox = QCheckBox("Blink")
+        self.blink_checkbox.clicked.connect(self.blink_checkbox_changed)
+        self.blink_checkbox.setChecked(True)
+        # blink rate
+        blink_rate_label = QLabel("Blink (Hz)")
+        self.blink_rate_dspinbox = QDoubleSpinBox()
+        self.blink_rate_dspinbox.setKeyboardTracking(False)
+        self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
+        self.blink_rate_dspinbox.setRange(0.1, 5.)
+        self.blink_rate_dspinbox.setSingleStep(0.1)
+        self.blink_rate_dspinbox.setValue(1.0)
+        # depth limiting control
+        self.limit_landmark_depth_checkbox = QCheckBox("Depth Limited")
+        self.limit_landmark_depth_checkbox.clicked.connect(self.limit_landmark_depth_checkbox_changed)
+        self.limit_landmark_depth_checkbox.setChecked(True)
+        # max depth
+        max_depth_label = QLabel("Max Depth (ft)")
+        self.landmark_max_depth_dspinbox = QDoubleSpinBox()
+        self.landmark_max_depth_dspinbox.setKeyboardTracking(False)
+        self.landmark_max_depth_dspinbox.valueChanged.connect(self.gui_state_changed)
+        self.landmark_max_depth_dspinbox.setRange(0, 200)
+        self.landmark_max_depth_dspinbox.setSingleStep(1)
+        self.landmark_max_depth_dspinbox.setValue(30)
         # shape
         self.landmark_shape_options = [            
             'Point',
@@ -99,27 +111,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.landmark_shape_combo.currentIndexChanged.connect(self.gui_state_changed)
         self.landmark_shape_combo.setCurrentIndex(0)
         self.landmark_shape_combo.setMaximumWidth(75)
-        # blink
-        self.blink_checkbox = QCheckBox("Blink")
-        self.blink_checkbox.clicked.connect(self.gui_state_changed)
-        self.blink_checkbox.setChecked(True)
-        # blink rate
-        blink_rate_label = QLabel("Blink (Hz)")
-        self.blink_rate_dspinbox = QDoubleSpinBox()
-        self.blink_rate_dspinbox.setKeyboardTracking(False)
-        self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
-        self.blink_rate_dspinbox.setRange(0.1, 5.)
-        self.blink_rate_dspinbox.setSingleStep(0.1)
-        self.blink_rate_dspinbox.setValue(1.0)
-        # size
-        size_label = QLabel("Size")
-        self.landmark_size_spinbox = QSpinBox()
-        self.landmark_size_spinbox.setKeyboardTracking(False)
-        self.landmark_size_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.landmark_size_spinbox.setMaximum(30.)
-        self.landmark_size_spinbox.setMinimum(1.)
-        self.landmark_size_spinbox.setSingleStep(1.)
-        self.landmark_size_spinbox.setValue(1.)   
         # scaling        
         self.landmark_scaling_options = [
             'Fixed', 
@@ -128,21 +119,37 @@ class LandmarkControl(WidgetBase, QGroupBox):
         scaling_label = QLabel("Scaling")
         self.landmark_scaling_combo = QComboBox()
         self.landmark_scaling_combo.insertItems(0, self.landmark_scaling_options)
-        self.landmark_scaling_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.landmark_scaling_combo.currentIndexChanged.connect(self.landmark_scaling_combo_changed)
         self.landmark_scaling_combo.setCurrentIndex(0)
         self.landmark_scaling_combo.setMaximumWidth(75) 
+        # size
+        size_label = QLabel("Size")
+        self.landmark_size_spinbox = QSpinBox()
+        self.landmark_size_spinbox.setKeyboardTracking(False)
+        self.landmark_size_spinbox.valueChanged.connect(self.gui_state_changed)
+        self.landmark_size_spinbox.setMaximum(30.)
+        self.landmark_size_spinbox.setMinimum(1.)
+        self.landmark_size_spinbox.setSingleStep(1.)
+        self.landmark_size_spinbox.setValue(1.)
         # layout
         landmark_settings_layout = QGridLayout()
-        landmark_settings_layout.addWidget(shape_label,                 0, 0, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_shape_combo,   0, 1, 1, 1)
-        landmark_settings_layout.addWidget(size_label,                  0, 3, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_size_spinbox,  0, 4, 1, 1)
-        landmark_settings_layout.addWidget(scaling_label,               1, 0, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_scaling_combo, 1, 1, 1, 1)
-        landmark_settings_layout.addWidget(self.blink_checkbox,         1, 2, 1, 1, Qt.AlignCenter)
-        landmark_settings_layout.addWidget(blink_rate_label,            1, 3, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.blink_rate_dspinbox,    1, 4, 1, 1)
+        landmark_settings_layout.addWidget(visible_label,                      0, 0, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_visibility_combo,     0, 1, 1, 1)
+        landmark_settings_layout.addWidget(self.blink_checkbox,                0, 2, 1, 2, Qt.AlignRight)        
+        landmark_settings_layout.addWidget(self.limit_landmark_depth_checkbox, 0, 4, 1, 2, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.show_occluded_landmarks_checkbox, 1, 0, 1, 2, Qt.AlignRight)
+        landmark_settings_layout.addWidget(blink_rate_label,              1, 2, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.blink_rate_dspinbox,      1, 3, 1, 1)
+        landmark_settings_layout.addWidget(max_depth_label,               1, 4, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_max_depth_dspinbox, 1, 5, 1, 1)
+        landmark_settings_layout.addWidget(shape_label,                   2, 0, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_shape_combo,     2, 1, 1, 1)
+        landmark_settings_layout.addWidget(scaling_label,                 2, 2, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_scaling_combo,   2, 3, 1, 1)
+        landmark_settings_layout.addWidget(size_label,                    2, 4, 1, 1, Qt.AlignRight)
+        landmark_settings_layout.addWidget(self.landmark_size_spinbox,    2, 5, 1, 1)
         landmark_settings_group.setLayout(landmark_settings_layout)
+
 
         # Landmark Selector Group
         landmark_selector_group = QGroupBox("Landmark Selector")
@@ -170,13 +177,24 @@ class LandmarkControl(WidgetBase, QGroupBox):
         landmark_selector_layout.addWidget(self.widget_list,        2, 0, 1, 2)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
+
+        # # main layout
+        # layout = QGridLayout()
+        # layout.addWidget(announce_landmarks_button,     0, 0, 1, 6)
+        # layout.addWidget(landmark_settings_group,       1, 0, 1, 1, Qt.AlignRight)
+        # layout.addWidget(landmark_selector_group,       2, 0, 1, 6)
+
         # widget layout
         layout = QVBoxLayout()
         layout.addWidget(announce_landmarks_button)
-        layout.addWidget(landmark_visibility_group)
         layout.addWidget(landmark_settings_group)
         layout.addWidget(landmark_selector_group)
         self.setLayout(layout)
+
+        # configure linked widgets
+        self.process_landmark_scaling_combo_changed()
+        self.process_limit_landmark_depth_checkbox_changed()
+        self.process_blink_checkbox_changed()
 
         self.widget_initialized = True
 
@@ -189,6 +207,20 @@ class LandmarkControl(WidgetBase, QGroupBox):
         if self.widget_initialized:
             self.state_changed()
 
+    @pyqtSlot()
+    def landmark_scaling_combo_changed(self):
+        self.process_landmark_scaling_combo_changed()
+        self.gui_state_changed()
+
+    @pyqtSlot()
+    def limit_landmark_depth_checkbox_changed(self):
+        self.process_limit_landmark_depth_checkbox_changed()
+        self.gui_state_changed()
+
+    @pyqtSlot()
+    def blink_checkbox_changed(self):
+        self.process_blink_checkbox_changed()
+        self.gui_state_changed()
 
     @pyqtSlot()
     def announce_landmarks(self):
@@ -196,6 +228,25 @@ class LandmarkControl(WidgetBase, QGroupBox):
         Send announce landmarks message to trigger audio event
         """
         self.pub_announce_landmarks.publish(Empty())
+
+
+    def process_landmark_scaling_combo_changed(self):
+        if self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Fixed':
+            self.landmark_size_spinbox.setEnabled(True)
+        else:
+            self.landmark_size_spinbox.setEnabled(False)
+
+    def process_limit_landmark_depth_checkbox_changed(self):
+        if self.limit_landmark_depth_checkbox.isChecked():
+            self.landmark_max_depth_dspinbox.setEnabled(True)
+        else:
+            self.landmark_max_depth_dspinbox.setEnabled(False)
+
+    def process_blink_checkbox_changed(self):
+        if self.blink_checkbox.isChecked():
+            self.blink_rate_dspinbox.setEnabled(True)
+        else:
+            self.blink_rate_dspinbox.setEnabled(False)
 
 
     ### List callbacks
@@ -352,10 +403,10 @@ class LandmarkControl(WidgetBase, QGroupBox):
         state_change = WidgetBase.set_state(self, settings)
 
         # landmark visibility
-        if settings.landmark_visibility != self.landmark_visible_options[self.landmark_visible_combo.currentIndex()]:
+        if settings.landmark_visibility != self.landmark_visibility_options[self.landmark_visibility_combo.currentIndex()]:
             try:
-                index = self.landmark_visible_options.index(settings.landmark_visibility)
-                self.landmark_visible_combo.setCurrentIndex(index)
+                index = self.landmark_visibility_options.index(settings.landmark_visibility)
+                self.landmark_visibility_combo.setCurrentIndex(index)
             except ValueError as e:
                 rospy.logerr(traceback.format_exc())
             state_change = True
@@ -365,9 +416,15 @@ class LandmarkControl(WidgetBase, QGroupBox):
             self.show_occluded_landmarks_checkbox.setChecked(settings.show_occluded_landmarks)
             state_change = True
 
-        # visible depth control
-        if settings.limit_landmark_visibility_depth != self.limit_landmark_visibility_depth_checkbox.isChecked():
-            self.limit_landmark_visibility_depth_checkbox.setChecked(settings.limit_landmark_visibility_depth)
+        # depth limit control
+        if settings.limit_landmark_visibility_depth != self.limit_landmark_depth_checkbox.isChecked():
+            self.limit_landmark_depth_checkbox.setChecked(settings.limit_landmark_visibility_depth)
+            self.process_limit_landmark_depth_checkbox_changed()
+            state_change = True
+
+        # max depth
+        if settings.landmark_max_depth_ft != self.landmark_max_depth_dspinbox.value():
+            self.landmark_max_depth_dspinbox.setValue(settings.landmark_max_depth_ft)
             state_change = True
 
         # landmark shape
@@ -379,23 +436,25 @@ class LandmarkControl(WidgetBase, QGroupBox):
                 rospy.logerr(traceback.format_exc())
             state_change = True
 
-        # landmark size
-        if settings.landmark_size != self.landmark_size_spinbox.value():
-            self.landmark_size_spinbox.setValue(settings.landmark_size)
-            state_change = True
-
-        # landmark shape
+        # landmark scaling
         if settings.landmark_scaling != self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()]:
             try:
                 index = self.landmark_scaling_options.index(settings.landmark_scaling)
                 self.landmark_scaling_combo.setCurrentIndex(index)
             except ValueError as e:
                 rospy.logerr(traceback.format_exc())
+            self.process_landmark_scaling_combo_changed()
+            state_change = True
+
+        # landmark size
+        if settings.landmark_size != self.landmark_size_spinbox.value():
+            self.landmark_size_spinbox.setValue(settings.landmark_size)
             state_change = True
 
         # landmark blink enable
         if settings.landmark_blink_enable != self.blink_checkbox.isChecked():
             self.blink_checkbox.setChecked(settings.landmark_blink_enable)
+            self.process_blink_checkbox_changed()
             state_change = True
 
         # landmark blink rate
@@ -411,11 +470,13 @@ class LandmarkControl(WidgetBase, QGroupBox):
         settings = WidgetBase.get_state(self, settings)
 
         # landmark visibility
-        settings.landmark_visibility = self.landmark_visible_options[self.landmark_visible_combo.currentIndex()]
+        settings.landmark_visibility = self.landmark_visibility_options[self.landmark_visibility_combo.currentIndex()]
         # occlusion control
         settings.show_occluded_landmarks = self.show_occluded_landmarks_checkbox.isChecked()
         # visible depth control
-        settings.limit_landmark_visibility_depth = self.limit_landmark_visibility_depth_checkbox.isChecked()
+        settings.limit_landmark_visibility_depth = self.limit_landmark_depth_checkbox.isChecked()
+        # max depth
+        settings.landmark_max_depth_ft = self.landmark_max_depth_dspinbox.value()
         # landmark shape
         settings.landmark_shape = self.landmark_shape_options[self.landmark_shape_combo.currentIndex()]
         # landmark size

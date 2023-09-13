@@ -36,7 +36,7 @@ from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, Tacto
 from core.msg import StringArray, SetGuiSettings, VRCfg
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
-from core.VisionFeedback import VisionMode, GoalVisibilityMode, VisionFeedback
+from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioMode, AudioFeedback
 from core.StimROI import StimROI
@@ -277,7 +277,7 @@ class CoreNode:
         """
         Handle ROS service to apply new settings from GUI
         """
-    
+
         #rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
 
         if req.request_settings:
@@ -290,16 +290,16 @@ class CoreNode:
         # vision settings
         self.vision.setEnableFeedback(req.vision_enable)
         self.vision.enable_vision_override = req.vision_override
-        if req.vision_mode == "Argus":
+        if req.vision_mode == "None":
+            self.vision.mode = VisionMode.NONE
+        elif req.vision_mode == "Passthrough":
+            self.vision.mode = VisionMode.PASSTHROUGH
+        elif req.vision_mode == "Depth":
+            self.vision.mode = VisionMode.DEPTH      
+        elif req.vision_mode == "Argus":
             self.vision.mode = VisionMode.ARGUS
         elif req.vision_mode == "Obstacle":
             self.vision.mode = VisionMode.MAP_OBSTACLE
-        elif req.vision_mode == "Depth":
-            self.vision.mode = VisionMode.DEPTH      
-        elif req.vision_mode == "Passthrough":
-            self.vision.mode = VisionMode.PASSTHROUGH
-        elif req.vision_mode == "None":
-            self.vision.mode = VisionMode.NONE
         else:
             rospy.logerr("Invalid vision_mode, mode not changed!")
         self.vision.foreground_min_intensity = req.vision_foreground_min_intensity
@@ -359,6 +359,7 @@ class CoreNode:
         self.vision.show_landmark_mode = req.landmark_visibility
         self.vision.show_occluded_landmarks = req.show_occluded_landmarks
         self.vision.limit_landmark_visibility_depth = req.limit_landmark_visibility_depth
+        self.vision.landmark_max_depth_ft = req.landmark_max_depth_ft
         self.vision.landmark_shape = req.landmark_shape
         self.vision.landmark_size = req.landmark_size
         self.vision.landmark_scaling = req.landmark_scaling
@@ -366,29 +367,21 @@ class CoreNode:
         self.vision.landmark_blink_rate = req.landmark_blink_rate
 
         # goal control
-        self.vision.show_goal = req.goal_visibility
+        self.vision.show_goal_mode = req.goal_visibility
         self.vision.show_occluded_goals = req.show_occluded_goals
         self.vision.limit_goal_visibility_depth = req.limit_goal_visibility_depth
-        # goal visibility mode
-        if req.goal_visibility_mode == "Waypoint":
-            self.vision.goal_visibility_mode = GoalVisibilityMode.WAYPOINT
-        elif req.goal_visibility_mode == "FinalGoal":
-            self.vision.goal_visibility_mode = GoalVisibilityMode.FINAL_GOAL
-        elif req.goal_visibility_mode == "Path":
-            self.vision.goal_visibility_mode = GoalVisibilityMode.PATH
-        else:
-            rospy.logerr("Invalid goal_visibility_mode; mode not changed!")
+        self.vision.goal_max_depth_ft = req.goal_max_depth_ft
+        self.vision.goal_shape = req.goal_shape        
+        self.vision.goal_size = req.goal_size
+        self.vision.goal_scaling = req.goal_scaling
+        self.vision.goal_blink_enable = req.goal_blink_enable
+        self.vision.goal_blink_rate = req.goal_blink_rate
         # goal type
         if self.goal_type != req.goal_type:
             self.goal_type = req.goal_type
             self.update_nav_goal()
         else:
             self.goal_type = req.goal_type
-        self.vision.goal_shape = req.goal_shape        
-        self.vision.goal_size = req.goal_size
-        self.vision.goal_scaling = req.goal_scaling
-        self.vision.goal_blink_enable = req.goal_blink_enable
-        self.vision.goal_blink_rate = req.goal_blink_rate
 
         # mapping control
         self.update_map_always_update(req.map_always_update)
@@ -433,16 +426,10 @@ class CoreNode:
         resp = GUISettingsResponse()
 
         # goal control
-        resp.goal_visibility = self.vision.show_goal
+        resp.goal_visibility = self.vision.show_goal_mode
         resp.show_occluded_goals = self.vision.show_occluded_goals
         resp.limit_goal_visibility_depth = self.vision.limit_goal_visibility_depth
-        # goal visibility mode        
-        if self.vision.goal_visibility_mode is GoalVisibilityMode.WAYPOINT:
-            resp.goal_visibility_mode = "Waypoint"
-        if self.vision.goal_visibility_mode is GoalVisibilityMode.FINAL_GOAL:
-            resp.goal_visibility_mode = "FinalGoal"
-        if self.vision.goal_visibility_mode is GoalVisibilityMode.PATH:
-            resp.goal_visibility_mode = "Path"
+        resp.goal_max_depth_ft = self.vision.goal_max_depth_ft
         resp.goal_type = self.goal_type
         resp.goal_shape = self.vision.goal_shape
         resp.goal_size = self.vision.goal_size
@@ -454,6 +441,7 @@ class CoreNode:
         resp.landmark_visibility = self.vision.show_landmark_mode
         resp.show_occluded_landmarks = self.vision.show_occluded_landmarks
         resp.limit_landmark_visibility_depth = self.vision.limit_landmark_visibility_depth
+        resp.landmark_max_depth_ft = self.vision.landmark_max_depth_ft
         resp.landmark_shape = self.vision.landmark_shape
         resp.landmark_size = self.vision.landmark_size
         resp.landmark_scaling = self.vision.landmark_scaling
@@ -463,16 +451,16 @@ class CoreNode:
         # vision settings
         resp.vision_override = self.vision.enable_vision_override
         resp.vision_enable = self.vision.enable_feedback
-        if self.vision.mode is VisionMode.ARGUS:
+        if self.vision.mode is VisionMode.NONE:
+            resp.vision_mode = "None"
+        elif self.vision.mode is VisionMode.PASSTHROUGH:
+            resp.vision_mode = "Passthrough"
+        elif self.vision.mode is VisionMode.DEPTH:
+            resp.vision_mode = "Depth"
+        elif self.vision.mode is VisionMode.ARGUS:
             resp.vision_mode = "Argus"
         elif self.vision.mode is VisionMode.MAP_OBSTACLE:
             resp.vision_mode = "Obstacle"
-        elif self.vision.mode is VisionMode.DEPTH:
-            resp.vision_mode = "Depth"
-        elif self.vision.mode is VisionMode.PASSTHROUGH:
-            resp.vision_mode = "Passthrough"
-        elif self.vision.mode is VisionMode.NONE:
-            resp.vision_mode = "None"
         else: 
             rospy.logerr(f"Invalid vision mode {self.vision.mode}, terminating program")
             assert(False)
@@ -818,29 +806,26 @@ class CoreNode:
         # ---------------
         # Nav Goal
 
-        if self.vision.show_goal is True:
-
-            # next waypoint overlay
-            if self.vision.goal_visibility_mode == GoalVisibilityMode.WAYPOINT:
-                nav_pt = self.get_nav_goal_pt()
-            # final goal overlay
-            elif self.vision.goal_visibility_mode == GoalVisibilityMode.FINAL_GOAL:
-                nav_pt = self.get_final_nav_goal_pt()
-            # path overlay
-            if self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
-                with self.path_lock:
-                    path = np.copy(self.path)  # path[0:3,:]
-                # show the first knot in the computed path trajectory
-                # (path[0] holds the current position therefore we need path[1])
-                if path is not None and len(path.shape) == 2:
-                    if path.shape[1] < 3:
-                        nav_pt = None
-                    else:
-                        nav_pt = path[:3, 1]    # first path knot [x,y,z] 
-
-            # overlay nav point on image
-            if nav_pt is not None:
-                self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, ceil_height)
+        # Select nav goal overlay
+        if self.vision.show_goal_mode == 'None':
+            nav_pt = None
+        if self.vision.show_goal_mode == 'Waypoint':
+            nav_pt = self.get_nav_goal_pt()
+        elif self.vision.show_goal_mode == 'FinalGoal':
+            nav_pt = self.get_final_nav_goal_pt()
+        elif self.vision.show_goal_mode == 'Path':
+            with self.path_lock:
+                path = np.copy(self.path)  # path[0:3,:]
+            # show the first knot in the computed path trajectory
+            # (path[0] holds the current position therefore we need path[1])
+            if path is not None and len(path.shape) == 2:
+                if path.shape[1] < 3:
+                    nav_pt = None
+                else:
+                    nav_pt = path[:3, 1]    # first path knot [x,y,z] 
+        # write overlay to image
+        if nav_pt is not None:
+            self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, ceil_height)
 
         # ---------------
         # Landmarks
@@ -849,12 +834,12 @@ class CoreNode:
         landmarks_map, selected_landmarks_map = self.get_landmarks_in_map_frame()
 
         # select visible landmarks
-        if self.vision.show_landmark_mode == 'All':
-            landmark_pts = landmarks_map
+        if self.vision.show_landmark_mode == 'None':
+            landmark_pts = []
         elif self.vision.show_landmark_mode == 'Selected':
             landmark_pts = selected_landmarks_map
-        elif self.vision.show_landmark_mode == 'None':
-            landmark_pts = []
+        elif self.vision.show_landmark_mode == 'All':
+            landmark_pts = landmarks_map
         else:
             rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
             landmark_pts = []
@@ -885,7 +870,7 @@ class CoreNode:
         # ---------------
         # Nav Goal
 
-        if self.vision.show_goal and self.vision.goal_cueing_outside_fov:
+        if self.vision.show_goal_mode != 'None' and self.vision.goal_cueing_outside_fov:
 
             # get the nav overlay point
             # waypoint 

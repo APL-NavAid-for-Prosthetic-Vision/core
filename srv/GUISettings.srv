@@ -43,16 +43,17 @@ float32 audio_obstacle_clearance_distance_far_ft
 string landmark_visibility
 bool show_occluded_landmarks
 bool limit_landmark_visibility_depth
+float32 landmark_max_depth_ft
 string landmark_shape
 int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
 
-bool goal_visibility
+string goal_visibility
 bool show_occluded_goals
 bool limit_goal_visibility_depth
-string goal_visibility_mode
+float32 goal_max_depth_ft
 string goal_type
 string goal_shape
 int32 goal_size
@@ -120,16 +121,17 @@ float32 audio_obstacle_clearance_distance_far_ft
 string landmark_visibility
 bool show_occluded_landmarks
 bool limit_landmark_visibility_depth
+float32 landmark_max_depth_ft
 string landmark_shape
 int32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
 
-bool goal_visibility
+string goal_visibility
 bool show_occluded_goals
 bool limit_goal_visibility_depth
-string goal_visibility_mode
+float32 goal_max_depth_ft
 string goal_type
 string goal_shape
 int32 goal_size

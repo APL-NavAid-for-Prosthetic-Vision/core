@@ -30,22 +30,24 @@ from core.VisionProcessing_Argus import VisionProcessing_Argus
 #                                                            #
 ##############################################################
 class VisionMode(Enum):
-    ARGUS = 1
-    MAP_OBSTACLE = 2
+    NONE = 1
+    PASSTHROUGH = 2
     DEPTH = 3
-    PASSTHROUGH = 4
-    NONE = 5
+    ARGUS = 4
+    MAP_OBSTACLE = 5
 
-class GoalVisibilityMode(Enum):
-    WAYPOINT = 1
-    FINAL_GOAL = 2
-    PATH = 3
+# class GoalVisibilityMode(Enum):
+#     WAYPOINT = 1
+#     FINAL_GOAL = 2
+#     PATH = 3
 
 class VisionFeedback:
     """
     The class contains state information and processing routines used
     by CoreNode for vision feedback.
     """
+
+    ft_to_meters = 0.3048
 
     def __init__(self, stimROI: StimROI):
         
@@ -98,19 +100,22 @@ class VisionFeedback:
         self.max_depth = 4.0    # meters, this is the maximum displayed depth
         self.invert_depth_intensity = False
         # landmarks
-        self.show_landmark_mode = 'Selected' # one of: {'All', 'Selected', 'None'}
+        self.show_landmark_mode = 'None' # one of: {'None', 'Selected', 'All'}
         self.show_occluded_landmarks = False
         self.limit_landmark_visibility_depth = False
+        self.landmark_max_depth_ft = 30.0
         self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
         self.landmark_size = 1
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
         # nav goals
-        self.show_goal = True
-        self.goal_visibility_mode = GoalVisibilityMode.WAYPOINT
+        #self.show_goal = True
+        #self.goal_visibility_mode = GoalVisibilityMode.WAYPOINT
+        self.show_goal_mode = 'None' # one of: {'None', 'Waypoint', 'FinalGoal', 'Path'}
         self.show_occluded_goals = False
         self.limit_goal_visibility_depth = False
+        self.goal_max_depth_ft = 30.0
         self.goal_shape = 'Pillar'   #one of: {'Pillar', 'Point'}
         self.goal_size = 1
         self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
@@ -460,9 +465,14 @@ class VisionFeedback:
         if not show_goal:
             return
 
+        # depth limit
+        max_depth = None
+        if self.limit_goal_visibility_depth:
+            max_depth = self.goal_max_depth_ft * self.ft_to_meters
+
         # overlay goal point
         self.overlay_point(image, goal_map, T_cam2map, gnd_height, ceil_height, self.goal_shape, 
-                    self.goal_scaling, self.goal_size, self.limit_goal_visibility_depth)
+                    self.goal_scaling, self.goal_size, max_depth)
 
 
     def overlay_landmarks(self, image, landmarks_map, T_cam2map, gnd_height, ceil_height):
@@ -481,13 +491,18 @@ class VisionFeedback:
         if not show_landmarks:
             return
 
+        # depth limit
+        max_depth = None
+        if self.limit_landmark_visibility_depth:
+            max_depth = self.landmark_max_depth_ft * self.ft_to_meters
+
         # overlay each landmark
         for i, landmark_map in enumerate(landmarks_map):
             self.overlay_point(image, landmark_map, T_cam2map, gnd_height, ceil_height, 
-                        self.landmark_shape, self.landmark_scaling, self.landmark_size, self.limit_landmark_visibility_depth)
+                        self.landmark_shape, self.landmark_scaling, self.landmark_size, max_depth)
 
     
-    def overlay_point(self, image, pt_map, T_cam2map, gnd_height, ceil_height, pt_shape="Point", pt_scaling="Dynamic", pt_size=1, limit_visibility_depth=False):
+    def overlay_point(self, image, pt_map, T_cam2map, gnd_height, ceil_height, pt_shape="Point", pt_scaling="Dynamic", pt_size=1, max_depth=None):
         """
         Params:
             image       full-res image on which to add the point overlay (image is modified in-place)
@@ -512,7 +527,7 @@ class VisionFeedback:
 
         # point distance check
         pt_distance = np.linalg.norm(pt_cam)
-        if limit_visibility_depth and pt_distance > self.max_depth:
+        if max_depth and pt_distance > max_depth:
             return
 
         # point size
