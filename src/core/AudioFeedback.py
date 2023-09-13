@@ -85,6 +85,11 @@ class AudioFeedback:
         self.obstacle_clearance_distance_far_ft = 3
 
         self.destination_announce_enable = True    # used externally
+        self.path_segment_length_time = 0
+        self.path_seg_length = 0 
+        self.seg_length_fixed_change = 0.3
+        self.path_announce_time = 0
+
 
         self.landmark_dist_threshold_ft = 5.0
         self.landmark_secondary_dist_threshold_ft = 20.0
@@ -95,7 +100,7 @@ class AudioFeedback:
         # Application State
 
         self.audio_playing_lock = Lock()
-        self.audio_playing = False  # used externally
+        self.playing = False  # used externally
 
         self.obstacles_near_announced_map = []
         self.obstacles_far_announced_map = []
@@ -129,16 +134,38 @@ class AudioFeedback:
         # rospy.Subscriber("/rtabmap/obstacles_local_map", PointCloud, self.obstacles_local_map_callback, queue_size=1)
 
 
-    def get_audio_playing_status(self):
+    def process_path(self, path):
+        """
+        path    numpy array (2xn) with (x,y) values
+        """
 
-        with self.audio_playing_lock:
-            audio_playing = self.audio_playing
-        return audio_playing
+        path_seg_length = self.get_path_length(path)
+        if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
+            self.path_seg_length = path_seg_length
+            self.audio.announce_path(path, T_map2body[:3, 3])
+            self.path_announce_time = time.time()
+        
+        if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
+            self.path_segment_length_time = time.time()
+            self.audio.announce_segment_length(path_seg_length, T_map2body[:3, 3])
+    
+        if time.time() - self.path_announce_time > 5:
+            self.path_announce_time = time.time()
+            self.audio.announce_path(path, T_map2body[:3, 3])
 
+        self.audio_last_update_time = current_time
 
-    def process_path(self):
-        pass
-
+        #goal_reached = self.check_goal_reached(thresh=0.6) 
+        # if goal_reached:
+        #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
+        #     self.pub_goal_status.publish(goal_satus_msg)
+        #     self.path = None
+        #     if self.nav_goal_idx == len(self.nav_goals) - 1:
+        #         self.haptic.play_goal_pattern()
+        #         self.audio.play_goal_audio()
+        #     self.nav_goal_idx += 1
+        #     self.publish_nav_goals_visualization()
+        #     return
 
 
     def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray,
@@ -729,11 +756,11 @@ class AudioFeedback:
         return -(math.atan2(point_2d[1], point_2d[0]) * 180 / math.pi)
 
 
-    def get_segment_length(self, path):
-        total_seg_length = 0.0
+    def get_path_length(self, path):
+        path_length = 0.0
         for i in range(1, path.shape[1]):
-            total_seg_length += np.linalg.norm(path[0:3, i] - path[0:3, i - 1])
-        return total_seg_length
+            path_length += np.linalg.norm(path[0:3, i] - path[0:3, i - 1])
+        return path_length
 
 
     def announce_segment_length(self, segment_length, position):    
@@ -870,7 +897,7 @@ class AudioFeedback:
         # (in case of multithreaded calls)
         with self.audio_playing_lock:
 
-            self.audio_playing = True
+            self.playing = True
 
             # send audio message
             if self.use_audio_driver_node:
@@ -881,7 +908,7 @@ class AudioFeedback:
                         response = self.gui_settings_query(PlayAudioSrvRequest(msg=msg))
                     except rospy.ServiceException as e:
                         rospy.logerr("PlayAudioSrv service call failed: %s"%e)
-                        self.audio_playing = False
+                        self.playing = False
                         return
                 else:
                     # send audio using ROS message
@@ -889,4 +916,4 @@ class AudioFeedback:
             else:
                 self.audio_driver.play_audio(msg)
             
-            self.audio_playing = False
+            self.playing = False

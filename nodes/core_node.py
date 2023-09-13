@@ -113,10 +113,6 @@ class CoreNode:
         self.path_lock = Lock()
         self.path = None
         self.path_last_update_time = None
-        self.path_segment_length_time = 0
-        self.path_seg_length = 0 
-        self.seg_length_fixed_change = 0.3
-        self.path_announce_time = 0
 
         # # obstacles
         # self.closest_component_map = {}
@@ -1035,7 +1031,7 @@ class CoreNode:
                 path[1, i] = pose_stamped.pose.position.y
 
         with self.path_lock:
-            self.path = path # path[0:3,:]
+            self.path = path
             self.path_last_update_time = rospy.get_time()
 
 
@@ -1832,6 +1828,12 @@ class CoreNode:
 
         if not self.audio.enable_feedback:
             return
+
+        # wait for prior audio to complete if needed
+        # (do this so that we have small latency bewteen generating and playing an audio message
+        # so that body position content is as accurate as possible when played)
+        while self.audio.playing:
+            time.sleep(0.01)
         
         current_time = rospy.get_time()
 
@@ -1932,33 +1934,10 @@ class CoreNode:
             if T_map2body is None:
                 return
 
-            path_seg_length = self.audio.get_segment_length(path)
-            if abs(self.path_seg_length - path_seg_length) > self.seg_length_fixed_change:
-                self.path_seg_length = path_seg_length
-                self.audio.announce_path(path, T_map2body[:3, 3])
-                self.path_announce_time = time.time()
-            
-            if time.time() - self.path_segment_length_time > self.audio.speech_segment_length_period:
-                self.path_segment_length_time = time.time()
-                self.audio.announce_segment_length(path_seg_length, T_map2body[:3, 3])
-        
-            if time.time() - self.path_announce_time > 5:
-                self.path_announce_time = time.time()
-                self.audio.announce_path(path, T_map2body[:3, 3])
+            # Send to Audio feedback
+            self.audio.process_path(path)
 
             self.audio_last_update_time = current_time
-
-            #goal_reached = self.check_goal_reached(thresh=0.6) 
-            # if goal_reached:
-            #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
-            #     self.pub_goal_status.publish(goal_satus_msg)
-            #     self.path = None
-            #     if self.nav_goal_idx == len(self.nav_goals) - 1:
-            #         self.haptic.play_goal_pattern()
-            #         self.audio.play_goal_audio()
-            #     self.nav_goal_idx += 1
-            #     self.publish_nav_goals_visualization()
-            #     return
 
 
     # def update_audio_feedback_landmarks(self, T_map2body, current_time):
