@@ -788,6 +788,30 @@ class CoreNode:
             # publish vision feedback image
             self.vision.sendVisionFeedback(image, rospy.Time.now())
 
+    def getNavOverlayPoint(self):
+
+        # Select nav goal overlay by mode
+        if self.vision.show_goal_mode == 'None':
+            nav_pt = None
+        elif self.vision.show_goal_mode == 'Waypoint':
+            nav_pt = self.get_nav_goal_pt()
+        elif self.vision.show_goal_mode == 'FinalGoal':
+            nav_pt = self.get_final_nav_goal_pt()
+        elif self.vision.show_goal_mode == 'Path':
+            with self.path_lock:
+                path = np.copy(self.path)  # path[0:3,:]
+            # show the first knot in the computed path trajectory
+            # (path[0] holds the current position therefore we need path[1])
+            if path is not None and len(path.shape) == 2:
+                if path.shape[1] < 3:
+                    nav_pt = None
+                else:
+                    nav_pt = path[:3, 1]    # first path knot [x,y,z]
+        else:
+            rospy.logerr(f'invalid show_goal_mode {self.vision.show_goal_mode}')
+            nav_pt = None
+        return nav_pt
+    
 
     def processVisionOverlays(self, image, T_map2cam, gnd_height):
         """
@@ -806,25 +830,9 @@ class CoreNode:
         # ---------------
         # Nav Goal
 
-        # Select nav goal overlay
-        if self.vision.show_goal_mode == 'None':
-            nav_pt = None
-        if self.vision.show_goal_mode == 'Waypoint':
-            nav_pt = self.get_nav_goal_pt()
-        elif self.vision.show_goal_mode == 'FinalGoal':
-            nav_pt = self.get_final_nav_goal_pt()
-        elif self.vision.show_goal_mode == 'Path':
-            with self.path_lock:
-                path = np.copy(self.path)  # path[0:3,:]
-            # show the first knot in the computed path trajectory
-            # (path[0] holds the current position therefore we need path[1])
-            if path is not None and len(path.shape) == 2:
-                if path.shape[1] < 3:
-                    nav_pt = None
-                else:
-                    nav_pt = path[:3, 1]    # first path knot [x,y,z] 
-        # write overlay to image
+        nav_pt = self.getNavOverlayPoint()
         if nav_pt is not None:
+            # overlay nav goal on image
             self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, ceil_height)
 
         # ---------------
@@ -839,7 +847,7 @@ class CoreNode:
         elif self.vision.show_landmark_mode == 'Selected':
             landmark_pts = selected_landmarks_map
         elif self.vision.show_landmark_mode == 'All':
-            landmark_pts = landmarks_map
+            landmark_pts = landmarks_ma
         else:
             rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
             landmark_pts = []
@@ -872,26 +880,8 @@ class CoreNode:
 
         if self.vision.show_goal_mode != 'None' and self.vision.goal_cueing_outside_fov:
 
-            # get the nav overlay point
-            # waypoint 
-            if self.vision.goal_visibility_mode == GoalVisibilityMode.WAYPOINT:
-                nav_pt = self.get_nav_goal_pt()
-            # final goal 
-            elif self.vision.goal_visibility_mode == GoalVisibilityMode.FINAL_GOAL:
-                nav_pt = self.get_final_nav_goal_pt()
-            # path 
-            if self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
-                with self.path_lock:
-                    path = np.copy(self.path)  # path[0:3,:]
-                # show the first knot in the computed path trajectory
-                # (path[0] holds the current position therefore we need path[1])
-                if path is not None and len(path.shape) == 2:
-                    if path.shape[1] < 3:
-                        nav_pt = None
-                    else:
-                        nav_pt = path[:3, 1]    # first path knot [x,y,z] 
-
             # overlay nav point on image
+            nav_pt = self.getNavOverlayPoint()
             if nav_pt is not None:
 
                 # get nav goal offset relative to map
@@ -952,9 +942,8 @@ class CoreNode:
         # ---------------
         # Nav Goal
 
-        if self.vision.show_goal is True:
+        if self.vision.show_goal_mode != 'None':
             # get nav goal offset relative to map
-            
             goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(self.get_nav_goal_pt(), body_pos_map)
 
             # process nav goal overlay

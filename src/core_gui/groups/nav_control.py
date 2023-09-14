@@ -428,7 +428,7 @@ class NavControl(WidgetBase, QGroupBox):
         settings.is_navigating = self.is_navigating()
 
         # goal visibility
-        settings.goal_visibility = self.goal_visible_checkbox.isChecked()
+        settings.goal_visibility = self.goal_visibility_options[self.goal_visibility_combo.currentIndex()]
         # occlusion control
         settings.show_occluded_goals = self.show_occluded_goals_checkbox.isChecked()
         # visible depth control

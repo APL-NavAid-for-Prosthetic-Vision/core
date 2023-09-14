@@ -36,10 +36,6 @@ class VisionMode(Enum):
     ARGUS = 4
     MAP_OBSTACLE = 5
 
-# class GoalVisibilityMode(Enum):
-#     WAYPOINT = 1
-#     FINAL_GOAL = 2
-#     PATH = 3
 
 class VisionFeedback:
     """
@@ -110,8 +106,6 @@ class VisionFeedback:
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
         # nav goals
-        #self.show_goal = True
-        #self.goal_visibility_mode = GoalVisibilityMode.WAYPOINT
         self.show_goal_mode = 'None' # one of: {'None', 'Waypoint', 'FinalGoal', 'Path'}
         self.show_occluded_goals = False
         self.limit_goal_visibility_depth = False
