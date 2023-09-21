@@ -50,41 +50,53 @@ class TTSEngine(ABC):
         while(state.value == al.AL_PLAYING):
             al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
             time.sleep(0.1)
-    
-    def speak_no_al(self, text: str):
-        sound = self.convert(text, True, "objects")
+
+
+    def speak_no_al(self, text: str, directory="tmp"):
+        sound = self.convert(text, True, directory)
         play(sound)
 
         
+    def append_new_source(self, source_text, text, directory):
 
-    def append_new_source(self, source_text, text):
-            new_source = audio.SoundSource()
-            old_segment = self.convert(text=source_text, return_segment=True, directory="objects")
-            new_segment = self.convert(text=text, return_segment=True, directory="extensions")
-            combined_segment = old_segment.append(new_segment)
-            _data: List[int] = combined_segment.get_array_of_samples()
-            _frame_rate: int = combined_segment.frame_rate
-
-            data, channels, bitrate, size, frequency = (bytes(_data), 1, 16, len(bytes(_data)), _frame_rate)
-            sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
-
-            new_source.bufferqueue.clear()
-            return (new_source, sounddata)
-
-    def create_source(self, text, directory="objects"):
-        source = audio.SoundSource()
         # Convert text to speech
-        (data, channels, bitrate, size, frequency) = self.convert(text, directory=directory)
+        old_segment = self.convert(text=source_text, return_segment=True, directory="tmp")
+        new_segment = self.convert(text=text, return_segment=True, directory="tmp")
+        combined_segment = old_segment.append(new_segment)
+        _data: List[int] = combined_segment.get_array_of_samples()
+        _frame_rate: int = combined_segment.frame_rate
+
+        data, channels, bitrate, size, frequency = (bytes(_data), 1, 16, len(bytes(_data)), _frame_rate)
         sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+
+        new_source = audio.SoundSource()
+        new_source.bufferqueue.clear()
+
+        return (new_source, sounddata)
+
+
+    def create_source_from_text(self, text, directory="tmp"):
+        
+        # Convert text to speech
+        print(f"calling self.convert:  text: {text}, directory: {directory} .....")
+        (data, channels, bitrate, size, frequency) = self.convert(text, directory=directory)
+        print(f"  .....(channels, bitrate, size, frequency): {channels}, {bitrate}, {size}, {frequency}")
+        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+        print(f"  .....sounddata.size: {sounddata.size}")
+        
+        source = audio.SoundSource()
         source.bufferqueue.clear()
         
-
         return (source, sounddata)
 
+
     def create_source_from_file(self, filename):
-        source = audio.SoundSource()
+        
+        # Load audio from file
         (data, channels, bitrate, size, frequency) = self._load_from_file(filename)
         sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+        
+        source = audio.SoundSource()
         source.bufferqueue.clear()
 
         return (source, sounddata)
@@ -105,9 +117,10 @@ class TTSEngine(ABC):
         frame_rate: int = sound.frame_rate
         return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
 
+
     # Converts text to speech, must be implemented by sub classes
     @abstractmethod
-    def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
+    def convert(self, text: str, return_segment: bool, directory: str) -> Tuple[bytes, int, int, int, int]:
 
         pass
 

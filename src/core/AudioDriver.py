@@ -29,7 +29,7 @@ class AudioDriver:
         # set up audio drivers
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.text_source_map = {}   #Dictionary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
+        self.text_sounddata_map = {}   #Dictionary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
 
         self.init_sources()
         
@@ -38,35 +38,35 @@ class AudioDriver:
     
     def init_sources(self):
         """
-        Loads in all previously created sounds into the text_source_map
+        Loads in all previously created sounds into the text_sounddata_map
         """
         dir_path: str = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../src/core/tts/landmarks"))
         for filename in os.listdir(dir_path):
             text = filename.replace('_gtts.mp3', '').replace('_', ' ')
             file = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), f"../../src/core/tts/landmarks/{filename}"))
             source, sounddata = self.engine.create_source_from_file(file)
-            self.text_source_map[text] = (source, sounddata)
+            self.text_sounddata_map[text] = (source, sounddata)
         
-        #rospy.logerr(f"SOURCES {self.text_source_map}")
+        #rospy.logerr(f"SOURCES {self.text_sounddata_map}")
 
 
     def create_source_from_text(self, text, directory="objects"):
         """
         Creates a text to speech audio clip (sounddata) and source (position/orientation) from the tts engine
         """
-        source, sounddata = self.engine.create_source(text, directory=directory)
-        self.text_source_map[text] = (source, sounddata)
-        return self.text_source_map[text]
+        source, sounddata = self.engine.create_source_from_text(text, directory=directory)
+        self.text_sounddata_map[text] = (source, sounddata)
+        return self.text_sounddata_map[text]
 
 
     def create_audio_source(self, text, position = None):
         """
         Creates a text to speech audio clip and source if it doesn't already exist
         """
-        if text not in self.text_source_map.keys():
+        if text not in self.text_sounddata_map.keys():
             source, sounddata = self.create_source_from_text(text, "landmarks")
         else:
-            source, sounddata = self.text_source_map[text]
+            source, sounddata = self.text_sounddata_map[text]
         
         if position is not None:
             source.position = position
@@ -104,7 +104,7 @@ class AudioDriver:
             else:
                 self.create_audio_source(text)
 
-            source, sounddata = self.text_source_map[text]
+            source, sounddata = self.text_sounddata_map[text]
             self.queue_source(source, sounddata)
             sources.append(source)
             source_state_map[source] = al.ALint(0)
@@ -207,6 +207,6 @@ class AudioDriver:
     #     """
     #     Updates the position of a source for the corresponding text
     #     """
-    #     if msg.text in self.text_source_map.keys():
-    #         source, soundata = self.text_source_map[msg.text]
+    #     if msg.text in self.text_sounddata_map.keys():
+    #         source, soundata = self.text_sounddata_map[msg.text]
     #         source.position = [msg.position.x, msg.position.y, msg.position.z]

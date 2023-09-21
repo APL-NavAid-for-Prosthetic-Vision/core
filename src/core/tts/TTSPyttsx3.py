@@ -37,7 +37,7 @@ class TTSPyttsx3(TTSEngine):
 
 
     # Convert text to speech
-    def convert(self, text: str) -> Tuple[bytes, int, int, int, int]:
+    def convert(self, text: str, return_segment: bool=False, directory: str="tmp") -> Tuple[bytes, int, int, int, int]:
 
         # Save text to speech to file
         
@@ -52,11 +52,15 @@ class TTSPyttsx3(TTSEngine):
         self.engine._inLoop = False
         self.engine.runAndWait()
         print(f"tts created {text}")
+
         # load text to speech data
         sound: AudioSegment = AudioSegment.from_wav(os.path.join(self.dir_path, f"{text}_pyttsx3_tmp.wav"))
-        data: List[int] = sound.get_array_of_samples()
-        frame_rate: int = sound.frame_rate
-        return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
+        if return_segment:
+            return sound
+        else:
+            data: List[int] = sound.get_array_of_samples()
+            frame_rate: int = sound.frame_rate
+            return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
 
 
 # # main functions

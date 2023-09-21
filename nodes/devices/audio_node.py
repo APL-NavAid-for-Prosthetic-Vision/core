@@ -6,13 +6,14 @@ import numpy as np
 import time
 import os, sys
 from openal import audio, al, loaders
+from threading import Lock
 
 # ROS Imports
 import rospy
 
 # Custom Imports
 from core.srv import PlayAudioSrv, PlayAudioSrvRequest, PlayAudioSrvResponse
-from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio
+from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio, AudioPhrase
 from core.tts.TTSGoogle import TTSGoogle
 
 
@@ -29,16 +30,21 @@ class AudioNode:
         rospy.init_node('audio_node', anonymous=True)
 
         self.engine = TTSGoogle()
-        
+
         # set up audio drivers
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.text_source_map = {}   # Dictonary of text: string -> Tuple(source: SoundSource, sounddata: Sounddata)
+        self.playing_lock = Lock()
 
-        self.init_sources()
+        # bookkeeping
+        self.src_file_dir: str = os.path.dirname(os.path.realpath(__file__))
+        self.text_dir: str = os.path.realpath(os.path.join(self.src_file_dir, "../../src/core/tts/text"))
+        self.audio_file_dir: str = os.path.realpath(os.path.join(self.src_file_dir, "../../src/core/tts/audio_file"))
+
+        self.text_sounddata_map = {}       # Dictonary of text generated sounds: string -> Tuple(source: SoundSource, sounddata: Sounddata)
+        self.audio_file_sounddata_map = {} # Dictionary of audio file sounds: string -> Tuple(source: SoundSource, sounddata: Sounddata)
+        self.load_pregenerated_sources()
         
-        self.playing = False        # true when currently playing sounds 
-
         # ROS services
         self.play_audio_service = rospy.Service('/feedback/playAudioSrv', PlayAudioSrv, self.play_audio_service_callback)
 
@@ -49,42 +55,119 @@ class AudioNode:
         #rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
         #rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
 
-    
-    def init_sources(self):
+
+    def load_pregenerated_sources(self):
         """
-        Loads in all previously created sounds into the text_source_map
+        Loads in all previously created sounds into the source maps
         """
-        dir_path: str = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../src/core/tts/landmarks"))
-        for filename in os.listdir(dir_path):
-            text = filename.replace('_gtts.mp3', '').replace('_', ' ')
-            file = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), f"../../src/core/tts/landmarks/{filename}"))
-            source, sounddata = self.engine.create_source_from_file(file)
-            self.text_source_map[text] = (source, sounddata)
         
-        #rospy.logerr(f"SOURCES {self.text_source_map}")
+        for filename in os.listdir(self.text_dir):
+            # load file
+            file_path = os.path.join(self.text_dir, filename)
+            source, sounddata = self.engine.create_source_from_file(file_path)
+            # add data to map
+            desc = filename.replace('.mp3', '').replace('_', ' ')
+            self.text_sounddata_map[desc] = sounddata
+        
+        for filename in os.listdir(self.audio_file_dir):
+            # load file
+            file_path = os.path.join(self.audio_file_dir, filename)
+            source, sounddata = self.engine.create_source_from_file(file_path)
+            # add data to map
+            desc = filename.replace('_', ' ')
+            self.audio_file_sounddata_map[desc] = sounddata
+        
+
+    # def create_source_from_text(self, text, directory="objects"):
+    #     """
+    #     Creates a text to speech audio clip (sounddata) and source (position/orientation) from the tts engine
+    #     """
+    #     source, sounddata = self.engine.create_source_from_text(text, directory=directory)
+    #     self.text_sounddata_map[text] = (source, sounddata)
+    #     return self.text_sounddata_map[text]
+
+    # def create_audio_source(self, text, position = None):
+    #     """
+    #     Creates a text to speech audio clip and source if it doesn't already exist
+    #     """
+    #     if text not in self.text_sounddata_map.keys():
+    #         source, sounddata = self.create_source_from_text(text, "landmarks")
+    #     else:
+    #         source, sounddata = self.text_sounddata_map[text]
+        
+    #     if position is not None:
+    #         source.position = position
 
 
-    def create_source_from_text(self, text, directory="objects"):
+    def create_sounddata_from_element(self, element, element_type, directory=None):
         """
-        Creates a text to speech audio clip (sounddata) and source (position/orientation) from the tts engine
+        Createss audio clip (sounddata) and source (position/orientation) from the tts engine
         """
-        source, sounddata = self.engine.create_source(text, directory=directory)
-        self.text_source_map[text] = (source, sounddata)
-        return self.text_source_map[text]
 
+        if directory is None:
+            directory = element_type
 
-    def create_audio_source(self, text, position = None):
+        if element_type == "text":
+            print(f"calling engine.create_source_from_text: element {element}, directory {directory}....")
+            source, sounddata = self.engine.create_source_from_text(element, directory)
+            print(f"  ....len(sounddata.data): {len(sounddata.data)}")
+            self.text_sounddata_map[element] = sounddata
+
+        elif element_type == "audio_file":
+
+            file_path = os.path.join(self.audio_file_dir, element)
+            source, sounddata = self.engine.create_source_from_file(file_path)
+            self.audio_file_sounddata_map[element] = sounddata
+
+        else:
+            rospy.logerr("create_sounddata_from_element()- ERROR: Invalid element_type!")
+            raise TypeError(f"create_sounddata_from_element(): Invalid element_type {element_type}")
+        
+        return sounddata
+        
+
+    def create_audio_source(self, phrase, position = None):
         """
         Creates a text to speech audio clip and source if it doesn't already exist
         """
-        if text not in self.text_source_map.keys():
-            source, sounddata = self.create_source_from_text(text, "landmarks")
-        else:
-            source, sounddata = self.text_source_map[text]
-        
+        final_sounddata = None
+        for element, element_type in zip(phrase.elements, phrase.element_types):
+            
+            if element_type == 'text':
+                if element not in self.text_sounddata_map.keys():
+                    print(f"calling create_sounddata_from_element: {element}...")
+                    sounddata = self.create_sounddata_from_element(element, element_type)
+                else:
+                    print(f"load text_sounddata_map: {element}...")
+                    sounddata = self.text_sounddata_map[element]
+                print(f"  ...len(sounddata.data): {len(sounddata.data)}")
+            
+            elif element_type == 'audio_file':
+                if element not in self.audio_file_sounddata_map.keys():
+                    sounddata = self.create_sounddata_from_element(element, element_type)
+                else:
+                    sounddata = self.audio_file_sounddata_map[element]
+
+            if final_sounddata == None:
+                print(f"final_sounddata = sounddata")
+                final_sounddata = sounddata
+            else:
+                print(f"final_sounddata.data += sounddata.data")
+                final_sounddata.data += sounddata.data
+
+            # if position is not None:
+            #     source.position = position
+
+        print(f"final_sounddata.size: {final_sounddata.size}")
+        print(f"len(final_sounddata.data): {len(final_sounddata.data)}")
+        final_sounddata.size = len(final_sounddata.data)
+
+        final_source = audio.SoundSource()
         if position is not None:
-            source.position = position
-    
+            final_source.position = position
+
+        return final_source, final_sounddata
+
 
     def audio_listener_callback(self, msg: AudioListener):
         """
@@ -112,6 +195,8 @@ class AudioNode:
         Like play_audio_callback, except returns a service acknowledgement when playback is complete
         """
         
+        rospy.logwarn(f"play_audio_service_callback: req.msg:\n{req.msg}")
+        
         self.play_audio(req.msg)
         return PlayAudioSrvResponse()
 
@@ -119,63 +204,61 @@ class AudioNode:
     def play_audio(self, msg: PlayAudio):
 
         # wait for prior playback to complete (in case of multi-threaded call)
-        while self.playing:
-            rospy.logwarn("AudioNode: play_audio() called while another playback is still underway")
-            time.sleep(0.02)
+        with self.playing_lock:
 
-        self.playing = True
-        if not msg.use_openal:
-            self.engine.speak_no_al(msg.words[0])
-            self.playing = False
-            return
-            
-        positions = np.array(msg.positions).reshape(-1, 3) #reshape into multiple position arrays (because 2d arrays aren't compatible with ros messages)
-        sources = []
-        source_state_map = {} #a map of source and its current state (i.e. playing, complete, paused), for use with parrallel/sequential processing
-        for i, text in enumerate(msg.words):
-            #if you provide no positions, it will use the current positions in text:source map
-            if len(positions > 0):
-                self.create_audio_source(text, positions[i])
-            else:
-                self.create_audio_source(text)
-
-            source, sounddata = self.text_source_map[text]
-            self.queue_source(source, sounddata)
-            sources.append(source)
-            source_state_map[source] = al.ALint(0)
-
-        self.wait_for_silence() # block until silence
-
-        if msg.sequential:
-            
-            for id, source in enumerate(sources):
-            
-                self.sink.update()
-                self.sink.play(source)
-                self.sink.update()
-                state = al.ALint(0)
+            # if not msg.use_openal:
+            #     if len(msg.phrases) > 1:
+            #         rospy.logerr("Audio for use_openal=False only supports using one phrase at a time")
+            #     self.engine.speak_no_al(msg.phrases[0].elements[0])
+            #     return
                 
-                self.update_source_state(source, state)
-                while(state.value == al.AL_PLAYING):
-                    self.update_source_state(source, state)
-                    time.sleep(0.01)
-        else:
-            self.sink.update()
-            self.sink.play(sources)
+            # generate audio sources
+            positions = np.array(msg.positions).reshape(-1, 3) #reshape into multiple position arrays (because 2d arrays aren't compatible with ros messages)
+            sources = []
+            source_state_map = {} #a map of source and its current state (i.e. playing, complete, paused), for use with parrallel/sequential processing
+            for i, phrase in enumerate(msg.phrases):
 
-            while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
-                for source, state in source_state_map.items():
+                print(f"calling create_audio_source:\n phrase:\n{phrase} \n position: {positions[i]}")
+                source, sounddata = self.create_audio_source(phrase, positions[i])
+
+                self.queue_source(source, sounddata)
+                sources.append(source)
+                source_state_map[source] = al.ALint(0)
+
+            self.wait_for_silence() # block until silence
+
+            # play audio sources
+            if msg.sequential: # play each phrase in turn
+                for id, source in enumerate(sources):
+                    print("  playing source {id}")
+                    self.sink.update()
+                    self.sink.play(source)
+                    self.sink.update()
+                    state = al.ALint(0)
+                    
                     self.update_source_state(source, state)
-                time.sleep(0.02)
-    
-        self.playing = False
+                    while(state.value == al.AL_PLAYING):
+                        self.update_source_state(source, state)
+                        time.sleep(0.01)
+                    print("  done playing source {id}")
+
+            else: # play all phrases simultaneously
+                print("  playing all sources")
+                self.sink.update()
+                self.sink.play(sources)
+                self.sink.update()
+
+                while al.AL_PLAYING in [state.value for state in source_state_map.values()]:
+                    for source, state in source_state_map.items():
+                        self.update_source_state(source, state)
+                    time.sleep(0.02)
+                print("  done playing all sources")
 
 
     def queue_source(self, source, sounddata):
         """
         Makes a source ready to be played.
         """
-
         source.bufferqueue.clear()
         source.queue(sounddata)
 
@@ -242,8 +325,8 @@ class AudioNode:
     #     """
     #     Updates the position of a source for the corresponding text
     #     """
-    #     if msg.text in self.text_source_map.keys():
-    #         source, soundata = self.text_source_map[msg.text]
+    #     if msg.text in self.text_sounddata_map.keys():
+    #         source, soundata = self.text_sounddata_map[msg.text]
     #         source.position = [msg.position.x, msg.position.y, msg.position.z]
 
 

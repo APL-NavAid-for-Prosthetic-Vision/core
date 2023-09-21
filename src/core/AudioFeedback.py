@@ -21,7 +21,7 @@ from sensor_msgs.msg import PointCloud
 from sensor_msgs.msg import Image
 
 from core.srv import PlayAudioSrv, PlayAudioSrvRequest, PlayAudioSrvResponse
-from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio
+from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio, AudioPhrase
 from rtabmap_ros.msg import ObstacleMapData, ObstaclesBBXMapData, ObstaclesLocalMap
 from rtabmap_ros.srv import *
 from core.AudioDriver import AudioDriver
@@ -40,7 +40,7 @@ class AudioFeedback:
     """    
     
     use_audio_node = True
-    one_shot_debug = False
+    one_shot_debug = True
 
     meters_to_ft = 3.28084
     
@@ -109,6 +109,8 @@ class AudioFeedback:
         self.landmark_Id_to_distance_map = {}
         self.landmark_announce_count = 0
 
+        rospy.sleep(2.0)    # wait for other nodes to start
+
         # Audio Driver
         if self.use_audio_node:
             self.audio_driver = None
@@ -176,6 +178,8 @@ class AudioFeedback:
         Rz_map_body         2D rotation from map to body coordinates for row-formatted vectors
                             (for column-formatted vectors, this rotation transform in the reverse from body to map coordinates)
         """
+
+        print(f"AudioFeedback::process_local_obstacle_map() pts array: {obstacles_map_2d.shape}")
 
         if self.one_shot_debug: print(f"\nprocess_local_obstacle_map():  len(obstacles_map_2d): {len(obstacles_map_2d)}")
 
@@ -247,8 +251,7 @@ class AudioFeedback:
 
             # 2. clear distant points from announcement history
             if square_distance > clear_square_distance_near:
-                rospy.logerr(f"clear near point {point_map}")
-                # clear point
+                # skip point
                 # transfer to far announcement history to retain a far memory of this announcment
                 self.obstacles_far_announced_map.append(point_map)
                 continue
@@ -281,8 +284,7 @@ class AudioFeedback:
 
             # 2. clear distant points from announcement history
             if square_distance > clear_square_distance_far:
-                rospy.logerr(f"clear far point {point_map}")
-                # clear point
+                # skip point
                 continue
             else:
                 # keep point
@@ -328,6 +330,8 @@ class AudioFeedback:
         for i in range(num_obstacle_points):
             obstacles_min_heap.append((obstacle_square_distances[i], obstacles_map_2d[i,:], obstacles_body_2d[i,:]))
         heapq.heapify(obstacles_min_heap)
+
+        print(f"len(obstacles_min_heap): {len(obstacles_min_heap)}")
         
         # process obstacle points in sorted order
         closest_obstacle_processed = False
@@ -502,6 +506,8 @@ class AudioFeedback:
         if len(new_announcements) > 0:
             self.announce_obstacles(new_announcements)
 
+        print(f"new_announcements: {len(new_announcements)}, near_announcements: {len(self.obstacles_near_announced_map)}, far_announcements: {len(self.obstacles_far_announced_map)}")
+
         # # Debug
         # if near_points_changed or far_points_changed:
         #     print("\n")
@@ -611,7 +617,7 @@ class AudioFeedback:
         # publish local obstacle image
         self.publish_local_obstacle_map_image(obstacleImg)
 
-        self.one_shot_debug = False
+        #self.one_shot_debug = False
 
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
@@ -785,31 +791,6 @@ class AudioFeedback:
         self.play_audio_msg(audio_msg)
 
 
-    def announce_obstacle(self, zone_element: ZoneElement):
-        
-        # adjust the heading by -15 degrees (for the start of the 12 o'clock zone)
-        # and divide by the 30 degree zone width to find the o'clock position
-        oclock_angle = int(round(zone_element.point_heading - (-15))) // 30
-        if oclock_angle < 0 or oclock_angle > 12:
-            oclock_angle = oclock_angle % 12
-        if oclock_angle == 0:
-            oclock_angle = 12
-
-        meters_to_ft = 100 / (12 * 2.54)
-        distance_ft = int(round(math.sqrt(zone_element.square_distance) * meters_to_ft))
-
-        words = []
-        words.append(f"Obstacle {oclock_angle} o'clock at {distance_ft} feet")
-        #words.append(f"Obstacle {distance_ft} feet at {oclock_angle} o'clock")
-        audio_msg = PlayAudio()
-        audio_msg.use_openal = False
-        audio_msg.seq_id = 0
-        audio_msg.sequential = False
-        audio_msg.words = words
-        audio_msg.positions = np.array([1, 0, 0])
-        self.play_audio_msg(audio_msg)
-
-
     def announce_obstacles(self, zone_elements: List[ZoneElement]):
         """
         zone_elements   list of ZoneElement objects to be announced
@@ -837,13 +818,11 @@ class AudioFeedback:
             if i == len(zone_elements)-2:
                 phrase = phrase + "and "
 
-        words = []
-        words.append(phrase)
         audio_msg = PlayAudio()
         audio_msg.use_openal = False
         audio_msg.seq_id = 0
         audio_msg.sequential = False
-        audio_msg.words = words
+        audio_msg.phrases = [AudioPhrase([phrase], ['text'])]
         audio_msg.positions = np.array([1, 0, 0])
         self.play_audio_msg(audio_msg)
 
@@ -886,9 +865,13 @@ class AudioFeedback:
     
     def play_audio_msg(self, msg: PlayAudio, blocking: bool=True):
 
+        print(f"AudioFeedback::play_audio_msg()")
+
         # wait for prior messages to finish
         # (in case of multithreaded calls)
         with self.audio_playing_lock:
+
+            print(f" ...playing")
 
             self.playing = True
 
@@ -898,6 +881,7 @@ class AudioFeedback:
                     # send audio using ROS service
                     # (blocks until response received)
                     try:
+                        print(f" ...calling service")
                         response = self.play_audio_query(PlayAudioSrvRequest(msg=msg))
                     except rospy.ServiceException as e:
                         rospy.logerr("PlayAudioSrv service call failed: %s"%e)
@@ -905,8 +889,12 @@ class AudioFeedback:
                         return
                 else:
                     # send audio using ROS message
+                    print(f" ...sending message")
                     self.pubPlayAudio.publish(msg)
             else:
+                print(f" ...call driver")
                 self.audio_driver.play_audio(msg)
             
             self.playing = False
+
+            print(f" ...playing done")

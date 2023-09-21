@@ -1,5 +1,5 @@
 bool use_openal
 int32 seq_id
 bool sequential
-string[] words
+AudioPhrase[] phrases
 float64[] positions
