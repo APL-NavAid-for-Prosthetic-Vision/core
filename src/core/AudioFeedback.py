@@ -21,11 +21,9 @@ from sensor_msgs.msg import PointCloud
 from sensor_msgs.msg import Image
 
 from core.srv import PlayAudioSrv, PlayAudioSrvRequest, PlayAudioSrvResponse
-from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio, AudioPhrase
+from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio, AudioPhrase, AudioPhraseSegment
 from rtabmap_ros.msg import ObstacleMapData, ObstaclesBBXMapData, ObstaclesLocalMap
 from rtabmap_ros.srv import *
-from core.AudioDriver import AudioDriver
-
 
 
 class AudioMode(Enum):
@@ -38,12 +36,10 @@ class AudioFeedback:
     The class contains state information and processing routines used
     by CoreNode for audio feedback.
     """    
-    
-    use_audio_node = True
-    one_shot_debug = True
 
     meters_to_ft = 3.28084
-    
+    ft_to_meters = 0.3048
+
     class ZoneElement:
         def __init__(self, point_body=None, square_distance=None, point_heading=None, point_map=None):
             self.point_map = point_map
@@ -69,6 +65,7 @@ class AudioFeedback:
         }
 
         # Application Parameters
+        self.one_shot_debug = False
 
         self.mode = AudioMode.LANDMARK  # used externally
         self.enable_feedback = True     # used externally
@@ -78,7 +75,7 @@ class AudioFeedback:
         self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
 
         self.obstacle_announce_enable = True    # used externally
-        self.obstacle_announce_only_closest = True
+        self.obstacle_announce_only_closest = False
         self.obstacle_limit_closest_to_announcement_range = False
         self.obstacle_announce_range_from_center_deg = 45
         self.obstacle_announce_distance_near_ft = 2
@@ -88,6 +85,25 @@ class AudioFeedback:
         self.obstacle_clearance_angle_deg = 30
         self.obstacle_clearance_distance_near_ft = 2
         self.obstacle_clearance_distance_far_ft = 3
+        
+        self.split_generated_text = False   # if true then textual phrases will be split into small parts;
+                                            # this allows pregenerated audio to be stored more compactly and
+                                            # pieced together to form phrases, but causes phrases to sound robotic
+        self.split_text_clip_end_seconds = 0.31 # amount of time to remove from the end of text-generated audio segments
+                                                # when piecing together segments to form phrases to remove delays between segments
+        self.obstacle_alert_use_ding = False    # switch between ding and verbal alert
+        if self.obstacle_alert_use_ding:
+            self.obstacle_alert_type = 'audio_file'
+            self.obstacle_alert_sound_singular = "notification_sound_1_short.mp3"
+            self.obstacle_alert_sound_plural = "notification_sound_1_short.mp3"
+            self.obstacle_alert_volume_adjust_db = 5.0
+            self.obstacle_alert_clip_end_seconds = 0.0
+        else:
+            self.obstacle_alert_type = 'text'
+            self.obstacle_alert_sound_singular = "Obstacle"
+            self.obstacle_alert_sound_plural = "Obstacles"
+            self.obstacle_alert_volume_adjust_db = 0.0
+            self.obstacle_alert_clip_end_seconds = self.split_text_clip_end_seconds
 
         # self.landmark_dist_threshold_ft = 5.0
         # self.landmark_secondary_dist_threshold_ft = 20.0
@@ -109,26 +125,25 @@ class AudioFeedback:
         self.landmark_Id_to_distance_map = {}
         self.landmark_announce_count = 0
 
-        rospy.sleep(2.0)    # wait for other nodes to start
-
-        # Audio Driver
-        if self.use_audio_node:
-            self.audio_driver = None
-
-            # ROS service queries
-            self.play_audio_query = rospy.ServiceProxy('/feedback/playAudioSrv', PlayAudioSrv)
-
-            # ROS publishers
-            self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
-            self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
-            #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
-            #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
-        else:
-            self.audio_driver = AudioDriver()
-
         # ROS publishers
+        self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
+        self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
         self.pubLocalObstacleMapImage = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
         self.pub_local_obstacle_map_image_count = 0
+        #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
+        #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
+
+        # ROS service queries
+        playAudioSrvOnline = False
+        playAudioSrvTopic = '/feedback/playAudioSrv'
+        while not playAudioSrvOnline:
+            try:
+                rospy.wait_for_service(playAudioSrvTopic, timeout=3.0)
+                playAudioSrvOnline = True
+            except rospy.ROSException as e:
+                rospy.logerr(f"Timeout waiting for service '{playAudioSrvTopic}'")
+
+        self.play_audio_query = rospy.ServiceProxy(playAudioSrvTopic, PlayAudioSrv)
 
         # ROS subscribers
         # rospy.Subscriber("/rtabmap/obstacle_data", ObstacleMapData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
@@ -159,6 +174,7 @@ class AudioFeedback:
                     break
 
         if announce_path_length:
+            print("announcing path length")
             self.announce_path_length(path_length, bodyOrigin_map)
             self.last_announced_path_length = path_length
 
@@ -179,24 +195,15 @@ class AudioFeedback:
                             (for column-formatted vectors, this rotation transform in the reverse from body to map coordinates)
         """
 
-        print(f"AudioFeedback::process_local_obstacle_map() pts array: {obstacles_map_2d.shape}")
-
-        if self.one_shot_debug: print(f"\nprocess_local_obstacle_map():  len(obstacles_map_2d): {len(obstacles_map_2d)}")
-
-        #rospy.loginfo("process_local_obstacle_map()")
-
-        ft_to_meters = 12 * 2.54 / 100
-        meters_to_ft = 100 / (12 * 2.54)
-
-        if self.one_shot_debug: rospy.logwarn(f"grid size: {grid_width}x{grid_height}, distance_per_grid_pixel (ft): {(1/grid_resolution_per_meter)*meters_to_ft}")
+        if self.one_shot_debug: rospy.logwarn(f"grid size: {grid_width}x{grid_height}, distance_per_grid_pixel (ft): {(1/grid_resolution_per_meter)*self.meters_to_ft}")
 
         # convert distance thresholds to meters
-        announce_square_distance_near = (self.obstacle_announce_distance_near_ft * ft_to_meters) ** 2
-        announce_square_distance_far = (self.obstacle_announce_distance_far_ft * ft_to_meters) ** 2
-        clearance_square_distance_near = (self.obstacle_clearance_distance_near_ft * ft_to_meters) ** 2
-        clearance_square_distance_far = (self.obstacle_clearance_distance_far_ft * ft_to_meters) ** 2
-        clear_square_distance_near = (self.obstacle_clear_distance_near_ft * ft_to_meters) ** 2
-        clear_square_distance_far = (self.obstacle_clear_distance_far_ft * ft_to_meters) ** 2
+        announce_square_distance_near = (self.obstacle_announce_distance_near_ft * self.ft_to_meters) ** 2
+        announce_square_distance_far = (self.obstacle_announce_distance_far_ft * self.ft_to_meters) ** 2
+        clearance_square_distance_near = (self.obstacle_clearance_distance_near_ft * self.ft_to_meters) ** 2
+        clearance_square_distance_far = (self.obstacle_clearance_distance_far_ft * self.ft_to_meters) ** 2
+        clear_square_distance_near = (self.obstacle_clear_distance_near_ft * self.ft_to_meters) ** 2
+        clear_square_distance_far = (self.obstacle_clear_distance_far_ft * self.ft_to_meters) ** 2
 
         # divide the local space into directional "o'clock" zones (30 deg zones)
         # to compute the number of zones on one side of center, subtract 15 deg 
@@ -215,7 +222,6 @@ class AudioFeedback:
 
         if self.one_shot_debug:
             print(f"announce_square_distance_near {announce_square_distance_near}, announce_square_distance_far {announce_square_distance_far}")
-
 
         #
         # Process previously announced obstacle points:
@@ -330,8 +336,6 @@ class AudioFeedback:
         for i in range(num_obstacle_points):
             obstacles_min_heap.append((obstacle_square_distances[i], obstacles_map_2d[i,:], obstacles_body_2d[i,:]))
         heapq.heapify(obstacles_min_heap)
-
-        print(f"len(obstacles_min_heap): {len(obstacles_min_heap)}")
         
         # process obstacle points in sorted order
         closest_obstacle_processed = False
@@ -342,7 +346,7 @@ class AudioFeedback:
             obstacle_square_distance, obstacle_point_map, obstacle_point_body = heapq.heappop(obstacles_min_heap)
             obstacle_point_heading = self.heading_from_bodypoint2d(obstacle_point_body)
 
-            if self.one_shot_debug: print(f"heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*meters_to_ft}")
+            if self.one_shot_debug: print(f"heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}")
 
             # compute zone parameters
             # skip points lieing outside all announcement zones
@@ -365,7 +369,7 @@ class AudioFeedback:
 
                 if self.one_shot_debug:
                     print(f"Near Announcement Threshold:")
-                    print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*meters_to_ft}, heading: {obstacle_point_heading}")
+                    print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}, heading: {obstacle_point_heading}")
 
                 # check for closer point at this zone index
                 # (near zone only)
@@ -391,7 +395,7 @@ class AudioFeedback:
 
                 if self.one_shot_debug:
                     print(f"Far Announcement Threshold:")
-                    print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*meters_to_ft}, heading: {obstacle_point_heading}")
+                    print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}, heading: {obstacle_point_heading}")
 
                 # check for closer point at this zone index
                 # (near and far zones)
@@ -494,21 +498,20 @@ class AudioFeedback:
                 # append to announcement history
                 self.obstacles_near_announced_map.append(zoneElement.point_map)
                 near_points_changed = True
-                #rospy.logwarn(f"near announcement: map {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*meters_to_ft} at {zoneElement.point_heading}")
+                #rospy.logwarn(f"near announcement: map {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*self.meters_to_ft} at {zoneElement.point_heading}")
         for zoneElement in new_far_zones:
             if zoneElement is not None:
                 new_announcements.append(zoneElement)
                 #self.announce_obstacle(zoneElement)
                 self.obstacles_far_announced_map.append(zoneElement.point_map)
                 far_points_changed = True
-                #rospy.logwarn(f"far announcement: map_point {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*meters_to_ft} at {zoneElement.point_heading}")
+                #rospy.logwarn(f"far announcement: map_point {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*self.meters_to_ft} at {zoneElement.point_heading}")
         # announce all new obstacles
         if len(new_announcements) > 0:
             self.announce_obstacles(new_announcements)
 
-        print(f"new_announcements: {len(new_announcements)}, near_announcements: {len(self.obstacles_near_announced_map)}, far_announcements: {len(self.obstacles_far_announced_map)}")
-
         # # Debug
+        # print(f"new_announcements: {len(new_announcements)}, near_announcements: {len(self.obstacles_near_announced_map)}, far_announcements: {len(self.obstacles_far_announced_map)}")
         # if near_points_changed or far_points_changed:
         #     print("\n")
         #     rospy.logwarn("All Near Announcements:")
@@ -517,14 +520,14 @@ class AudioFeedback:
         #     rospy.logwarn("All Near Pre-Zones:")
         #     for zone_index in range(0,num_zones):
         #         for element in near_zones[zone_index]:
-        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*meters_to_ft}, heading: {element.point_heading}")
+        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*self.meters_to_ft}, heading: {element.point_heading}")
         #     for element in near_unzoned:
-        #         rospy.logwarn(f" Un-Zoned:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*meters_to_ft}, heading: {element.point_heading}")
+        #         rospy.logwarn(f" Un-Zoned:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*self.meters_to_ft}, heading: {element.point_heading}")
         #     rospy.logwarn("All Near New-Zones:")
         #     for zone_index in range(0,num_zones):
         #         if new_near_zones[zone_index] is not None:
         #             element = new_near_zones[zone_index]
-        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*meters_to_ft}, heading: {element.point_heading}")
+        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*self.meters_to_ft}, heading: {element.point_heading}")
         #     print("-------------------------")
         #     rospy.logwarn("All Far Announcements:")
         #     for i, pt in enumerate(self.obstacles_far_announced_map):
@@ -532,14 +535,14 @@ class AudioFeedback:
         #     rospy.logwarn("All Far Pre-Zones:")
         #     for zone_index in range(0,num_zones):
         #         for element in far_zones[zone_index]:
-        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*meters_to_ft}, heading: {element.point_heading}")
+        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*self.meters_to_ft}, heading: {element.point_heading}")
         #     for element in far_unzoned:
-        #         rospy.logwarn(f" Un-Zoned:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*meters_to_ft}, heading: {element.point_heading}")
+        #         rospy.logwarn(f" Un-Zoned:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*self.meters_to_ft}, heading: {element.point_heading}")
         #     rospy.logwarn("All Far New-Zones:")
         #     for zone_index in range(0,num_zones):
         #         if new_far_zones[zone_index] is not None:
         #             element = new_far_zones[zone_index]
-        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*meters_to_ft}, heading: {element.point_heading}")
+        #             rospy.logwarn(f" Zone {zone_index}:  map: {element.point_map}, body: {element.point_body}, distance: {math.sqrt(element.square_distance)*self.meters_to_ft}, heading: {element.point_heading}")
         #     print("\n")
 
 
@@ -617,7 +620,7 @@ class AudioFeedback:
         # publish local obstacle image
         self.publish_local_obstacle_map_image(obstacleImg)
 
-        #self.one_shot_debug = False
+        self.one_shot_debug = False
 
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
@@ -642,10 +645,7 @@ class AudioFeedback:
         listener_msg.orientation = orientation
         listener_msg.velocity = velocity
 
-        if self.use_audio_node:
-            self.pubAudioListener.publish(listener_msg)
-        else:
-            self.audio_driver.set_audio_listener(listener_msg)
+        self.pubAudioListener.publish(listener_msg)
 
         if time.time() - self.landmark_last_process_time < self.landmark_speech_period:
             return
@@ -694,12 +694,11 @@ class AudioFeedback:
 
         if len(words) > 0:
 
-            #print(self.landmark_Id_to_distance_map)
             positions = np.array(positions).flatten()
             audio_msg = PlayAudio()
             self.landmark_announce_count += 1
             audio_msg.seq_id = self.landmark_announce_count
-            audio_msg.use_openal = True
+            audio_msg.use_spatial_sound = True
             audio_msg.sequential = sequential
             audio_msg.words = words
             audio_msg.positions = positions
@@ -762,45 +761,28 @@ class AudioFeedback:
         return path_length
 
 
-    def announce_path_length(self, path_length, position):
-        words = []         
-        words.append(f"Destination {round(3.28084 * path_length)} feet")
-        audio_msg = PlayAudio()
-        audio_msg.use_openal = False
-        audio_msg.seq_id = 0
-        audio_msg.sequential = False
-        audio_msg.words = words
-        audio_msg.positions = position + np.array([1, 0, 0])
-        self.play_audio_msg(audio_msg)
-
-
-    def announce_path(self, path, position):
-        dir_towards_path = path[:2, 1]
-        next_node_distance = np.linalg.norm(dir_towards_path)
-        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi) + 15) // 30) % 12)
-        if ang_oclock == 0:
-            ang_oclock = 12
-        words = []         
-        words.append(f"{ang_oclock} o'clock. {round(next_node_distance * self.meters_to_ft)} feet")
-        audio_msg = PlayAudio()
-        audio_msg.use_openal = False
-        audio_msg.seq_id = 0
-        audio_msg.sequential = False
-        audio_msg.words = words
-        audio_msg.positions = position + np.array([1, 0, 0])
-        self.play_audio_msg(audio_msg)
-
-
     def announce_obstacles(self, zone_elements: List[ZoneElement]):
         """
         zone_elements   list of ZoneElement objects to be announced
         """
 
-        if len(zone_elements) == 1:
-            phrase = "Obstacle "
-        else:
-            phrase = "Obstacles "
+        if len(zone_elements) == 0:
+            return
+        
+        segments = []
 
+        # obstacle alert
+        segment = AudioPhraseSegment()
+        if len(zone_elements) == 1:
+            segment.element = self.obstacle_alert_sound_singular
+        else:
+            segment.element = self.obstacle_alert_sound_plural
+        segment.element_type = self.obstacle_alert_type
+        segment.volume_adjust_db = self.obstacle_alert_volume_adjust_db
+        segment.clip_end_seconds = self.obstacle_alert_clip_end_seconds
+        segments.append(segment)
+
+        # obstacle description
         for i, zone_element in enumerate(zone_elements):
             # adjust the heading by -15 degrees (for the start of the 12 o'clock zone)
             # and divide by the 30 degree zone width to find the o'clock position
@@ -810,20 +792,108 @@ class AudioFeedback:
             if oclock_angle == 0:
                 oclock_angle = 12
 
-            meters_to_ft = 100 / (12 * 2.54)
-            distance_ft = int(round(math.sqrt(zone_element.square_distance) * meters_to_ft))
+            distance_ft = int(round(math.sqrt(zone_element.square_distance) * self.meters_to_ft))
 
-            phrase = phrase + f"{oclock_angle} o'clock at {distance_ft} feet "
-            #phrase = phrase + f"{distance_ft} feet at {oclock_angle} o'clock "
-            if i == len(zone_elements)-2:
-                phrase = phrase + "and "
+            if self.split_generated_text:
+                # split text into parts for each obstacle
+                parts = [f"{oclock_angle} o'clock", f"at {distance_ft} feet"]
+                for text in parts:
+                    if i == len(zone_elements)-2:
+                        text = text + " and"
+                    segment = AudioPhraseSegment()
+                    segment.element = text
+                    segment.element_type = 'text'
+                    segment.clip_end_seconds = self.split_text_clip_end_seconds
+                    segments.append(segment)
+            else:
+                # keep all text for each obstacle as one element
+                # split text for different obstacles
+                if self.obstacle_alert_type == 'text':
+                    # put all text in the first segment along with the alert text
+                    text = f" {oclock_angle} o'clock at {distance_ft} feet"
+                    #segments[0].element = segments[0].element + text
+                    segment = AudioPhraseSegment()
+                    segment.element = text
+                    segment.element_type = 'text'
+                    segment.clip_end_seconds = self.split_text_clip_end_seconds
+                    segments.append(segment)
+                    
+                    # # add "and" before last element
+                    # if i == len(zone_elements)-2:
+                    #     text = text + " and "
+
+                elif self.obstacle_alert_type == 'audio_file':
+                    # put all text in a second segment following the alert audio file
+                    text = f" {oclock_angle} o'clock at {distance_ft} feet"
+                    # if i == len(zone_elements)-2:
+                    #     text = text + " and"
+                    # if i == 0:
+                    #     segment = AudioPhraseSegment()
+                    #     segment.element = text
+                    #     segment.element_type = 'text'
+                    #     segment.clip_end_seconds = 0.0
+                    #     segments.append(segment)
+                    # else:
+                    #     segments[1].element = segments[1].element + text
+
+                    segment = AudioPhraseSegment()
+                    segment.element = text
+                    segment.element_type = 'text'
+                    segment.clip_end_seconds = self.split_text_clip_end_seconds
+                    segments.append(segment)
+
+                # add "and" as seperate segment before last element
+                if i == len(zone_elements)-2:
+                    text = "and"
+                    segment = AudioPhraseSegment()
+                    segment.element = text
+                    segment.element_type = 'text'
+                    segment.clip_end_seconds = self.split_text_clip_end_seconds
+                    segments.append(segment)
+
 
         audio_msg = PlayAudio()
-        audio_msg.use_openal = False
+        audio_msg.use_spatial_sound = True
         audio_msg.seq_id = 0
         audio_msg.sequential = False
-        audio_msg.phrases = [AudioPhrase([phrase], ['text'])]
+        audio_msg.phrases = [AudioPhrase(segments)]
         audio_msg.positions = np.array([1, 0, 0])
+        self.play_audio_msg(audio_msg)
+
+
+    def announce_path_length(self, path_length, position):
+
+        segment = AudioPhraseSegment()
+        segment.element = f"Destination {round(self.meters_to_ft * path_length)} feet"
+        segment.element_type = 'text'
+
+        audio_msg = PlayAudio()
+        audio_msg.use_spatial_sound = True
+        audio_msg.seq_id = 0
+        audio_msg.sequential = False
+        audio_msg.phrases = [AudioPhrase([segment])]
+        audio_msg.positions = position + np.array([1, 0, 0])
+        self.play_audio_msg(audio_msg)
+
+
+    def announce_path(self, path, position):
+        
+        dir_towards_path = path[:2, 1]
+        next_node_distance = np.linalg.norm(dir_towards_path)
+        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi) + 15) // 30) % 12)
+        if ang_oclock == 0:
+            ang_oclock = 12
+
+        segment = AudioPhraseSegment()
+        segment.element = f"Path {ang_oclock} o'clock {round(next_node_distance * self.meters_to_ft)} feet"
+        segment.element_type = 'text'
+            
+        audio_msg = PlayAudio()
+        audio_msg.use_spatial_sound = True
+        audio_msg.seq_id = 0
+        audio_msg.sequential = False
+        audio_msg.phrases = [AudioPhrase([segment])]
+        audio_msg.positions = position + np.array([1, 0, 0])
         self.play_audio_msg(audio_msg)
 
 
@@ -846,55 +916,54 @@ class AudioFeedback:
         if oclock_angle == 0:
             oclock_angle = 12
 
-        words = []         
-        words.append(f"Object at {oclock_angle} o'clock")
+        segment = AudioPhraseSegment()
+        segment.element = f"Object at {oclock_angle} o'clock"
+        segment.element_type = 'text'
+
         audio_msg = PlayAudio()
-        audio_msg.use_openal = False
+        audio_msg.use_spatial_sound = True
         audio_msg.seq_id = 0
         audio_msg.sequential = False
-        audio_msg.words = words
+        audio_msg.phrases = [AudioPhrase([segment])]
         audio_msg.positions = np.array([1, 0, 0])
         self.play_audio_msg(audio_msg)
         
 
     def play_goal_audio(self):
 
-        goal_audio_msg = PlayAudio(False, 0, True, ["goal reached!"], [1,0,0])
-        self.play_audio_msg(goal_audio_msg)
+        segment = AudioPhraseSegment()
+        segment.element = "goal reached!"
+        segment.element_type = 'text'
+
+        audio_msg = PlayAudio()
+        audio_msg.use_spatial_sound = True
+        audio_msg.seq_id = 0
+        audio_msg.sequential = False
+        audio_msg.phrases = [AudioPhrase([segment])]
+        audio_msg.positions = np.array([1, 0, 0])
+        self.play_audio_msg(audio_msg)
 
     
     def play_audio_msg(self, msg: PlayAudio, blocking: bool=True):
-
-        print(f"AudioFeedback::play_audio_msg()")
 
         # wait for prior messages to finish
         # (in case of multithreaded calls)
         with self.audio_playing_lock:
 
-            print(f" ...playing")
-
             self.playing = True
 
             # send audio message
-            if self.use_audio_node:
-                if blocking:
-                    # send audio using ROS service
-                    # (blocks until response received)
-                    try:
-                        print(f" ...calling service")
-                        response = self.play_audio_query(PlayAudioSrvRequest(msg=msg))
-                    except rospy.ServiceException as e:
-                        rospy.logerr("PlayAudioSrv service call failed: %s"%e)
-                        self.playing = False
-                        return
-                else:
-                    # send audio using ROS message
-                    print(f" ...sending message")
-                    self.pubPlayAudio.publish(msg)
+            if blocking:
+                # send audio using ROS service
+                # (blocks until response received)
+                try:
+                    response = self.play_audio_query(PlayAudioSrvRequest(msg=msg))
+                except rospy.ServiceException as e:
+                    rospy.logerr("PlayAudioSrv service call failed: %s"%e)
+                    self.playing = False
+                    return
             else:
-                print(f" ...call driver")
-                self.audio_driver.play_audio(msg)
+                # send audio using ROS message
+                self.pubPlayAudio.publish(msg)
             
             self.playing = False
-
-            print(f" ...playing done")

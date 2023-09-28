@@ -73,6 +73,7 @@ add_message_files(
     Audio3D.msg
     AudioListener.msg
     AudioPhrase.msg
+    AudioPhraseSegment.msg
     AudioSource.msg
     HapticActuation.msg
     HapticPattern.msg

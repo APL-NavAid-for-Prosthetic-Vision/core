@@ -652,8 +652,6 @@ class CoreNode:
 
     def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):     
 
-        print(f"core:obstacles_local_map_callback()  num_pts: {len(msg.point_cloud.points)}")
-
         # load the map points into a numpy array (x,y components only)
         # row vector format:
         points_map_2d = np.empty((len(msg.point_cloud.points),2))

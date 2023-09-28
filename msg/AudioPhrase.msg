@@ -1,2 +1,1 @@
-string[] elements
-string[] element_types
+AudioPhraseSegment[] segments

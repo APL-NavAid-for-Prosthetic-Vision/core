@@ -26,84 +26,63 @@ class TTSEngine(ABC):
 
 
     # Speak the text at a given location (i.e. spatial sound using openal)
-    def speak(self, text: str, location: list = [0, 0, 0]):
+    def speak(self, text: str, directory: str="tmp", use_spatial_sound: bool=True, location: list=[0, 0, 0]):
+        """
+        Convert text to speech and play in 3D audio format
+        """
 
         # Convert text to speech
-        (data, channels, bitrate, size, frequency) = self.convert(text)
-        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+        audio_segment = self.convert(text, directory)
 
-        # Set sound location
-        self.source.position = location
+        if use_spatial_sound:   # play with OpenAL
 
-        # Set speech as sound data
-        self.source.bufferqueue.clear()
-        self.source.queue(sounddata)
-        self.sink.update()
+            # convert to OpenAL format
+            sounddata = self.audio_segment_to_sounddata(audio_segment)
 
-        # Play sound
-        self.sink.play(self.source)
-        self.sink.update()
+            # Set sound location
+            self.source.position = location
 
-        # Wait until sound is done playing
-        state = al.ALint(0)
-        al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
-        while(state.value == al.AL_PLAYING):
+            # Queue sounddata
+            self.source.bufferqueue.clear()
+            self.source.queue(sounddata)
+
+            # Play sound
+            self.sink.play(self.source)
+            self.sink.update()
+
+            # Wait until sound is done playing
+            state = al.ALint(0)
             al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
-            time.sleep(0.1)
-
-
-    def speak_no_al(self, text: str, directory="tmp"):
-        sound = self.convert(text, True, directory)
-        play(sound)
-
+            while(state.value == al.AL_PLAYING):
+                al.alGetSourcei(list(self.sink._sids.keys())[0], al.AL_SOURCE_STATE, state)
+                time.sleep(0.1)
         
-    def append_new_source(self, source_text, text, directory):
+        else:   # play with pydub
 
-        # Convert text to speech
-        old_segment = self.convert(text=source_text, return_segment=True, directory="tmp")
-        new_segment = self.convert(text=text, return_segment=True, directory="tmp")
-        combined_segment = old_segment.append(new_segment)
-        _data: List[int] = combined_segment.get_array_of_samples()
-        _frame_rate: int = combined_segment.frame_rate
-
-        data, channels, bitrate, size, frequency = (bytes(_data), 1, 16, len(bytes(_data)), _frame_rate)
-        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
-
-        new_source = audio.SoundSource()
-        new_source.bufferqueue.clear()
-
-        return (new_source, sounddata)
+            # play sound
+            play(audio_segment)
 
 
-    def create_source_from_text(self, text, directory="tmp"):
-        
-        # Convert text to speech
-        print(f"calling self.convert:  text: {text}, directory: {directory} .....")
-        (data, channels, bitrate, size, frequency) = self.convert(text, directory=directory)
-        print(f"  .....(channels, bitrate, size, frequency): {channels}, {bitrate}, {size}, {frequency}")
-        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
-        print(f"  .....sounddata.size: {sounddata.size}")
-        
-        source = audio.SoundSource()
-        source.bufferqueue.clear()
-        
-        return (source, sounddata)
+    def create_audio_segment_from_text(self, text, directory="tmp"):
+        """
+        Convert text to speech and return sounddata in OpenAL format
+        """
+        # convert text to speech
+        return self.convert(text, directory=directory)
 
 
-    def create_source_from_file(self, filename):
-        
-        # Load audio from file
-        (data, channels, bitrate, size, frequency) = self._load_from_file(filename)
-        sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
-        
-        source = audio.SoundSource()
-        source.bufferqueue.clear()
-
-        return (source, sounddata)
+    def load_sounddata_from_file(self, filename):
+        """
+        Load audio file in OpenAL format
+        """
+        audio_segment = self.load_audio_segment_from_file(filename)
+        return self.audio_segment_to_sounddata(audio_segment)
 
 
-    def _load_from_file(self, filename):
-
+    def load_audio_segment_from_file(self, filename):
+        """
+        Load audio file in pydub format
+        """
         if ".mp3" in filename:
             sound: AudioSegment = AudioSegment.from_mp3(filename)
         elif ".wav" in filename:
@@ -112,16 +91,40 @@ class TTSEngine(ABC):
             sound: AudioSegment = AudioSegment.from_ogg(filename)
         else:
             raise TypeError("Unsupported audio filetype")
-            
-        data: List[int] = sound.get_array_of_samples()
-        frame_rate: int = sound.frame_rate
-        return (bytes(data), 1, 16, len(bytes(data)), frame_rate)
+        
+        return sound
 
 
-    # Converts text to speech, must be implemented by sub classes
+    def audio_segment_to_sounddata(self, audio_segment: AudioSegment) -> Tuple[bytes, int, int, int, int]:
+        """
+        Convert pydub to OpenAL format
+        """
+        data = bytes(audio_segment.get_array_of_samples())
+        frequency: int = audio_segment.frame_rate   # Note: Google text-to-audio generates audio frequency = 24KHz
+        size: int = len(bytes(data))
+        channels: int = 1
+        bitrate: int = 16
+        return audio.SoundData(data, channels, bitrate, size, frequency)
+
+
     @abstractmethod
-    def convert(self, text: str, return_segment: bool, directory: str) -> Tuple[bytes, int, int, int, int]:
-
+    def convert(self, text: str, directory: str, force_regen: bool) -> AudioSegment:
+        """
+        Converts text to speech and returns the generated AudioSegment;
+        must be implemented by sub classes
+        """
         pass
 
-    
+        
+    # def append_new_source(self, source_text, text, directory: str="tmp"):
+    #     # Convert text to speech
+    #     old_segment = self.convert(text=source_text, directory=directory)
+    #     new_segment = self.convert(text=text, directory=directory)
+    #     combined_segment = old_segment.append(new_segment)
+    #     _data: List[int] = combined_segment.get_array_of_samples()
+    #     _frame_rate: int = combined_segment.frame_rate
+    #     data, channels, bitrate, size, frequency = (bytes(_data), 1, 16, len(bytes(_data)), _frame_rate)
+    #     sounddata = audio.SoundData(data, channels, bitrate, size, frequency)
+    #     new_source = audio.SoundSource()
+    #     new_source.bufferqueue.clear()
+    #     return (new_source, sounddata)

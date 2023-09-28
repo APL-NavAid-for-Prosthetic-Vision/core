@@ -1,0 +1,4 @@
+string element
+string element_type
+float32 clip_end_seconds
+float32 volume_adjust_db
