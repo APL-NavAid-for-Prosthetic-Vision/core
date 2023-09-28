@@ -110,7 +110,6 @@ class AudioNode:
         sounddata = self.engine.audio_segment_to_sounddata(audio_segment)
 
         # store for future retrieval
-        print(f"storing: {segment.element} (size = {sounddata.size})")
         self.processed_sounddata[segment.element] = sounddata
 
         return sounddata
@@ -125,18 +124,14 @@ class AudioNode:
             
             if segment.element in self.processed_sounddata:
                 sounddata = self.processed_sounddata[segment.element]
-                print(f"retrieved: {segment.element} (size = {sounddata.size})")
             else:
                 sounddata = self.create_sounddata_from_phrase_segment(segment)
-                print(f"generated: {segment.element} (size = {sounddata.size})")
 
             if final_sounddata == None:
                 final_sounddata = copy.copy(sounddata)
             else:
                 final_sounddata.data += sounddata.data
                 final_sounddata.size += sounddata.size
-
-        print(f"final_sounddata size: {final_sounddata.size}")
 
         source = audio.SoundSource()
         if position is not None:
@@ -178,8 +173,6 @@ class AudioNode:
 
             if msg.use_spatial_sound:
 
-                print(f"play_audio: \n{msg.phrases}")
-
                 # generate audio sources
                 positions = np.array(msg.positions).reshape(-1, 3) #reshape into multiple position arrays (because 2d arrays aren't compatible with ros messages)
                 sources = []
@@ -187,8 +180,6 @@ class AudioNode:
                 for i, phrase in enumerate(msg.phrases):
 
                     source, sounddata = self.create_sounddata_and_source(phrase, positions[i])
-
-                    print(f" Queue source {i}: size = {sounddata.size}")
 
                     self.queue_source(source, sounddata)
                     sources.append(source)
@@ -200,8 +191,6 @@ class AudioNode:
                 if msg.sequential: # play each phrase in turn
                     for id, source in enumerate(sources):
 
-                        print(f" playing source {id}: source: {source}")
-                        
                         self.sink.play(source)
                         self.sink.update()
                         state = al.ALint(0)

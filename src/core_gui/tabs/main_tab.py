@@ -9,6 +9,7 @@ from groups.landmark_control import LandmarkControl
 from groups.nav_control import NavControl
 from groups.waypoint_selector import WaypointSelector
 from groups.map_control import MapControl
+from groups.other_control import OtherControl
 
 
 class MainTab(WidgetBase, QWidget): 
@@ -25,12 +26,14 @@ class MainTab(WidgetBase, QWidget):
     def build_widget(self):
 
         # child widgets
+        self.other_control = OtherControl(self)
         self.map_control = MapControl(self)
         self.landmark_control = LandmarkControl(self)
         self.nav_control = NavControl(self)
         self.waypoint_selector = WaypointSelector(self)
 
         # WidgetBase
+        self.widget_children.append(self.other_control)
         self.widget_children.append(self.map_control)
         self.widget_children.append(self.landmark_control)
         self.widget_children.append(self.nav_control)
@@ -39,6 +42,7 @@ class MainTab(WidgetBase, QWidget):
         # tab layout
         layout_col1 = QVBoxLayout()
         layout_col1.setAlignment(Qt.AlignTop)
+        layout_col1.addWidget(self.other_control)
         layout_col1.addWidget(self.map_control)
         layout_col1.addWidget(self.landmark_control)
         group_col1 = QGroupBox()

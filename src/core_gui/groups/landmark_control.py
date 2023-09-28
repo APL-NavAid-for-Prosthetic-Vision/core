@@ -38,7 +38,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.landmarks = {}
 
         # ROS publishers 
-        self.pub_announce_landmarks = rospy.Publisher("/core_gui/announce_landmarks", Empty, queue_size=1)
         self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark", Int32, queue_size=1)
         self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", StringArray, queue_size=1)
 
@@ -51,12 +50,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # initialized variable prevents sending GUI state changes for value initialization
         # while building GUI
         self.widget_initialized = False
-
-        # Announce Landmarks Button
-        announce_landmarks_button = QPushButton("Announce Landmarks")
-        announce_landmarks_button.clicked.connect(self.announce_landmarks)
-        announce_landmarks_button.setEnabled(False)
-
 
         # Landmark Settings Group
         landmark_settings_group = QGroupBox()
@@ -186,7 +179,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
         # widget layout
         layout = QVBoxLayout()
-        layout.addWidget(announce_landmarks_button)
         layout.addWidget(landmark_settings_group)
         layout.addWidget(landmark_selector_group)
         self.setLayout(layout)
@@ -221,13 +213,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
     def blink_checkbox_changed(self):
         self.process_blink_checkbox_changed()
         self.gui_state_changed()
-
-    @pyqtSlot()
-    def announce_landmarks(self):
-        """
-        Send announce landmarks message to trigger audio event
-        """
-        self.pub_announce_landmarks.publish(Empty())
 
 
     def process_landmark_scaling_combo_changed(self):

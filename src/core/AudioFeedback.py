@@ -17,8 +17,8 @@ import rospy
 from cv_bridge import CvBridge
 from tf import transformations
 from geometry_msgs.msg import Point
-from sensor_msgs.msg import PointCloud
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import PointCloud, Image
+from std_msgs.msg import Empty
 
 from core.srv import PlayAudioSrv, PlayAudioSrvRequest, PlayAudioSrvResponse
 from core.msg import Audio3D, AudioSource, AudioListener, PlayAudio, AudioPhrase, AudioPhraseSegment
@@ -69,7 +69,7 @@ class AudioFeedback:
 
         self.mode = AudioMode.LANDMARK  # used externally
         self.enable_feedback = True     # used externally
-        self.feedback_update_rate = 2   # used externally
+        self.feedback_update_rate = 4   # used externally
 
         self.path_announce_enable = True    # used externally
         self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
@@ -91,7 +91,7 @@ class AudioFeedback:
                                             # pieced together to form phrases, but causes phrases to sound robotic
         self.split_text_clip_end_seconds = 0.31 # amount of time to remove from the end of text-generated audio segments
                                                 # when piecing together segments to form phrases to remove delays between segments
-        self.obstacle_alert_use_ding = False    # switch between ding and verbal alert
+        self.obstacle_alert_use_ding = True    # switch between ding and verbal alert
         if self.obstacle_alert_use_ding:
             self.obstacle_alert_type = 'audio_file'
             self.obstacle_alert_sound_singular = "notification_sound_1_short.mp3"
@@ -112,11 +112,13 @@ class AudioFeedback:
         # #self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
 
         # Application State
-
         self.audio_playing_lock = Lock()
         self.playing = False  # used externally
 
         self.last_announced_path_length = None
+
+        self.reannounce_obstacles = False       # DO NOT MODIFY DIRECTLY (use set/get methods)
+        self.reannounce_obstacles_lock = Lock()
 
         self.obstacles_near_announced_map = []
         self.obstacles_far_announced_map = []
@@ -146,9 +148,19 @@ class AudioFeedback:
         self.play_audio_query = rospy.ServiceProxy(playAudioSrvTopic, PlayAudioSrv)
 
         # ROS subscribers
-        # rospy.Subscriber("/rtabmap/obstacle_data", ObstacleMapData, self.obstacle_data_callback, queue_size=1, buff_size=20*1024*1024)
-        # rospy.Subscriber("/rtabmap/obstacles_map_feedback", ObstaclesBBXMapData, self.obstacle_data_callback2, queue_size=1)
-        # rospy.Subscriber("/rtabmap/obstacles_local_map", PointCloud, self.obstacles_local_map_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/reannounce_obstacles", Empty, self.reannounce_obstacles_callback, queue_size=1)
+
+
+    def set_reannounce_obstacles(self):
+        with self.reannounce_obstacles_lock:
+            self.reannounce_obstacles = True
+
+    def clear_reannounce_obstacles(self):
+        with self.reannounce_obstacles_lock:
+            self.reannounce_obstacles = False
+
+    def reannounce_obstacles_callback(self, msg):
+        self.set_reannounce_obstacles()
 
 
     def process_path(self, path, bodyOrigin_map):
@@ -174,7 +186,6 @@ class AudioFeedback:
                     break
 
         if announce_path_length:
-            print("announcing path length")
             self.announce_path_length(path_length, bodyOrigin_map)
             self.last_announced_path_length = path_length
 
@@ -349,7 +360,7 @@ class AudioFeedback:
             if self.one_shot_debug: print(f"heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}")
 
             # compute zone parameters
-            # skip points lieing outside all announcement zones
+            # skip points lieing outside the announcement zones
             if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_deg:
                 if not self.obstacle_limit_closest_to_announcement_range:
                     closest_obstacle_processed = True
@@ -371,27 +382,32 @@ class AudioFeedback:
                     print(f"Near Announcement Threshold:")
                     print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}, heading: {obstacle_point_heading}")
 
-                # check for closer point at this zone index
-                # (near zone only)
-                if (len(near_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance) or \
-                    (new_near_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_near_zones[obstacle_zone_index].square_distance):
-                    continue    # a closer point exists
+                # check for closer obstacle at this zone index
+                # (near zones only)
+                # check new near announcments
+                if new_near_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_near_zones[obstacle_zone_index].square_distance:
+                    continue    # a closer new obstacle exists
 
-                # for the globally closest obstacle setting, check if a closer
-                # prior announcement exists anywhere
-                if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
-                    for zone_idx in range(num_zones):
-                        if len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance:
-                            continue    # a closer global announcement exists
-                    for zone_element in near_unzoned:
-                        if obstacle_square_distance >= zone_element.square_distance:
-                            continue    # a closer global announcement exists
+                if not self.reannounce_obstacles:
+
+                    # check previous near announcements in this zone
+                    if len(near_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance:
+                        continue    # a closer prior announcment exists
+
+                    # for the globally closest obstacle setting, check if a closer prior
+                    # announcement exists anywhere if not limiting to the announcement range
+                    if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
+                        for zone_idx in range(num_zones):
+                            if len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance:
+                                continue    # a closer global announcement exists
+                        for zone_element in near_unzoned:
+                            if obstacle_square_distance >= zone_element.square_distance:
+                                continue    # a closer global announcement exists
 
             # far announcement
             elif obstacle_square_distance <= announce_square_distance_far:
-                far_threshold_met = True
-
                 #print(f"far_threshold_met:  obstacle_square_distance {obstacle_square_distance} <= announce_square_distance_far {announce_square_distance_far}")
+                far_threshold_met = True
 
                 if self.one_shot_debug:
                     print(f"Far Announcement Threshold:")
@@ -399,21 +415,30 @@ class AudioFeedback:
 
                 # check for closer point at this zone index
                 # (near and far zones)
-                #  Note: any point existing in a near zone is closer than a far point by definition
-                if len(near_zones[obstacle_zone_index]) != 0 or new_far_zones[obstacle_zone_index] is not None or \
-                    (len(far_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= far_zones[obstacle_zone_index][far_zones_closest_index[obstacle_zone_index]].square_distance) or \
-                    (new_far_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_far_zones[obstacle_zone_index].square_distance):
-                    continue    # a closer point exists
+                #  Note: any point existing in a new near zone is closer than a far point by definition
+                if new_near_zones[obstacle_zone_index] is not None or \
+                        (new_far_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_far_zones[obstacle_zone_index].square_distance):
+                    continue    # a closer new obstacle exists
 
-                # for the globally closest obstacle setting, check if a closer
-                # prior announcement exists anywhere
-                if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
-                    for zone_idx in range(num_zones):
-                        if len(far_zones[zone_idx]) > 0 and obstacle_square_distance >= far_zones[zone_idx][far_zones_closest_index[zone_idx]].square_distance:
-                            continue    # a closer global announcement exists
-                    for zone_element in far_unzoned:
-                        if obstacle_square_distance >= zone_element.square_distance:
-                            continue    # a closer global announcement exists
+                if not self.reannounce_obstacles:
+
+                    # Note: points existing in a previously announced near zone might not be closer than a
+                    #       far point because near points are not cleared until they reach the clearing distance
+                    #       which may be farther away than the near announcment threshold distance
+                    if (len(near_zones[obstacle_zone_index]) > 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance) or \
+                            (len(far_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= far_zones[obstacle_zone_index][far_zones_closest_index[obstacle_zone_index]].square_distance):
+                        continue    # a closer prior announcment exists
+
+                    # for the globally closest obstacle setting,
+                    # potentially check if a closer prior announcement exists anywhere
+                    if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
+                        for zone_idx in range(num_zones):
+                            if (len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance) or \
+                                    (len(far_zones[zone_idx]) > 0 and obstacle_square_distance >= far_zones[zone_idx][far_zones_closest_index[zone_idx]].square_distance):
+                                continue    # a closer global announcement exists
+                        for zone_element in far_unzoned:
+                            if obstacle_square_distance >= zone_element.square_distance:
+                                continue    # a closer global announcement exists
             else:
                 # point is out-of-range
                 continue
@@ -428,12 +453,14 @@ class AudioFeedback:
                 clearance_zone_elements = []
                 for zidx in range(num_zones):
                     # prior announced zoned points
-                    clearance_zone_elements += near_zones[zidx]
+                    if not self.reannounce_obstacles:
+                        clearance_zone_elements += near_zones[zidx]
                     # newly queued announcements
                     if new_near_zones[zidx] is not None:
                         clearance_zone_elements.append(new_near_zones[zidx])
                 # prior announced unzoned points
-                clearance_zone_elements += near_unzoned
+                if not self.reannounce_obstacles:
+                    clearance_zone_elements += near_unzoned
 
                 # check consolidated list
                 for zone_element in clearance_zone_elements:
@@ -454,12 +481,14 @@ class AudioFeedback:
                 clearance_zone_elements = []
                 for zidx in range(num_zones):
                     # prior announced zoned points
-                    clearance_zone_elements += far_zones[zidx]
+                    if not self.reannounce_obstacles:
+                        clearance_zone_elements += far_zones[zidx]
                     # newly queued announcements
                     if new_far_zones[zidx] is not None:
                         clearance_zone_elements.append(new_far_zones[zidx])
                 # prior announced unzoned points
-                clearance_zone_elements += far_unzoned
+                if not self.reannounce_obstacles:
+                    clearance_zone_elements += far_unzoned
 
                 # check consolidated list
                 for zone_element in clearance_zone_elements:
@@ -484,7 +513,6 @@ class AudioFeedback:
             else:
                 if self.one_shot_debug: print("  clearance not met")
                 continue
-
 
         # announce the newly queued zones
         far_points_changed = False
@@ -621,7 +649,7 @@ class AudioFeedback:
         self.publish_local_obstacle_map_image(obstacleImg)
 
         self.one_shot_debug = False
-
+        self.clear_reannounce_obstacles()
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
         
@@ -797,60 +825,21 @@ class AudioFeedback:
             if self.split_generated_text:
                 # split text into parts for each obstacle
                 parts = [f"{oclock_angle} o'clock", f"at {distance_ft} feet"]
-                for text in parts:
-                    if i == len(zone_elements)-2:
-                        text = text + " and"
-                    segment = AudioPhraseSegment()
-                    segment.element = text
-                    segment.element_type = 'text'
-                    segment.clip_end_seconds = self.split_text_clip_end_seconds
-                    segments.append(segment)
             else:
-                # keep all text for each obstacle as one element
-                # split text for different obstacles
-                if self.obstacle_alert_type == 'text':
-                    # put all text in the first segment along with the alert text
-                    text = f" {oclock_angle} o'clock at {distance_ft} feet"
-                    #segments[0].element = segments[0].element + text
-                    segment = AudioPhraseSegment()
-                    segment.element = text
-                    segment.element_type = 'text'
-                    segment.clip_end_seconds = self.split_text_clip_end_seconds
-                    segments.append(segment)
-                    
-                    # # add "and" before last element
-                    # if i == len(zone_elements)-2:
-                    #     text = text + " and "
+                # keep text together for each obstacle
+                # (split text for different obstacles)    
+                parts = [f"{oclock_angle} o'clock at {distance_ft} feet"]
 
-                elif self.obstacle_alert_type == 'audio_file':
-                    # put all text in a second segment following the alert audio file
-                    text = f" {oclock_angle} o'clock at {distance_ft} feet"
-                    # if i == len(zone_elements)-2:
-                    #     text = text + " and"
-                    # if i == 0:
-                    #     segment = AudioPhraseSegment()
-                    #     segment.element = text
-                    #     segment.element_type = 'text'
-                    #     segment.clip_end_seconds = 0.0
-                    #     segments.append(segment)
-                    # else:
-                    #     segments[1].element = segments[1].element + text
+            # add "and" as seperate text before last obstacle
+            if i == len(zone_elements)-2:
+                parts.append("and")
 
-                    segment = AudioPhraseSegment()
-                    segment.element = text
-                    segment.element_type = 'text'
-                    segment.clip_end_seconds = self.split_text_clip_end_seconds
-                    segments.append(segment)
-
-                # add "and" as seperate segment before last element
-                if i == len(zone_elements)-2:
-                    text = "and"
-                    segment = AudioPhraseSegment()
-                    segment.element = text
-                    segment.element_type = 'text'
-                    segment.clip_end_seconds = self.split_text_clip_end_seconds
-                    segments.append(segment)
-
+            for text in parts:
+                segment = AudioPhraseSegment()
+                segment.element = text
+                segment.element_type = 'text'
+                segment.clip_end_seconds = self.split_text_clip_end_seconds
+                segments.append(segment)
 
         audio_msg = PlayAudio()
         audio_msg.use_spatial_sound = True
