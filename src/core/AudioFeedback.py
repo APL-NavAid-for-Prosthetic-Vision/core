@@ -128,24 +128,16 @@ class AudioFeedback:
         self.landmark_announce_count = 0
 
         # ROS publishers
-        self.pubAudioListener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
-        self.pubPlayAudio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
-        self.pubLocalObstacleMapImage = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
+        self.pub_audio_listener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
+        self.pub_play_audio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
+        self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
         self.pub_local_obstacle_map_image_count = 0
         #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
         #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
 
         # ROS service queries
-        playAudioSrvOnline = False
-        playAudioSrvTopic = '/feedback/playAudioSrv'
-        while not playAudioSrvOnline:
-            try:
-                rospy.wait_for_service(playAudioSrvTopic, timeout=3.0)
-                playAudioSrvOnline = True
-            except rospy.ROSException as e:
-                rospy.logerr(f"Timeout waiting for service '{playAudioSrvTopic}'")
-
-        self.play_audio_query = rospy.ServiceProxy(playAudioSrvTopic, PlayAudioSrv)
+        self.play_audio_srv_topic = '/feedback/playAudioSrv'
+        self.play_audio_query = rospy.ServiceProxy(self.play_audio_srv_topic, PlayAudioSrv)
 
         # ROS subscribers
         rospy.Subscriber("/core_gui/reannounce_obstacles", Empty, self.reannounce_obstacles_callback, queue_size=1)
@@ -673,7 +665,7 @@ class AudioFeedback:
         listener_msg.orientation = orientation
         listener_msg.velocity = velocity
 
-        self.pubAudioListener.publish(listener_msg)
+        self.pub_audio_listener.publish(listener_msg)
 
         if time.time() - self.landmark_last_process_time < self.landmark_speech_period:
             return
@@ -745,13 +737,13 @@ class AudioFeedback:
         """
         Publish debug image if any subscribers exist
         """
-        if self.pubLocalObstacleMapImage.get_num_connections() > 0:
+        if self.pub_local_obstacle_map_image.get_num_connections() > 0:
             self.pub_local_obstacle_map_image_count += 1
             msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
             msg.header.seq = self.pub_local_obstacle_map_image_count
             if stamp:
                 msg.header.stamp = stamp
-            self.pubLocalObstacleMapImage.publish(msg)
+            self.pub_local_obstacle_map_image.publish(msg)
 
         # # sort obstacle points by square distance using min heap with tuple elements:
         # #   0: square distance to point
@@ -943,6 +935,16 @@ class AudioFeedback:
 
             # send audio message
             if blocking:
+
+                # wait for service to come online
+                playAudioSrvOnline = False
+                while not playAudioSrvOnline:
+                    try:
+                        rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
+                        playAudioSrvOnline = True
+                    except rospy.ROSException as e:
+                        rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
+
                 # send audio using ROS service
                 # (blocks until response received)
                 try:
@@ -953,6 +955,6 @@ class AudioFeedback:
                     return
             else:
                 # send audio using ROS message
-                self.pubPlayAudio.publish(msg)
+                self.pub_play_audio.publish(msg)
             
             self.playing = False
