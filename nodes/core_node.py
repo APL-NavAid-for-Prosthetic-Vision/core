@@ -751,6 +751,7 @@ class CoreNode:
         # Nav Goal
 
         if self.vision.show_goal is True:
+            nav_pt = None
 
             # next waypoint overlay
             if self.vision.goal_visibility_mode == GoalVisibilityMode.WAYPOINT:
@@ -759,13 +760,13 @@ class CoreNode:
             elif self.vision.goal_visibility_mode == GoalVisibilityMode.FINAL_GOAL:
                 nav_pt = self.get_final_nav_goal_pt()
             # path overlay
-            if self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
+            elif self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
                 with self.path_lock:
                     path = np.copy(self.path)  # path[0:3,:]
                 # show the first knot in the computed path trajectory
-                # (path[0] holds the current position therefore we need path[1])
+                # (path[:][0] holds the current position therefore we need path[:][1])
                 if path is not None and len(path.shape) == 2:
-                    if path.shape[1] < 3:
+                    if path.shape[0] < 3 or path.shape[1] < 2:
                         nav_pt = None
                     else:
                         nav_pt = path[:3, 1]    # first path knot [x,y,z] 
@@ -818,7 +819,8 @@ class CoreNode:
         # Nav Goal
 
         if self.vision.show_goal and self.vision.goal_cueing_outside_fov:
-
+            nav_pt = None
+            
             # get the nav overlay point
             # waypoint 
             if self.vision.goal_visibility_mode == GoalVisibilityMode.WAYPOINT:
@@ -827,13 +829,13 @@ class CoreNode:
             elif self.vision.goal_visibility_mode == GoalVisibilityMode.FINAL_GOAL:
                 nav_pt = self.get_final_nav_goal_pt()
             # path 
-            if self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
+            elif self.vision.goal_visibility_mode == GoalVisibilityMode.PATH:
                 with self.path_lock:
                     path = np.copy(self.path)  # path[0:3,:]
                 # show the first knot in the computed path trajectory
-                # (path[0] holds the current position therefore we need path[1])
+                # (path[:][0] holds the current position therefore we need path[:][1])
                 if path is not None and len(path.shape) == 2:
-                    if path.shape[1] < 3:
+                    if path.shape[0] < 3 or path.shape[1] < 2:
                         nav_pt = None
                     else:
                         nav_pt = path[:3, 1]    # first path knot [x,y,z] 
