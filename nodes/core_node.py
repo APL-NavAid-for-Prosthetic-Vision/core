@@ -728,7 +728,7 @@ class CoreNode:
 
             # process landmark and goal overlays
             self.processVisionOverlaysOnROI(image)
-
+            
             # publish vision feedback image
             self.vision.sendVisionFeedback(image, rospy.Time.now())
 
@@ -840,7 +840,7 @@ class CoreNode:
 
             # overlay nav point on image
             if nav_pt is not None:
-
+            
                 # get nav goal offset relative to map
                 goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(nav_pt, body_pos_map)
                 
@@ -902,9 +902,9 @@ class CoreNode:
         # ---------------
         # Nav Goal
 
-        if self.vision.show_goal is True:
-            # get nav goal offset relative to map
+        if self.vision.show_goal is True and self.get_nav_goal_pt() is not None:
             
+            # get nav goal offset relative to map
             goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(self.get_nav_goal_pt(), body_pos_map)
 
             # process nav goal overlay

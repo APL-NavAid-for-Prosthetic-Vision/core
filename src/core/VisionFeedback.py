@@ -206,7 +206,7 @@ class VisionFeedback:
         """
 
         # compute gray scale image
-        grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) 
+        grayImg = cv2.cvtColor(rgbImg, cv2.COLOR_RGB2GRAY) 
         return grayImg
 
         # crop to implant ROI
