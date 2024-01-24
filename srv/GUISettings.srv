@@ -49,6 +49,11 @@ string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
 
+bool goal_cueing_outside_fov
+bool landmark_cueing_outside_fov
+int32 visual_cueing_size
+float32 visual_cueing_blink_rate
+
 bool is_navigating
 bool map_always_update
 
@@ -114,6 +119,11 @@ int32 goal_size
 string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
+
+bool goal_cueing_outside_fov
+bool landmark_cueing_outside_fov
+int32 visual_cueing_size
+float32 visual_cueing_blink_rate
 
 bool is_navigating
 bool map_always_update

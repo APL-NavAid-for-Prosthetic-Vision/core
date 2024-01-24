@@ -84,6 +84,28 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.background_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.background_intensity_spinbox.setMaximum(255)
         self.background_intensity_spinbox.setValue(13)
+        # cueing outside fov
+        self.cueing_outside_fov_checkbox = QCheckBox("Cueing Outside FOV")        
+        self.cueing_outside_fov_checkbox.clicked.connect(self.gui_state_changed)
+        self.cueing_outside_fov_checkbox.setChecked(True)
+        # blink rate fov
+        blink_rate_label = QLabel("Blink (Hz)")
+        self.blink_rate_dspinbox = QDoubleSpinBox()
+        self.blink_rate_dspinbox.setKeyboardTracking(False)
+        self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
+        self.blink_rate_dspinbox.setRange(0.1, 5.)
+        self.blink_rate_dspinbox.setSingleStep(0.1)
+        self.blink_rate_dspinbox.setValue(1.0)
+        # size fov
+        size_label = QLabel("Size")
+        self.cue_fov_size_spinbox = QSpinBox()
+        self.cue_fov_size_spinbox.setKeyboardTracking(False)
+        self.cue_fov_size_spinbox.valueChanged.connect(self.gui_state_changed)
+        self.cue_fov_size_spinbox.setMaximum(5.)
+        self.cue_fov_size_spinbox.setMinimum(1.)
+        self.cue_fov_size_spinbox.setSingleStep(1.)
+        self.cue_fov_size_spinbox.setValue(1.)
+
         # layout
         vision_layout = QGridLayout()
         vision_layout.addWidget(self.vision_enable_checkbox,        0, 0, 1, 1)
@@ -100,6 +122,12 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         vision_layout.addWidget(self.foreground_max_intensity_spinbox,  1, 5, 1, 1)
         vision_layout.addWidget(background_intensity_label,         2, 4, 1, 1, Qt.AlignRight)
         vision_layout.addWidget(self.background_intensity_spinbox,  2, 5, 1, 1)
+        vision_layout.addWidget(self.cueing_outside_fov_checkbox,   3, 0, 1, 1)
+        vision_layout.addWidget(blink_rate_label,                   3, 2, 1, 1, Qt.AlignRight)
+        vision_layout.addWidget(self.blink_rate_dspinbox,           3, 3, 1, 1)
+        vision_layout.addWidget(size_label,                         3, 4, 1, 1, Qt.AlignRight)
+        vision_layout.addWidget(self.cue_fov_size_spinbox,          3, 5, 1, 1)
+
         vision_group = QGroupBox("Vision Feedback")
         vision_group.setLayout(vision_layout)
 
@@ -230,6 +258,23 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         settings.vision_min_depth = self.min_depth_dspinbox.value()
         settings.vision_max_depth = self.max_depth_dspinbox.value()
 
+        # cueing outside fov 
+        if self.cueing_outside_fov_checkbox.isChecked():
+            if settings.goal_type == 'Waypoint':
+                settings.goal_cueing_outside_fov = True
+                settings.landmark_cueing_outside_fov = False
+            elif settings.goal_type == 'Landmark':
+                settings.goal_cueing_outside_fov = False
+                settings.landmark_cueing_outside_fov = True
+        else:
+            settings.goal_cueing_outside_fov = False
+            settings.landmark_cueing_outside_fov = False
+
+        # cueing blink rate
+        settings.visual_cueing_blink_rate = self.blink_rate_dspinbox.value()
+        # cueing cueing size
+        settings.visual_cueing_size = self.cue_fov_size_spinbox.value()
+
         # haptic
         # enable
         if self.haptic_enable_checkbox.isChecked():
@@ -335,6 +380,20 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         if settings.vision_min_depth != self.min_depth_dspinbox.value():
             self.min_depth_dspinbox.setValue(settings.vision_min_depth)
             state_change = True
+        # cueing outside fov 
+        if settings.goal_type == 'Waypoint':
+            if settings.goal_cueing_outside_fov != self.cueing_outside_fov_checkbox.isChecked():
+                self.cueing_outside_fov_checkbox.setChecked(settings.goal_cueing_outside_fov)
+        elif settings.goal_type == 'Landmark':
+            if settings.landmark_cueing_outside_fov != self.cueing_outside_fov_checkbox.isChecked():
+                self.cueing_outside_fov_checkbox.setChecked(settings.landmark_cueing_outside_fov)
+
+        # cueing blink rate
+        if settings.visual_cueing_blink_rate != self.blink_rate_dspinbox.value():
+            self.blink_rate_dspinbox.setValue(settings.visual_cueing_blink_rate)
+        # visual cueing outse fov size
+        if settings.visual_cueing_size != self.cue_fov_size_spinbox.value():
+            self.cue_fov_size_spinbox.setValue(settings.visual_cueing_size)
 
         # haptic
         # enable

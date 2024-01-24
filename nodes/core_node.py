@@ -355,6 +355,11 @@ class CoreNode:
         self.vision.goal_blink_enable = req.goal_blink_enable
         self.vision.goal_blink_rate = req.goal_blink_rate
 
+        self.vision.goal_cueing_outside_fov = req.goal_cueing_outside_fov
+        self.vision.landmark_cueing_outside_fov = req.landmark_cueing_outside_fov
+        self.vision.visual_cueing_size = req.visual_cueing_size
+        self.vision.visual_cueing_blink_rate = req.visual_cueing_blink_rate
+
         # mapping control
         self.update_map_always_update(req.map_always_update)
 
@@ -414,6 +419,11 @@ class CoreNode:
         resp.goal_scaling = self.vision.goal_scaling
         resp.goal_blink_enable = self.vision.goal_blink_enable
         resp.goal_blink_rate = self.vision.goal_blink_rate
+
+        resp.goal_cueing_outside_fov = self.vision.goal_cueing_outside_fov
+        resp.landmark_cueing_outside_fov = self.vision.landmark_cueing_outside_fov
+        resp.visual_cueing_size = self.vision.visual_cueing_size
+        resp.visual_cueing_blink_rate = self.vision.visual_cueing_blink_rate
 
         # landmark control
         resp.landmark_visibility = self.vision.show_landmark_mode
@@ -820,7 +830,7 @@ class CoreNode:
 
         if self.vision.show_goal and self.vision.goal_cueing_outside_fov:
             nav_pt = None
-            
+
             # get the nav overlay point
             # waypoint 
             if self.vision.goal_visibility_mode == GoalVisibilityMode.WAYPOINT:
