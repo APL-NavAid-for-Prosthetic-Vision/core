@@ -75,6 +75,7 @@ class CoreNode:
         # mapping
         self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
         self.is_navigating = False
+        self.is_map_closed = False    # only trigger when rtabmap has been closed
 
         # static settings
         self.landmark_update_period = 1.0   # seconds
@@ -369,7 +370,12 @@ class CoreNode:
             self.start_navigation()
         elif not req.is_navigating and self.is_navigating:
             self.stop_navigation()
-        
+
+        # close map
+        if req.is_map_closed and not self.is_map_closed:
+            # should only be called once
+            self.close_rtabmap()
+
         # VR control
         self.vr_cfg.width = req.vision_width
         self.vr_cfg.height = req.vision_height
@@ -490,6 +496,7 @@ class CoreNode:
         # mapping control
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
+        resp.is_map_closed = self.is_map_closed
 
         # VR control
         resp.vr_display_depth = self.vr_cfg.display_depth
@@ -1309,6 +1316,7 @@ class CoreNode:
     def publish_set_gui_settings(self):
         msg = SetGuiSettings()
         msg.is_navigating = self.is_navigating
+        msg.is_map_closed = self.is_map_closed
         self.pub_set_gui_settings.publish(msg)
 
 
@@ -1523,6 +1531,21 @@ class CoreNode:
         self.publish_stop_ugv_goal()                # update nav goal controller
         self.publish_nav_goals_visualization()      # update visualizations for nav goal
         self.publish_clear_trajectory()             # update visualizations for path planning
+
+
+    def close_rtabmap(self):
+        """
+        closes rtabmap , which stores the map in the database.
+        """
+    
+        self.is_map_closed = True
+
+        try:
+            close_map_query = rospy.ServiceProxy('/rtabmap/close_rtabmap', Empty)
+            close_map_query(EmptyRequest())
+        except rospy.ServiceException as e:
+            rospy.logerr("rtabmap service 'close_rtabmap' is not available : %s"%e)
+            return
 
 
     def get_selected_landmark(self):

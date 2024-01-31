@@ -56,6 +56,7 @@ float32 visual_cueing_blink_rate
 
 bool is_navigating
 bool map_always_update
+bool is_map_closed
 
 float32 vr_display_rotation
 float32 vr_display_depth
@@ -127,6 +128,7 @@ float32 visual_cueing_blink_rate
 
 bool is_navigating
 bool map_always_update
+bool is_map_closed
 
 float32 vr_display_depth
 string vr_blur_kernel_size
