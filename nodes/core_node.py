@@ -1316,7 +1316,6 @@ class CoreNode:
     def publish_set_gui_settings(self):
         msg = SetGuiSettings()
         msg.is_navigating = self.is_navigating
-        msg.is_map_closed = self.is_map_closed
         self.pub_set_gui_settings.publish(msg)
 
 
