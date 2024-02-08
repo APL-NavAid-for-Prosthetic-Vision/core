@@ -111,6 +111,7 @@ class CoreNode:
         self.nav_goal_idx = -1
         self.last_pub_nav_goal_lock = Lock()
         self.last_pub_nav_goal = None
+        self.vision_final_goal_reached = False
         # path planning
         self.path_lock = Lock()
         self.path = None
@@ -891,6 +892,14 @@ class CoreNode:
             # cue to landmark points
             for landmark_offset in landmark_offsets:
                 self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, landmark_offset)
+
+        # ----------
+        # final_goal_reached
+        if self.vision_final_goal_reached and self.vision.goal_reached_cueing:
+            goal_reached_cue_completed = self.vision.overlay_goal_reached_cue_roi(stimImg)
+            if goal_reached_cue_completed:
+                # update if cueing when cueing comepleted
+                self.vision_final_goal_reached = False
                 
 
     def processVisionOverlaysOnROI(self, stimImg):
@@ -1490,6 +1499,8 @@ class CoreNode:
     def final_goal_reached(self):
         self.haptic.play_goal_pattern()
         self.audio.play_goal_audio()
+
+        self.vision_final_goal_reached = True
         
         self.stop_navigation()
         
