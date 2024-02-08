@@ -80,6 +80,7 @@ class AudioFeedback:
 
         self.points_lock = Lock()
         self.position_lock = Lock()
+        self.position = np.zeros((3,1), dtype=np.float32)
 
         # ROS publishers
         self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)

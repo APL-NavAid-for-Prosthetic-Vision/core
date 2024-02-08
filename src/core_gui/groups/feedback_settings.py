@@ -85,9 +85,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.background_intensity_spinbox.setMaximum(255)
         self.background_intensity_spinbox.setValue(13)
         # cueing outside fov
-        self.cueing_outside_fov_checkbox = QCheckBox("Cueing Outside FOV")        
+        self.cueing_outside_fov_checkbox = QCheckBox("Outside FOV Cueing")        
         self.cueing_outside_fov_checkbox.clicked.connect(self.gui_state_changed)
-        self.cueing_outside_fov_checkbox.setChecked(True)
+        self.cueing_outside_fov_checkbox.setChecked(False)
         # blink rate fov
         blink_rate_label = QLabel("Blink (Hz)")
         self.blink_rate_dspinbox = QDoubleSpinBox()
@@ -105,6 +105,10 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.cue_fov_size_spinbox.setMinimum(1.)
         self.cue_fov_size_spinbox.setSingleStep(1.)
         self.cue_fov_size_spinbox.setValue(1.)
+        # goal reached visual cue
+        self.cueing_goal_reached_checkbox = QCheckBox("Goal Reached Cueing")        
+        self.cueing_goal_reached_checkbox.clicked.connect(self.gui_state_changed)
+        self.cueing_goal_reached_checkbox.setChecked(False)
 
         # layout
         vision_layout = QGridLayout()
@@ -127,6 +131,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         vision_layout.addWidget(self.blink_rate_dspinbox,           3, 3, 1, 1)
         vision_layout.addWidget(size_label,                         3, 4, 1, 1, Qt.AlignRight)
         vision_layout.addWidget(self.cue_fov_size_spinbox,          3, 5, 1, 1)
+        vision_layout.addWidget(self.cueing_goal_reached_checkbox,  4, 0, 1, 1)
 
         vision_group = QGroupBox("Vision Feedback")
         vision_group.setLayout(vision_layout)
@@ -274,6 +279,11 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         settings.visual_cueing_blink_rate = self.blink_rate_dspinbox.value()
         # cueing cueing size
         settings.visual_cueing_size = self.cue_fov_size_spinbox.value()
+        # goad reached visual cueing
+        if self.cueing_goal_reached_checkbox.isChecked():
+            settings.visual_goal_reached_cueing = True
+        else:
+            settings.visual_goal_reached_cueing = False
 
         # haptic
         # enable
@@ -394,6 +404,11 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # visual cueing outse fov size
         if settings.visual_cueing_size != self.cue_fov_size_spinbox.value():
             self.cue_fov_size_spinbox.setValue(settings.visual_cueing_size)
+
+        # goal reached visual cue
+        if settings.visual_goal_reached_cueing != self.cueing_goal_reached_checkbox.isChecked():
+            self.cueing_goal_reached_checkbox.setChecked(settings.visual_goal_reached_cueing)
+        
 
         # haptic
         # enable

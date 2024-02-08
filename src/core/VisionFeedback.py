@@ -121,9 +121,7 @@ class VisionFeedback:
         self.landmark_cueing_outside_fov = False
         self.visual_cueing_size = 2
         self.visual_cueing_blink_rate = 1.5
-        # self.visual_cueing_goal_reached_blink_rate = 0.8
         self.goal_reached_cueing = False
-        self.goal_reached_blink_counts = 0
         self.goal_reached_max_blinks = 2  # setting to blinks twice
 
         # state
@@ -136,6 +134,7 @@ class VisionFeedback:
         # visual cueing
         self.visual_cueing_goal_reached_blink_state = False
         self.visual_cueing_goal_reached_blink_time = time.time()
+        self.goal_reached_blink_counts = 0
         self.visual_cueing_blink_state = True
         self.visual_cueing_blink_time = time.time()
 
