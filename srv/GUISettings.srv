@@ -59,6 +59,8 @@ bool is_navigating
 bool map_always_update
 bool is_map_closed
 
+bool performance_rosbag_recording
+
 float32 vr_display_rotation
 float32 vr_display_depth
 string vr_blur_kernel_size
@@ -131,6 +133,8 @@ bool visual_goal_reached_cueing
 bool is_navigating
 bool map_always_update
 bool is_map_closed
+
+bool performance_rosbag_recording
 
 float32 vr_display_depth
 string vr_blur_kernel_size

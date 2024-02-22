@@ -128,6 +128,9 @@ class CoreNode:
         # visibility tracking
         self.tracked_visibility_pts = []
 
+        # performance 
+        self.performance_rosbag_recording = False
+
         # state
         # mapping        
         self.mapping_msg = None
@@ -192,6 +195,13 @@ class CoreNode:
         #self.pub_ugv_goals = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
+        # Performance logging
+        self.pub_rosbag_record_starts_signal = rospy.Publisher("/core/rosbag_record_starts", EmptyMsg, queue_size=1)
+        self.pub_rosbag_record_stops_signal = rospy.Publisher("/core/rosbag_record_stops", EmptyMsg, queue_size=1)
+        self.pub_nav_starts_signal = rospy.Publisher("/core/nav_starts", EmptyMsg, queue_size=1)
+        self.pub_nav_stops_signal = rospy.Publisher("/core/nav_stops", EmptyMsg, queue_size=1)
+        self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
+
 
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
@@ -400,6 +410,15 @@ class CoreNode:
             req.argus_filter_ce_invariant_pixel_count
         )
 
+        # performance update
+        if req.performance_rosbag_recording == True and self.performance_rosbag_recording == False:
+            self.performance_rosbag_recording = True
+            self.pub_rosbag_record_starts_signal.publish(EmptyMsg())
+        elif req.performance_rosbag_recording == False and self.performance_rosbag_recording == True:
+            self.performance_rosbag_recording = False
+            self.pub_rosbag_record_stops_signal.publish(EmptyMsg())
+
+
         return self.build_gui_settings_response()
 
 
@@ -516,6 +535,9 @@ class CoreNode:
         resp.argus_filter_ce_invariant_pixel_count = self.vision.getArgusFilterParamters()
 
         #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
+
+        # performance
+        resp.performance_rosbag_recording = self.performance_rosbag_recording
 
         return resp
 
@@ -1503,6 +1525,7 @@ class CoreNode:
         self.audio.play_goal_audio()
 
         self.vision_final_goal_reached = True
+        self.pub_nav_final_goal_reached_signal.publish(EmptyMsg())
         
         self.stop_navigation()
         
@@ -1530,6 +1553,8 @@ class CoreNode:
 
         # launch nav controller
         self.pub_ugv_launch.publish(BoolMsg(True))
+        # update logging signal
+        self.pub_nav_starts_signal.publish(EmptyMsg())
 
 
     def stop_navigation(self):
@@ -1543,6 +1568,7 @@ class CoreNode:
         self.publish_stop_ugv_goal()                # update nav goal controller
         self.publish_nav_goals_visualization()      # update visualizations for nav goal
         self.publish_clear_trajectory()             # update visualizations for path planning
+        self.pub_nav_stops_signal.publish(EmptyMsg())      # update logging signal
 
 
     def close_rtabmap(self):

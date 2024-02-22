@@ -214,12 +214,31 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
         audio_group = QGroupBox("Audio Feedback")
         audio_group.setLayout(audio_layout)
+        
+        # Performance Feedback
+        # 
+        # start recording button
+        self.start_perf_recording_button = QPushButton("Start Recording")
+        self.start_perf_recording_button.clicked.connect(self.start_recording_clicked_callback)
+        # stop recording button
+        self.stop_perf_recording_button = QPushButton("Stop Recording")
+        self.stop_perf_recording_button.clicked.connect(self.stop_recording_clicked_callback)
+        self.set_performance_recording(False)
+
+        # layout
+        performance_layout = QGridLayout()
+        performance_layout.addWidget(self.start_perf_recording_button,   0, 0, 1, 1)
+        performance_layout.addWidget(self.stop_perf_recording_button,    0, 1, 1, 1)
+
+        performance_group = QGroupBox("Performance Feedback")
+        performance_group.setLayout(performance_layout)
 
         # widget layout
         widget_layout = QVBoxLayout()
         widget_layout.addWidget(vision_group)
         widget_layout.addWidget(haptic_group)
         widget_layout.addWidget(audio_group)
+        widget_layout.addWidget(performance_group)
         self.setLayout(widget_layout)
 
         self.widget_initialized = True
@@ -319,6 +338,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         else: assert(False)
         settings.audio_distance_threshold = self.audio_distance_threshold_qspinbox.value()
         settings.audio_speech_period = self.speech_period_qspinbox.value()
+
+        # performance
+        settings.performance_rosbag_recording = self.is_perfornance_recording()
 
         return settings
 
@@ -461,8 +483,51 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             self.speech_period_qspinbox.setValue(settings.audio_speech_period)
             state_change = True
 
+        # perfomance
+        #
+        if settings.performance_rosbag_recording != self.is_perfornance_recording():
+            self.set_performance_recording(settings.performance_rosbag_recording)
+            state_change = True
+
         return state_change
 
+
+    ### GUI Callbacks
+    def start_recording_clicked_callback(self):
+        
+        self.set_performance_recording(True)
+        if self.widget_initialized:
+            self.state_changed()
+        
+    def stop_recording_clicked_callback(self):
+        
+        self.set_performance_recording(False)
+        if self.widget_initialized:
+            self.state_changed()
+
+
+    ### Other Methods
+
+    def set_performance_recording(self, enable_recording):
+        
+        if enable_recording:
+            self.start_perf_recording_button.setEnabled(False)
+            self.stop_perf_recording_button.setEnabled(True)
+            self.start_perf_recording_button.setStyleSheet("")
+            self.stop_perf_recording_button.setStyleSheet("background-color : #bc5148")
+        else:
+            self.start_perf_recording_button.setEnabled(True)
+            self.stop_perf_recording_button.setEnabled(False)
+            self.start_perf_recording_button.setStyleSheet("background-color : #85c88a")
+            self.stop_perf_recording_button.setStyleSheet("")
+
+
+    def is_perfornance_recording(self):
+
+        if self.start_perf_recording_button.isEnabled():
+            return False
+        else:
+            return True
 
     #---------------------
     # Qt Slots
