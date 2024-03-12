@@ -415,9 +415,20 @@ class CoreNode:
 
         # performance update
         if req.performance_rosbag_recording == True and self.performance_rosbag_recording == False:
-            self.performance_rosbag_recording = True
-            rospy.loginfo("-----> START STATS ROSBAG RECORDING ...")
-            self.rosbagRecorder.start()
+            
+            rospy.loginfo("-----> ROSBAG RECORDING:")
+            ret = self.rosbagRecorder.start()
+            if ret == -1:
+                rospy.logwarn(" rosbag recording already recording")
+            elif ret == -2:
+                rospy.logerr(" rosbag recording: config file doesn't exist !! ")
+                self.performance_rosbag_recording = False
+            elif ret == 0:
+                self.performance_rosbag_recording = True
+                rospy.loginfo(" STARTS RECORDING ...")
+            else:
+                rospy.logerr(" rosbag recording: ERROR ")
+                self.performance_rosbag_recording = False
 
         elif req.performance_rosbag_recording == False and self.performance_rosbag_recording == True:
             self.performance_rosbag_recording = False

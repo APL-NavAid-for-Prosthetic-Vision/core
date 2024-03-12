@@ -34,6 +34,7 @@ class RosbagRecorder:
 
         ## base file names
         self.file_name = configs["file_name_output"]
+        self.file_name_orig = self.file_name
         self.config_file_name = configs["config_file_name"]
 
 
@@ -44,8 +45,6 @@ class RosbagRecorder:
         # user workspace dir
         self.user_home_dir = pathlib.Path.home()
         self.output_bags_dir = os.path.join(self.user_home_dir, configs["output_dir"])
-
-        print(f" self.output_bags_dir= {self.output_bags_dir} ")
 
         # check if output folder needs to be created
         if not os.path.isdir(self.output_bags_dir):
@@ -68,15 +67,16 @@ class RosbagRecorder:
             return -1
         
         # check the file name and config file are valid
-        if file_name is not "":
+        if file_name != "":
             self.file_name = file_name
 
-        if config_file_name is not "":
+        if config_file_name != "":
             self.config_file_name = config_file_name
         
         # check the config_file_name is available in the folder
-        ## todo
-
+        config_file_path = pathlib.Path(os.path.join(self.config_files_dir, self.config_file_name))
+        if not config_file_path.is_file():
+            return -2
 
         # append timestamp to name
         # this is the output file
@@ -102,8 +102,14 @@ class RosbagRecorder:
         if self.state is RosbagState.IDLE:
             return -1
         
+        ## function to stop process
 
+
+
+        # ----
+    
         # update state
         self.state = RosbagState.IDLE
+        self.file_name = self.file_name_orig
 
         return 0
