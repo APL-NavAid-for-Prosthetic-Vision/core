@@ -241,6 +241,10 @@ class CoreNode:
     def shutdown(self):
         self.auxialiary_feedback_thread.join()
 
+        ## close rosbag recorder if it still recording
+        self.rosbagRecorder.stop()
+        
+
 
     ### Support Threads
 
@@ -432,9 +436,9 @@ class CoreNode:
 
         elif req.performance_rosbag_recording == False and self.performance_rosbag_recording == True:
             self.performance_rosbag_recording = False
-            rospy.loginfo("-----> STOP RECORD ROSBAG !!!")
+            rospy.loginfo("----->  RECORD ROSBAG:")
             self.rosbagRecorder.stop()
-
+            rospy.loginfo(f"       STOPPED ...")
 
         return self.build_gui_settings_response()
 
