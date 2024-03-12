@@ -42,6 +42,7 @@ from core.AudioFeedback import AudioMode, AudioFeedback
 from core.StimROI import StimROI
 from core.AppCfg import AppCfg
 import core.utility
+from core.RosbagRecorder import RosbagRecorder, RosbagState
 
 
 
@@ -55,6 +56,7 @@ class CoreNode:
         self.listener = tf.TransformListener()
 
         self.cfg = AppCfg()
+        self.app_cfg = self.cfg.get_app_cfg()
         self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
 
         self.publish_debug_images = False
@@ -196,8 +198,6 @@ class CoreNode:
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
         # Performance logging
-        self.pub_rosbag_record_starts_signal = rospy.Publisher("/core/rosbag_record_starts", EmptyMsg, queue_size=1)
-        self.pub_rosbag_record_stops_signal = rospy.Publisher("/core/rosbag_record_stops", EmptyMsg, queue_size=1)
         self.pub_nav_starts_signal = rospy.Publisher("/core/nav_starts", EmptyMsg, queue_size=1)
         self.pub_nav_stops_signal = rospy.Publisher("/core/nav_stops", EmptyMsg, queue_size=1)
         self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
@@ -229,6 +229,10 @@ class CoreNode:
         #self.map_always_update = self.update_map_always_update()
         self.update_map_always_update(self.map_always_update)
 
+        ## Rosbag recorder object
+        self.rosbagRecorder = RosbagRecorder(self.app_cfg["rosbag_recorder"])
+       
+
         # Start auxiliary threads
         self.auxialiary_feedback_thread = Thread(target=self.run_auxiliary_feedback_thread)
         self.auxialiary_feedback_thread.start()
@@ -258,8 +262,7 @@ class CoreNode:
         """
         resp = TactorIndexFunctionsResponse()
         
-        app_cfg = self.cfg.get_app_cfg()
-        resp.indexed_tactor_functions = app_cfg['haptic']['indexed_tactor_functions']
+        resp.indexed_tactor_functions = self.app_cfg['haptic']['indexed_tactor_functions']
         return resp
 
 
@@ -413,10 +416,13 @@ class CoreNode:
         # performance update
         if req.performance_rosbag_recording == True and self.performance_rosbag_recording == False:
             self.performance_rosbag_recording = True
-            self.pub_rosbag_record_starts_signal.publish(EmptyMsg())
+            rospy.loginfo("-----> START STATS ROSBAG RECORDING ...")
+            self.rosbagRecorder.start()
+
         elif req.performance_rosbag_recording == False and self.performance_rosbag_recording == True:
             self.performance_rosbag_recording = False
-            self.pub_rosbag_record_stops_signal.publish(EmptyMsg())
+            rospy.loginfo("-----> STOP RECORD ROSBAG !!!")
+            self.rosbagRecorder.stop()
 
 
         return self.build_gui_settings_response()

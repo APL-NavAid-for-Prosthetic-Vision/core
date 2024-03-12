@@ -46,7 +46,7 @@ class AppCfg:
 
     def get_app_cfg(self):
 
-        cfg = {'haptic':{}}
+        cfg = {'haptic':{}, 'rosbag_recorder':{}}
         # haptic cfg        
         indexed_tactor_functions = rospy.get_param('haptic/indexed_tactor_functions', ['far_left','left','right','far_right','forward','up','reserved','down'])
         function_to_tactor_index = {}
@@ -55,6 +55,13 @@ class AppCfg:
                 function_to_tactor_index[function] = i
         cfg['haptic']['indexed_tactor_functions'] = indexed_tactor_functions 
         cfg['haptic']['function_to_tactor_index'] = function_to_tactor_index
+
+        # rosbag_recorder cfg
+        cfg['rosbag_recorder']['file_name_output'] = rospy.get_param('rosbag_recorder/file_name_output', 1)
+        cfg['rosbag_recorder']['config_file_name'] = rospy.get_param('rosbag_recorder/config_file_name', 1) 
+        cfg['rosbag_recorder']['config_files_dir'] = rospy.get_param('rosbag_recorder/config_files_dir', 1) 
+        cfg['rosbag_recorder']['output_dir'] = rospy.get_param('rosbag_recorder/output_dir', 1) 
+
         return cfg
 
 
