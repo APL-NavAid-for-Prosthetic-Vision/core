@@ -42,7 +42,7 @@ from core.AudioFeedback import AudioMode, AudioFeedback
 from core.StimROI import StimROI
 from core.AppCfg import AppCfg
 import core.utility
-from core.RosbagRecorder import RosbagRecorder, RosbagState
+from core.RosbagRecorder import RosbagRecorder
 
 
 
@@ -421,7 +421,7 @@ class CoreNode:
         if req.performance_rosbag_recording == True and self.performance_rosbag_recording == False:
             
             rospy.loginfo("-----> ROSBAG RECORDING:")
-            ret = self.rosbagRecorder.start()
+            ret = self.rosbagRecorder.start(req.rosbag_file_name, req.rosbag_config_file_name)
             if ret == -1:
                 rospy.logwarn(" rosbag recording already recording")
             elif ret == -2:
