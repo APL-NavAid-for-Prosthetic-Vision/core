@@ -42,6 +42,7 @@ from core.AudioFeedback import AudioMode, AudioFeedback
 from core.StimROI import StimROI
 from core.AppCfg import AppCfg
 import core.utility
+from core.RosbagRecorder import RosbagRecorder
 
 
 
@@ -55,6 +56,7 @@ class CoreNode:
         self.listener = tf.TransformListener()
 
         self.cfg = AppCfg()
+        self.app_cfg = self.cfg.get_app_cfg()
         self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
 
         self.publish_debug_images = False
@@ -75,6 +77,7 @@ class CoreNode:
         # mapping
         self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
         self.is_navigating = False
+        self.is_map_closed = False    # only trigger when rtabmap has been closed
 
         # static settings
         self.landmark_update_period = 1.0   # seconds
@@ -109,6 +112,7 @@ class CoreNode:
         self.nav_goal_idx = -1
         self.last_pub_nav_goal_lock = Lock()
         self.last_pub_nav_goal = None
+        self.vision_final_goal_reached = False
         # path planning
         self.path_lock = Lock()
         self.path = None
@@ -129,6 +133,9 @@ class CoreNode:
         
         # visibility tracking
         self.tracked_visibility_pts = []
+
+        # performance 
+        self.performance_rosbag_recording = False
 
         # state
         # mapping        
@@ -194,6 +201,11 @@ class CoreNode:
         #self.pub_ugv_goals = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
+        # Performance logging
+        self.pub_nav_starts_signal = rospy.Publisher("/core/nav_starts", EmptyMsg, queue_size=1)
+        self.pub_nav_stops_signal = rospy.Publisher("/core/nav_stops", EmptyMsg, queue_size=1)
+        self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
+
 
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
@@ -231,11 +243,17 @@ class CoreNode:
         self.audio_feedback_thread = Thread(target=self.run_audio_feedback_thread)
         self.audio_feedback_thread.start()
 
+        ## Rosbag recorder object
+        self.rosbagRecorder = RosbagRecorder(self.app_cfg["rosbag_recorder"])
+
 
     def shutdown(self):
         self.haptic_feedback_thread.join()
         self.audio_feedback_thread.join()
 
+        ## close rosbag recorder if it still recording
+        self.rosbagRecorder.stop()
+        
 
     ### Auxiliary Thread Routines
 
@@ -268,8 +286,7 @@ class CoreNode:
         """
         resp = TactorIndexFunctionsResponse()
         
-        app_cfg = self.cfg.get_app_cfg()
-        resp.indexed_tactor_functions = app_cfg['haptic']['indexed_tactor_functions']
+        resp.indexed_tactor_functions = self.app_cfg['haptic']['indexed_tactor_functions']
         return resp
 
 
@@ -383,6 +400,12 @@ class CoreNode:
         else:
             self.goal_type = req.goal_type
 
+        self.vision.goal_cueing_outside_fov = req.goal_cueing_outside_fov
+        self.vision.landmark_cueing_outside_fov = req.landmark_cueing_outside_fov
+        self.vision.visual_cueing_size = req.visual_cueing_size
+        self.vision.visual_cueing_blink_rate = req.visual_cueing_blink_rate
+        self.vision.goal_reached_cueing = req.visual_goal_reached_cueing
+
         # mapping control
         self.update_map_always_update(req.map_always_update)
 
@@ -392,7 +415,12 @@ class CoreNode:
             self.start_navigation()
         elif not req.is_navigating and self.is_navigating:
             self.stop_navigation()
-        
+
+        # close map
+        if req.is_map_closed and not self.is_map_closed:
+            # should only be called once
+            self.close_rtabmap()
+
         # VR control
         self.vr_cfg.width = req.vision_width
         self.vr_cfg.height = req.vision_height
@@ -415,6 +443,29 @@ class CoreNode:
             req.argus_filter_ce_invariant_pixel_count
         )
 
+        # performance update
+        if req.performance_rosbag_recording == True and self.performance_rosbag_recording == False:
+            
+            rospy.loginfo("-----> ROSBAG RECORDING:")
+            ret = self.rosbagRecorder.start(req.rosbag_file_name, req.rosbag_config_file_name)
+            if ret == -1:
+                rospy.logwarn(" rosbag recording already recording")
+            elif ret == -2:
+                rospy.logerr(" rosbag recording: config file doesn't exist !! ")
+                self.performance_rosbag_recording = False
+            elif ret == 0:
+                self.performance_rosbag_recording = True
+                rospy.loginfo(" STARTS RECORDING ...")
+            else:
+                rospy.logerr(" rosbag recording: ERROR ")
+                self.performance_rosbag_recording = False
+
+        elif req.performance_rosbag_recording == False and self.performance_rosbag_recording == True:
+            self.performance_rosbag_recording = False
+            rospy.loginfo("----->  RECORD ROSBAG:")
+            self.rosbagRecorder.stop()
+            rospy.loginfo(f"       STOPPED ...")
+
         return self.build_gui_settings_response()
 
 
@@ -436,6 +487,12 @@ class CoreNode:
         resp.goal_scaling = self.vision.goal_scaling
         resp.goal_blink_enable = self.vision.goal_blink_enable
         resp.goal_blink_rate = self.vision.goal_blink_rate
+
+        resp.goal_cueing_outside_fov = self.vision.goal_cueing_outside_fov
+        resp.landmark_cueing_outside_fov = self.vision.landmark_cueing_outside_fov
+        resp.visual_cueing_size = self.vision.visual_cueing_size
+        resp.visual_cueing_blink_rate = self.vision.visual_cueing_blink_rate
+        resp.visual_goal_reached_cueing = self.vision.goal_reached_cueing
 
         # landmark control
         resp.landmark_visibility = self.vision.show_landmark_mode
@@ -515,6 +572,7 @@ class CoreNode:
         # mapping control
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
+        resp.is_map_closed = self.is_map_closed
 
         # VR control
         resp.vr_display_depth = self.vr_cfg.display_depth
@@ -531,6 +589,9 @@ class CoreNode:
         resp.argus_filter_ce_invariant_pixel_count = self.vision.getArgusFilterParamters()
 
         #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
+
+        # performance
+        resp.performance_rosbag_recording = self.performance_rosbag_recording
 
         return resp
 
@@ -784,7 +845,7 @@ class CoreNode:
 
             # process landmark and goal overlays
             self.processVisionOverlaysOnROI(image)
-
+            
             # publish vision feedback image
             self.vision.sendVisionFeedback(image, rospy.Time.now())
 
@@ -883,7 +944,7 @@ class CoreNode:
             # overlay nav point on image
             nav_pt = self.getNavOverlayPoint()
             if nav_pt is not None:
-
+            
                 # get nav goal offset relative to map
                 goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(nav_pt, body_pos_map)
                 
@@ -912,6 +973,14 @@ class CoreNode:
             # process landmark cue overlay
             for landmark_offset in landmark_offsets:
                 self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, landmark_offset)
+
+        # ----------
+        # final_goal_reached
+        if self.vision_final_goal_reached and self.vision.goal_reached_cueing:
+            goal_reached_cue_completed = self.vision.overlay_goal_reached_cue_roi(stimImg)
+            if goal_reached_cue_completed:
+                # update if cueing when cueing comepleted
+                self.vision_final_goal_reached = False
                 
 
     def processVisionOverlaysOnROI(self, stimImg):
@@ -1537,6 +1606,9 @@ class CoreNode:
     def final_goal_reached(self):
         self.haptic.play_goal_pattern()
         self.audio.play_goal_audio()
+
+        self.vision_final_goal_reached = True
+        self.pub_nav_final_goal_reached_signal.publish(EmptyMsg())
         
         self.stop_navigation()
         
@@ -1564,6 +1636,8 @@ class CoreNode:
 
         # launch nav controller
         self.pub_ugv_launch.publish(BoolMsg(True))
+        # update logging signal
+        self.pub_nav_starts_signal.publish(EmptyMsg())
 
 
     def stop_navigation(self):
@@ -1577,6 +1651,22 @@ class CoreNode:
         self.publish_stop_ugv_goal()                # update nav goal controller
         self.publish_nav_goals_visualization()      # update visualizations for nav goal
         self.publish_clear_trajectory()             # update visualizations for path planning
+        self.pub_nav_stops_signal.publish(EmptyMsg())      # update logging signal
+
+
+    def close_rtabmap(self):
+        """
+        closes rtabmap , which stores the map in the database.
+        """
+    
+        self.is_map_closed = True
+
+        try:
+            close_map_query = rospy.ServiceProxy('/rtabmap/close_rtabmap', Empty)
+            close_map_query(EmptyRequest())
+        except rospy.ServiceException as e:
+            rospy.logerr("rtabmap service 'close_rtabmap' is not available : %s"%e)
+            return
 
 
     def get_selected_landmark(self):

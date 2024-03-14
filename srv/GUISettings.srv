@@ -61,8 +61,19 @@ string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
 
+bool goal_cueing_outside_fov
+bool landmark_cueing_outside_fov
+int32 visual_cueing_size
+float32 visual_cueing_blink_rate
+bool visual_goal_reached_cueing
+
 bool is_navigating
 bool map_always_update
+bool is_map_closed
+
+bool performance_rosbag_recording
+string rosbag_file_name
+string rosbag_config_file_name
 
 float32 vr_display_rotation
 float32 vr_display_depth
@@ -139,8 +150,17 @@ string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
 
+bool goal_cueing_outside_fov
+bool landmark_cueing_outside_fov
+int32 visual_cueing_size
+float32 visual_cueing_blink_rate
+bool visual_goal_reached_cueing
+
 bool is_navigating
 bool map_always_update
+bool is_map_closed
+
+bool performance_rosbag_recording
 
 float32 vr_display_depth
 string vr_blur_kernel_size

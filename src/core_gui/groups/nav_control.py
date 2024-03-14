@@ -51,6 +51,10 @@ class NavControl(WidgetBase, QGroupBox):
         self.stop_nav_button.clicked.connect(self.stop_nav_clicked_callback)
         # initialize start/stop buttons
         self.set_navigating(False)
+        # close map (rtabmap) - button - saves the map to database.
+        self.close_map_button = QPushButton("Close Map")
+        self.close_map_button.clicked.connect(self.close_map_clicked_callback)
+        self.close_map_button.setEnabled(True)
 
         # Goal Coordinate Group
         goal_coord_group = QGroupBox()
@@ -184,10 +188,13 @@ class NavControl(WidgetBase, QGroupBox):
 
         # widget layout
         layout = QGridLayout()
-        layout.addWidget(self.start_nav_button, 0, 0, 1, 1)
-        layout.addWidget(self.stop_nav_button,  0, 1, 1, 1)
-        layout.addWidget(goal_coord_group,      1, 0, 1, 2)
+
+        layout.addWidget(self.close_map_button, 0, 1, 1, 1)
+        layout.addWidget(self.start_nav_button, 1, 0, 1, 1)
+        layout.addWidget(self.stop_nav_button,  1, 1, 1, 1)
+        layout.addWidget(goal_coord_group,      2, 0, 1, 2)
         layout.addWidget(goal_settings_group,   3, 0, 1, 2)
+
         self.setLayout(layout)
 
         # configure linked widgets
@@ -274,6 +281,14 @@ class NavControl(WidgetBase, QGroupBox):
         self.state_changed()
 
 
+    def close_map_clicked_callback(self):
+        rospy.logdebug("NavControl::close_map_clicked_callback()")
+        self.set_navigating(False)
+        self.close_map()
+        self.state_changed()
+        rospy.logdebug(" return NavControl::close_map_clicked_callback()")
+
+
     def set_goal_coord_button_callback(self):
         # Convert to a goal message
         msg = Point()
@@ -294,6 +309,14 @@ class NavControl(WidgetBase, QGroupBox):
         else:
             return True
 
+
+    def is_map_closed(self):
+        if self.close_map_button.isEnabled():
+            return False
+        else:
+            return True
+
+
     def set_navigating(self, enable_nav):
         if enable_nav:
             self.start_nav_button.setEnabled(False)
@@ -305,6 +328,13 @@ class NavControl(WidgetBase, QGroupBox):
             self.stop_nav_button.setEnabled(False)
             self.start_nav_button.setStyleSheet("background-color : #85c88a")
             self.stop_nav_button.setStyleSheet("")
+
+
+    def close_map(self):
+        rospy.logdebug("NavControl::close_map()")
+        self.close_map_button.setEnabled(False)
+        self.close_map_button.setStyleSheet("background-color : #bc5148")
+        rospy.logdebug(" return NavControl::close_map()")
 
 
     ### Widget Base Methods
@@ -342,6 +372,18 @@ class NavControl(WidgetBase, QGroupBox):
         if settings.is_navigating != self.is_navigating():
             self.set_navigating(settings.is_navigating)
             state_change = True
+
+        if settings.is_map_closed != self.is_map_closed():
+            # map cannot be re-opened once closed
+            # its functionality is for saving the map prior to shut-down
+            # re-opening map requires restart of application
+            # therefore, here we are only concerned about closing the map
+            if self.is_map_closed() is False:
+                self.set_navigating(False)
+                self.close_map()
+                state_change = True
+            else:
+                rospy.logerr("Error: map cannot be reopened after it is closed")
 
         # goal visibility
         if settings.goal_visibility != self.goal_visibility_options[self.goal_visibility_combo.currentIndex()]:
@@ -426,6 +468,7 @@ class NavControl(WidgetBase, QGroupBox):
         
         # nav state
         settings.is_navigating = self.is_navigating()
+        settings.is_map_closed = self.is_map_closed()
 
         # goal visibility
         settings.goal_visibility = self.goal_visibility_options[self.goal_visibility_combo.currentIndex()]

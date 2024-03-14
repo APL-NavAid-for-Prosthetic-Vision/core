@@ -120,6 +120,8 @@ class VisionFeedback:
         self.landmark_cueing_outside_fov = False
         self.visual_cueing_size = 2
         self.visual_cueing_blink_rate = 1.5
+        self.goal_reached_cueing = False
+        self.goal_reached_max_blinks = 2  # setting to blinks twice
 
         # state
         # landmarks
@@ -129,6 +131,9 @@ class VisionFeedback:
         self.goal_blink_state = True
         self.goal_blink_time = time.time()
         # visual cueing
+        self.visual_cueing_goal_reached_blink_state = False
+        self.visual_cueing_goal_reached_blink_time = time.time()
+        self.goal_reached_blink_counts = 0
         self.visual_cueing_blink_state = True
         self.visual_cueing_blink_time = time.time()
 
@@ -205,7 +210,7 @@ class VisionFeedback:
         """
 
         # compute gray scale image
-        grayImg = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) 
+        grayImg = cv2.cvtColor(rgbImg, cv2.COLOR_RGB2GRAY) 
         return grayImg
 
         # crop to implant ROI
@@ -859,3 +864,38 @@ class VisionFeedback:
                 else:
                     rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
+    
+    def overlay_goal_reached_cue_roi(self, roiImg) -> bool:
+        """
+        This methods overlays a visual cue that the goal has been reached
+
+        Returns:
+        visual_cue_completed : a bool with the state of completion of the cue, it might take couple iteration for completion
+        """
+
+        # blink state
+        if (time.time() - self.visual_cueing_goal_reached_blink_time) > (1 / self.visual_cueing_blink_rate):
+            self.visual_cueing_goal_reached_blink_state = not self.visual_cueing_goal_reached_blink_state
+            self.visual_cueing_goal_reached_blink_time = time.time()
+            if self.visual_cueing_goal_reached_blink_state:
+                self.goal_reached_blink_counts += 1
+        if not self.visual_cueing_goal_reached_blink_state:
+            # update state of completion for cue
+            if self.goal_reached_blink_counts >= self.goal_reached_max_blinks:
+                self.goal_reached_blink_counts = 0
+                return True
+            else:
+                return False
+
+        # gray scale 
+        roiImg[:,:] = 255
+
+        #rospy.logwarn(f" overlay_goal_reached_cue_roi: goal_reached_blink_counts={self.goal_reached_blink_counts}")
+
+        # update state of completion for cue
+        if self.goal_reached_blink_counts > self.goal_reached_max_blinks:
+            self.goal_reached_blink_counts = 0
+            return True
+        else:
+            return False
+    

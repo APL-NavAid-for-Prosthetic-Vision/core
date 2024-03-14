@@ -11,3 +11,14 @@ haptic:
   # where 'reserved' means the corresponding tactor index is not used  
   indexed_tactor_functions: ['far_left','left','right','far_right','forward','up','reserved','down']
 
+
+rosbag_recorder:
+  # file_name_output: initial test name "stats_study_test_run" 
+  # config_file_name: initial test config for this run;  "study_test_run_cfg.yaml"
+  # config_files_dir:  path to dir where to look for the config files, relative to project root directory ; "cfg/rosbag_recorder"
+  # output_dir: path to dir where to store recorded rosbags, relative to user workspace "workspace/rosbags/stats_recorder"
+
+  file_name_output: "stats_study_test_run"
+  config_file_name: "study_test_run_cfg.yaml"
+  config_files_dir: "cfg/rosbag_recorder"
+  output_dir: "workspace/rosbags/stats_recorder"

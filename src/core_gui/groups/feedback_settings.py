@@ -84,6 +84,32 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.background_intensity_spinbox.valueChanged.connect(self.gui_state_changed)
         self.background_intensity_spinbox.setMaximum(255)
         self.background_intensity_spinbox.setValue(13)
+        # cueing outside fov
+        self.cueing_outside_fov_checkbox = QCheckBox("Outside FOV Cueing")        
+        self.cueing_outside_fov_checkbox.clicked.connect(self.gui_state_changed)
+        self.cueing_outside_fov_checkbox.setChecked(False)
+        # blink rate fov
+        blink_rate_label = QLabel("Blink (Hz)")
+        self.blink_rate_dspinbox = QDoubleSpinBox()
+        self.blink_rate_dspinbox.setKeyboardTracking(False)
+        self.blink_rate_dspinbox.valueChanged.connect(self.gui_state_changed)
+        self.blink_rate_dspinbox.setRange(0.1, 5.)
+        self.blink_rate_dspinbox.setSingleStep(0.1)
+        self.blink_rate_dspinbox.setValue(1.0)
+        # size fov
+        size_label = QLabel("Size")
+        self.cue_fov_size_spinbox = QSpinBox()
+        self.cue_fov_size_spinbox.setKeyboardTracking(False)
+        self.cue_fov_size_spinbox.valueChanged.connect(self.gui_state_changed)
+        self.cue_fov_size_spinbox.setMaximum(5.)
+        self.cue_fov_size_spinbox.setMinimum(1.)
+        self.cue_fov_size_spinbox.setSingleStep(1.)
+        self.cue_fov_size_spinbox.setValue(1.)
+        # goal reached visual cue
+        self.cueing_goal_reached_checkbox = QCheckBox("Goal Reached Cueing")        
+        self.cueing_goal_reached_checkbox.clicked.connect(self.gui_state_changed)
+        self.cueing_goal_reached_checkbox.setChecked(False)
+
         # layout
         vision_layout = QGridLayout()
         vision_layout.addWidget(self.vision_enable_checkbox,        0, 0, 1, 1)
@@ -100,6 +126,13 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         vision_layout.addWidget(self.foreground_max_intensity_spinbox,  1, 5, 1, 1)
         vision_layout.addWidget(background_intensity_label,         2, 4, 1, 1, Qt.AlignRight)
         vision_layout.addWidget(self.background_intensity_spinbox,  2, 5, 1, 1)
+        vision_layout.addWidget(self.cueing_outside_fov_checkbox,   3, 0, 1, 1)
+        vision_layout.addWidget(blink_rate_label,                   3, 2, 1, 1, Qt.AlignRight)
+        vision_layout.addWidget(self.blink_rate_dspinbox,           3, 3, 1, 1)
+        vision_layout.addWidget(size_label,                         3, 4, 1, 1, Qt.AlignRight)
+        vision_layout.addWidget(self.cue_fov_size_spinbox,          3, 5, 1, 1)
+        vision_layout.addWidget(self.cueing_goal_reached_checkbox,  4, 0, 1, 1)
+
         vision_group = QGroupBox("Vision Feedback")
         vision_group.setLayout(vision_layout)
 
@@ -283,12 +316,31 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
         audio_group = QGroupBox("Audio Feedback")
         audio_group.setLayout(audio_layout)
+        
+        # Performance Feedback
+        # 
+        # start recording button
+        self.start_perf_recording_button = QPushButton("Start Recording")
+        self.start_perf_recording_button.clicked.connect(self.start_recording_clicked_callback)
+        # stop recording button
+        self.stop_perf_recording_button = QPushButton("Stop Recording")
+        self.stop_perf_recording_button.clicked.connect(self.stop_recording_clicked_callback)
+        self.set_performance_recording(False)
+
+        # layout
+        performance_layout = QGridLayout()
+        performance_layout.addWidget(self.start_perf_recording_button,   0, 0, 1, 1)
+        performance_layout.addWidget(self.stop_perf_recording_button,    0, 1, 1, 1)
+
+        performance_group = QGroupBox("Performance Feedback")
+        performance_group.setLayout(performance_layout)
 
         # widget layout
         widget_layout = QVBoxLayout()
         widget_layout.addWidget(vision_group)
         widget_layout.addWidget(haptic_group)
         widget_layout.addWidget(audio_group)
+        widget_layout.addWidget(performance_group)
         self.setLayout(widget_layout)
 
         self.widget_initialized = True
@@ -331,6 +383,28 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         settings.vision_background_intensity = self.background_intensity_spinbox.value()
         settings.vision_min_depth = self.min_depth_dspinbox.value()
         settings.vision_max_depth = self.max_depth_dspinbox.value()
+
+        # cueing outside fov 
+        if self.cueing_outside_fov_checkbox.isChecked():
+            if settings.goal_type == 'Waypoint':
+                settings.goal_cueing_outside_fov = True
+                settings.landmark_cueing_outside_fov = False
+            elif settings.goal_type == 'Landmark':
+                settings.goal_cueing_outside_fov = False
+                settings.landmark_cueing_outside_fov = True
+        else:
+            settings.goal_cueing_outside_fov = False
+            settings.landmark_cueing_outside_fov = False
+
+        # cueing blink rate
+        settings.visual_cueing_blink_rate = self.blink_rate_dspinbox.value()
+        # cueing cueing size
+        settings.visual_cueing_size = self.cue_fov_size_spinbox.value()
+        # goad reached visual cueing
+        if self.cueing_goal_reached_checkbox.isChecked():
+            settings.visual_goal_reached_cueing = True
+        else:
+            settings.visual_goal_reached_cueing = False
 
         # haptic
         # enable
@@ -392,6 +466,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         settings.audio_obstacle_clearance_angle_deg = self.clearance_angle_qspinbox.value()
         settings.audio_obstacle_clearance_distance_near_ft = self.clearance_distance_near_qspinbox.value()
         settings.audio_obstacle_clearance_distance_far_ft = self.clearance_distance_far_qspinbox.value()
+
+        # performance
+        settings.performance_rosbag_recording = self.is_perfornance_recording()
 
         return settings
 
@@ -463,6 +540,25 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         if settings.vision_min_depth != self.min_depth_dspinbox.value():
             self.min_depth_dspinbox.setValue(settings.vision_min_depth)
             state_change = True
+        # cueing outside fov 
+        if settings.goal_type == 'Waypoint':
+            if settings.goal_cueing_outside_fov != self.cueing_outside_fov_checkbox.isChecked():
+                self.cueing_outside_fov_checkbox.setChecked(settings.goal_cueing_outside_fov)
+        elif settings.goal_type == 'Landmark':
+            if settings.landmark_cueing_outside_fov != self.cueing_outside_fov_checkbox.isChecked():
+                self.cueing_outside_fov_checkbox.setChecked(settings.landmark_cueing_outside_fov)
+
+        # cueing blink rate
+        if settings.visual_cueing_blink_rate != self.blink_rate_dspinbox.value():
+            self.blink_rate_dspinbox.setValue(settings.visual_cueing_blink_rate)
+        # visual cueing outse fov size
+        if settings.visual_cueing_size != self.cue_fov_size_spinbox.value():
+            self.cue_fov_size_spinbox.setValue(settings.visual_cueing_size)
+
+        # goal reached visual cue
+        if settings.visual_goal_reached_cueing != self.cueing_goal_reached_checkbox.isChecked():
+            self.cueing_goal_reached_checkbox.setChecked(settings.visual_goal_reached_cueing)
+        
 
         # haptic
         # enable
@@ -563,8 +659,51 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             self.clearance_distance_far_qspinbox.setValue(settings.audio_obstacle_clearance_distance_far_ft)
             state_change = True
 
+        # perfomance
+        #
+        if settings.performance_rosbag_recording != self.is_perfornance_recording():
+            self.set_performance_recording(settings.performance_rosbag_recording)
+            state_change = True
+
         return state_change
 
+
+    ### GUI Callbacks
+    def start_recording_clicked_callback(self):
+        
+        self.set_performance_recording(True)
+        if self.widget_initialized:
+            self.state_changed()
+        
+    def stop_recording_clicked_callback(self):
+        
+        self.set_performance_recording(False)
+        if self.widget_initialized:
+            self.state_changed()
+
+
+    ### Other Methods
+
+    def set_performance_recording(self, enable_recording):
+        
+        if enable_recording:
+            self.start_perf_recording_button.setEnabled(False)
+            self.stop_perf_recording_button.setEnabled(True)
+            self.start_perf_recording_button.setStyleSheet("")
+            self.stop_perf_recording_button.setStyleSheet("background-color : #bc5148")
+        else:
+            self.start_perf_recording_button.setEnabled(True)
+            self.stop_perf_recording_button.setEnabled(False)
+            self.start_perf_recording_button.setStyleSheet("background-color : #85c88a")
+            self.stop_perf_recording_button.setStyleSheet("")
+
+
+    def is_perfornance_recording(self):
+
+        if self.start_perf_recording_button.isEnabled():
+            return False
+        else:
+            return True
 
     #---------------------
     # Qt Slots

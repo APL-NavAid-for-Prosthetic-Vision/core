@@ -1,0 +1,17 @@
+##
+#
+#
+
+
+topics:
+  # - "rtabmap/map_manager_stats"
+  # - "rtabmap/info"
+  # - "rtabmap/input_process_thread_stats"
+  - "/rtabmap/localization_pose"
+  - "/tf" 
+  - "/tf_static"
+  - "/core/nav_starts"
+  - "/core/nav_stops"
+  - "/core/nav_final_goal_reached"
+  - "/republish/0_rrt_pre_smooth"
+  - "/device_base/goal"
