@@ -350,10 +350,12 @@ class CoreNode:
 
         # audio settings
         self.audio.enable_feedback = req.audio_enable
+        self.audio.enable_obstacle_alert = req.audio_enable_obstacle_alert
+        self.audio.enable_path_guidance = req.audio_enable_path_guidance
         self.audio.feedback_update_rate = req.audio_update_rate
 
         # audio obstacle settings
-        self.audio.obstacle_announce_enable = req.audio_obstacle_announce_enable
+        self.audio.set_use_ding_for_obstacle_alert(req.audio_use_ding_for_obstacle_alert)
         self.audio.obstacle_announce_only_closest = req.audio_obstacle_announce_only_closest
         self.audio.obstacle_limit_closest_to_announcement_range = req.audio_obstacle_limit_closest_to_announcement_range
         self.audio.obstacle_announce_range_from_center_deg = req.audio_obstacle_announce_range_from_center_deg
@@ -542,10 +544,12 @@ class CoreNode:
 
         # audio settings
         resp.audio_enable = self.audio.enable_feedback
+        resp.audio_enable_obstacle_alert = self.audio.enable_obstacle_alert
+        resp.audio_enable_path_guidance = self.audio.enable_path_guidance
         resp.audio_update_rate = self.audio.feedback_update_rate
 
         # audio obstacle settings
-        resp.audio_obstacle_announce_enable = self.audio.obstacle_announce_enable
+        resp.audio_use_ding_for_obstacle_alert = self.audio.use_ding_for_obstacle_alert
         resp.audio_obstacle_announce_only_closest = self.audio.obstacle_announce_only_closest
         resp.audio_obstacle_limit_closest_to_announcement_range = self.audio.obstacle_limit_closest_to_announcement_range
         resp.audio_obstacle_announce_range_from_center_deg = self.audio.obstacle_announce_range_from_center_deg
@@ -1922,7 +1926,7 @@ class CoreNode:
 
     def update_audio_feedback_local_obstacle_map(self, current_time: float):
         
-        if self.audio.obstacle_announce_enable:
+        if self.audio.enable_obstacle_alert:
                 
             # copy local obstacle map data modified by other threads
             with self.local_obstacles_lock:
@@ -1984,7 +1988,7 @@ class CoreNode:
 
     def update_audio_feedback_path(self, current_time):
 
-        if self.audio.path_announce_enable:
+        if self.audio.enable_path_guidance:
 
             # get current path to destination
             path, path_last_update_time = self.get_path_for_feedback()

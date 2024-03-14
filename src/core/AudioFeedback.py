@@ -62,13 +62,14 @@ class AudioFeedback:
         # Application Parameters
         self.one_shot_debug = False
 
-        self.enable_feedback = True     # used externally
-        self.feedback_update_rate = 4   # used externally
+        self.enable_feedback = True         # used externally
+        self.enable_obstacle_alert = True   # used externally
+        self.enable_path_guidance = True    # used externally
+        self.feedback_update_rate = 4       # used externally
 
-        self.path_announce_enable = True    # used externally
         self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
 
-        self.obstacle_announce_enable = True    # used externally
+        self.use_ding_for_obstacle_alert = True
         self.obstacle_announce_only_closest = False
         self.obstacle_limit_closest_to_announcement_range = False
         self.obstacle_announce_range_from_center_deg = 45
@@ -80,30 +81,14 @@ class AudioFeedback:
         self.obstacle_clearance_distance_near_ft = 2
         self.obstacle_clearance_distance_far_ft = 3
         
-        self.split_generated_text = False   # if true then textual phrases will be split into small parts;
-                                            # this allows pregenerated audio to be stored more compactly and
-                                            # pieced together to form phrases, but causes phrases to sound robotic
-        self.split_text_clip_end_seconds = 0.31 # amount of time to remove from the end of text-generated audio segments
-                                                # when piecing together segments to form phrases to remove delays between segments
-        self.obstacle_alert_use_ding = True    # switch between ding and verbal alert
-        if self.obstacle_alert_use_ding:
-            self.obstacle_alert_type = 'audio_file'
-            self.obstacle_alert_sound_singular = "notification_sound_1_short.mp3"
-            self.obstacle_alert_sound_plural = "notification_sound_1_short.mp3"
-            self.obstacle_alert_volume_adjust_db = 5.0
-            self.obstacle_alert_clip_end_seconds = 0.0
-        else:
-            self.obstacle_alert_type = 'text'
-            self.obstacle_alert_sound_singular = "Obstacle"
-            self.obstacle_alert_sound_plural = "Obstacles"
-            self.obstacle_alert_volume_adjust_db = 0.0
-            self.obstacle_alert_clip_end_seconds = self.split_text_clip_end_seconds
+        self.split_generated_text = False           # if true then textual phrases will be split into small parts;
+                                                    # this allows pregenerated audio to be stored more compactly and
+                                                    # pieced together to form phrases, but causes phrases to sound robotic
+        self.split_text_clip_end_seconds = 0.31     # amount of time to remove from the end of text-generated audio segments
+                                                    # when piecing together segments to form phrases to remove delays between segments
 
-        # self.landmark_dist_threshold_ft = 5.0
-        # self.landmark_secondary_dist_threshold_ft = 20.0
-        # self.landmark_speech_period = 3.0
-        # self.landmark_announce_percent_change = 0.4     # how much percentage change to announce distance
-        # #self.speech_segment_length_period = 7.0 #every n seconds, announce segment length if we're path planning
+        # initialize other parameters
+        self.set_use_ding_for_obstacle_alert(self.use_ding_for_obstacle_alert)
 
         # Application State
         self.audio_playing_lock = Lock()
@@ -111,8 +96,11 @@ class AudioFeedback:
 
         self.last_announced_path_length = None
 
-        self.reannounce_obstacles = False       # DO NOT MODIFY DIRECTLY (use set/get methods)
+        self.reannounce_obstacles = False
         self.reannounce_obstacles_lock = Lock()
+        
+        self.reannounce_path_guidance = False
+        self.reannounce_path_guidance_lock = Lock()
 
         self.obstacles_near_announced_map = []
         self.obstacles_far_announced_map = []
@@ -135,7 +123,34 @@ class AudioFeedback:
 
         # ROS subscribers
         rospy.Subscriber("/core_gui/reannounce_obstacles", Empty, self.reannounce_obstacles_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/reannounce_path_guidance", Empty, self.reannounce_path_guidance_callback, queue_size=1)
 
+
+
+    ### ROS Callbacks
+
+    def reannounce_obstacles_callback(self, msg):
+        self.set_reannounce_obstacles()
+
+    def reannounce_path_guidance_callback(self, msg):
+        self.set_reannounce_path_guidance()
+
+
+
+    def set_use_ding_for_obstacle_alert(self, use_ding: bool):
+        self.use_ding_for_obstacle_alert = use_ding        
+        if use_ding:
+            self.obstacle_alert_type = 'audio_file'
+            self.obstacle_alert_sound_singular = "notification_sound_1_short.mp3"
+            self.obstacle_alert_sound_plural = "notification_sound_1_short.mp3"
+            self.obstacle_alert_volume_adjust_db = 5.0
+            self.obstacle_alert_clip_end_seconds = 0.0
+        else:
+            self.obstacle_alert_type = 'text'
+            self.obstacle_alert_sound_singular = "Obstacle"
+            self.obstacle_alert_sound_plural = "Obstacles"
+            self.obstacle_alert_volume_adjust_db = 0.0
+            self.obstacle_alert_clip_end_seconds = self.split_text_clip_end_seconds
 
     def set_reannounce_obstacles(self):
         with self.reannounce_obstacles_lock:
@@ -145,8 +160,13 @@ class AudioFeedback:
         with self.reannounce_obstacles_lock:
             self.reannounce_obstacles = False
 
-    def reannounce_obstacles_callback(self, msg):
-        self.set_reannounce_obstacles()
+    def set_reannounce_path_guidance(self):
+        with self.reannounce_path_guidance_lock:
+            self.reannounce_path_guidance = True
+
+    def clear_reannounce_path_guidance(self):
+        with self.reannounce_path_guidance_lock:
+            self.reannounce_path_guidance = False
 
 
     def process_path(self, path, bodyOrigin_map):
@@ -154,22 +174,27 @@ class AudioFeedback:
         path    numpy array (2xn) with (x,y) values
         """
 
-        if path is None or not self.path_announce_enable:
+        if path is None or not self.enable_path_guidance:
             self.last_announced_path_length = None
             return
 
         path_length = self.get_path_length(path)
 
-        announce_path_length = False
-        if self.last_announced_path_length is None:
-            # always announce initial path length
-            announce_path_length = True
-        else:
-            # otherwise only announce if we crossed a path announcement interval
-            for interval in self.path_length_announcement_intervals:
-                if path_length <= interval and self.last_announced_path_length > interval:
+        with self.reannounce_path_guidance_lock:
+            if self.reannounce_path_guidance:
+                announce_path_length = True
+                self.reannounce_path_guidance = False
+            else:
+                announce_path_length = False
+                if self.last_announced_path_length is None:
+                    # always announce initial path length
                     announce_path_length = True
-                    break
+                else:
+                    # otherwise only announce if we crossed a path announcement interval
+                    for interval in self.path_length_announcement_intervals:
+                        if path_length <= interval and self.last_announced_path_length > interval:
+                            announce_path_length = True
+                            break
 
         if announce_path_length:
             self.announce_path_length(path_length, bodyOrigin_map)
@@ -336,169 +361,170 @@ class AudioFeedback:
         
         # process obstacle points in sorted order
         closest_obstacle_processed = False
-        while len(obstacles_min_heap) > 0 and \
-                not (self.obstacle_announce_only_closest and closest_obstacle_processed): # if enabled, process only the first (closest point)
+        with self.reannounce_obstacles_lock:
+            while len(obstacles_min_heap) > 0 and \
+                    not (self.obstacle_announce_only_closest and closest_obstacle_processed): # if enabled, process only the first (closest point)
 
-            # get point parameters
-            obstacle_square_distance, obstacle_point_map, obstacle_point_body = heapq.heappop(obstacles_min_heap)
-            obstacle_point_heading = self.heading_from_bodypoint2d(obstacle_point_body)
+                # get point parameters
+                obstacle_square_distance, obstacle_point_map, obstacle_point_body = heapq.heappop(obstacles_min_heap)
+                obstacle_point_heading = self.heading_from_bodypoint2d(obstacle_point_body)
 
-            if self.one_shot_debug: print(f"heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}")
+                if self.one_shot_debug: print(f"heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}")
 
-            # compute zone parameters
-            # skip points lieing outside the announcement zones
-            if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_deg:
-                if not self.obstacle_limit_closest_to_announcement_range:
+                # compute zone parameters
+                # skip points lieing outside the announcement zones
+                if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_deg:
+                    if not self.obstacle_limit_closest_to_announcement_range:
+                        closest_obstacle_processed = True
+                    continue
+                else:
                     closest_obstacle_processed = True
-                continue
-            else:
-                closest_obstacle_processed = True
-            obstacle_zone_index = (obstacle_point_heading + zone_origin_offset_from_center) // 30
-            obstacle_zone_index = int(min(max(0, obstacle_zone_index), num_zones-1))
+                obstacle_zone_index = (obstacle_point_heading + zone_origin_offset_from_center) // 30
+                obstacle_zone_index = int(min(max(0, obstacle_zone_index), num_zones-1))
 
-            # distance check
-            # check that point is within range for announcement
-            near_threshold_met = False
-            far_threshold_met = False
-            # near announcement
-            if obstacle_square_distance <= announce_square_distance_near:
-                near_threshold_met = True
+                # distance check
+                # check that point is within range for announcement
+                near_threshold_met = False
+                far_threshold_met = False
+                # near announcement
+                if obstacle_square_distance <= announce_square_distance_near:
+                    near_threshold_met = True
 
-                if self.one_shot_debug:
-                    print(f"Near Announcement Threshold:")
-                    print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}, heading: {obstacle_point_heading}")
+                    if self.one_shot_debug:
+                        print(f"Near Announcement Threshold:")
+                        print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}, heading: {obstacle_point_heading}")
 
-                # check for closer obstacle at this zone index
-                # (near zones only)
-                # check new near announcments
-                if new_near_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_near_zones[obstacle_zone_index].square_distance:
-                    continue    # a closer new obstacle exists
+                    # check for closer obstacle at this zone index
+                    # (near zones only)
+                    # check new near announcments
+                    if new_near_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_near_zones[obstacle_zone_index].square_distance:
+                        continue    # a closer new obstacle exists
 
-                if not self.reannounce_obstacles:
-
-                    # check previous near announcements in this zone
-                    if len(near_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance:
-                        continue    # a closer prior announcment exists
-
-                    # for the globally closest obstacle setting, check if a closer prior
-                    # announcement exists anywhere if not limiting to the announcement range
-                    if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
-                        for zone_idx in range(num_zones):
-                            if len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance:
-                                continue    # a closer global announcement exists
-                        for zone_element in near_unzoned:
-                            if obstacle_square_distance >= zone_element.square_distance:
-                                continue    # a closer global announcement exists
-
-            # far announcement
-            elif obstacle_square_distance <= announce_square_distance_far:
-                #print(f"far_threshold_met:  obstacle_square_distance {obstacle_square_distance} <= announce_square_distance_far {announce_square_distance_far}")
-                far_threshold_met = True
-
-                if self.one_shot_debug:
-                    print(f"Far Announcement Threshold:")
-                    print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}, heading: {obstacle_point_heading}")
-
-                # check for closer point at this zone index
-                # (near and far zones)
-                #  Note: any point existing in a new near zone is closer than a far point by definition
-                if new_near_zones[obstacle_zone_index] is not None or \
-                        (new_far_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_far_zones[obstacle_zone_index].square_distance):
-                    continue    # a closer new obstacle exists
-
-                if not self.reannounce_obstacles:
-
-                    # Note: points existing in a previously announced near zone might not be closer than a
-                    #       far point because near points are not cleared until they reach the clearing distance
-                    #       which may be farther away than the near announcment threshold distance
-                    if (len(near_zones[obstacle_zone_index]) > 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance) or \
-                            (len(far_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= far_zones[obstacle_zone_index][far_zones_closest_index[obstacle_zone_index]].square_distance):
-                        continue    # a closer prior announcment exists
-
-                    # for the globally closest obstacle setting,
-                    # potentially check if a closer prior announcement exists anywhere
-                    if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
-                        for zone_idx in range(num_zones):
-                            if (len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance) or \
-                                    (len(far_zones[zone_idx]) > 0 and obstacle_square_distance >= far_zones[zone_idx][far_zones_closest_index[zone_idx]].square_distance):
-                                continue    # a closer global announcement exists
-                        for zone_element in far_unzoned:
-                            if obstacle_square_distance >= zone_element.square_distance:
-                                continue    # a closer global announcement exists
-            else:
-                # point is out-of-range
-                continue
-
-            # clearance check
-            # check that point has sufficient clearance from previous announcements
-            clearance_met = True
-
-            # near zone check applies to both near and far points
-            if near_threshold_met or far_threshold_met:
-                # consolidate near zone announcements into one list
-                clearance_zone_elements = []
-                for zidx in range(num_zones):
-                    # prior announced zoned points
                     if not self.reannounce_obstacles:
-                        clearance_zone_elements += near_zones[zidx]
-                    # newly queued announcements
-                    if new_near_zones[zidx] is not None:
-                        clearance_zone_elements.append(new_near_zones[zidx])
-                # prior announced unzoned points
-                if not self.reannounce_obstacles:
-                    clearance_zone_elements += near_unzoned
 
-                # check consolidated list
-                for zone_element in clearance_zone_elements:
-                    # clearance distance
-                    square_clearance = np.sum((obstacle_point_body - zone_element.point_body)**2)
-                    if square_clearance < clearance_square_distance_near:
-                        clearance_met = False
-                        break
-                    # clearance angle from closer points
-                    if zone_element.square_distance < obstacle_square_distance and \
-                            abs(obstacle_point_heading - zone_element.point_heading) < self.obstacle_clearance_angle_deg:
-                        clearance_met = False
-                        break
+                        # check previous near announcements in this zone
+                        if len(near_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance:
+                            continue    # a closer prior announcment exists
 
-            # far zone check applies only to far points
-            if clearance_met and far_threshold_met:
-                # consolidate far zone announcements into one list
-                clearance_zone_elements = []
-                for zidx in range(num_zones):
-                    # prior announced zoned points
+                        # for the globally closest obstacle setting, check if a closer prior
+                        # announcement exists anywhere if not limiting to the announcement range
+                        if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
+                            for zone_idx in range(num_zones):
+                                if len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance:
+                                    continue    # a closer global announcement exists
+                            for zone_element in near_unzoned:
+                                if obstacle_square_distance >= zone_element.square_distance:
+                                    continue    # a closer global announcement exists
+
+                # far announcement
+                elif obstacle_square_distance <= announce_square_distance_far:
+                    #print(f"far_threshold_met:  obstacle_square_distance {obstacle_square_distance} <= announce_square_distance_far {announce_square_distance_far}")
+                    far_threshold_met = True
+
+                    if self.one_shot_debug:
+                        print(f"Far Announcement Threshold:")
+                        print(f"  Zone {obstacle_zone_index}, map: {obstacle_point_map}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}, heading: {obstacle_point_heading}")
+
+                    # check for closer point at this zone index
+                    # (near and far zones)
+                    #  Note: any point existing in a new near zone is closer than a far point by definition
+                    if new_near_zones[obstacle_zone_index] is not None or \
+                            (new_far_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_far_zones[obstacle_zone_index].square_distance):
+                        continue    # a closer new obstacle exists
+
                     if not self.reannounce_obstacles:
-                        clearance_zone_elements += far_zones[zidx]
-                    # newly queued announcements
-                    if new_far_zones[zidx] is not None:
-                        clearance_zone_elements.append(new_far_zones[zidx])
-                # prior announced unzoned points
-                if not self.reannounce_obstacles:
-                    clearance_zone_elements += far_unzoned
 
-                # check consolidated list
-                for zone_element in clearance_zone_elements:
-                    # clearance distance
-                    square_clearance = np.sum((obstacle_point_body - zone_element.point_body)**2)
-                    if square_clearance < clearance_square_distance_far:
-                        clearance_met = False
-                        break
-                    # clearance angle from closer points
-                    if zone_element.square_distance < obstacle_square_distance and \
-                            abs(obstacle_point_heading - zone_element.point_heading) < self.obstacle_clearance_angle_deg:
-                        clearance_met = False
-                        break
+                        # Note: points existing in a previously announced near zone might not be closer than a
+                        #       far point because near points are not cleared until they reach the clearing distance
+                        #       which may be farther away than the near announcment threshold distance
+                        if (len(near_zones[obstacle_zone_index]) > 0 and obstacle_square_distance >= near_zones[obstacle_zone_index][near_zones_closest_index[obstacle_zone_index]].square_distance) or \
+                                (len(far_zones[obstacle_zone_index]) != 0 and obstacle_square_distance >= far_zones[obstacle_zone_index][far_zones_closest_index[obstacle_zone_index]].square_distance):
+                            continue    # a closer prior announcment exists
 
-            # queue point for new announcement
-            if clearance_met:
-                if near_threshold_met:
-                    new_near_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
-                elif far_threshold_met:
-                    new_far_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
-                if self.one_shot_debug: print("  queue announcement")
-            else:
-                if self.one_shot_debug: print("  clearance not met")
-                continue
+                        # for the globally closest obstacle setting,
+                        # potentially check if a closer prior announcement exists anywhere
+                        if self.obstacle_announce_only_closest and not self.obstacle_limit_closest_to_announcement_range:
+                            for zone_idx in range(num_zones):
+                                if (len(near_zones[zone_idx]) > 0 and obstacle_square_distance >= near_zones[zone_idx][near_zones_closest_index[zone_idx]].square_distance) or \
+                                        (len(far_zones[zone_idx]) > 0 and obstacle_square_distance >= far_zones[zone_idx][far_zones_closest_index[zone_idx]].square_distance):
+                                    continue    # a closer global announcement exists
+                            for zone_element in far_unzoned:
+                                if obstacle_square_distance >= zone_element.square_distance:
+                                    continue    # a closer global announcement exists
+                else:
+                    # point is out-of-range
+                    continue
+
+                # clearance check
+                # check that point has sufficient clearance from previous announcements
+                clearance_met = True
+
+                # near zone check applies to both near and far points
+                if near_threshold_met or far_threshold_met:
+                    # consolidate near zone announcements into one list
+                    clearance_zone_elements = []
+                    for zidx in range(num_zones):
+                        # prior announced zoned points
+                        if not self.reannounce_obstacles:
+                            clearance_zone_elements += near_zones[zidx]
+                        # newly queued announcements
+                        if new_near_zones[zidx] is not None:
+                            clearance_zone_elements.append(new_near_zones[zidx])
+                    # prior announced unzoned points
+                    if not self.reannounce_obstacles:
+                        clearance_zone_elements += near_unzoned
+
+                    # check consolidated list
+                    for zone_element in clearance_zone_elements:
+                        # clearance distance
+                        square_clearance = np.sum((obstacle_point_body - zone_element.point_body)**2)
+                        if square_clearance < clearance_square_distance_near:
+                            clearance_met = False
+                            break
+                        # clearance angle from closer points
+                        if zone_element.square_distance < obstacle_square_distance and \
+                                abs(obstacle_point_heading - zone_element.point_heading) < self.obstacle_clearance_angle_deg:
+                            clearance_met = False
+                            break
+
+                # far zone check applies only to far points
+                if clearance_met and far_threshold_met:
+                    # consolidate far zone announcements into one list
+                    clearance_zone_elements = []
+                    for zidx in range(num_zones):
+                        # prior announced zoned points
+                        if not self.reannounce_obstacles:
+                            clearance_zone_elements += far_zones[zidx]
+                        # newly queued announcements
+                        if new_far_zones[zidx] is not None:
+                            clearance_zone_elements.append(new_far_zones[zidx])
+                    # prior announced unzoned points
+                    if not self.reannounce_obstacles:
+                        clearance_zone_elements += far_unzoned
+
+                    # check consolidated list
+                    for zone_element in clearance_zone_elements:
+                        # clearance distance
+                        square_clearance = np.sum((obstacle_point_body - zone_element.point_body)**2)
+                        if square_clearance < clearance_square_distance_far:
+                            clearance_met = False
+                            break
+                        # clearance angle from closer points
+                        if zone_element.square_distance < obstacle_square_distance and \
+                                abs(obstacle_point_heading - zone_element.point_heading) < self.obstacle_clearance_angle_deg:
+                            clearance_met = False
+                            break
+
+                # queue point for new announcement
+                if clearance_met:
+                    if near_threshold_met:
+                        new_near_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
+                    elif far_threshold_met:
+                        new_far_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
+                    if self.one_shot_debug: print("  queue announcement")
+                else:
+                    if self.one_shot_debug: print("  clearance not met")
+                    continue
 
         # announce the newly queued zones
         far_points_changed = False
@@ -636,6 +662,7 @@ class AudioFeedback:
 
         self.one_shot_debug = False
         self.clear_reannounce_obstacles()
+
 
     def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
         

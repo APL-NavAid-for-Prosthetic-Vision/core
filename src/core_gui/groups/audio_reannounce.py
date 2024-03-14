@@ -12,19 +12,20 @@ from widget_base import WidgetBase
 from core.srv import GUISettingsRequest
 from core.srv import GUISettingsResponse
 
-class OtherControl(WidgetBase, QFrame):
+class AudioReannounce(WidgetBase, QGroupBox):
 
     def __init__(self, parent):
 
         WidgetBase.__init__(self, parent)
-        QFrame.__init__(self)
-        #self.setContentsMargins(0,0,0,0)
+        QGroupBox.__init__(self, "Audio Announcement")
+        #QFrame.__init__(self)
+        
         
         self.build_widget()
 
         # ROS Publishers
         self.pub_reannounce_obstacles = rospy.Publisher("/core_gui/reannounce_obstacles", Empty, queue_size=1)
-        self.pub_announce_landmarks = rospy.Publisher("/core_gui/announce_landmarks", Empty, queue_size=1)
+        self.pub_reannounce_path_guidance = rospy.Publisher("/core_gui/reannounce_path_guidance", Empty, queue_size=1)
 
 
     def build_widget(self):
@@ -32,19 +33,19 @@ class OtherControl(WidgetBase, QFrame):
         self.widget_initialized = False
 
         # Re-Announce Obstacles Button
-        reannounce_obstacles_button = QPushButton("Re-Announce Obstacles in View")
+        reannounce_obstacles_button = QPushButton("Re-Announce Obstacles")
         reannounce_obstacles_button.clicked.connect(self.publish_reannounce_obstacles)
-        reannounce_obstacles_button.setStyleSheet("background-color : #85c88a")
+        #reannounce_obstacles_button.setStyleSheet("background-color : #85c88a")
         
-        # Announce Landmarks Button
-        announce_landmarks_button = QPushButton("Announce Landmarks")
-        announce_landmarks_button.clicked.connect(self.publish_announce_landmarks)
-        announce_landmarks_button.setEnabled(False)
+        # Re-Announce Path Guidance
+        reannounce_path_guidance_button = QPushButton("Re-Announce Path Guidance")
+        reannounce_path_guidance_button.clicked.connect(self.publish_reannounce_path_guidance)
+        #reannounce_obstacles_button.setStyleSheet("background-color : #85c88a")
 
         # widget layout
         layout = QVBoxLayout()
         layout.addWidget(reannounce_obstacles_button)
-        layout.addWidget(announce_landmarks_button)
+        layout.addWidget(reannounce_path_guidance_button)
         self.setLayout(layout)
 
         self.widget_initialized = True
@@ -62,8 +63,8 @@ class OtherControl(WidgetBase, QFrame):
         self.pub_reannounce_obstacles.publish(Empty())
 
     @pyqtSlot()
-    def publish_announce_landmarks(self):
+    def publish_reannounce_path_guidance(self):
         """
-        Send announce landmarks message to trigger audio event
+        Send announce obstacles message to trigger audio event
         """
-        self.pub_announce_landmarks.publish(Empty())
+        self.pub_reannounce_path_guidance.publish(Empty())

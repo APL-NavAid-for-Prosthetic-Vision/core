@@ -25,10 +25,11 @@ bool haptic_invert_y
 float32 haptic_pulse_rate
 
 bool audio_enable
-string audio_mode
+bool audio_enable_obstacle_alert
+bool audio_enable_path_guidance
 float32 audio_update_rate
 
-bool audio_obstacle_announce_enable
+bool audio_use_ding_for_obstacle_alert
 bool audio_obstacle_announce_only_closest
 bool audio_obstacle_limit_closest_to_announcement_range
 float32 audio_obstacle_announce_range_from_center_deg
@@ -114,10 +115,11 @@ bool haptic_invert_y
 float32 haptic_pulse_rate
 
 bool audio_enable
-string audio_mode
+bool audio_enable_obstacle_alert
+bool audio_enable_path_guidance
 float32 audio_update_rate
 
-bool audio_obstacle_announce_enable
+bool audio_use_ding_for_obstacle_alert
 bool audio_obstacle_announce_only_closest
 bool audio_obstacle_limit_closest_to_announcement_range
 float32 audio_obstacle_announce_range_from_center_deg

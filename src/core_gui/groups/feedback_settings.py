@@ -180,6 +180,14 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.audio_enable_checkbox = QCheckBox("Audio Enable")
         self.audio_enable_checkbox.clicked.connect(self.gui_state_changed)
         self.audio_enable_checkbox.setChecked(True)  
+        # enable obstacle alert
+        self.audio_enable_obstacle_alert_checkbox = QCheckBox("Enable Obstacle Alert")
+        self.audio_enable_obstacle_alert_checkbox.clicked.connect(self.gui_state_changed)
+        self.audio_enable_obstacle_alert_checkbox.setChecked(True)
+        # enable path guidance
+        self.audio_enable_path_guidance_checkbox = QCheckBox("Enable Path Guidance")
+        self.audio_enable_path_guidance_checkbox.clicked.connect(self.gui_state_changed)
+        self.audio_enable_path_guidance_checkbox.setChecked(True)
         # audio update rate
         audio_update_rate_label = QLabel("Rate (Hz)")
         self.audio_update_rate_qspinbox = QDoubleSpinBox()
@@ -190,11 +198,10 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
 
         # Obstacle Avoidance:
-
-        # Enable Audio Obstacle Avoidance
-        self.enable_audio_obstacle_announcement_checkbox = QCheckBox("Enable Obstacle Avoidance")
-        self.enable_audio_obstacle_announcement_checkbox.clicked.connect(self.gui_state_changed)
-        self.enable_audio_obstacle_announcement_checkbox.setChecked(True)
+        # Use Ding for Obstacle Alert
+        self.use_ding_for_obstacle_alert_checkbox = QCheckBox("Use Ding for Obstacle Alert")
+        self.use_ding_for_obstacle_alert_checkbox.clicked.connect(self.gui_state_changed)
+        self.use_ding_for_obstacle_alert_checkbox.setChecked(True)
         # Closest Obstacle Control
         self.announce_closest_obstacle_checkbox = QCheckBox("Announce Only Closest Obstacle")
         self.announce_closest_obstacle_checkbox.clicked.connect(self.gui_state_changed)
@@ -262,7 +269,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
         # obstacle avoidance layout
         audio_obstacle_layout = QGridLayout()
-        audio_obstacle_layout.addWidget(self.enable_audio_obstacle_announcement_checkbox, 0, 0, 1, 2)
+        audio_obstacle_layout.addWidget(self.use_ding_for_obstacle_alert_checkbox, 0, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.announce_closest_obstacle_checkbox,    1, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.limit_closest_obstacle_range_checkbox, 2, 0, 1, 2)
         audio_obstacle_layout.addWidget(announcement_angle_range_label,     3, 0, 1, 1)
@@ -290,7 +297,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         audio_layout.addWidget(self.audio_enable_checkbox,      0, 0, 1, 1)
         audio_layout.addWidget(audio_update_rate_label,         0, 1, 1, 1, Qt.AlignRight)
         audio_layout.addWidget(self.audio_update_rate_qspinbox, 0, 2, 1, 1)
-        audio_layout.addWidget(audio_obstacle_group,            1, 0, 1, 5)
+        audio_layout.addWidget(self.audio_enable_obstacle_alert_checkbox,1, 0, 1, 1)
+        audio_layout.addWidget(self.audio_enable_path_guidance_checkbox, 2, 0, 1, 1)
+        audio_layout.addWidget(audio_obstacle_group,            3, 0, 1, 5)
         # group
         audio_group = QGroupBox("Audio Feedback")
         audio_group.setLayout(audio_layout)
@@ -409,13 +418,23 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         else:
             settings.audio_enable = False
         settings.audio_update_rate = self.audio_update_rate_qspinbox.value()
-
-        # audio obstacle settings
-        # announce obstacle enable
-        if self.enable_audio_obstacle_announcement_checkbox.isChecked():
-            settings.audio_obstacle_announce_enable = True
+        # obstacle alert
+        if self.audio_enable_obstacle_alert_checkbox.isChecked():
+            settings.audio_enable_obstacle_alert = True
         else:
-            settings.audio_obstacle_announce_enable = False
+            settings.audio_enable_obstacle_alert = False
+        # path guidance
+        if self.audio_enable_path_guidance_checkbox.isChecked():
+            settings.audio_enable_path_guidance = True
+        else:
+            settings.audio_enable_path_guidance = False
+
+        # audio obstacle alert settings
+        # use ding for obstacle alert
+        if self.use_ding_for_obstacle_alert_checkbox.isChecked():
+            settings.audio_use_ding_for_obstacle_alert = True
+        else:
+            settings.audio_use_ding_for_obstacle_alert = False
         # announce only closest obstacle
         if self.announce_closest_obstacle_checkbox.isChecked():
             settings.audio_obstacle_announce_only_closest = True
@@ -561,18 +580,32 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif not settings.audio_enable and self.audio_enable_checkbox.isChecked():
             self.audio_enable_checkbox.setChecked(False)
             state_change = True
+        # obstacle alert
+        if settings.audio_enable_obstacle_alert and not self.audio_enable_obstacle_alert_checkbox.isChecked():
+            self.audio_enable_obstacle_alert_checkbox.setChecked(True)
+            state_change = True
+        elif not settings.audio_enable_obstacle_alert and self.audio_enable_obstacle_alert_checkbox.isChecked():
+            self.audio_enable_obstacle_alert_checkbox.setChecked(False)
+            state_change = True
+        # path guidance
+        if settings.audio_enable_path_guidance and not self.audio_enable_path_guidance_checkbox.isChecked():
+            self.audio_enable_path_guidance_checkbox.setChecked(True)
+            state_change = True
+        elif not settings.audio_enable_path_guidance and self.audio_enable_path_guidance_checkbox.isChecked():
+            self.audio_enable_path_guidance_checkbox.setChecked(False)
+            state_change = True
         # audio update rate
         if settings.audio_update_rate != self.audio_update_rate_qspinbox.value():
             self.audio_update_rate_qspinbox.setValue(settings.audio_update_rate)
             state_change = True
 
-        # audio obstacle settings
-        # announce obstacle enable
-        if settings.audio_obstacle_announce_enable and not self.enable_audio_obstacle_announcement_checkbox.isChecked():
-            self.enable_audio_obstacle_announcement_checkbox.setChecked(True)
+        # audio obstacle alert settings
+        # use ding for obstacle alert
+        if settings.audio_use_ding_for_obstacle_alert and not self.use_ding_for_obstacle_alert_checkbox.isChecked():
+            self.use_ding_for_obstacle_alert_checkbox.setChecked(True)
             state_change = True
-        elif not settings.audio_obstacle_announce_enable and self.enable_audio_obstacle_announcement_checkbox.isChecked():
-            self.enable_audio_obstacle_announcement_checkbox.setChecked(False)
+        elif not settings.audio_use_ding_for_obstacle_alert and self.use_ding_for_obstacle_alert_checkbox.isChecked():
+            self.use_ding_for_obstacle_alert_checkbox.setChecked(False)
             state_change = True
         # announce only closest obstacle
         if settings.audio_obstacle_announce_only_closest and not self.announce_closest_obstacle_checkbox.isChecked():
