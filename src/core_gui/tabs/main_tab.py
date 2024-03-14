@@ -10,6 +10,7 @@ from groups.nav_control import NavControl
 from groups.waypoint_selector import WaypointSelector
 from groups.map_control import MapControl
 from groups.other_control import OtherControl
+from groups.rosbag_control import RosbagControl
 
 
 class MainTab(WidgetBase, QWidget): 
@@ -29,6 +30,7 @@ class MainTab(WidgetBase, QWidget):
         self.other_control = OtherControl(self)
         self.map_control = MapControl(self)
         self.landmark_control = LandmarkControl(self)
+        self.rosbag_control = RosbagControl(self)
         self.nav_control = NavControl(self)
         self.waypoint_selector = WaypointSelector(self)
 
@@ -36,6 +38,7 @@ class MainTab(WidgetBase, QWidget):
         self.widget_children.append(self.other_control)
         self.widget_children.append(self.map_control)
         self.widget_children.append(self.landmark_control)
+        self.widget_children.append(self.rosbag_control)
         self.widget_children.append(self.nav_control)
         self.widget_children.append(self.waypoint_selector)
         
@@ -50,6 +53,7 @@ class MainTab(WidgetBase, QWidget):
 
         layout_col2 = QVBoxLayout()
         layout_col2.setAlignment(Qt.AlignTop)
+        layout_col2.addWidget(self.rosbag_control)
         layout_col2.addWidget(self.nav_control)
         layout_col2.addWidget(self.waypoint_selector)
         group_col2 = QGroupBox()

@@ -38,7 +38,7 @@ from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
-from core.AudioFeedback import AudioMode, AudioFeedback
+from core.AudioFeedback import AudioFeedback
 from core.StimROI import StimROI
 from core.AppCfg import AppCfg
 import core.utility
@@ -135,7 +135,7 @@ class CoreNode:
         self.tracked_visibility_pts = []
 
         # performance 
-        self.performance_rosbag_recording = False
+        self.is_rosbag_recording = False
 
         # state
         # mapping        
@@ -350,13 +350,6 @@ class CoreNode:
 
         # audio settings
         self.audio.enable_feedback = req.audio_enable
-        if req.audio_mode == "Obstacle":
-            self.audio.mode = AudioMode.OBSTACLE
-        elif req.audio_mode == "Landmark":
-            self.audio.mode = AudioMode.LANDMARK
-        else:
-            rospy.logerr("Invalid audio_mode; mode not changed!")
-        #self.audio.dist_threshold = req.audio_distance_threshold
         self.audio.feedback_update_rate = req.audio_update_rate
 
         # audio obstacle settings
@@ -444,7 +437,7 @@ class CoreNode:
         )
 
         # performance update
-        if req.performance_rosbag_recording == True and self.performance_rosbag_recording == False:
+        if req.is_rosbag_recording == True and self.is_rosbag_recording == False:
             
             rospy.loginfo("-----> ROSBAG RECORDING:")
             ret = self.rosbagRecorder.start(req.rosbag_file_name, req.rosbag_config_file_name)
@@ -452,19 +445,19 @@ class CoreNode:
                 rospy.logwarn(" rosbag recording already recording")
             elif ret == -2:
                 rospy.logerr(" rosbag recording: config file doesn't exist !! ")
-                self.performance_rosbag_recording = False
+                self.is_rosbag_recording = False
             elif ret == 0:
-                self.performance_rosbag_recording = True
-                rospy.loginfo(" STARTS RECORDING ...")
+                self.is_rosbag_recording = True
+                rospy.loginfo("    ... RECORDING STARTED")
             else:
                 rospy.logerr(" rosbag recording: ERROR ")
-                self.performance_rosbag_recording = False
+                self.is_rosbag_recording = False
 
-        elif req.performance_rosbag_recording == False and self.performance_rosbag_recording == True:
-            self.performance_rosbag_recording = False
-            rospy.loginfo("----->  RECORD ROSBAG:")
+        elif req.is_rosbag_recording == False and self.is_rosbag_recording == True:
+            self.is_rosbag_recording = False
+            rospy.loginfo("-----> ROSBAG RECORDING:")
             self.rosbagRecorder.stop()
-            rospy.loginfo(f"       STOPPED ...")
+            rospy.loginfo(f"       ... RECORDING STOPPED")
 
         return self.build_gui_settings_response()
 
@@ -549,11 +542,6 @@ class CoreNode:
 
         # audio settings
         resp.audio_enable = self.audio.enable_feedback
-        if self.audio.mode is AudioMode.OBSTACLE:
-            resp.audio_mode = "Obstacle"
-        elif self.audio.mode is AudioMode.LANDMARK:
-            resp.audio_mode = "Landmark"
-        else: assert(False)
         resp.audio_update_rate = self.audio.feedback_update_rate
 
         # audio obstacle settings
@@ -591,7 +579,7 @@ class CoreNode:
         #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
         # performance
-        resp.performance_rosbag_recording = self.performance_rosbag_recording
+        resp.is_rosbag_recording = self.is_rosbag_recording
 
         return resp
 
@@ -766,7 +754,6 @@ class CoreNode:
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run Argus pipeline
             procImg = self.vision.process_argus_filter(rgbImg)
-
             image_precropped = True
 
         # Mode: DEPTH
@@ -787,7 +774,8 @@ class CoreNode:
         elif self.vision.mode is VisionMode.NONE:
             # generate blank image with background intensity 
             procImg = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
-        
+            image_precropped = True
+
         else:
             return
 

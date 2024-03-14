@@ -26,11 +26,6 @@ from rtabmap_ros.msg import ObstacleMapData, ObstaclesBBXMapData, ObstaclesLocal
 from rtabmap_ros.srv import *
 
 
-class AudioMode(Enum):
-    OBSTACLE = 1
-    LANDMARK = 2
-
-
 class AudioFeedback:
     """
     The class contains state information and processing routines used
@@ -67,7 +62,6 @@ class AudioFeedback:
         # Application Parameters
         self.one_shot_debug = False
 
-        self.mode = AudioMode.LANDMARK  # used externally
         self.enable_feedback = True     # used externally
         self.feedback_update_rate = 4   # used externally
 

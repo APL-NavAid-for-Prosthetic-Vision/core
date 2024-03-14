@@ -132,7 +132,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         vision_layout.addWidget(size_label,                         3, 4, 1, 1, Qt.AlignRight)
         vision_layout.addWidget(self.cue_fov_size_spinbox,          3, 5, 1, 1)
         vision_layout.addWidget(self.cueing_goal_reached_checkbox,  4, 0, 1, 1)
-
+        # group
         vision_group = QGroupBox("Vision Feedback")
         vision_group.setLayout(vision_layout)
 
@@ -162,6 +162,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.pulse_rate_qspinbox.setRange(0., 10.)
         self.pulse_rate_qspinbox.setSingleStep(0.1)
         self.pulse_rate_qspinbox.setValue(6.)
+
         # layout
         haptic_layout = QGridLayout()
         haptic_layout.addWidget(self.haptic_enable_checkbox,    0, 0, 1, 1)
@@ -170,6 +171,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         haptic_layout.addWidget(self.haptic_mode_combo,         0, 3, 1, 1)
         haptic_layout.addWidget(pulse_rate_label,               0, 4, 1, 1, Qt.AlignRight)
         haptic_layout.addWidget(self.pulse_rate_qspinbox,       0, 5, 1, 1)
+        # group
         haptic_group = QGroupBox("Haptic Feedback")
         haptic_group.setLayout(haptic_layout)
 
@@ -177,25 +179,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # enable
         self.audio_enable_checkbox = QCheckBox("Audio Enable")
         self.audio_enable_checkbox.clicked.connect(self.gui_state_changed)
-        self.audio_enable_checkbox.setChecked(True)
-        # mode
-        self.audio_modes = [            
-            'Obstacle',
-            'Landmark',
-        ]
-        audio_mode_label = QLabel("Mode")
-        self.audio_mode_combo = QComboBox()
-        self.audio_mode_combo.insertItems(0, self.audio_modes)
-        self.audio_mode_combo.currentIndexChanged.connect(self.gui_state_changed)    
-        self.audio_mode_combo.setCurrentIndex(0)
-        # # distance threshold
-        # audio_distance_threshold_label = QLabel("Max Distance (m)")
-        # self.audio_distance_threshold_qspinbox = QDoubleSpinBox()
-        # self.audio_distance_threshold_qspinbox.valueChanged.connect(self.gui_state_changed)
-        # self.audio_distance_threshold_qspinbox.setRange(0., 30.)
-        # self.audio_distance_threshold_qspinbox.setSingleStep(1.)
-        # self.audio_distance_threshold_qspinbox.setValue(1.)        
-        # speech period
+        self.audio_enable_checkbox.setChecked(True)  
+        # audio update rate
         audio_update_rate_label = QLabel("Rate (Hz)")
         self.audio_update_rate_qspinbox = QDoubleSpinBox()
         self.audio_update_rate_qspinbox.valueChanged.connect(self.gui_state_changed)
@@ -275,13 +260,11 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.clearance_distance_far_qspinbox.setSingleStep(1.)
         self.clearance_distance_far_qspinbox.setValue(3.)
 
-
-        # audio obstacle layout
+        # obstacle avoidance layout
         audio_obstacle_layout = QGridLayout()
         audio_obstacle_layout.addWidget(self.enable_audio_obstacle_announcement_checkbox, 0, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.announce_closest_obstacle_checkbox,    1, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.limit_closest_obstacle_range_checkbox, 2, 0, 1, 2)
-
         audio_obstacle_layout.addWidget(announcement_angle_range_label,     3, 0, 1, 1)
         audio_obstacle_layout.addWidget(self.announcement_range_qspinbox,   3, 1, 1, 1)
         audio_obstacle_layout.addWidget(announcement_distance_near_label,   4, 0, 1, 1)
@@ -298,53 +281,46 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         audio_obstacle_layout.addWidget(self.clearance_distance_near_qspinbox, 4, 3, 1, 1)
         audio_obstacle_layout.addWidget(clearance_distance_far_label,       5, 2, 1, 1)
         audio_obstacle_layout.addWidget(self.clearance_distance_far_qspinbox, 5, 3, 1, 1)
-
         # obstacle avoidance group
         audio_obstacle_group = QGroupBox("Obstacle Avoidance")
         audio_obstacle_group.setLayout(audio_obstacle_layout)
         
         # layout
         audio_layout = QGridLayout()
-        audio_layout.addWidget(self.audio_enable_checkbox,  0, 0, 1, 1)
-        audio_layout.addWidget(audio_mode_label,            0, 1, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.audio_mode_combo,       0, 2, 1, 1)
-        audio_layout.addWidget(audio_update_rate_label,         0, 3, 1, 1, Qt.AlignRight)
-        audio_layout.addWidget(self.audio_update_rate_qspinbox, 0, 4, 1, 1)
-        #audio_layout.addWidget(audio_distance_threshold_label, 1, 0, 1, 2, Qt.AlignRight)
-        #audio_layout.addWidget(self.audio_distance_threshold_qspinbox, 1, 2, 1, 1)
-        audio_layout.addWidget(audio_obstacle_group,        1, 0, 1, 5)
-
+        audio_layout.addWidget(self.audio_enable_checkbox,      0, 0, 1, 1)
+        audio_layout.addWidget(audio_update_rate_label,         0, 1, 1, 1, Qt.AlignRight)
+        audio_layout.addWidget(self.audio_update_rate_qspinbox, 0, 2, 1, 1)
+        audio_layout.addWidget(audio_obstacle_group,            1, 0, 1, 5)
+        # group
         audio_group = QGroupBox("Audio Feedback")
         audio_group.setLayout(audio_layout)
-        
-        # Performance Feedback
-        # 
-        # start recording button
-        self.start_perf_recording_button = QPushButton("Start Recording")
-        self.start_perf_recording_button.clicked.connect(self.start_recording_clicked_callback)
-        # stop recording button
-        self.stop_perf_recording_button = QPushButton("Stop Recording")
-        self.stop_perf_recording_button.clicked.connect(self.stop_recording_clicked_callback)
-        self.set_performance_recording(False)
 
-        # layout
-        performance_layout = QGridLayout()
-        performance_layout.addWidget(self.start_perf_recording_button,   0, 0, 1, 1)
-        performance_layout.addWidget(self.stop_perf_recording_button,    0, 1, 1, 1)
-
-        performance_group = QGroupBox("Performance Feedback")
-        performance_group.setLayout(performance_layout)
 
         # widget layout
         widget_layout = QVBoxLayout()
         widget_layout.addWidget(vision_group)
         widget_layout.addWidget(haptic_group)
         widget_layout.addWidget(audio_group)
-        widget_layout.addWidget(performance_group)
         self.setLayout(widget_layout)
 
         self.widget_initialized = True
 
+
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    @pyqtSlot()
+    def gui_state_changed(self):
+        if self.widget_initialized:
+            self.state_changed()
+
+
+    ### Widget Base Methods
 
     def get_state(self, settings: GUISettingsRequest):
         """
@@ -432,13 +408,6 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             settings.audio_enable = True
         else:
             settings.audio_enable = False
-        # mode
-        if self.audio_mode_combo.currentText() == "Obstacle":
-            settings.audio_mode = "Obstacle"
-        elif self.audio_mode_combo.currentText() == "Landmark":
-            settings.audio_mode = "Landmark"     
-        else: assert(False)
-        #settings.audio_distance_threshold = self.audio_distance_threshold_qspinbox.value()
         settings.audio_update_rate = self.audio_update_rate_qspinbox.value()
 
         # audio obstacle settings
@@ -466,9 +435,6 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         settings.audio_obstacle_clearance_angle_deg = self.clearance_angle_qspinbox.value()
         settings.audio_obstacle_clearance_distance_near_ft = self.clearance_distance_near_qspinbox.value()
         settings.audio_obstacle_clearance_distance_far_ft = self.clearance_distance_far_qspinbox.value()
-
-        # performance
-        settings.performance_rosbag_recording = self.is_perfornance_recording()
 
         return settings
 
@@ -595,18 +561,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         elif not settings.audio_enable and self.audio_enable_checkbox.isChecked():
             self.audio_enable_checkbox.setChecked(False)
             state_change = True
-        # mode
-        if settings.audio_mode == "Obstacle" and self.audio_mode_combo.currentText() != "Obstacle":
-            self.audio_mode_combo.setCurrentText("Obstacle")
-            state_change = True        
-        elif settings.audio_mode == "Landmark" and self.audio_mode_combo.currentText() != "Landmark":
-            self.audio_mode_combo.setCurrentText("Landmark")
-            state_change = True
-        # # distance threshold
-        # if settings.audio_distance_threshold != self.audio_distance_threshold_qspinbox.value():
-        #     self.audio_distance_threshold_qspinbox.setValue(settings.audio_distance_threshold)
-        #     state_change = True
-        # speech period
+        # audio update rate
         if settings.audio_update_rate != self.audio_update_rate_qspinbox.value():
             self.audio_update_rate_qspinbox.setValue(settings.audio_update_rate)
             state_change = True
@@ -659,61 +614,4 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             self.clearance_distance_far_qspinbox.setValue(settings.audio_obstacle_clearance_distance_far_ft)
             state_change = True
 
-        # perfomance
-        #
-        if settings.performance_rosbag_recording != self.is_perfornance_recording():
-            self.set_performance_recording(settings.performance_rosbag_recording)
-            state_change = True
-
         return state_change
-
-
-    ### GUI Callbacks
-    def start_recording_clicked_callback(self):
-        
-        self.set_performance_recording(True)
-        if self.widget_initialized:
-            self.state_changed()
-        
-    def stop_recording_clicked_callback(self):
-        
-        self.set_performance_recording(False)
-        if self.widget_initialized:
-            self.state_changed()
-
-
-    ### Other Methods
-
-    def set_performance_recording(self, enable_recording):
-        
-        if enable_recording:
-            self.start_perf_recording_button.setEnabled(False)
-            self.stop_perf_recording_button.setEnabled(True)
-            self.start_perf_recording_button.setStyleSheet("")
-            self.stop_perf_recording_button.setStyleSheet("background-color : #bc5148")
-        else:
-            self.start_perf_recording_button.setEnabled(True)
-            self.stop_perf_recording_button.setEnabled(False)
-            self.start_perf_recording_button.setStyleSheet("background-color : #85c88a")
-            self.stop_perf_recording_button.setStyleSheet("")
-
-
-    def is_perfornance_recording(self):
-
-        if self.start_perf_recording_button.isEnabled():
-            return False
-        else:
-            return True
-
-    #---------------------
-    # Qt Slots
-    #
-    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
-    #        and has the advantage of reducing the amount of memory used and is slightly faster
-    #
-    #---------------------
-
-    @pyqtSlot()
-    def gui_state_changed(self):
-        if self.widget_initialized:
-            self.state_changed()

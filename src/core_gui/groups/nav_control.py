@@ -188,10 +188,9 @@ class NavControl(WidgetBase, QGroupBox):
 
         # widget layout
         layout = QGridLayout()
-
-        layout.addWidget(self.close_map_button, 0, 1, 1, 1)
-        layout.addWidget(self.start_nav_button, 1, 0, 1, 1)
-        layout.addWidget(self.stop_nav_button,  1, 1, 1, 1)
+        layout.addWidget(self.start_nav_button, 0, 0, 1, 1)
+        layout.addWidget(self.stop_nav_button,  0, 1, 1, 1)
+        layout.addWidget(self.close_map_button, 1, 0, 1, 2)
         layout.addWidget(goal_coord_group,      2, 0, 1, 2)
         layout.addWidget(goal_settings_group,   3, 0, 1, 2)
 
@@ -241,6 +240,46 @@ class NavControl(WidgetBase, QGroupBox):
             self.set_goal_coord_button.setEnabled(False)    
         self.gui_state_changed()
 
+    @pyqtSlot()
+    def start_nav_clicked_callback(self):
+        self.set_navigating(True)
+        self.state_changed()
+
+    @pyqtSlot()
+    def stop_nav_clicked_callback(self):
+        self.set_navigating(False)
+        self.state_changed()
+
+    @pyqtSlot()
+    def close_map_clicked_callback(self):
+        rospy.logdebug("NavControl::close_map_clicked_callback()")
+        self.set_navigating(False)
+        self.close_map()
+        self.state_changed()
+        rospy.logdebug(" return NavControl::close_map_clicked_callback()")
+
+    @pyqtSlot()
+    def set_goal_coord_button_callback(self):
+        # Convert to a goal message
+        msg = Point()
+        msg.x = float(self.goalCoordX_LineEdit.text())
+        msg.y = float(self.goalCoordY_LineEdit.text())
+        msg.z = 0
+
+        # Publish goals
+        self.pub_goal_coordinate.publish(msg)
+
+
+
+    ### ROS Callbacks
+
+    def set_goal_coordinate_callback(self, msg: Point):
+        self.goalCoordX_LineEdit.setText(f'{msg.x:.2f}')
+        self.goalCoordY_LineEdit.setText(f'{msg.y:.2f}')
+
+
+
+    ### Other Methods
 
     def process_goal_scaling_combo_changed(self):
         print(f"{self.goal_scaling_options[self.goal_scaling_combo.currentIndex()]}")
@@ -262,53 +301,13 @@ class NavControl(WidgetBase, QGroupBox):
             self.blink_rate_dspinbox.setEnabled(False)
 
 
-    ### ROS Callbacks
-
-    def set_goal_coordinate_callback(self, msg: Point):
-        self.goalCoordX_LineEdit.setText(f'{msg.x:.2f}')
-        self.goalCoordY_LineEdit.setText(f'{msg.y:.2f}')
-
-
-    ### GUI Callbacks
-
-    def start_nav_clicked_callback(self):
-        self.set_navigating(True)
-        self.state_changed()
-
-
-    def stop_nav_clicked_callback(self):
-        self.set_navigating(False)
-        self.state_changed()
-
-
-    def close_map_clicked_callback(self):
-        rospy.logdebug("NavControl::close_map_clicked_callback()")
-        self.set_navigating(False)
-        self.close_map()
-        self.state_changed()
-        rospy.logdebug(" return NavControl::close_map_clicked_callback()")
-
-
-    def set_goal_coord_button_callback(self):
-        # Convert to a goal message
-        msg = Point()
-        msg.x = float(self.goalCoordX_LineEdit.text())
-        msg.y = float(self.goalCoordY_LineEdit.text())
-        msg.z = 0
-
-        # Publish goals
-        self.pub_goal_coordinate.publish(msg)
-
-
-    ### Other Methods
-
     def is_navigating(self):
 
         if self.start_nav_button.isEnabled():
             return False
         else:
             return True
-
+        
 
     def is_map_closed(self):
         if self.close_map_button.isEnabled():
@@ -338,31 +337,6 @@ class NavControl(WidgetBase, QGroupBox):
 
 
     ### Widget Base Methods
-
-    # def state_changed(self):
-    #     """
-    #     This method should be called whenever a GUI value has been changed
-    #     by the user. Widgets should handle this event by calling the state changed
-    #     method of their parent such that the state change passes up the widget
-    #     chain to the top-level GUI window which then handles the state change.
-    #     """
-
-    #     # enable/disable the show waypoint option for show goal mode depending 
-    #     # on whether waypoint is the active navigation mode
-    #     if self.goal_type_combo.currentText() == 'Waypoint':
-    #         # enalbe show waypoint option
-    #         self.show_goal_waypoint_radio.setEnabled(True)
-    #     else:
-    #         # change the show goal mode if waypoint is the current selection
-    #         if self.show_goal_waypoint_radio.isChecked():
-    #             self.show_goal_waypoint_radio.setChecked(False)
-    #             self.show_goal_final_radio.setChecked(True)
-    #         # disable show waypoint option
-    #         self.show_goal_waypoint_radio.setEnabled(False)
-
-    #     # call base class method
-    #     WidgetBase.state_changed(self)
-
 
     def set_state(self, settings):
         
