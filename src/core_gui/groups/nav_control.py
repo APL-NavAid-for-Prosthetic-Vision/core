@@ -360,10 +360,18 @@ class NavControl(WidgetBase, QGroupBox):
         if settings.is_navigating != self.is_navigating():
             self.set_navigating(settings.is_navigating)
             state_change = True
+
         if settings.is_map_closed != self.is_map_closed():
-            self.set_navigating(False)
-            self.close_map()
-            state_change = True
+            # map cannot be re-opened once closed
+            # its functionality is for saving the map prior to shut-down
+            # re-opening map requires restart of application
+            # therefore, here we are only concerned about closing the map
+            if self.is_map_closed() is False:
+                self.set_navigating(False)
+                self.close_map()
+                state_change = True
+            else:
+                rospy.logerr("Error: map cannot be reopened after it is closed")
 
         # goal visibility
         if settings.goal_visibility != self.goal_visible_checkbox.isChecked():
