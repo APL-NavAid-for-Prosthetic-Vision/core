@@ -908,7 +908,7 @@ class CoreNode:
         elif self.vision.show_landmark_mode == 'Selected':
             landmark_pts = selected_landmarks_map
         elif self.vision.show_landmark_mode == 'All':
-            landmark_pts = landmarks_ma
+            landmark_pts = landmarks_map
         else:
             rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
             landmark_pts = []
