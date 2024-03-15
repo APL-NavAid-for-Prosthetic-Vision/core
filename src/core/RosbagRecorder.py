@@ -38,7 +38,6 @@ class RosbagRecorder:
 
         ## base file names
         self.file_name = configs["file_name_output"]
-        self.file_name_orig = self.file_name
         self.config_file_name = configs["config_file_name"]
 
         self.project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
@@ -88,9 +87,9 @@ class RosbagRecorder:
         # append timestamp to name
         # this is the output file
         timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M")
-        self.file_name = f"{self.file_name}_{timestamp}.bag"
+        self.file_name_bag = f"{self.file_name}_{timestamp}.bag"
 
-        output_rogbag_file_path = os.path.join(self.output_bags_dir, self.file_name)
+        output_rogbag_file_path = os.path.join(self.output_bags_dir, self.file_name_bag)
         
         ## SUB-FUNC to start recording
         print(f" ===> start RECORDING ... {output_rogbag_file_path}")
@@ -133,7 +132,6 @@ class RosbagRecorder:
     
         # update state
         self.state = RosbagState.IDLE
-        self.file_name = self.file_name_orig
         self.process_pid = None
 
         return 0

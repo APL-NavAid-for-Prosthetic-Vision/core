@@ -61,6 +61,9 @@ class CoreNode:
 
         self.publish_debug_images = False
 
+        ## Rosbag recorder object
+        self.rosbagRecorder = RosbagRecorder(self.app_cfg["rosbag_recorder"])
+
         # pass stim image object from here so that updates to
         # stim image parameters propogate throughout the application
         self.stimROI = StimROI()
@@ -242,9 +245,6 @@ class CoreNode:
 
         self.audio_feedback_thread = Thread(target=self.run_audio_feedback_thread)
         self.audio_feedback_thread.start()
-
-        ## Rosbag recorder object
-        self.rosbagRecorder = RosbagRecorder(self.app_cfg["rosbag_recorder"])
 
 
     def shutdown(self):
@@ -582,8 +582,10 @@ class CoreNode:
 
         #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
-        # performance
+        # performance : Rosbag recorder
         resp.is_rosbag_recording = self.is_rosbag_recording
+        resp.rosbag_file_name = self.rosbagRecorder.file_name
+        resp.rosbag_config_file_name = self.rosbagRecorder.config_file_name
 
         return resp
 

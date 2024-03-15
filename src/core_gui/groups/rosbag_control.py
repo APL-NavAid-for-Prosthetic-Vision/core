@@ -32,20 +32,22 @@ class RosbagControl(WidgetBase, QGroupBox):
         self.stop_rosbag_recording_button.clicked.connect(self.stop_recording_clicked_callback)
         self.set_rosbag_recording(False)
 
+        # rosbag file name
+        rosbag_file_name = QLabel("Rosbag File Name")
+        self.file_name_editor = QLineEdit("")
+
+
         # layout
         rosbag_layout = QGridLayout()
         rosbag_layout.addWidget(self.start_rosbag_recording_button,   0, 0, 1, 1)
         rosbag_layout.addWidget(self.stop_rosbag_recording_button,    0, 1, 1, 1)
-        # # group
-        # rosbag_group = QGroupBox("Rosbag Recording")
-        # rosbag_group.setLayout(rosbag_layout)
+        rosbag_layout.addWidget(rosbag_file_name,                     1, 0, 1, 1)
+        rosbag_layout.addWidget(self.file_name_editor,                1, 1, 1, 1)
+
+        
 
         # widget layout
         self.setLayout(rosbag_layout)
-
-        # widget_layout = QVBoxLayout()
-        # widget_layout.addWidget(rosbag_group)
-        # self.setLayout(widget_layout)
 
         self.widget_initialized = True
 
@@ -110,6 +112,7 @@ class RosbagControl(WidgetBase, QGroupBox):
 
         # rosbag recording
         settings.is_rosbag_recording = self.is_rosbag_recording()
+        settings.rosbag_file_name = self.file_name_editor.text()
 
         return settings
 
@@ -134,5 +137,7 @@ class RosbagControl(WidgetBase, QGroupBox):
         if settings.is_rosbag_recording != self.is_rosbag_recording():
             self.set_rosbag_recording(settings.is_rosbag_recording)
             state_change = True
+        
+        self.file_name_editor.setText(settings.rosbag_file_name)
 
         return state_change
