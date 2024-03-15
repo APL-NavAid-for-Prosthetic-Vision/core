@@ -36,6 +36,14 @@ class RosbagControl(WidgetBase, QGroupBox):
         rosbag_file_name = QLabel("Rosbag File Name")
         self.file_name_editor = QLineEdit("")
 
+        # rosbag config file name
+        rosbag_config_file_name = QLabel("Rosbag Config File Name")
+
+        # self.config_file_name_options = []
+        # self.config_file_name_combo = QComboBox()
+        # self.config_file_name_combo.insertItems(0, self.config_file_name_options)
+        # self.config_file_name_combo.currentIndexChanged.connect(self.config_file_name_combo_cb)
+        # self.config_file_name_combo.setCurrentIndex(0)
 
         # layout
         rosbag_layout = QGridLayout()
@@ -43,8 +51,7 @@ class RosbagControl(WidgetBase, QGroupBox):
         rosbag_layout.addWidget(self.stop_rosbag_recording_button,    0, 1, 1, 1)
         rosbag_layout.addWidget(rosbag_file_name,                     1, 0, 1, 1)
         rosbag_layout.addWidget(self.file_name_editor,                1, 1, 1, 1)
-
-        
+        rosbag_layout.addWidget(rosbag_config_file_name,              2, 0, 1, 1)
 
         # widget layout
         self.setLayout(rosbag_layout)
@@ -74,6 +81,10 @@ class RosbagControl(WidgetBase, QGroupBox):
         if self.widget_initialized:
             self.state_changed()
 
+    # @pyqtSlot()
+    # def config_file_name_combo_cb(self):
+    #     if self.widget_initialized:
+    #         self.state_changed()
 
     ### Other Methods
 
@@ -139,5 +150,17 @@ class RosbagControl(WidgetBase, QGroupBox):
             state_change = True
         
         self.file_name_editor.setText(settings.rosbag_file_name)
+
+
+        # # check / update if there new config file options available
+        # if len(settings.rosbag_config_file_name_available) != self.config_file_name_options.count():
+        #     # add
+
+        # check / update 
+        # if settings.rosbag_config_file_name != self.config_file_name_combo[self.config_file_name_combo.currentIndex()]:
+        #     index = self.config_file_name_combo.index(settings.rosbag_config_file_name)
+        #     self.config_file_name_combo.setCurrentIndex(index)
+            
+        #     state_change = True
 
         return state_change
