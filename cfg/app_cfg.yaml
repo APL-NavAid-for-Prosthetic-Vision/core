@@ -13,12 +13,9 @@ haptic:
 
 
 rosbag_recorder:
-  # file_name_output: initial test name "stats_study_test_run" 
-  # config_file_name: initial test config for this run;  "study_test_run_cfg.yaml"
-  # config_files_dir:  path to dir where to look for the config files, relative to project root directory ; "cfg/rosbag_recorder"
-  # output_dir: path to dir where to store recorded rosbags, relative to user workspace "workspace/rosbags/stats_recorder"
-
-  file_name_output: "stats_study_test_run"
-  config_file_name: "study_test_run_cfg.yaml"
-  config_files_dir: "cfg/rosbag_recorder"
-  output_dir: "workspace/rosbags/stats_recorder"
+  # rosbag_output_dir: path to dir where to store recorded rosbags, relative to user home directory $HOME/<rosbag_output_dir>
+  # default_rosbag_config_dir:  path to dir where to look for the config files, relative to project root directory $PROJECT/<default_rosbag_config_dir>
+  
+  rosbag_output_dir: "workspace/rosbags/stats_recorder"
+  default_rosbag_config_dir: "cfg/rosbag_recorder"
+  

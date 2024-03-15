@@ -57,10 +57,8 @@ class AppCfg:
         cfg['haptic']['function_to_tactor_index'] = function_to_tactor_index
 
         # rosbag_recorder cfg
-        cfg['rosbag_recorder']['file_name_output'] = rospy.get_param('rosbag_recorder/file_name_output', 1)
-        cfg['rosbag_recorder']['config_file_name'] = rospy.get_param('rosbag_recorder/config_file_name', 1) 
-        cfg['rosbag_recorder']['config_files_dir'] = rospy.get_param('rosbag_recorder/config_files_dir', 1) 
-        cfg['rosbag_recorder']['output_dir'] = rospy.get_param('rosbag_recorder/output_dir', 1) 
+        cfg['rosbag_recorder']['rosbag_output_dir'] = rospy.get_param('rosbag_recorder/rosbag_output_dir', 1) 
+        cfg['rosbag_recorder']['default_rosbag_config_dir'] = rospy.get_param('rosbag_recorder/default_rosbag_config_dir', 1) 
 
         return cfg
 

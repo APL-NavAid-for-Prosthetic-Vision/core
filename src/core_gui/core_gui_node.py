@@ -21,7 +21,7 @@ from sensor_msgs.msg import Image
 # custom modules
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesLocalMap
-from core.srv import GUISettings, GUISettingsRequest, TactorIndexFunctions, TactorIndexFunctionsRequest
+from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsRequest
 from core.msg import SetGuiSettings
 from core.StimROI import StimROI
 from haptic_device.msg import HapticActuationState
@@ -138,6 +138,7 @@ class CoreGuiNode(WidgetBase, QObject):
             rospy.logerr("GUISettings service call failed: %s"%e)
             return
 
+        # update gui to match state response provided by core
         self.set_state(resp)
 
         rospy.logdebug("  return from send_gui_settings_request()")
@@ -489,7 +490,7 @@ class CoreGuiNode(WidgetBase, QObject):
         self.send_gui_settings_request()
 
 
-    def set_state(self, settings: GUISettingsRequest):
+    def set_state(self, settings: GUISettingsResponse):
 
         # update stimulation parameters received from Core
         self.stimROI.set_stimulation_parameters(

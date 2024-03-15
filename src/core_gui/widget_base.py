@@ -1,6 +1,5 @@
 
-from core.srv import GUISettingsRequest
-from core.srv import GUISettingsResponse
+from core.srv import GUISettingsRequest, GUISettingsResponse
 from core.msg import SetGuiSettings
 
 from typing import Union
@@ -90,7 +89,7 @@ class WidgetBase():
 
     # Derived classes should use the following template for set_state():
     """
-    def set_state(self, settings: GUISettingsRequest):
+    def set_state(self, settings: GUISettingsResponse):
 
         # propagate to widget children
         state_change = WidgetBase.set_state(settings)

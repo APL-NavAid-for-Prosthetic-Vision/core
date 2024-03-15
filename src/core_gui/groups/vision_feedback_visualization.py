@@ -6,8 +6,8 @@ from PyQt5.QtWidgets import *
 # python modules
 import numpy as np
 from cv_bridge import CvBridge
-
 from widget_base import WidgetBase
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 ################################################################################
 # Group for stimulation visualization
@@ -76,7 +76,7 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
 
     ### Widget Base Methods
 
-    def set_state(self, settings):
+    def set_state(self, settings: GUISettingsResponse):
         
         state_change = WidgetBase.set_state(self, settings)
 

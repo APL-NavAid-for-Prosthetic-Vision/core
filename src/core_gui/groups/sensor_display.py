@@ -13,6 +13,7 @@ from widget_base import WidgetBase
 from groups.system_monitor import SystemMonitor
 from groups.haptic_monitor import HapticMonitor
 from groups.vision_feedback_visualization import VisionFeedbackVisualization
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 
 class SensorDisplay(WidgetBase, QWidget):
@@ -213,7 +214,7 @@ class SensorDisplay(WidgetBase, QWidget):
         return settings
 
 
-    def set_state(self, settings: GUISettingsRequest):
+    def set_state(self, settings: GUISettingsResponse):
         """
         Set widget values to the argument settings; for this function return a boolean
         for whether the state changed or not (rather than calling the state changed function

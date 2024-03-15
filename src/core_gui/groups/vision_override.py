@@ -9,7 +9,7 @@ import rospy
 from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
 
-from core.srv import GUISettingsRequest
+from core.srv import GUISettingsRequest, GUISettingsResponse
 from widget_base import WidgetBase
 from groups.image_grid import ImageGrid
 
@@ -103,7 +103,7 @@ class VisionOverride(WidgetBase, QGroupBox):
         return settings
 
 
-    def set_state(self, settings: GUISettingsRequest):
+    def set_state(self, settings: GUISettingsResponse):
         """
         Set widget values to the argument settings
         Returns

@@ -13,6 +13,7 @@ from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks
 from widget_base import WidgetBase
 from core.msg import StringArray
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 
 ################################################################################
@@ -383,7 +384,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
     ### Widget Base Methods
     
-    def set_state(self, settings):
+    def set_state(self, settings: GUISettingsResponse):
         
         state_change = WidgetBase.set_state(self, settings)
 

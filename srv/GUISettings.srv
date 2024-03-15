@@ -73,8 +73,8 @@ bool map_always_update
 bool is_map_closed
 
 bool is_rosbag_recording
-string rosbag_file_name
-string rosbag_config_file_name
+string rosbag_output_file_prefix
+string rosbag_config_file
 
 float32 vr_display_rotation
 float32 vr_display_depth
@@ -163,8 +163,9 @@ bool map_always_update
 bool is_map_closed
 
 bool is_rosbag_recording
-string rosbag_file_name
-string rosbag_config_file_name
+string rosbag_output_file_prefix
+string rosbag_config_file
+string default_rosbag_config_dir
 
 float32 vr_display_depth
 string vr_blur_kernel_size

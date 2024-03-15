@@ -14,8 +14,8 @@ from geometry_msgs.msg import Point
 # custom modules
 from rtabmap_ros.srv import *
 from rviz_plugin_waypoint_selector.msg import Waypoint, Waypoints
-
 from widget_base import WidgetBase
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 
 ################################################################################
@@ -357,7 +357,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
     ### Widget Base Methods
 
-    def set_state(self, settings):
+    def set_state(self, settings: GUISettingsResponse):
         
         rospy.logdebug("WaypointSelector::set_state()")
 
@@ -367,7 +367,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
         return state_change
 
 
-    def get_state(self, settings):
+    def get_state(self, settings: GUISettingsRequest):
 
         rospy.logdebug("WaypointSelector::get_state()")
 

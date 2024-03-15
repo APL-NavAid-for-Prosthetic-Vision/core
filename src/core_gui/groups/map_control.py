@@ -10,8 +10,7 @@ import rospy
 from widget_base import WidgetBase
 import rosservice
 from std_srvs.srv import *
-from core.srv import GUISettingsRequest
-from core.srv import GUISettingsResponse
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 class MapControl(WidgetBase, QGroupBox):
 

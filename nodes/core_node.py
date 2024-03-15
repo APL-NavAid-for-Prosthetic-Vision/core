@@ -137,9 +137,6 @@ class CoreNode:
         # visibility tracking
         self.tracked_visibility_pts = []
 
-        # performance 
-        self.is_rosbag_recording = False
-
         # state
         # mapping        
         self.mapping_msg = None
@@ -438,28 +435,13 @@ class CoreNode:
             req.argus_filter_ce_invariant_pixel_count
         )
 
-        # performance update
-        if req.is_rosbag_recording == True and self.is_rosbag_recording == False:
-            
-            rospy.loginfo("-----> ROSBAG RECORDING:")
-            ret = self.rosbagRecorder.start(req.rosbag_file_name, req.rosbag_config_file_name)
-            if ret == -1:
-                rospy.logwarn(" rosbag recording already recording")
-            elif ret == -2:
-                rospy.logerr(" rosbag recording: config file doesn't exist !! ")
-                self.is_rosbag_recording = False
-            elif ret == 0:
-                self.is_rosbag_recording = True
-                rospy.loginfo("    ... RECORDING STARTED")
-            else:
-                rospy.logerr(" rosbag recording: ERROR ")
-                self.is_rosbag_recording = False
-
-        elif req.is_rosbag_recording == False and self.is_rosbag_recording == True:
-            self.is_rosbag_recording = False
-            rospy.loginfo("-----> ROSBAG RECORDING:")
+        # Rosbag Recording
+        if req.is_rosbag_recording == True and self.rosbagRecorder.is_rosbag_recording() == False:
+            rospy.loginfo(f"-----> ROSBAG RECORDING START REQUESTED:  (prefix {req.rosbag_output_file_prefix})")
+            self.rosbagRecorder.start(req.rosbag_output_file_prefix, req.rosbag_config_file)
+        elif req.is_rosbag_recording == False and self.rosbagRecorder.is_rosbag_recording() == True:
+            rospy.loginfo("-----> ROSBAG RECORDING STOP REQUESTED:")
             self.rosbagRecorder.stop()
-            rospy.loginfo(f"       ... RECORDING STOPPED")
 
         return self.build_gui_settings_response()
 
@@ -582,10 +564,14 @@ class CoreNode:
 
         #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
 
-        # performance : Rosbag recorder
-        resp.is_rosbag_recording = self.is_rosbag_recording
-        resp.rosbag_file_name = self.rosbagRecorder.file_name
-        resp.rosbag_config_file_name = self.rosbagRecorder.config_file_name
+        # rosbag recording
+        resp.is_rosbag_recording = self.rosbagRecorder.is_rosbag_recording()
+        # rosbag output file
+        resp.rosbag_output_file_prefix = self.rosbagRecorder.rosbag_output_file_prefix
+        # rosbag config file
+        resp.rosbag_config_file = self.rosbagRecorder.rosbag_config_file
+        # rosbag default config directory
+        resp.default_rosbag_config_dir = self.rosbagRecorder.default_rosbag_config_dir
 
         return resp
 

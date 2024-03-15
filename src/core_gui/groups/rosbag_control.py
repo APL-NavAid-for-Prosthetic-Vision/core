@@ -4,7 +4,7 @@ from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
 from widget_base import WidgetBase
-from core.srv import GUISettingsRequest
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 
 class RosbagControl(WidgetBase, QGroupBox):
@@ -23,6 +23,9 @@ class RosbagControl(WidgetBase, QGroupBox):
         # while building GUI
         self.widget_initialized = False
 
+        # reference variables
+        self.default_rosbag_config_dir = "/"
+
         # Rosbag Recording
         # start recording button
         self.start_rosbag_recording_button = QPushButton("Start Recording")
@@ -30,32 +33,29 @@ class RosbagControl(WidgetBase, QGroupBox):
         # stop recording button
         self.stop_rosbag_recording_button = QPushButton("Stop Recording")
         self.stop_rosbag_recording_button.clicked.connect(self.stop_recording_clicked_callback)
-        self.set_rosbag_recording(False)
-
-        # rosbag file name
-        rosbag_file_name = QLabel("Rosbag File Name")
-        self.file_name_editor = QLineEdit("")
-
-        # rosbag config file name
-        rosbag_config_file_name = QLabel("Rosbag Config File Name")
-
-        # self.config_file_name_options = []
-        # self.config_file_name_combo = QComboBox()
-        # self.config_file_name_combo.insertItems(0, self.config_file_name_options)
-        # self.config_file_name_combo.currentIndexChanged.connect(self.config_file_name_combo_cb)
-        # self.config_file_name_combo.setCurrentIndex(0)
+        # rosbag output file
+        rosbag_output_file_label = QLabel("Rosbag Output File")
+        self.rosbag_output_file_editor = QLineEdit("")
+        # rosbag config file
+        self.rosbag_config_file_button = QPushButton("Set Rosbag Config File")
+        self.rosbag_config_file_button.clicked.connect(self.config_file_clicked_callback)
+        self.rosbag_config_file_editor = QLineEdit("")
+        self.rosbag_config_file_editor.setEnabled(False)
 
         # layout
         rosbag_layout = QGridLayout()
         rosbag_layout.addWidget(self.start_rosbag_recording_button,   0, 0, 1, 1)
         rosbag_layout.addWidget(self.stop_rosbag_recording_button,    0, 1, 1, 1)
-        rosbag_layout.addWidget(rosbag_file_name,                     1, 0, 1, 1)
-        rosbag_layout.addWidget(self.file_name_editor,                1, 1, 1, 1)
-        rosbag_layout.addWidget(rosbag_config_file_name,              2, 0, 1, 1)
+        rosbag_layout.addWidget(rosbag_output_file_label,             1, 0, 1, 1)
+        rosbag_layout.addWidget(self.rosbag_output_file_editor,       1, 1, 1, 1)
+        rosbag_layout.addWidget(self.rosbag_config_file_button,       2, 0, 1, 1)
+        rosbag_layout.addWidget(self.rosbag_config_file_editor,       2, 1, 1, 1)
 
         # widget layout
         self.setLayout(rosbag_layout)
 
+
+        self.set_rosbag_recording(False)
         self.widget_initialized = True
 
 
@@ -81,10 +81,17 @@ class RosbagControl(WidgetBase, QGroupBox):
         if self.widget_initialized:
             self.state_changed()
 
-    # @pyqtSlot()
-    # def config_file_name_combo_cb(self):
-    #     if self.widget_initialized:
-    #         self.state_changed()
+    @pyqtSlot()
+    def config_file_clicked_callback(self):
+        
+        # display file dialog for user to select the config file
+        config_file, _ = QFileDialog.getOpenFileName(self, "Select Rosbag Config File", self.default_rosbag_config_dir)
+        # store user's selection
+        self.rosbag_config_file_editor.setText(config_file)
+        
+        if self.widget_initialized:
+            self.state_changed()
+
 
     ### Other Methods
 
@@ -95,11 +102,15 @@ class RosbagControl(WidgetBase, QGroupBox):
             self.stop_rosbag_recording_button.setEnabled(True)
             self.start_rosbag_recording_button.setStyleSheet("")
             self.stop_rosbag_recording_button.setStyleSheet("background-color : #bc5148")
+
+            self.rosbag_output_file_editor.setEnabled(False)
         else:
             self.start_rosbag_recording_button.setEnabled(True)
             self.stop_rosbag_recording_button.setEnabled(False)
             self.start_rosbag_recording_button.setStyleSheet("background-color : #85c88a")
             self.stop_rosbag_recording_button.setStyleSheet("")
+
+            self.rosbag_output_file_editor.setEnabled(True)
 
 
     def is_rosbag_recording(self):
@@ -123,12 +134,15 @@ class RosbagControl(WidgetBase, QGroupBox):
 
         # rosbag recording
         settings.is_rosbag_recording = self.is_rosbag_recording()
-        settings.rosbag_file_name = self.file_name_editor.text()
+        # rosbag output file
+        settings.rosbag_output_file_prefix = self.rosbag_output_file_editor.text()
+        # rosbag config file
+        settings.rosbag_config_file = self.rosbag_config_file_editor.text()
 
         return settings
 
 
-    def set_state(self, settings: GUISettingsRequest):
+    def set_state(self, settings: GUISettingsResponse):
         """
         Set widget values to the argument settings; for this function return a boolean
         for whether the state changed or not (rather than calling the state changed function
@@ -148,19 +162,24 @@ class RosbagControl(WidgetBase, QGroupBox):
         if settings.is_rosbag_recording != self.is_rosbag_recording():
             self.set_rosbag_recording(settings.is_rosbag_recording)
             state_change = True
-        
-        self.file_name_editor.setText(settings.rosbag_file_name)
 
+        # rosbag output file
+        #  only update rosbag output file in GUI if a rosbag recording is in progress
+        if settings.is_rosbag_recording:
+            if settings.rosbag_output_file_prefix != self.rosbag_output_file_editor.text():
+                self.rosbag_output_file_editor.setText(settings.rosbag_output_file_prefix)
+                state_change = True
 
-        # # check / update if there new config file options available
-        # if len(settings.rosbag_config_file_name_available) != self.config_file_name_options.count():
-        #     # add
+        # rosbag config file
+        #  only update rosbag config file in GUI if a rosbag recording is in progress
+        if settings.is_rosbag_recording:
+            if settings.rosbag_config_file != self.rosbag_config_file_editor.text():
+                self.rosbag_config_file_editor.setText(settings.rosbag_config_file)
+                state_change = True
 
-        # check / update 
-        # if settings.rosbag_config_file_name != self.config_file_name_combo[self.config_file_name_combo.currentIndex()]:
-        #     index = self.config_file_name_combo.index(settings.rosbag_config_file_name)
-        #     self.config_file_name_combo.setCurrentIndex(index)
-            
-        #     state_change = True
+        # rosbag default config directory
+        if settings.default_rosbag_config_dir != self.default_rosbag_config_dir:
+            self.default_rosbag_config_dir = settings.default_rosbag_config_dir
+            state_change = True
 
         return state_change

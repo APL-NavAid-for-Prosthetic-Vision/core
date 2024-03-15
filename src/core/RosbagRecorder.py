@@ -8,16 +8,15 @@
 
 
 from enum import Enum
-
 import datetime
 import os
 import pathlib
-
 import psutil
 import subprocess
 import signal
-
 import yaml
+
+import rospy
 
 
 class RosbagState(Enum):
@@ -30,89 +29,87 @@ class RosbagRecorder:
     this will record the list of topics specified in the config file  
 
     """
-
     
     def __init__(self, configs):
         
         self.state = RosbagState.IDLE
 
-        ## base file names
-        self.file_name = configs["file_name_output"]
-        self.config_file_name = configs["config_file_name"]
+        # rosbag output file
+        self.rosbag_output_file_prefix = "" # filename prefix only, without parent directories, timestamp, or file extension
+        self.rosbag_output_file = ""        # full path to file
+        # rosbag config file        
+        self.rosbag_config_file = ""        # full path to file
 
-        self.project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
-        # this is relative to the root dir of core
-        self.config_files_dir = os.path.join(self.project_root_dir, configs["config_files_dir"])
-
-        # user workspace dir
+        # set rosbag output directory
         self.user_home_dir = pathlib.Path.home()
-        self.output_bags_dir = os.path.join(self.user_home_dir, configs["output_dir"])
+        self.rosbag_output_dir = os.path.join(self.user_home_dir, configs["rosbag_output_dir"])
+        # create folder if needed
+        if not os.path.isdir(self.rosbag_output_dir):
+            os.makedirs(self.rosbag_output_dir)
 
-        # check if output folder needs to be created
-        if not os.path.isdir(self.output_bags_dir):
-            os.makedirs(self.output_bags_dir)
+        # set default search directory for rosbag config files
+        #  Note: this value is referenced externally
+        self.project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
+        self.default_rosbag_config_dir = os.path.join(self.project_root_dir, configs["default_rosbag_config_dir"])
 
         ## 
         self.record_base_cmd = "rosbag record "
         self.process_pid = None
 
     
-    def start(self, file_name:str="", config_file_name:str=""):
+    def start(self, rosbag_output_file_prefix:str="", rosbag_config_file:str=""):
         """ start function
         if possible starts the rosbag recording.
 
         params:
-        file_name= string with name of the rosbag to save (defult="" set the base file name)
-        config_file_name= string with the config file to use for rosbag if different from original (defult="" set the base file name)
-
-        Returns:
-        state= int with the state of response; 0 -> successful, -1 -> state in RECORDING, -2 -> incorrect config file name or not found 
+        rosbag_output_file_prefix= string with prefix name of the rosbag to save
+        rosbag_config_file= string with the config file to use for rosbag
         """
 
         if self.state is RosbagState.RECORDING:
-            return -1
+            rospy.logwarn(f"RosbagRecorder: recording for {self.rosbag_output_file_prefix} is already in progress; could not begin new recording for {rosbag_output_file_prefix}")
+            return
         
-        # check the file name and config file are valid
-        if file_name != "":
-            self.file_name = file_name
-
-        if config_file_name != "":
-            self.config_file_name = config_file_name
+        # config file validation
+        # if config_file_name != "":
+        #     self.config_file_name = config_file_name
+        if not os.path.exists(rosbag_config_file):
+            rospy.logerr("RosbagRecorder: config file {rosbag_config_file} doesn't exist !!")
+            return
         
-        # check the config_file_name is available in the folder
-        config_file_path = pathlib.Path(os.path.join(self.config_files_dir, self.config_file_name))
-        if not config_file_path.is_file():
-            return -2
-
-        # append timestamp to name
-        # this is the output file
+        # create full path to output file
+        #  append timestamp and file extension
         timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M")
-        self.file_name_bag = f"{self.file_name}_{timestamp}.bag"
-
-        output_rogbag_file_path = os.path.join(self.output_bags_dir, self.file_name_bag)
+        output_filename = f"{rosbag_output_file_prefix}_{timestamp}.bag"
+        #  add parent folder
+        rosbag_output_file = os.path.join(self.rosbag_output_dir, output_filename)
         
-        ## SUB-FUNC to start recording
-        print(f" ===> start RECORDING ... {output_rogbag_file_path}")
-
-        run_cfgs = self.__config_file_yaml_parser(config_file_path)
+        # get list of topics to record from rosbag config file
+        rosbag_cfgs = self.__config_file_yaml_parser(rosbag_config_file)
         topics_arg = ""
-        for topic in run_cfgs["topics"]:
+        for topic in rosbag_cfgs["topics"]:
             topics_arg = topics_arg + topic + " "
         
-        ## rosbag record terminal cmd
-        rosbag_record_cmd =  self.record_base_cmd + f"-O {output_rogbag_file_path} {topics_arg}"
-
+        # create terminal command to begin rosbag recording
+        rosbag_record_cmd =  self.record_base_cmd + f"-O {rosbag_output_file} {topics_arg}"
         # print(f"  rosbag_record_cmd =  '{rosbag_record_cmd}'")
+
+
+        ## Initiate process to start recording
 
         process = subprocess.Popen(rosbag_record_cmd, stdin=subprocess.PIPE, shell=True, executable='/bin/bash')
         self.process_pid = process.pid
+        # print(f"  process_pid =  '{self.process_pid}'")
 
-        print(f"  process_pid =  '{self.process_pid}'")
+        # ----
 
-        ## ---
+        rospy.loginfo(f" ===>  ROSBAG RECORDING STARTED ... {rosbag_output_file}")
+
+        # update state
+        self.rosbag_output_file_prefix = rosbag_output_file_prefix
+        self.rosbag_output_file = rosbag_output_file
+        self.rosbag_config_file = rosbag_config_file
         self.state = RosbagState.RECORDING
-
-        return 0
     
 
     def stop(self):
@@ -121,7 +118,8 @@ class RosbagRecorder:
         """
 
         if self.state is RosbagState.IDLE:
-            return 0
+            rospy.logwarn(f"RosbagRecorder: recording is already stopped")
+            return
         
         ## function to stop process
 
@@ -130,26 +128,31 @@ class RosbagRecorder:
 
         # ----
     
+        rospy.loginfo(f" ===>  ROSBAG RECORDING STOPPED ... {self.rosbag_output_file}")
+
         # update state
         self.state = RosbagState.IDLE
         self.process_pid = None
-
-        return 0
     
 
+    def is_rosbag_recording(self):
+        """ return true if a rosbag recording is in progress
+        """
+        return self.state is RosbagState.RECORDING
+
     ##
     ##
     ##
 
-    def __config_file_yaml_parser(self, config_file_path):
+    def __config_file_yaml_parser(self, rosbag_config_file):
         """ reads the config yaml file
-        # @param : config_file_path = path to the yaml config file
+        # @param : rosbag_config_file = path to the yaml config file
         #
         # @returns : data dic / list of the yaml file
         """
 
         data = None
-        with open(config_file_path, 'r') as stream:
+        with open(rosbag_config_file, 'r') as stream:
             try:
                 data = yaml.safe_load(stream)
             except yaml.YAMLError as exc:

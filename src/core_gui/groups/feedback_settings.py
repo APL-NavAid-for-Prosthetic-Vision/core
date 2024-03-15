@@ -4,7 +4,7 @@ from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
 from widget_base import WidgetBase
-from core.srv import GUISettingsRequest
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 
 class FeedbackSettingsGroup(WidgetBase, QGroupBox):
@@ -458,7 +458,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         return settings
 
 
-    def set_state(self, settings: GUISettingsRequest):
+    def set_state(self, settings: GUISettingsResponse):
         """
         Set widget values to the argument settings; for this function return a boolean
         for whether the state changed or not (rather than calling the state changed function

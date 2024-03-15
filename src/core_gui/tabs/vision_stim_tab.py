@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import *
 
 # custom modules
 from widget_base import WidgetBase
+from core.srv import GUISettingsRequest, GUISettingsResponse
 
 import rospy
 
@@ -268,7 +269,7 @@ class VisionStimTab(WidgetBase, QWidget):
 
     ### Widget Base Methods
 
-    def set_state(self, settings):
+    def set_state(self, settings: GUISettingsResponse):
         
         rospy.logdebug("VisionStimTab::set_state()")
         state_change = WidgetBase.set_state(self, settings)
@@ -351,7 +352,7 @@ class VisionStimTab(WidgetBase, QWidget):
         return state_change
 
 
-    def get_state(self, settings):
+    def get_state(self, settings: GUISettingsRequest):
 
         rospy.logdebug("VisionStimTab::get_state()")
 
