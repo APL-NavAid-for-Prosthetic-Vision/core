@@ -34,7 +34,7 @@ class RosbagControl(WidgetBase, QGroupBox):
         self.stop_rosbag_recording_button = QPushButton("Stop Recording")
         self.stop_rosbag_recording_button.clicked.connect(self.stop_recording_clicked_callback)
         # rosbag output file
-        rosbag_output_file_label = QLabel("Rosbag Output File")
+        rosbag_output_file_label = QLabel("Rosbag Output Prefix")
         self.rosbag_output_file_editor = QLineEdit("")
         # rosbag config file
         self.rosbag_config_file_button = QPushButton("Set Rosbag Config File")
