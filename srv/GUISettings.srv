@@ -46,7 +46,7 @@ bool show_occluded_landmarks
 bool limit_landmark_visibility_depth
 float32 landmark_max_depth_ft
 string landmark_shape
-int32 landmark_size
+float32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
@@ -57,7 +57,7 @@ bool limit_goal_visibility_depth
 float32 goal_max_depth_ft
 string goal_type
 string goal_shape
-int32 goal_size
+float32 goal_size
 string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
@@ -136,7 +136,7 @@ bool show_occluded_landmarks
 bool limit_landmark_visibility_depth
 float32 landmark_max_depth_ft
 string landmark_shape
-int32 landmark_size
+float32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
@@ -147,7 +147,7 @@ bool limit_goal_visibility_depth
 float32 goal_max_depth_ft
 string goal_type
 string goal_shape
-int32 goal_size
+float32 goal_size
 string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate

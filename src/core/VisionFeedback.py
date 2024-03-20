@@ -101,7 +101,7 @@ class VisionFeedback:
         self.limit_landmark_visibility_depth = False
         self.landmark_max_depth_ft = 30.0
         self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
-        self.landmark_size = 1
+        self.landmark_size = 1.0
         self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
@@ -111,7 +111,7 @@ class VisionFeedback:
         self.limit_goal_visibility_depth = False
         self.goal_max_depth_ft = 30.0
         self.goal_shape = 'Pillar'   #one of: {'Pillar', 'Point'}
-        self.goal_size = 1
+        self.goal_size = 1.0
         self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = True
         self.goal_blink_rate = 1.5
@@ -470,7 +470,7 @@ class VisionFeedback:
             max_depth = self.goal_max_depth_ft * self.ft_to_meters
 
         # overlay goal point
-        self.overlay_point(image, goal_map, T_cam2map, gnd_height, ceil_height, self.goal_shape, 
+        self.overlay_feature(image, goal_map, T_cam2map, gnd_height, ceil_height, self.goal_shape, 
                     self.goal_scaling, self.goal_size, max_depth)
 
 
@@ -497,68 +497,74 @@ class VisionFeedback:
 
         # overlay each landmark
         for i, landmark_map in enumerate(landmarks_map):
-            self.overlay_point(image, landmark_map, T_cam2map, gnd_height, ceil_height, 
+            self.overlay_feature(image, landmark_map, T_cam2map, gnd_height, ceil_height, 
                         self.landmark_shape, self.landmark_scaling, self.landmark_size, max_depth)
 
     
-    def overlay_point(self, image, pt_map, T_cam2map, gnd_height, ceil_height, pt_shape="Point", pt_scaling="Dynamic", pt_size=1, max_depth=None):
+    def overlay_feature(self, image, pt_map, T_cam2map, gnd_height, ceil_height, shape="Point", scaling="Fixed", size=1.0, max_depth=None):
         """
         Params:
             image       full-res image on which to add the point overlay (image is modified in-place)
-            pt_map      3D position of overlay point in map coordinates
+            pt_map      3D position of feature in map coordinates
             T_cam2map   transformation from map to camera coordinates
             gnd_height  the z reference height of the ground in map coordinates (meters)
             ceil_height the z reference height of the celing in map coordinates (meters)
-            pt_shape    must be one of {'Point', 'Pillar'}
-            pt_scaling  must be one of {'Fixed', 'Dynamic'}
-            pt_size     the size of the point overlay in units of stimulation pixel size
+            shape       must be one of {'Point', 'Pillar'}
+            scaling     must be one of {'Fixed', 'Dynamic'}
+            size        the size of the feature overlay in units of stimulation pixel size
             limit_visibility_depth     if True then point will only be shown if it is within the 'max_depth' distance of the camera
         """
-        #rospy.logwarn("overlay_point()")
+        #rospy.logwarn("overlay_feature()")
 
-        # transform point to camera and image coordinates
+        # transform feature position to camera and image coordinates
         pt_cam = utility.applyXfm3D(T_cam2map, pt_map)
         pt_pix = self.vision_processing.project3dToPixel(pt_cam, self.projMat)
 
-        # check that point is forward of the camera
+        # check that feature is forward of the camera
         if pt_cam[2] < 0:
             return
 
-        # point distance check
+        # feature distance check
         pt_distance = np.linalg.norm(pt_cam)
         if max_depth and pt_distance > max_depth:
             return
 
-        # point size
+        # feature size
         # (scaled to units of stimulation pixels)
-        stim_pixel_extent_deg = self.stimROI.stim_fow_w_deg / self.stimROI.stim_width
+        stim_pixel_extent_deg = self.stimROI.stim_fov_w_deg / self.stimROI.stim_width
         cam_pixel_extent_deg = self.cam_fov_w_deg / self.caminfo.width
         stim_pixel_scale_factor = stim_pixel_extent_deg / cam_pixel_extent_deg
-        if pt_scaling == 'Fixed':
-            # scale the goal size such that each increment changes the size by one stimulation pixel size
-            point_size = pt_size * stim_pixel_scale_factor
-        elif pt_scaling == 'Dynamic':
-            # calculate projected goal size based on distance to goal
-            # here we select the metric goal size to be 0.2195 meters across
-            # TODO: use pt_size as the metric size instead of hardcoding this?
-            #       pt_size would need to be a floating point rather than integer in this case...
-            pt_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*pt_distance)))
-            point_size = (pt_extent_theta / self.cam_fov_w_deg) * self.caminfo.width
+        if scaling == 'Fixed':
+            # set the projected feature size as a fixed size in units of stimulation pixels
+            # here we treat "size" as the number of stimulation pixels
+            feature_width_pix = size * stim_pixel_scale_factor
+            
+        elif scaling == 'Dynamic':
+            # calculate projected feature size based on the physical size
+            # of the feature and distance to feature
+            # here treat "size" as the physical width of the feature in meters
+            feature_width_deg = 2 * np.degrees(np.arctan(size/(2*pt_distance)))
+            feature_width_pix = (feature_width_deg / self.cam_fov_w_deg) * self.caminfo.width
         else:
-            rospy.logerr("Unrecognized point scaling type, point cannot be overlayed")
+            rospy.logerr("Unrecognized scaling type, point cannot be overlayed")
             return
-        # don't let point size be less than the size of one stimulation pixel
-        point_size = max(stim_pixel_scale_factor, point_size)
+        # don't let feature width be less than the size of one stimulation pixel
+        #
+        #   NOTE: the feature width here is defined in terms of camera pixels
+        #         => the minimum pixel width is defined by the scale factor
+        #         to convert camera pixels to stimulaiton pixels
+        #
+        feature_width_pix = max(stim_pixel_scale_factor, feature_width_pix)
 
-        # point shape
-        if pt_shape == 'Point': 
+        # feature shape
+        if shape == 'Point': 
 
             # compute goal bounds
-            pt_half_size = point_size / 2.0
-            x1 = math.ceil(pt_pix[0] - pt_half_size)
-            x2 = x1 + point_size
-            y1 = math.ceil(pt_pix[1] - pt_half_size)
-            y2 = y1 + point_size
+            half_width = feature_width_pix / 2.0
+            x1 = math.ceil(pt_pix[0] - half_width)
+            x2 = x1 + feature_width_pix
+            y1 = math.ceil(pt_pix[1] - half_width)
+            y2 = y1 + feature_width_pix
         
             # check if any part of goal overlaps the image
             if (x1 <= self.caminfo.width-1 and x2 >= 0 and y1 <= self.caminfo.height-1 and y2 >= 0):
@@ -572,7 +578,7 @@ class VisionFeedback:
                 # draw goal
                 image[y1:y2+1, x1:x2+1] = self.overlay_intensity
 
-        elif pt_shape == 'Pillar':
+        elif shape == 'Pillar':
 
             # compute the bottom and top pixels for the vertical pillar center line
             # centered on the goal location and extendeing from ground to ceiling
@@ -588,9 +594,9 @@ class VisionFeedback:
                 #  NOTE: the top of the pillar has the smallest y-value because the y-axis
                 #        is inverted in the image
                 #
-                pt_half_size = point_size / 2.0
-                x1 = math.ceil(bottom_pix[0] - pt_half_size)
-                x2 = x1 + point_size
+                half_width = feature_width_pix / 2.0
+                x1 = math.ceil(bottom_pix[0] - half_width)
+                x2 = x1 + feature_width_pix
                 y1 = math.ceil(top_pix[1])      
                 y2 = math.ceil(bottom_pix[1])
 
@@ -609,7 +615,7 @@ class VisionFeedback:
                     image[y1:y2+1, x1:x2+1] = self.overlay_intensity
 
         else:
-            rospy.logerr("Unrecognized point type, point cannot be overlayed")
+            rospy.logerr("Unrecognized feature shape, feature cannot be overlayed")
             return
 
 
@@ -637,8 +643,8 @@ class VisionFeedback:
             return        
 
         # compute pixel location of goal within the FOV
-        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
-        #half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0
+        half_horiz_fov = self.stimROI.stim_fov_w_deg / 2.0
+        #half_vert_fov = self.stimROI.stim_fov_h_deg / 2.0
         
         # compute angular offset of goal from center of FOV
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_pt)
@@ -652,23 +658,67 @@ class VisionFeedback:
             # cue right
             roiImage[:, -self.visual_cueing_size:] = 255
 
+    
+    def overlay_goal_reached_cue_roi(self, roiImg) -> bool:
+        """
+        This methods overlays a visual cue that the goal has been reached
+
+        Returns:
+        visual_cue_completed : a bool with the state of completion of the cue, it might take couple iteration for completion
+        """
+
+        # blink state
+        if (time.time() - self.visual_cueing_goal_reached_blink_time) > (1 / self.visual_cueing_blink_rate):
+            self.visual_cueing_goal_reached_blink_state = not self.visual_cueing_goal_reached_blink_state
+            self.visual_cueing_goal_reached_blink_time = time.time()
+            if self.visual_cueing_goal_reached_blink_state:
+                self.goal_reached_blink_counts += 1
+        if not self.visual_cueing_goal_reached_blink_state:
+            # update state of completion for cue
+            if self.goal_reached_blink_counts >= self.goal_reached_max_blinks:
+                self.goal_reached_blink_counts = 0
+                return True
+            else:
+                return False
+
+        # gray scale 
+        roiImg[:,:] = 255
+
+        #rospy.logwarn(f" overlay_goal_reached_cue_roi: goal_reached_blink_counts={self.goal_reached_blink_counts}")
+
+        # update state of completion for cue
+        if self.goal_reached_blink_counts > self.goal_reached_max_blinks:
+            self.goal_reached_blink_counts = 0
+            return True
+        else:
+            return False
+    
+
+    
+    ###-----------------###
+    ### DEPRECATED Code ###
+    ###-----------------###
 
     def overlay_nav_goal_on_roi(self, roiImg, body_look_dir, dir_towards_goal, pt_distance, path):
         """
         This method overlays the nav goal point on the precropped and downsampled ROI image
 
         NOTE: this method does not support a rotated ROI region and can only
-              draw a pillar of unlimited vertical extent
+              draw a pillar of unlimited vertical extent; for rotated ROI
+              support, use the overlay_landmarks() method instead
+
+        DEPRECATED: this method has not been maintained with the latest code changes
         """
 
+        rospy.logwarn("overlay_nav_goal_on_roi() is deprecated method")
         #rospy.logerr("overlay_nav_goal_on_roi()")
 
         # TODO: only draw portion of pillar above ground
         # TODO: handle rotated roi
 
         # compute pixel location of goal within the FOV
-        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
-        half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0
+        half_horiz_fov = self.stimROI.stim_fov_w_deg / 2.0
+        half_vert_fov = self.stimROI.stim_fov_h_deg / 2.0
         # compute angular offset of goal from center of FOV
         angle_horiz = utility.unit_vector_horiz_diff_deg(body_look_dir, dir_towards_goal)
         angle_vert = utility.unit_vector_vert_diff_deg(body_look_dir, dir_towards_goal)
@@ -707,7 +757,7 @@ class VisionFeedback:
         elif self.goal_scaling == 'Dynamic':
             # calculate projected goal size based on distance to goal
             goal_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*goal_distance)))
-            goal_size = (goal_extent_theta / self.stimROI.stim_fow_w_deg) * self.stimROI.stim_width
+            goal_size = (goal_extent_theta / self.stimROI.stim_fov_w_deg) * self.stimROI.stim_width
         goal_size = max(1,goal_size)    # don't allow zero size
         
         # goal shape
@@ -751,14 +801,18 @@ class VisionFeedback:
             rospy.logwarn("Unrecognized goal type, goal cannot be drawn")
 
 
-
     def overlay_landmarks_on_roi(self, roiImg, body_look_dir, dirs_towards_landmarks, landmark_distances):
         """
         This method overlays the landmark points on the precropped and downsampled ROI image
 
         NOTE: this method does not support a rotated ROI region and can only
-              draw a pillar of unlimited vertical extent
+              draw a pillar of unlimited vertical extent; for rotated ROI
+              support, use the overlay_landmarks() method instead
+
+        DEPRECATED: this method has not been maintained with the latest code changes
         """
+
+        rospy.logwarn("overlay_landmarks_on_roi() is deprecated method")
 
         # TODO: only draw portion of pillar above ground
         # TODO: handle rotated roi
@@ -778,8 +832,8 @@ class VisionFeedback:
         # compute pixel locations for landmarks within the FOV        
         display_locations = []
         display_distances = []
-        half_horiz_fov = self.stimROI.stim_fow_w_deg / 2.0
-        half_vert_fov = self.stimROI.stim_fow_h_deg / 2.0        
+        half_horiz_fov = self.stimROI.stim_fov_w_deg / 2.0
+        half_vert_fov = self.stimROI.stim_fov_h_deg / 2.0        
         for i, landmark_direction in enumerate(dirs_towards_landmarks):
             
             # compute angular offset from center of FOV
@@ -816,9 +870,13 @@ class VisionFeedback:
                 elif self.landmark_scaling == 'Dynamic':
                     # calculate projected landmark size based on distance
                     landmark_extent_theta = 2 * np.degrees(np.arctan(0.2195/(2*display_distances[i])))
-                    landmark_size = (landmark_extent_theta / self.stimROI.stim_fow_w_deg) * self.stimROI.stim_width
+                    landmark_size = (landmark_extent_theta / self.stimROI.stim_fov_w_deg) * self.stimROI.stim_width
                     landmark_size = max(1,landmark_size)    # don't allow zero size
-                    
+
+                else:
+                    rospy.logerr('Invalid landmark_scaling option')
+
+
                 if self.landmark_shape == 'Point': 
 
                     # compute landmark extent
@@ -827,7 +885,6 @@ class VisionFeedback:
                     x2 = x1 + landmark_size
                     y1 = math.ceil(pixel_loc[0] - landmark_half_size)
                     y2 = y1 + landmark_size
-                    
                     # python round is screwed up!! :(((((
                     # x2 = round(pixel_loc[1] + landmark_half_size)
                     # y2 = round(pixel_loc[0] + landmark_half_size)
@@ -864,38 +921,3 @@ class VisionFeedback:
                 else:
                     rospy.logwarn("Unrecognized landmark type, landmarks cannot be visually processed")
         
-    
-    def overlay_goal_reached_cue_roi(self, roiImg) -> bool:
-        """
-        This methods overlays a visual cue that the goal has been reached
-
-        Returns:
-        visual_cue_completed : a bool with the state of completion of the cue, it might take couple iteration for completion
-        """
-
-        # blink state
-        if (time.time() - self.visual_cueing_goal_reached_blink_time) > (1 / self.visual_cueing_blink_rate):
-            self.visual_cueing_goal_reached_blink_state = not self.visual_cueing_goal_reached_blink_state
-            self.visual_cueing_goal_reached_blink_time = time.time()
-            if self.visual_cueing_goal_reached_blink_state:
-                self.goal_reached_blink_counts += 1
-        if not self.visual_cueing_goal_reached_blink_state:
-            # update state of completion for cue
-            if self.goal_reached_blink_counts >= self.goal_reached_max_blinks:
-                self.goal_reached_blink_counts = 0
-                return True
-            else:
-                return False
-
-        # gray scale 
-        roiImg[:,:] = 255
-
-        #rospy.logwarn(f" overlay_goal_reached_cue_roi: goal_reached_blink_counts={self.goal_reached_blink_counts}")
-
-        # update state of completion for cue
-        if self.goal_reached_blink_counts > self.goal_reached_max_blinks:
-            self.goal_reached_blink_counts = 0
-            return True
-        else:
-            return False
-    

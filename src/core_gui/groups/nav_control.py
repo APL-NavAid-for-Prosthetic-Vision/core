@@ -160,13 +160,13 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_scaling_combo.setCurrentIndex(0)    
         # size
         size_label = QLabel("Size")
-        self.goal_size_spinbox = QSpinBox()
-        self.goal_size_spinbox.setKeyboardTracking(False)
-        self.goal_size_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.goal_size_spinbox.setMaximum(30.)
-        self.goal_size_spinbox.setMinimum(1.)
-        self.goal_size_spinbox.setSingleStep(1.)
-        self.goal_size_spinbox.setValue(1.)
+        self.goal_size_dspinbox = QDoubleSpinBox()
+        self.goal_size_dspinbox.setKeyboardTracking(False)
+        self.goal_size_dspinbox.valueChanged.connect(self.gui_state_changed)
+        self.goal_size_dspinbox.setRange(.01, 10)
+        self.goal_size_dspinbox.setSingleStep(1)
+        self.goal_size_dspinbox.setValue(1)
+
         # layout
         goal_settings_layout = QGridLayout()
         goal_settings_layout.addWidget(visible_label,                   0, 0, 1, 1, Qt.AlignRight)
@@ -183,7 +183,7 @@ class NavControl(WidgetBase, QGroupBox):
         goal_settings_layout.addWidget(scaling_label,                   2, 2, 1, 1, Qt.AlignRight)
         goal_settings_layout.addWidget(self.goal_scaling_combo,         2, 3, 1, 1)
         goal_settings_layout.addWidget(size_label,                      2, 4, 1, 1, Qt.AlignRight)
-        goal_settings_layout.addWidget(self.goal_size_spinbox,          2, 5, 1, 1)
+        goal_settings_layout.addWidget(self.goal_size_dspinbox,          2, 5, 1, 1)
         goal_settings_group.setLayout(goal_settings_layout)
 
         # widget layout
@@ -282,11 +282,22 @@ class NavControl(WidgetBase, QGroupBox):
     ### Other Methods
 
     def process_goal_scaling_combo_changed(self):
-        print(f"{self.goal_scaling_options[self.goal_scaling_combo.currentIndex()]}")
         if self.goal_scaling_options[self.goal_scaling_combo.currentIndex()] == 'Fixed':
-            self.goal_size_spinbox.setEnabled(True)
+            
+            # step by 1 for fixed projected size in pixels
+            self.goal_size_dspinbox.setSingleStep(1)
+            
+            # round current value to whole number not smaller than 1
+            value = max(1, round(self.goal_size_dspinbox.value()))
+            self.goal_size_dspinbox.setValue(value)
+
+        elif self.goal_scaling_options[self.goal_scaling_combo.currentIndex()] == 'Dynamic':
+            
+            # step by 0.1 for phyisical size in meters
+            self.goal_size_dspinbox.setSingleStep(0.1)
+
         else:
-            self.goal_size_spinbox.setEnabled(False)
+            rospy.logerr("Invalid goal scaling option")
 
     def process_limit_goal_depth_checkbox_changed(self):
         if self.limit_goal_depth_checkbox.isChecked():
@@ -418,8 +429,8 @@ class NavControl(WidgetBase, QGroupBox):
             state_change = True
 
         # goal size
-        if settings.goal_size != self.goal_size_spinbox.value():
-            self.goal_size_spinbox.setValue(settings.goal_size)
+        if settings.goal_size != self.goal_size_dspinbox.value():
+            self.goal_size_dspinbox.setValue(settings.goal_size)
             state_change = True
 
         # goal blink enable
@@ -457,7 +468,7 @@ class NavControl(WidgetBase, QGroupBox):
         # goal shape
         settings.goal_shape = self.goal_shape_options[self.goal_shape_combo.currentIndex()]
         # goal size
-        settings.goal_size = self.goal_size_spinbox.value()
+        settings.goal_size = self.goal_size_dspinbox.value()
         # goal scaling
         settings.goal_scaling = self.goal_scaling_options[self.goal_scaling_combo.currentIndex()]
         # goal blink enable

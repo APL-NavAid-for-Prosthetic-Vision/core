@@ -118,13 +118,13 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.landmark_scaling_combo.setMaximumWidth(75) 
         # size
         size_label = QLabel("Size")
-        self.landmark_size_spinbox = QSpinBox()
-        self.landmark_size_spinbox.setKeyboardTracking(False)
-        self.landmark_size_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.landmark_size_spinbox.setMaximum(30.)
-        self.landmark_size_spinbox.setMinimum(1.)
-        self.landmark_size_spinbox.setSingleStep(1.)
-        self.landmark_size_spinbox.setValue(1.)
+        self.landmark_size_dspinbox = QDoubleSpinBox()
+        self.landmark_size_dspinbox.setKeyboardTracking(False)
+        self.landmark_size_dspinbox.valueChanged.connect(self.gui_state_changed)
+        self.landmark_size_dspinbox.setRange(.01, 10)
+        self.landmark_size_dspinbox.setSingleStep(1)
+        self.landmark_size_dspinbox.setValue(1)
+
         # layout
         landmark_settings_layout = QGridLayout()
         landmark_settings_layout.addWidget(visible_label,                      0, 0, 1, 1, Qt.AlignRight)
@@ -141,7 +141,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         landmark_settings_layout.addWidget(scaling_label,                 2, 2, 1, 1, Qt.AlignRight)
         landmark_settings_layout.addWidget(self.landmark_scaling_combo,   2, 3, 1, 1)
         landmark_settings_layout.addWidget(size_label,                    2, 4, 1, 1, Qt.AlignRight)
-        landmark_settings_layout.addWidget(self.landmark_size_spinbox,    2, 5, 1, 1)
+        landmark_settings_layout.addWidget(self.landmark_size_dspinbox,   2, 5, 1, 1)
         landmark_settings_group.setLayout(landmark_settings_layout)
 
 
@@ -217,10 +217,24 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
 
     def process_landmark_scaling_combo_changed(self):
+
         if self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Fixed':
-            self.landmark_size_spinbox.setEnabled(True)
+            
+            # step by 1 for fixed projected size in pixels
+            self.landmark_size_dspinbox.setSingleStep(1)
+            
+            # round current value to whole number not smaller than 1
+            value = max(1, round(self.landmark_size_dspinbox.value()))
+            self.landmark_size_dspinbox.setValue(value)
+
+        elif self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Dynamic':
+            
+            # step by 0.1 for phyisical size in meters
+            self.landmark_size_dspinbox.setSingleStep(0.1)
+
         else:
-            self.landmark_size_spinbox.setEnabled(False)
+            rospy.logerr("Invalid goal scaling option")
+
 
     def process_limit_landmark_depth_checkbox_changed(self):
         if self.limit_landmark_depth_checkbox.isChecked():
@@ -433,8 +447,8 @@ class LandmarkControl(WidgetBase, QGroupBox):
             state_change = True
 
         # landmark size
-        if settings.landmark_size != self.landmark_size_spinbox.value():
-            self.landmark_size_spinbox.setValue(settings.landmark_size)
+        if settings.landmark_size != self.landmark_size_dspinbox.value():
+            self.landmark_size_dspinbox.setValue(settings.landmark_size)
             state_change = True
 
         # landmark blink enable
@@ -466,7 +480,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # landmark shape
         settings.landmark_shape = self.landmark_shape_options[self.landmark_shape_combo.currentIndex()]
         # landmark size
-        settings.landmark_size = self.landmark_size_spinbox.value()
+        settings.landmark_size = self.landmark_size_dspinbox.value()
         # landmark scaling
         settings.landmark_scaling = self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()]
         # landmark blink enable

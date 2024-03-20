@@ -508,8 +508,8 @@ class CoreNode:
         # stimulation parameters
         resp.vision_width = self.stimROI.stim_width 
         resp.vision_height = self.stimROI.stim_height
-        resp.vision_fov_width = self.stimROI.stim_fow_w_deg
-        resp.vision_fov_height = self.stimROI.stim_fow_h_deg
+        resp.vision_fov_width = self.stimROI.stim_fov_w_deg
+        resp.vision_fov_height = self.stimROI.stim_fov_h_deg
         resp.vision_rotation = self.stimROI.stim_rotation_deg
         resp.argus_offset_x = self.stimROI.argus_offset_x
         resp.argus_offset_y = self.stimROI.argus_offset_y
@@ -815,20 +815,6 @@ class CoreNode:
         self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
 
 
-    def obstacle_frame_data_callback(self, msg):
-
-        # Mode: MAP_OBSTACLE
-        if self.vision.mode is VisionMode.MAP_OBSTACLE:
-            
-            # compute obstacle image from map data
-            image = self.vision.process_map_obstacles_filter(msg)
-
-            # process landmark and goal overlays
-            self.processVisionOverlaysOnROI(image)
-            
-            # publish vision feedback image
-            self.vision.sendVisionFeedback(image, rospy.Time.now())
-
     def getNavOverlayPoint(self):
 
         # Select nav goal overlay by mode
@@ -961,68 +947,6 @@ class CoreNode:
             if goal_reached_cue_completed:
                 # update if cueing when cueing comepleted
                 self.vision_final_goal_reached = False
-                
-
-    def processVisionOverlaysOnROI(self, stimImg):
-        """
-        This routine processes vision feedback overlays for a pre-cropped ROI image
-
-        WARNING: this routine does not support a rotated ROI that is not horizontal to the
-                 ground plane; it is better to use the routine for a full image overlay
-                 and then extract the ROI from there, which supports any ROI orientation
-
-        DEPRECATED: this method has not been maintained with the latest code updates
-
-        Params
-            stimImg   stimulation image cropped and downscaled 
-        """
-
-        # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
-        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range?
-        
-        # get the current transformation from body to map coordinates
-        T_map2body = self.get_T_map2body()
-        if T_map2body is None:
-            return
-        
-        # get body position and look direction relative to map
-        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-
-        # ---------------
-        # Nav Goal
-
-        if self.vision.show_goal_mode != 'None':
-            # get nav goal offset relative to map
-            goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(self.get_nav_goal_pt(), body_pos_map)
-
-            # process nav goal overlay
-            #rospy.logwarn(f"goal_distance_map {goal_distance_map} goal_offset_map {goal_offset_map}")
-            if goal_distance_map is not None and goal_offset_map is not None:
-                with self.path_lock:
-                    path = np.copy(self.path)  # path[0:3,:]
-                self.vision.overlay_nav_goal_on_roi(stimImg, body_look_dir_map, goal_offset_map, goal_distance_map, path)
-
-        # ---------------
-        # Landmarks
-
-        # get landmark offsets relative to map
-        landmark_offsets_map, landmark_distances_map, \
-        selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
-
-        # select what landmarks to display
-        if self.vision.show_landmark_mode == 'All':
-            landmark_offsets = landmark_offsets_map
-            landmark_distances = landmark_distances_map
-        elif self.vision.show_landmark_mode == 'Selected':
-            landmark_offsets = selected_landmark_offsets_map
-            landmark_distances = selected_landmark_distances_map
-        elif self.vision.show_landmark_mode == 'None':
-            landmark_offsets = []
-            landmark_distances = []
-        else: assert(False)
-
-        # process landmark overlay
-        self.vision.overlay_landmarks_on_roi(stimImg, body_look_dir_map, landmark_offsets, landmark_distances)
 
 
     def path_callback(self, msg):
@@ -2436,6 +2360,96 @@ class CoreNode:
 
         rospy.logwarn('done')
     #-------------------------
+
+
+    ###----------------------###
+    ### DEPRECATED Functions ###
+    ###----------------------###
+
+    def obstacle_frame_data_callback(self, msg):
+        """
+        DEPRECATED: this method has not been maintained with the latest code updates;
+                    it calls processVisionOverlaysOnROI which has been replaced by a
+                    full scene overlay method to support rotated ROI
+        """
+
+        rospy.logwarn("obstacle_frame_data_callback() is deprecated")
+
+        # Mode: MAP_OBSTACLE
+        if self.vision.mode is VisionMode.MAP_OBSTACLE:
+            
+            # compute obstacle image from map data
+            image = self.vision.process_map_obstacles_filter(msg)
+
+            # process landmark and goal overlays
+            self.processVisionOverlaysOnROI(image)
+            
+            # publish vision feedback image
+            self.vision.sendVisionFeedback(image, rospy.Time.now())
+
+
+    def processVisionOverlaysOnROI(self, stimImg):
+        """
+        This routine processes vision feedback overlays for a pre-cropped ROI image
+
+        WARNING: this routine does not support a rotated ROI that is not horizontal to the
+                 ground plane; it is better to use the routine for a full image overlay (processVisionOverlays)
+                 and then extract the ROI from there, which supports any ROI orientation
+
+        DEPRECATED: this method has not been maintained with the latest code updates;
+                    it is replaced by processVisionOverlays()
+
+        Params
+            stimImg   stimulation image cropped and downscaled 
+        """
+
+        # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
+        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range?
+        
+        # get the current transformation from body to map coordinates
+        T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
+        
+        # get body position and look direction relative to map
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+
+        # ---------------
+        # Nav Goal
+
+        if self.vision.show_goal_mode != 'None':
+            # get nav goal offset relative to map
+            goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(self.get_nav_goal_pt(), body_pos_map)
+
+            # process nav goal overlay
+            #rospy.logwarn(f"goal_distance_map {goal_distance_map} goal_offset_map {goal_offset_map}")
+            if goal_distance_map is not None and goal_offset_map is not None:
+                with self.path_lock:
+                    path = np.copy(self.path)  # path[0:3,:]
+                self.vision.overlay_nav_goal_on_roi(stimImg, body_look_dir_map, goal_offset_map, goal_distance_map, path)
+
+        # ---------------
+        # Landmarks
+
+        # get landmark offsets relative to map
+        landmark_offsets_map, landmark_distances_map, \
+        selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
+
+        # select what landmarks to display
+        if self.vision.show_landmark_mode == 'All':
+            landmark_offsets = landmark_offsets_map
+            landmark_distances = landmark_distances_map
+        elif self.vision.show_landmark_mode == 'Selected':
+            landmark_offsets = selected_landmark_offsets_map
+            landmark_distances = selected_landmark_distances_map
+        elif self.vision.show_landmark_mode == 'None':
+            landmark_offsets = []
+            landmark_distances = []
+        else: assert(False)
+
+        # process landmark overlay
+        self.vision.overlay_landmarks_on_roi(stimImg, body_look_dir_map, landmark_offsets, landmark_distances)
+
 
 
 if __name__ == '__main__':

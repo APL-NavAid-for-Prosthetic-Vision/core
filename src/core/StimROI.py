@@ -57,8 +57,8 @@ class StimROI:
         # initialize stimulation image parameters
         self.stim_width = userinfo['vision']['width']
         self.stim_height = userinfo['vision']['height']
-        self.stim_fow_w_deg = userinfo['vision']['fov_width']
-        self.stim_fow_h_deg = userinfo['vision']['fov_height']
+        self.stim_fov_w_deg = userinfo['vision']['fov_width']
+        self.stim_fov_h_deg = userinfo['vision']['fov_height']
         self.stim_rotation_deg = userinfo['vision']['rotation']
         # initialize patient-specific Argus parameters
         #  x/y offset:  (pixels)  offset of FOV from the center of an Argus camera frame
@@ -92,9 +92,9 @@ class StimROI:
         if 'height' in kwargs:
             self.stim_height = kwargs['height']
         if 'fov_width' in kwargs:
-            self.stim_fow_w_deg = kwargs['fov_width']
+            self.stim_fov_w_deg = kwargs['fov_width']
         if 'fov_height' in kwargs:
-            self.stim_fow_h_deg = kwargs['fov_height']
+            self.stim_fov_h_deg = kwargs['fov_height']
         if 'rotation_deg' in kwargs:
             self.stim_rotation_deg = kwargs['rotation_deg']
         if 'argus_offset_x' in kwargs:
@@ -154,8 +154,8 @@ class StimROI:
             image_pix_per_deg_x = self.caminfo.width / self.cam_fox_w_deg
             image_pix_per_deg_y = self.caminfo.height / self.cam_fox_h_deg
             # roi size
-            self.roi_w = int(self.stim_fow_w_deg * image_pix_per_deg_x)
-            self.roi_h = int(self.stim_fow_h_deg * image_pix_per_deg_y)
+            self.roi_w = int(self.stim_fov_w_deg * image_pix_per_deg_x)
+            self.roi_h = int(self.stim_fov_h_deg * image_pix_per_deg_y)
             # roi offset
             argus_offset_deg_x = (self.argus_cam_fov_w / self.argus_cam_img_width) * self.argus_offset_x
             argus_offset_deg_y = (self.argus_cam_fov_h / self.argus_cam_img_height) * self.argus_offset_y
@@ -167,8 +167,8 @@ class StimROI:
             #
 
             # roi size
-            self.roi_w = 2.*fx*np.tan(np.deg2rad(self.stim_fow_w_deg)/2.)
-            self.roi_h = 2.*fy*np.tan(np.deg2rad(self.stim_fow_h_deg)/2.)
+            self.roi_w = 2.*fx*np.tan(np.deg2rad(self.stim_fov_w_deg)/2.)
+            self.roi_h = 2.*fy*np.tan(np.deg2rad(self.stim_fov_h_deg)/2.)
 
             # Argus camera
             # compute Argus focal length
