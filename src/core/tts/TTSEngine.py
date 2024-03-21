@@ -6,7 +6,11 @@ from typing import List, Tuple
 from openal import audio, al
 from pydub import AudioSegment
 from pydub.playback import play
+import pydub.exceptions
 import time
+import os
+import rospy
+
 
 ################################################################################
 # TTSEngine: Abstract base class for text to speech
@@ -83,14 +87,26 @@ class TTSEngine(ABC):
         """
         Load audio file in pydub format
         """
-        if ".mp3" in filename:
-            sound: AudioSegment = AudioSegment.from_mp3(filename)
-        elif ".wav" in filename:
-            sound: AudioSegment = AudioSegment.from_wav(filename)
-        elif ".ogg" in filename:
-            sound: AudioSegment = AudioSegment.from_ogg(filename)
-        else:
-            raise TypeError("Unsupported audio filetype")
+        try:
+            if ".mp3" in filename:
+                sound: AudioSegment = AudioSegment.from_mp3(filename)
+            elif ".wav" in filename:
+                sound: AudioSegment = AudioSegment.from_wav(filename)
+            elif ".ogg" in filename:
+                sound: AudioSegment = AudioSegment.from_ogg(filename)
+            else:
+                raise TypeError("Unsupported audio filetype")
+        
+        except pydub.exceptions.CouldntDecodeError as e:
+            
+            rospy.logwarn(f"Play Audio Failed with Exception: {e}")
+
+            # remove corrupted file
+            try:
+                rospy.lowwarn(f"Attempting to remove audio file: {filename}")
+                os.remove(filename)
+            except FileNotFoundError:
+                rospy.lowwarn(f" ...{filename} not found")
         
         return sound
 
