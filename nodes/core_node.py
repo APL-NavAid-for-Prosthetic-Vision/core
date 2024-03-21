@@ -221,7 +221,7 @@ class CoreNode:
         rospy.Subscriber("/core_gui/set_goal_coordinate", Point, self.set_goal_coordinate_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
         rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", StringArray, self.add_landmarks_to_waypoints_callback)
-        rospy.Subscriber("/core_gui/set_selected_landmark", Int32, self.set_selected_landmark_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
         # Couldn't get on-demand launch of the path planner to work consistently
         #rospy.Subscriber("/core_gui/restart_path_planner", EmptyMsg, self.restart_path_planner_callback, queue_size=1)
         # path planner
@@ -2373,7 +2373,7 @@ class CoreNode:
                     full scene overlay method to support rotated ROI
         """
 
-        rospy.logwarn("obstacle_frame_data_callback() is deprecated")
+        #rospy.logwarn("obstacle_frame_data_callback() is deprecated")
 
         # Mode: MAP_OBSTACLE
         if self.vision.mode is VisionMode.MAP_OBSTACLE:

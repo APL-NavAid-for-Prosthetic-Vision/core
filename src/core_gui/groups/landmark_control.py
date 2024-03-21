@@ -35,11 +35,11 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.COLORTABLE=[]
         for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
 
-        self.prior_selection = None
+        self.selected_landmark_id = None
         self.landmarks = {}
 
         # ROS publishers 
-        self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark", Int32, queue_size=1)
+        self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark_id", Int32, queue_size=1)
         self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", StringArray, queue_size=1)
 
         # ROS subscribers
@@ -150,6 +150,12 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # add nav goal button
         add_to_waypoints_button = QPushButton("Add to Waypoints")
         add_to_waypoints_button.clicked.connect(self.add_to_waypoints_clicked_callback)
+        # clear all button
+        clear_all_button = QPushButton("Clear All")
+        clear_all_button.clicked.connect(self.clear_all_clicked_callback)     
+        # clear selected button
+        clear_selected_button = QPushButton("Clear Selected")
+        clear_selected_button.clicked.connect(self.clear_selected_clicked_callback)   
         # rename button
         self.landmark_line_edit = QLineEdit("")
         rename_button = QPushButton("Rename")
@@ -160,15 +166,14 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.widget_list.itemClicked.connect(self.item_clicked)
         self.widget_list.setDragDropMode(QAbstractItemView.InternalMove)
         self.widget_list.model().rowsMoved.connect(self.rowsMoved)
-        #self.widget_list.setSelectionMode(QAbstractItemView.MultiSelection)
-        #self.widget_list.itemDoubleClicked.connect(self.deselect)
-        #self.widget_list.currentItemChanged.connect(self.currentItemChanged)
         # layout
         landmark_selector_layout = QGridLayout()
         landmark_selector_layout.addWidget(add_to_waypoints_button, 0, 0, 1, 2)
-        landmark_selector_layout.addWidget(self.landmark_line_edit, 1, 0, 1, 1)
-        landmark_selector_layout.addWidget(rename_button,           1, 1, 1, 1)
-        landmark_selector_layout.addWidget(self.widget_list,        2, 0, 1, 2)
+        landmark_selector_layout.addWidget(clear_all_button,        1, 0, 1, 1)
+        landmark_selector_layout.addWidget(clear_selected_button,   1, 1, 1, 1)
+        landmark_selector_layout.addWidget(self.landmark_line_edit, 2, 0, 1, 1)
+        landmark_selector_layout.addWidget(rename_button,           2, 1, 1, 1)
+        landmark_selector_layout.addWidget(self.widget_list,        3, 0, 1, 2)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
 
@@ -190,6 +195,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.process_blink_checkbox_changed()
 
         self.widget_initialized = True
+
 
     #---------------------
     # Qt Slots
@@ -215,7 +221,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.process_blink_checkbox_changed()
         self.gui_state_changed()
 
-
+    @pyqtSlot()
     def process_landmark_scaling_combo_changed(self):
 
         if self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Fixed':
@@ -235,69 +241,21 @@ class LandmarkControl(WidgetBase, QGroupBox):
         else:
             rospy.logerr("Invalid goal scaling option")
 
-
+    @pyqtSlot()
     def process_limit_landmark_depth_checkbox_changed(self):
         if self.limit_landmark_depth_checkbox.isChecked():
             self.landmark_max_depth_dspinbox.setEnabled(True)
         else:
             self.landmark_max_depth_dspinbox.setEnabled(False)
 
+    @pyqtSlot()
     def process_blink_checkbox_changed(self):
         if self.blink_checkbox.isChecked():
             self.blink_rate_dspinbox.setEnabled(True)
         else:
             self.blink_rate_dspinbox.setEnabled(False)
 
-
-    ### List callbacks
-    # Rows moved (due to drag and drop)
-    def rowsMoved(self, sourceParent, sourceStart, sourceEnd, destinationParent, destinationRow):
-
-        # Modify widget indexing
-        start = min(sourceStart, destinationRow)
-        end = max(sourceStart, destinationRow)
-        if destinationRow < sourceStart: end += 1
-        for i in range(start, end):
-            item = self.widget_list.item(i)
-            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])    
-
-
-    def item_clicked(self, item: QListWidgetItem):
-        
-        # if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
-        #     self.experiment_tab.nav_control.set_goal(item)
-        
-        # select item
-        if self.prior_selection is None or self.prior_selection != item.landmarkId:
-            self.pub_selected_landmark.publish(Int32(item.landmarkId))
-            self.prior_selection = item.landmarkId
-        # deselect item
-        else:
-            item.setSelected(False)
-            self.pub_selected_landmark.publish(Int32(-1))
-            self.prior_selection = None
-        
-
-    # def deselect(self, item):
-    #     item.setSelected(False)
-    #     msg = Int32(-1)
-    #     self.pub_selected_landmark.publish(msg)
-
-
-    # Current Item Changed (due to selecting new item, adding/deleting items)
-    def currentItemChanged(self, curr_item, prev_item):
-
-        # Get current row
-        row = self.widget_list.row(curr_item)
-        if row == -1: return
-
-        # if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
-        #     self.experiment_tab.nav_control.set_goal()
-        
-
-
-    ### Button Callbacks
-
+    @pyqtSlot()
     def add_to_waypoints_clicked_callback(self):
 
         # Get selected landmarks
@@ -311,7 +269,28 @@ class LandmarkControl(WidgetBase, QGroupBox):
             msg.data.append(widget.landmarkName)
         self.pub_add_to_waypoints.publish(msg)
 
+    @pyqtSlot()
+    def clear_all_clicked_callback(self):
+        
+        self.clear_landmarks()
 
+    @pyqtSlot()
+    def clear_selected_clicked_callback(self):
+        """
+        Delete selected waypoint(s)
+        """
+
+        # delete selected items
+        if self.widget_list.selectedItems() is None:
+            return
+        
+        for item in self.widget_list.selectedItems():
+            item_index = self.widget_list.indexFromItem(item).row()
+            self.widget_list.takeItem(item_index)
+
+        self.set_selected_landmark_id(None)
+        
+    @pyqtSlot()
     def rename_clicked_callback(self):
         """
         Change the display name on the GUI
@@ -325,15 +304,48 @@ class LandmarkControl(WidgetBase, QGroupBox):
         for item in items:
             item.setText(item.text().split(": ",1)[0] + ": " + self.landmark_line_edit.text())
 
+    # List callbacks
+    #@pyqtSlot()
+    def rowsMoved(self, sourceParent, sourceStart, sourceEnd, destinationParent, destinationRow):
+        """
+        Rows moved (due to drag and drop)
+        """
 
-    ### Helper functions
-    # add frame to sequence
+        # Modify widget indexing
+        start = min(sourceStart, destinationRow)
+        end = max(sourceStart, destinationRow)
+        if destinationRow < sourceStart: end += 1
+        for i in range(start, end):
+            item = self.widget_list.item(i)
+            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])    
+
+    # Using @pyqtSlot() here breaks for some reason related to argument requirements
+    #@pyqtSlot()
+    def item_clicked(self, item: QListWidgetItem):
+
+        # if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
+        #     self.experiment_tab.nav_control.set_goal(item)
+        
+        # select item
+        if self.selected_landmark_id is None or self.selected_landmark_id != item.landmarkId:
+            self.set_selected_landmark_id(item.landmarkId)
+        # deselect item
+        else:
+            item.setSelected(False)
+            self.set_selected_landmark_id(None)
+
+
+    ### Other Methods
+
     def addAruco(self, aruco_name, landmark_id):
+        """
+        add frame to sequence  
+        """
 
         # Get current row
         row = self.widget_list.currentRow()
 
-        #Create icon from aruco tag
+        # Create icon from aruco tag
         aruco_dir = os.path.join(self.get_gui_src_dir(), 'icons')
         aruco_file = f'aruco-{str(landmark_id)}.jpg'
         with open(os.path.join(aruco_dir, aruco_file), 'rb') as f:
@@ -395,6 +407,25 @@ class LandmarkControl(WidgetBase, QGroupBox):
                 self.addAruco(f"aruco_{str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
     
+
+    def clear_landmarks(self):
+        
+        # clear current set of landmarks
+        self.widget_list.clear()
+        self.set_selected_landmark_id(None)
+
+
+    def set_selected_landmark_id(self, landmark_id):
+
+        if self.selected_landmark_id != landmark_id:
+            self.selected_landmark_id = landmark_id
+
+            if landmark_id is None:
+                self.pub_selected_landmark.publish(Int32(-1))
+            else:
+                self.pub_selected_landmark.publish(Int32(landmark_id))
+
+
 
     ### Widget Base Methods
     

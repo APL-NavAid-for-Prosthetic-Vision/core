@@ -83,7 +83,23 @@ class WaypointSelector(WidgetBase, QGroupBox):
         self.widget_initialized = True
 
 
-    ### Qt Slots
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: The decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster.
+    #
+    #---------------------
+
+    @pyqtSlot()
+    def gui_state_changed(self):
+
+        rospy.logdebug("WaypointSelector::gui_state_changed()")
+
+        if self.widget_initialized:
+            self.state_changed()
+
+        rospy.logdebug(" return WaypointSelector::gui_state_changed()")
 
     @pyqtSlot(Waypoints)
     def set_waypoints_slot(self, msg: Waypoints):
@@ -105,7 +121,6 @@ class WaypointSelector(WidgetBase, QGroupBox):
             self.add_waypoint(waypoint.name, waypoint.position)
 
         rospy.logdebug(" return WaypointSelector::set_waypoints_slot()")
-
 
     @pyqtSlot(int)
     def set_current_waypoint_slot(self, new_waypoint_index: int):
@@ -131,21 +146,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug(" return WaypointSelector::set_current_waypoint_slot()")
 
-
-    ### ROS Callbacks
-
-    def set_waypoints_callback(self, msg: Waypoints):
-
-        rospy.logdebug("WaypointSelector::set_waypoints_callback()")
-
-        self.set_waypoints_signal.emit(msg)
-        self.set_current_waypoint_signal.emit(msg.current_waypoint_index)
-
-        rospy.logdebug(" return WaypointSelector::set_waypoints_callback()")
-
-
-    ### GUI Callbacks
-
+    @pyqtSlot()
     def rows_moved_callback(self, sourceParent, sourceStart, sourceEnd, destinationParent, destinationRow):
         """
         Rows moved due to drag-and-drop
@@ -169,7 +170,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug("exit WaypointSelector::rows_moved_callback()")
 
-
+    @pyqtSlot()
     def item_clicked_callback(self, item: QListWidgetItem):
         """
         This returns the waypoint item that was clicked.
@@ -197,7 +198,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug("exit WaypointSelector::item_clicked_callback()")
 
-
+    @pyqtSlot()
     def clear_all_clicked_callback(self):
 
         rospy.logdebug("WaypointSelector::clear_all_clicked_callback()")
@@ -209,7 +210,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug("exit WaypointSelector::clear_all_clicked_callback()")
 
-
+    @pyqtSlot()
     def clear_selected_clicked_callback(self):
         """
         Delete selected waypoint(s)
@@ -232,7 +233,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug("exit WaypointSelector::clear_selected_clicked_callback()")
 
-
+    @pyqtSlot()
     def rename_clicked_callback(self):
         """
         Change the display name on the GUI
@@ -247,6 +248,19 @@ class WaypointSelector(WidgetBase, QGroupBox):
             item.setText(item.text().split(": ",1)[0] + ": " + self.waypoint_line_edit.text())
 
         rospy.logdebug(" return WaypointSelector::rename_clicked_callback()")
+
+
+
+    ### ROS Callbacks
+
+    def set_waypoints_callback(self, msg: Waypoints):
+
+        rospy.logdebug("WaypointSelector::set_waypoints_callback()")
+
+        self.set_waypoints_signal.emit(msg)
+        self.set_current_waypoint_signal.emit(msg.current_waypoint_index)
+
+        rospy.logdebug(" return WaypointSelector::set_waypoints_callback()")
 
 
     ### Other Methods
@@ -375,22 +389,3 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug(" return WaypointSelector::get_state()")
         return settings
-
-
-    #---------------------
-    # Qt Slots
-    #
-    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
-    #        and has the advantage of reducing the amount of memory used and is slightly faster
-    #
-    #---------------------
-
-    @pyqtSlot()
-    def gui_state_changed(self):
-
-        rospy.logdebug("WaypointSelector::gui_state_changed()")
-
-        if self.widget_initialized:
-            self.state_changed()
-
-        rospy.logdebug(" return WaypointSelector::gui_state_changed()")
