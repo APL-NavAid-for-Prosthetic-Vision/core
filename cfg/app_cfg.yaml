@@ -13,9 +13,15 @@ haptic:
 
 
 rosbag_recorder:
-  # rosbag_output_dir: path to dir where to store recorded rosbags, relative to user home directory $HOME/<rosbag_output_dir>
-  # default_rosbag_config_dir:  path to dir where to look for the config files, relative to project root directory $PROJECT/<default_rosbag_config_dir>
-  
+  # path to dir where to store recorded rosbags, 
+  # relative to user home directory $HOME/<rosbag_output_dir>  
   rosbag_output_dir: "workspace/rosbags/stats_recorder"
+
+  # path to dir where to look for the config files, 
+  # relative to project root directory $PROJECT/<default_rosbag_config_dir>
   default_rosbag_config_dir: "cfg/rosbag_recorder"
-  
+
+
+landmarks:
+
+  default_landmark_load_dir: "cfg/landmarks"

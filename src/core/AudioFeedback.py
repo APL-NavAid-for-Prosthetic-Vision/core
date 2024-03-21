@@ -948,6 +948,13 @@ class AudioFeedback:
     
     def play_audio_msg(self, msg: PlayAudio, blocking: bool=True):
 
+        # wait briefly for service to come online
+        try:
+            rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
+        except rospy.ROSException as e:
+            rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
+            return
+
         # wait for prior messages to finish
         # (in case of multithreaded calls)
         with self.audio_playing_lock:
@@ -956,15 +963,6 @@ class AudioFeedback:
 
             # send audio message
             if blocking:
-
-                # wait for service to come online
-                playAudioSrvOnline = False
-                while not playAudioSrvOnline:
-                    try:
-                        rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
-                        playAudioSrvOnline = True
-                    except rospy.ROSException as e:
-                        rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
 
                 # send audio using ROS service
                 # (blocks until response received)

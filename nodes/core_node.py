@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 
 # Python Imports
-from os import O_SYNC
+import os
 import numpy as np
 from threading import Lock, Thread
 from collections import deque
@@ -10,6 +10,7 @@ from typing import List
 from math import sqrt
 import copy
 import cv2
+import yaml
 
 # ROS Imports
 import rospy
@@ -22,6 +23,7 @@ from nav_msgs.msg import Path
 from std_msgs.msg import Bool as BoolMsg
 from ugv_msgs.msg import Goal, Goals, GoalStatus
 from sensor_msgs.msg import Image
+from geometry_msgs.msg import Transform
 
 import roslaunch
 import rosnode
@@ -29,7 +31,9 @@ import rosnode
 # custom imports
 
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
-    BaseToCamTransform, BaseToCamTransformRequest
+    BaseToCamTransform, BaseToCamTransformRequest, \
+    LandmarksInsert, LandmarksInsertRequest, LandmarksInsertResponse, \
+    LandmarksRemove, LandmarksRemoveRequest, LandmarksRemoveResponse
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleFrameData, MapManagerStats, ObstaclesLocalMap #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
@@ -102,6 +106,11 @@ class CoreNode:
         self.landmarks = []
         self.landmark_map_locations = []    # landmark locations in map coordinates        
         self.selected_landmark_id = None
+        # set default search directory for loading landmarks from file
+        #  Note: this value is referenced externally
+        project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+        self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["landmarks"]["default_landmark_load_dir"])
+
         # waypoints
         self.waypoints_lock = Lock()
         self.waypoints = []
@@ -178,9 +187,9 @@ class CoreNode:
         # ROS publishers
         # gui
         self.pub_set_gui_settings = rospy.Publisher('/core/set_gui_settings', SetGuiSettings, queue_size=1)
-        self.pub_gui_goal_coord = rospy.Publisher("/core/set_goal_coordinate", Point, queue_size=1)
-        self.pub_gui_waypoints = rospy.Publisher("/core/set_waypoints", Waypoints, queue_size=1)
-        self.pub_gui_landmarks = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
+        self.pub_goal_coord_to_gui = rospy.Publisher("/core/set_goal_coordinate", Point, queue_size=1)
+        self.pub_waypoints_to_gui = rospy.Publisher("/core/set_waypoints", Waypoints, queue_size=1)
+        self.pub_landmarks_to_gui = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
         self.pub_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/set_waypoints", Waypoints, queue_size=1)
         self.pub_clear_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/clear_waypoints", EmptyMsg, queue_size=1)
         # self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
@@ -206,7 +215,6 @@ class CoreNode:
         self.pub_nav_stops_signal = rospy.Publisher("/core/nav_stops", EmptyMsg, queue_size=1)
         self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
 
-
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
@@ -222,10 +230,19 @@ class CoreNode:
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
         rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", StringArray, self.add_landmarks_to_waypoints_callback)
         rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
-        # Couldn't get on-demand launch of the path planner to work consistently
-        #rospy.Subscriber("/core_gui/restart_path_planner", EmptyMsg, self.restart_path_planner_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/load_landmarks_from_file", StringArray, self.gui_load_landmarks_from_file_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map, queue_size=1)
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
+        # Couldn't get on-demand launch of the path planner to work consistently
+        #rospy.Subscriber("/core_gui/restart_path_planner", EmptyMsg, self.restart_path_planner_callback, queue_size=1)
+
+        # ROS clients
+        self.srv_landmarks_insert_topic = "rtabmap/landmarks_insert"
+        self.srv_landmarks_remove_topic = "rtabmap/landmarks_remove"
+        self.proxy_landmarks_insert = rospy.ServiceProxy(self.srv_landmarks_insert_topic, LandmarksInsert)
+        self.proxy_landmarks_remove = rospy.ServiceProxy(self.srv_landmarks_remove_topic, LandmarksRemove)
+        
 
         # Call ROS services
         # setting this won't work unless we wait for ROS service to be available 
@@ -250,7 +267,157 @@ class CoreNode:
 
         ## close rosbag recorder if it still recording
         self.rosbagRecorder.stop()
-        
+
+
+    def gui_load_landmarks_from_file_callback(self, filename: StringArray):
+
+        if not os.path.exists(filename):
+            return
+
+        # parse yaml file containing list of landmarks
+        yaml_data = None
+        with open(filename, 'r') as stream:
+            try:
+                data = yaml.safe_load(stream)
+            except yaml.YAMLError as exc:
+                rospy.logerr(exc)
+                return
+
+        timestamp = rospy.get_time()
+
+        # get needed transforms
+        T_cam2body = self.get_T_cam2body()
+        T_map2body = self.get_T_map2body()
+        T_body2map = tf.transformations.inverse_matrix(T_map2body)
+        T_cam2map = np.matmul(T_cam2body, T_body2map)
+        T_map2cam = tf.transformations.inverse_matrix(T_cam2map)
+
+        # build odometry transform for camera to map coordinates
+        quat = tf.transformations.quaternion_from_matrix(T_map2cam)
+        transform_map2cam = Transform()
+        transform_map2cam.translation.x = T_map2cam[3,0]
+        transform_map2cam.translation.y = T_map2cam[3,1]
+        transform_map2cam.translation.z = T_map2cam[3,2]
+        transform_map2cam.rotation.x = quat[0]
+        transform_map2cam.rotation.y = quat[1]
+        transform_map2cam.rotation.z = quat[2]
+        transform_map2cam.rotation.w = quat[3]
+
+        # process YAML data
+        landmarks = []
+        # process map-coordinate landmarks
+        if yaml_data["landmarks_map_coords"] is not None:
+            for yaml_landmark in yaml_data["landmarks_map_coords"]:
+                
+                landmark = Landmark()
+                landmark.landmarkId = yaml_landmark[0]
+                landmark.description = yaml_landmark[1]
+                landmark.timeStamp = timestamp
+                
+                # get the landmark position in camera coordinates
+                P_map = np.array(yaml_landmark[2]).reshape(3,1)
+                P_cam = np.matmul(T_cam2map, P_map)
+                
+                # store the landmark pose in camera coordinates
+                transform = Transform()
+                transform.translation.x = P_cam[0]
+                transform.translation.y = P_cam[1]
+                transform.translation.z = P_cam[2]
+                transform.rotation.w = 1
+                landmark.landmarkPose = transform
+
+                # store odometry transform
+                landmark.odometryPose = transform_map2cam
+
+                # set a non-zero covariance along the diagonal
+                convariance = np.zeros((6, 6), dtype=np.double)
+                np.fill_diagonal(convariance, 0.01)
+                convarianceArray = np.reshape(convariance, (36))
+                landmark.covariance = convarianceArray.tolist()
+
+                landmarks.append(landmark)
+
+        # process body-coordinate landmarks
+        if yaml_data["landmarks_body_coords"] is not None:
+            for yaml_landmark in yaml_data["landmarks_body_coords"]:
+                
+                landmark = Landmark()
+                landmark.landmarkId = yaml_landmark[0]
+                landmark.description = yaml_landmark[1]
+                landmark.timeStamp = timestamp
+                
+                # get the landmark position in camera coordinates
+                P_body = np.array(yaml_landmark[2]).reshape(3,1)
+                P_cam = np.matmul(T_cam2body, P_body)
+                
+                # store the landmark pose in camera coordinates
+                transform = Transform()
+                transform.translation.x = P_cam[0]
+                transform.translation.y = P_cam[1]
+                transform.translation.z = P_cam[2]
+                transform.rotation.w = 1
+                landmark.landmarkPose = transform
+
+                # store odometry transform
+                landmark.odometryPose = transform_map2cam
+
+                # set a non-zero covariance along the diagonal
+                convariance = np.zeros((6, 6), dtype=np.double)
+                np.fill_diagonal(convariance, 0.01)
+                convarianceArray = np.reshape(convariance, (36))
+                landmark.covariance = convarianceArray.tolist()
+
+                landmarks.append(landmark)
+
+        self.add_landmarks_to_map(landmarks)
+
+
+    def add_landmarks_to_map(self, landmarks: Landmarks):
+
+        # wait for service to come online (wait indefinitely)
+        service_online = False
+        timeout_period = 3.0
+        while not service_online:
+            try:
+                rospy.wait_for_service(self.srv_landmarks_insert_topic, timeout_period)
+                service_online = True
+            except rospy.ROSException as e:
+                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_insert_topic}'")
+                timeout_period = 10.0
+
+        # send service request
+        reqMsg = LandmarksInsertRequest()
+        reqMsg.landmarks = landmarks
+        try:
+            response = self.proxy_landmarks_insert(reqMsg)
+        except rospy.ServiceException as e:
+            rospy.logerr("Service call failed: %s"%e)   
+
+
+    def remove_all_landmarks_from_map(self, msg: EmptyMsg):
+
+        # wait for service to come online (wait indefinitely)
+        service_online = False
+        timeout_period = 3.0
+        while not service_online:
+            try:
+                rospy.wait_for_service(self.srv_landmarks_remove_topic, timeout_period)
+                service_online = True
+            except rospy.ROSException as e:
+                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_remove_topic}'")
+                timeout_period = 10.0
+
+        rospy.logwarn("SENDING SERVICE CALL: Remove all landmarks")
+
+        # send service request
+        reqMsg = LandmarksRemoveRequest()
+        reqMsg.removeAll = True
+        try:
+            response = self.proxy_landmarks_remove(reqMsg)
+        except rospy.ServiceException as e:
+            rospy.logerr("Service call failed: %s"%e)
+
+
 
     ### Auxiliary Thread Routines
 
@@ -1051,7 +1218,7 @@ class CoreNode:
                 landmarks = self.landmarks.copy()
             msg = Landmarks()
             msg.landmarks = landmarks
-            self.pub_gui_landmarks.publish(msg)
+            self.pub_landmarks_to_gui.publish(msg)
 
         # update landmark-based positions stored elsewhere
         self.update_nav_goals_and_waypoints_with_landmark_positions()
@@ -1214,7 +1381,7 @@ class CoreNode:
             msg.waypoints = self.waypoints.copy()   # shallow copy
             msg.current_waypoint_index = self.current_waypoint_index
 
-        self.pub_gui_waypoints.publish(msg)
+        self.pub_waypoints_to_gui.publish(msg)
 
 
     def publish_gui_goal_coord(self):
@@ -1227,7 +1394,7 @@ class CoreNode:
                 msg = copy.copy(self.nav_goals[self.nav_goal_idx].position)     # shallow copy
 
         # publish zero goal point if no active goal
-        self.pub_gui_goal_coord.publish(msg)
+        self.pub_goal_coord_to_gui.publish(msg)
 
 
     def publish_rviz_goals(self):

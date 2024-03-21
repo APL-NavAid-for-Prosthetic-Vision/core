@@ -28,8 +28,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
         # Access to entire gui
         self.experiment_tab = parent
-
-        self.build_widget()
         
         # Color table for list icons
         self.COLORTABLE=[]
@@ -38,9 +36,14 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.selected_landmark_id = None
         self.landmarks = {}
 
+        # create GUI widget
+        self.build_widget()
+
         # ROS publishers 
         self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark_id", Int32, queue_size=1)
         self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", StringArray, queue_size=1)
+        self.pub_load_landmarks_from_file = rospy.Publisher("/core_gui/load_landmarks_from_file", StringArray, queue_size=1)
+        self.pub_remove_all_landmarks_from_map = rospy.Publisher("/core_gui/remove_all_landmarks", Empty, queue_size=1)
 
         # ROS subscribers
         rospy.Subscriber('/core/set_landmarks', Landmarks, self.set_landmarks, queue_size=1)
@@ -51,6 +54,9 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # initialized variable prevents sending GUI state changes for value initialization
         # while building GUI
         self.widget_initialized = False
+
+        # reference variables
+        self.default_landmark_load_dir = "/"
 
         # Landmark Settings Group
         landmark_settings_group = QGroupBox()
@@ -150,12 +156,14 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # add nav goal button
         add_to_waypoints_button = QPushButton("Add to Waypoints")
         add_to_waypoints_button.clicked.connect(self.add_to_waypoints_clicked_callback)
+        # landmark load from file
+        self.load_landmarks_from_file_button = QPushButton("Load Landarks from File")
+        self.load_landmarks_from_file_button.clicked.connect(self.load_landmarks_from_file_button_clicked_callback)
+        self.load_landmarks_from_file_editor = QLineEdit("")
+        self.load_landmarks_from_file_editor.setEnabled(False)
         # clear all button
-        clear_all_button = QPushButton("Clear All")
+        clear_all_button = QPushButton("Clear All Landmarks")
         clear_all_button.clicked.connect(self.clear_all_clicked_callback)     
-        # clear selected button
-        clear_selected_button = QPushButton("Clear Selected")
-        clear_selected_button.clicked.connect(self.clear_selected_clicked_callback)   
         # rename button
         self.landmark_line_edit = QLineEdit("")
         rename_button = QPushButton("Rename")
@@ -169,19 +177,13 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # layout
         landmark_selector_layout = QGridLayout()
         landmark_selector_layout.addWidget(add_to_waypoints_button, 0, 0, 1, 2)
-        landmark_selector_layout.addWidget(clear_all_button,        1, 0, 1, 1)
-        landmark_selector_layout.addWidget(clear_selected_button,   1, 1, 1, 1)
-        landmark_selector_layout.addWidget(self.landmark_line_edit, 2, 0, 1, 1)
-        landmark_selector_layout.addWidget(rename_button,           2, 1, 1, 1)
-        landmark_selector_layout.addWidget(self.widget_list,        3, 0, 1, 2)
+        landmark_selector_layout.addWidget(self.load_landmarks_from_file_button, 1, 0, 1, 1)
+        landmark_selector_layout.addWidget(self.load_landmarks_from_file_editor, 1, 1, 1, 1)
+        landmark_selector_layout.addWidget(clear_all_button,        2, 0, 1, 1)
+        landmark_selector_layout.addWidget(self.landmark_line_edit, 3, 0, 1, 1)
+        landmark_selector_layout.addWidget(rename_button,           3, 1, 1, 1)
+        landmark_selector_layout.addWidget(self.widget_list,        4, 0, 1, 2)
         landmark_selector_group.setLayout(landmark_selector_layout)
-
-
-        # # main layout
-        # layout = QGridLayout()
-        # layout.addWidget(announce_landmarks_button,     0, 0, 1, 6)
-        # layout.addWidget(landmark_settings_group,       1, 0, 1, 1, Qt.AlignRight)
-        # layout.addWidget(landmark_selector_group,       2, 0, 1, 6)
 
         # widget layout
         layout = QVBoxLayout()
@@ -271,24 +273,28 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
     @pyqtSlot()
     def clear_all_clicked_callback(self):
-        
-        self.clear_landmarks()
 
-    @pyqtSlot()
-    def clear_selected_clicked_callback(self):
-        """
-        Delete selected waypoint(s)
-        """
+        # publish request to clear all landmarks
+        self.pub_remove_all_landmarks_from_map.publish()
 
-        # delete selected items
-        if self.widget_list.selectedItems() is None:
-            return
-        
-        for item in self.widget_list.selectedItems():
-            item_index = self.widget_list.indexFromItem(item).row()
-            self.widget_list.takeItem(item_index)
+        # # clear current set of landmarks
+        # self.widget_list.clear()
+        # self.set_selected_landmark_id(None)
 
-        self.set_selected_landmark_id(None)
+    # Core does not have support for clearing specific landmarks outside RTABMap
+    # therefore, we can only request to clear all of landmarks at once from here
+    # @pyqtSlot()
+    # def clear_selected_clicked_callback(self):
+    #     """
+    #     Delete selected waypoint(s)
+    #     """
+    #     # delete selected items
+    #     if self.widget_list.selectedItems() is None:
+    #         return
+    #     for item in self.widget_list.selectedItems():
+    #         item_index = self.widget_list.indexFromItem(item).row()
+    #         self.widget_list.takeItem(item_index)
+    #     self.set_selected_landmark_id(None)
         
     @pyqtSlot()
     def rename_clicked_callback(self):
@@ -303,6 +309,23 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # Update name in frame sequence and widget list
         for item in items:
             item.setText(item.text().split(": ",1)[0] + ": " + self.landmark_line_edit.text())
+
+    @pyqtSlot()
+    def load_landmarks_from_file_button_clicked_callback(self):
+        
+        # display file dialog for user to select the config file
+        landmark_file, _ = QFileDialog.getOpenFileName(self, "Load Landmarks from File", self.default_landmark_load_dir)
+
+        # store user's selection
+        self.load_landmarks_from_file_editor.setText(landmark_file)
+        
+        # publish load landmarks message
+        self.pub_load_landmarks_from_file.publish(StringArray(landmark_file))
+
+        # The landmark file editor display is not a state change that needs to be sent to core
+        # if self.widget_initialized:
+        #     self.state_changed()
+
 
     # List callbacks
     #@pyqtSlot()
@@ -406,13 +429,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
             if landmark.landmarkId not in self.landmarks.keys():
                 self.addAruco(f"aruco_{str(landmark.landmarkId)}", landmark.landmarkId)
             self.landmarks[landmark.landmarkId] = landmark
-    
-
-    def clear_landmarks(self):
-        
-        # clear current set of landmarks
-        self.widget_list.clear()
-        self.set_selected_landmark_id(None)
 
 
     def set_selected_landmark_id(self, landmark_id):
@@ -491,6 +507,11 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # landmark blink rate
         if settings.landmark_blink_rate != self.blink_rate_dspinbox.value():
             self.blink_rate_dspinbox.setValue(settings.landmark_blink_rate)
+            state_change = True
+
+        # landmark load from file default directory
+        if settings.default_landmark_load_dir != self.default_landmark_load_dir:
+            self.default_landmark_load_dir = settings.default_landmark_load_dir
             state_change = True
 
         return state_change
