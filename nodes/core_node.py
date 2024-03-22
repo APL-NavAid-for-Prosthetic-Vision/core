@@ -54,6 +54,8 @@ class CoreNode:
 
     def __init__(self):
         
+        self.landmark_print_count = 0
+
         rospy.init_node('core_node', anonymous=False)
 
         self.cv_bridge = CvBridge()
@@ -1205,6 +1207,11 @@ class CoreNode:
 
         else:
             with self.landmarks_lock:
+
+                self.landmark_print_count = self.landmark_print_count + 1
+                if self.landmark_print_count % 1 == 0:
+                    rospy.logerr(f"update_landmark_map_locations num landmarks = {len(resp1.landmarks)}")
+
                 # update global landmark variables
                 self.landmarks = resp1.landmarks
                 self.landmark_map_locations = []

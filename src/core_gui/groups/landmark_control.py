@@ -346,8 +346,9 @@ class LandmarkControl(WidgetBase, QGroupBox):
     #@pyqtSlot()
     def item_clicked(self, item: QListWidgetItem):
 
-        # if self.experiment_tab.nav_control.goal_landmark_radio.isChecked():
-        #     self.experiment_tab.nav_control.set_goal(item)
+        # TODO: this routine does not properly support or handle multi-selection
+        #       this requires the user to only select one landmark at a time and
+        #       system behavior is undefined if the user selects multiple landmarks
         
         # select item
         if self.selected_landmark_id is None or self.selected_landmark_id != item.landmarkId:
@@ -357,90 +358,201 @@ class LandmarkControl(WidgetBase, QGroupBox):
             item.setSelected(False)
             self.set_selected_landmark_id(None)
 
+    #
+    # NOTE: This callback modifies the GUI directly from the callback thread
+    #       rather than using a slot to modify the GUI from the GUI Main thread.
+    #       As a result, this could occasionally crash the Qt GUI. However, this
+    #       is a low-rate call back that in testing seems to be sufficiently stable
+    #       for practical use. The reason for modifying the GUI directly
+    #       from this thread is that using a slot would require defining a 
+    #       complicated custom data type to hold the landmark message which
+    #       would take some time to implement.
+    #
+    #@pyqtSlot()
+    def set_landmarks(self, msg: Landmarks):
+        """
+        Set landmarks shown by GUI
+        """
+
+        # clear GUI landmarks without changing the selected landmark ID
+        self.clear_gui_landmarks(False)
+
+        for landmark in msg.landmarks:
+            if landmark.landmarkId not in self.landmarks.keys():
+                self.add_landmark_to_gui(landmark.description, landmark.landmarkId)
+                self.landmarks[landmark.landmarkId] = landmark
+            else:
+                rospy.logerr("Error: cannot add duplicate landmark ID {landmark.landmarkId}")
+
+        # restore selected landmark ID if it still exists or clear it otherwise
+        if self.selected_landmark_id is not None:
+
+            if self.selected_landmark_id in self.landmarks.keys():
+                # reselect the landmark_id in the GUI without publishing a change
+                # since the selection didn't change, just the widget list is being rebuilt
+                for index in range(0, self.widget_list.count()):
+                    item = self.widget_list.item(index)
+                    if self.selected_landmark_id == item.landmarkId:
+                        item.setSelected(True)
+                    else:
+                        item.setSelected(False)
+            else:
+                # reset the selected landmark to None if the selected landmark was removed
+                self.set_selected_landmark_id(None)
+
+
 
     ### Other Methods
 
-    def addAruco(self, aruco_name, landmark_id):
+    def add_landmark_to_gui(self, landmark_description, landmark_id):
         """
-        add frame to sequence  
+        add new landmark to GUI list
         """
 
-        # Get current row
-        row = self.widget_list.currentRow()
-
-        # Create icon from aruco tag
-        aruco_dir = os.path.join(self.get_gui_src_dir(), 'icons')
-        aruco_file = f'aruco-{str(landmark_id)}.jpg'
-        with open(os.path.join(aruco_dir, aruco_file), 'rb') as f:
-            img = f.read()
-        qimg = QImage()
-        qimg.loadFromData(img)
-        qpix = QPixmap.fromImage(qimg)
-        qpix = qpix.scaled(75, 75, Qt.KeepAspectRatio)
+        # Load landmark icon
+        icon_dir = os.path.join(self.get_gui_src_dir(), 'icons')
+        icon_file = self.get_matching_filename(icon_dir, landmark_description)
+        if icon_file is not None:
+            # load icon image from file
+            with open(os.path.join(icon_dir, icon_file), 'rb') as f:
+                img = f.read()
+            qimg = QImage()
+            qimg.loadFromData(img)
+            qpix = QPixmap.fromImage(qimg)
+            qpix = qpix.scaled(75, 75, Qt.KeepAspectRatio)
+        else:
+            # use default icon (blank image)
+            qimg = QImage(75, 75, QImage.Format_RGB32)
+            color = QColor(*(50, 50, 50))
+            qimg.fill(color)
+            qpix = QPixmap.fromImage(qimg)
         qicon = QIcon(qpix)
 
+        # Get current row from widget
+        row = self.widget_list.currentRow()
+
         # Add new item to widget list
-        #item = QListWidgetItem(str(row+2) + ": " + aruco_name)
-        item = QListWidgetItem(qicon, str(row+2) + ": " + aruco_name)
+        item = QListWidgetItem(qicon, str(row+2) + ": " + landmark_description)
         item.landmarkId = landmark_id
-        item.landmarkName = aruco_name
+        item.landmarkName = landmark_description
         self.widget_list.insertItem(row+1, item)
-
-        # Set current row to new item
-        #self.widget_list.setCurrentRow(row+1)
-
-        # # Change info text
-        # self.info.setText("Landmark " + str(row+2) + " of  " + str(self.widget_list.count()))
 
         # Renumber widget list
         for i in range(row+2, self.widget_list.count()):
             item = self.widget_list.item(i)
-            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
+            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])        
 
 
-    def get_selected_landmarks(self):
-        selectedLandmarks = []
-        for item in self.widget_list.selectedItems():
-            selectedLandmarks.append(self.landmarks[item.landmarkId])
-        return selectedLandmarks
-
-
-    def set_landmarks(self, msg: Landmarks):
+    def get_matching_filename(self, directory, filename_without_ext):
         """
-        Set list of landmarks shown on GUI
+        Checks whether the specified filename exists in the given directory
+        without considering the file extension
 
-            NOTE: this method only adds new landmarks that are not already 
-                  in the landmark list; it does not remove landmarks already
-                  added to the list even if they are not in the landmarks
-                  argument.
+        Returns:
+            str or None: Full filename (including extension) if a matching file exists, None otherwise
         """
-        #
-        # NOTE: This callback modifies the GUI directly from the callback thread
-        #       rather than using a slot to modify the GUI from the GUI Main thread.
-        #       As a result, this could occasionally crash the Qt GUI. However, this
-        #       is a low-rate callback that in testing seems to be sufficiently stable
-        #       for practical use. The reason for modifying the GUI directly
-        #       from this thread is that using a slot would require defining a 
-        #       complicated custom data type to hold the landmark message which
-        #       would take some time to implement.
-        #
+
+        files = os.listdir(directory)
+        files_without_extensions = [os.path.splitext(file)[0] for file in files]
+        if filename_without_ext in files_without_extensions:
+            # Find the matching filename with extension
+            for file in files:
+                if os.path.splitext(file)[0] == filename_without_ext:
+                    return file
+        else:
+            return None
+
+
+    # def addAruco(self, aruco_name, landmark_id):
+    #     """
+    #     add frame to sequence  
+    #     """
+
+    #     # Get current row
+    #     row = self.widget_list.currentRow()
+
+    #     # Create icon from aruco tag
+    #     aruco_dir = os.path.join(self.get_gui_src_dir(), 'icons')
+    #     aruco_file = f'aruco-{str(landmark_id)}.jpg'
+    #     with open(os.path.join(aruco_dir, aruco_file), 'rb') as f:
+    #         img = f.read()
+    #     qimg = QImage()
+    #     qimg.loadFromData(img)
+    #     qpix = QPixmap.fromImage(qimg)
+    #     qpix = qpix.scaled(75, 75, Qt.KeepAspectRatio)
+    #     qicon = QIcon(qpix)
+
+    #     # Add new item to widget list
+    #     #item = QListWidgetItem(str(row+2) + ": " + aruco_name)
+    #     item = QListWidgetItem(qicon, str(row+2) + ": " + aruco_name)
+    #     item.landmarkId = landmark_id
+    #     item.landmarkName = aruco_name
+    #     self.widget_list.insertItem(row+1, item)
+
+    #     # Set current row to new item
+    #     #self.widget_list.setCurrentRow(row+1)
+
+    #     # # Change info text
+    #     # self.info.setText("Landmark " + str(row+2) + " of  " + str(self.widget_list.count()))
+
+    #     # Renumber widget list
+    #     for i in range(row+2, self.widget_list.count()):
+    #         item = self.widget_list.item(i)
+    #         item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
+
+
+    def clear_gui_landmarks(self, updated_selected_landmark=True):
         
-        for landmark in msg.landmarks:
-            if landmark.landmarkId not in self.landmarks.keys():
-                self.addAruco(f"aruco_{str(landmark.landmarkId)}", landmark.landmarkId)
-            self.landmarks[landmark.landmarkId] = landmark
+        # clear current set of landmarks
+        self.widget_list.clear()
+        self.landmarks = {}
+        if updated_selected_landmark:
+            self.set_selected_landmark_id(None)
 
 
     def set_selected_landmark_id(self, landmark_id):
 
+        rospy.logwarn("set_selected_landmark_id ...")
+
         if self.selected_landmark_id != landmark_id:
+
+            # verify that the requested landmark exists
+            if landmark_id is not None and landmark_id not in self.landmarks.keys():
+                rospy.logerr(f"Selected Landmark ID {landmark_id} does not exist, setting selection to None")
+                landmark_id = None
+
             self.selected_landmark_id = landmark_id
 
+            rospy.logwarn(" point A")
+
+            # select item matching landmark_id and deselect all other items
+            for index in range(0, self.widget_list.count()):
+                rospy.logwarn(f"index: {index}")
+                item = self.widget_list.item(index)
+                if landmark_id == item.landmarkId:
+                    rospy.logwarn(" point B")
+                    item.setSelected(True)
+                else:
+                    rospy.logwarn(" point C")
+                    item.setSelected(False)
+                    
+            # publish selected landmark            
             if landmark_id is None:
+                rospy.logwarn(" publish -1")
                 self.pub_selected_landmark.publish(Int32(-1))
             else:
+                rospy.logwarn(f" publish {Int32(landmark_id)}")
                 self.pub_selected_landmark.publish(Int32(landmark_id))
 
+    rospy.logwarn("... set_selected_landmark_id done")
+
+
+    # def get_selected_landmarks(self):
+    #     selectedLandmarks = []
+    #     for item in self.widget_list.selectedItems():
+    #         selectedLandmarks.append(self.landmarks[item.landmarkId])
+    #     return selectedLandmarks
+    
 
 
     ### Widget Base Methods

@@ -141,7 +141,6 @@ float32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
-string landmark_load_from_file
 string default_landmark_load_dir
 
 string goal_visibility
