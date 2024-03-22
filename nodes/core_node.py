@@ -230,7 +230,7 @@ class CoreNode:
         # gui
         rospy.Subscriber("/core_gui/set_goal_coordinate", Point, self.set_goal_coordinate_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", StringArray, self.add_landmarks_to_waypoints_callback)
+        rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", Int32, self.add_landmarks_to_waypoints_callback)
         rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
         rospy.Subscriber("/core_gui/load_landmarks_from_file", StringArray, self.gui_load_landmarks_from_file_callback, queue_size=1)
         rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map, queue_size=1)
@@ -807,14 +807,14 @@ class CoreNode:
             self.update_nav_goal()
 
 
-    def add_landmarks_to_waypoints_callback(self, msg: StringArray):
+    def add_landmarks_to_waypoints_callback(self, msg: Int32):  ## TODO: Int32Array
         
         #rospy.loginfo(f"add_landmarks_to_waypoints_callback\n{msg}")
 
         with self.waypoints_lock:
             # add the specified landmark ids to waypoints
             for landmark_name in msg.data:
-                id = int(landmark_name.split("_")[1])
+                id = int(landmark_name.split("-")[1])
                 landmark = self.get_landmark_by_id(id)
                 if landmark is None:
                     rospy.logerr(f"Landmark {landmark_name} not found for adding to waypoints")
@@ -1208,6 +1208,7 @@ class CoreNode:
         else:
             with self.landmarks_lock:
 
+                # ###############  REMOVE ##################
                 self.landmark_print_count = self.landmark_print_count + 1
                 if self.landmark_print_count % 1 == 0:
                     rospy.logerr(f"update_landmark_map_locations num landmarks = {len(resp1.landmarks)}")

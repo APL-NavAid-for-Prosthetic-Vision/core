@@ -176,13 +176,13 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.widget_list.model().rowsMoved.connect(self.rowsMoved)
         # layout
         landmark_selector_layout = QGridLayout()
-        landmark_selector_layout.addWidget(add_to_waypoints_button, 0, 0, 1, 2)
-        landmark_selector_layout.addWidget(self.load_landmarks_from_file_button, 1, 0, 1, 1)
-        landmark_selector_layout.addWidget(self.load_landmarks_from_file_editor, 1, 1, 1, 1)
-        landmark_selector_layout.addWidget(clear_all_button,        2, 0, 1, 1)
-        landmark_selector_layout.addWidget(self.landmark_line_edit, 3, 0, 1, 1)
-        landmark_selector_layout.addWidget(rename_button,           3, 1, 1, 1)
-        landmark_selector_layout.addWidget(self.widget_list,        4, 0, 1, 2)
+        landmark_selector_layout.addWidget(self.load_landmarks_from_file_button, 0, 0, 1, 1)
+        landmark_selector_layout.addWidget(self.load_landmarks_from_file_editor, 0, 1, 1, 1)
+        landmark_selector_layout.addWidget(clear_all_button,        1, 0, 1, 1)
+        landmark_selector_layout.addWidget(add_to_waypoints_button, 1, 1, 1, 1)
+        landmark_selector_layout.addWidget(self.landmark_line_edit, 2, 0, 1, 1)
+        landmark_selector_layout.addWidget(rename_button,           2, 1, 1, 1)
+        landmark_selector_layout.addWidget(self.widget_list,        3, 0, 1, 2)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
         # widget layout
@@ -260,16 +260,25 @@ class LandmarkControl(WidgetBase, QGroupBox):
     @pyqtSlot()
     def add_to_waypoints_clicked_callback(self):
 
-        # Get selected landmarks
-        selected_widgets = self.widget_list.selectedItems()
-        if len(selected_widgets) == 0:
+        if self.selected_landmark_id is None:
             return
- 
-        # publish selected landmarks
-        msg = StringArray()
-        for widget in selected_widgets:
-            msg.data.append(widget.landmarkName)
+
+        # send selected landmark id
+        msg = Int32()
+        msg.data = self.selected_landmark_id
         self.pub_add_to_waypoints.publish(msg)
+
+        # # Get selected landmarks
+        # selected_widgets = self.widget_list.selectedItems()
+        # if len(selected_widgets) == 0:
+        #     return
+ 
+        # # publish selected landmarks
+        # msg = Int32()
+        # for widget in selected_widgets:
+        #     msg.data.append(widget.landmarkName)
+        # self.pub_add_to_waypoints.publish(msg)
+
 
     @pyqtSlot()
     def clear_all_clicked_callback(self):
@@ -375,30 +384,44 @@ class LandmarkControl(WidgetBase, QGroupBox):
         """
 
         # clear GUI landmarks without changing the selected landmark ID
-        self.clear_gui_landmarks(False)
+        #self.clear_gui_landmarks(False)
 
+        # first delete any landmarks not included in the new set
+        new_landmark_ids = [landmark.landmarkId for landmark in msg.landmarks]
+        for index in range(0, self.widget_list.count()):
+            item = self.widget_list.item(index)
+            if item.landmarkId not in new_landmark_ids:
+                # if landmark is selected, deselect it prior to removal
+                if item.landmarkId == self.selected_landmark_id:
+                    self.set_selected_landmark_id(None)
+                # remove landmark
+                self.widget_list.takeItem(index)
+                self.landmarks.pop(item.landmarkId, None)
+
+        # add new landmarks to GUI
         for landmark in msg.landmarks:
             if landmark.landmarkId not in self.landmarks.keys():
+                # add landmark to GUI
                 self.add_landmark_to_gui(landmark.description, landmark.landmarkId)
-                self.landmarks[landmark.landmarkId] = landmark
-            else:
-                rospy.logerr("Error: cannot add duplicate landmark ID {landmark.landmarkId}")
+            # update landmark info
+            self.landmarks[landmark.landmarkId] = landmark
 
-        # restore selected landmark ID if it still exists or clear it otherwise
-        if self.selected_landmark_id is not None:
 
-            if self.selected_landmark_id in self.landmarks.keys():
-                # reselect the landmark_id in the GUI without publishing a change
-                # since the selection didn't change, just the widget list is being rebuilt
-                for index in range(0, self.widget_list.count()):
-                    item = self.widget_list.item(index)
-                    if self.selected_landmark_id == item.landmarkId:
-                        item.setSelected(True)
-                    else:
-                        item.setSelected(False)
-            else:
-                # reset the selected landmark to None if the selected landmark was removed
-                self.set_selected_landmark_id(None)
+        # # restore selected landmark ID if it still exists or clear it otherwise
+        # if self.selected_landmark_id is not None:
+
+        #     if self.selected_landmark_id in self.landmarks.keys():
+        #         # reselect the landmark_id in the GUI without publishing a change
+        #         # since the selection didn't change, just the widget list is being rebuilt
+        #         for index in range(0, self.widget_list.count()):
+        #             item = self.widget_list.item(index)
+        #             if self.selected_landmark_id == item.landmarkId:
+        #                 item.setSelected(True)
+        #             else:
+        #                 item.setSelected(False)
+        #     else:
+        #         # reset the selected landmark to None if the selected landmark was removed
+        #         self.set_selected_landmark_id(None)
 
 
 
@@ -501,13 +524,12 @@ class LandmarkControl(WidgetBase, QGroupBox):
     #         item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
 
 
-    def clear_gui_landmarks(self, updated_selected_landmark=True):
+    def clear_gui_landmarks(self):
         
         # clear current set of landmarks
         self.widget_list.clear()
         self.landmarks = {}
-        if updated_selected_landmark:
-            self.set_selected_landmark_id(None)
+        self.set_selected_landmark_id(None)
 
 
     def set_selected_landmark_id(self, landmark_id):
