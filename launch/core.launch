@@ -18,7 +18,7 @@
     <arg name="use_haptics"     default="true"/>
     <arg name="use_audio"       default="true"/>
     <!-- vr -->
-    <arg name="oculus_ip_address"     default="192.168.3.100"/>
+    <arg name="oculus_ip_address"     default="192.168.3.102"/>
     <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg.json"/> -->
 

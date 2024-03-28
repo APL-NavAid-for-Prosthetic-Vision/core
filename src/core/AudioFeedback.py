@@ -964,7 +964,8 @@ class AudioFeedback:
                         rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
                         playAudioSrvOnline = True
                     except rospy.ROSException as e:
-                        rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
+                        #rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
+                        return
 
                 # send audio using ROS service
                 # (blocks until response received)

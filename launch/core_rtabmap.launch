@@ -24,24 +24,28 @@
     <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
     <arg name="use_vision"      default="true"/>
     <arg name="use_haptics"     default="true"/>
-    <!-- <arg name="use_audio"       default="false"/> -->
+    <arg name="use_audio"       default="false"/>
     <!-- vr -->
-    <arg name="oculus_ip_address"     default="192.168.3.100"/>
+    <arg name="oculus_ip_address"     default="192.168.3.102"/>
     <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg.json"/> -->
-    <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im10x6_fov18x11.json"/> -->
+    <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im10x6_fov18x11.json"/>
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov36x22.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im40x24_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im80x48_fov36x22.json"/> -->
+    <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_mapping_passthrough.json"/> -->
     
     <!-- rosbags -->
     <arg name="rosbag_file_path"    default="/home/slamr01/workspace/rosbags/test.bag"/>
     <arg name="record_rosbag"       default="false" />
 
     <!-- Global ROS Parameters -->
-    <param name="jetson_platform"   value="$(arg jetson_platform)"/>
-    <include file="$(find core)/launch/include/common.launch"/>
+    <param name="jetson_platform"        value="$(arg jetson_platform)"/>
+    <arg name="user_cfg_file"            default="$(find core)/cfg/user_cfg.yaml"/>
+    <include file="$(find core)/launch/include/common.launch">
+        <arg name="user_cfg_file"            default="$(arg user_cfg_file)"/>
+    </include>
     
     <!--
     <param name= "/rtabmap/obstacle_feedback/grid_resolution" value="3"/>
@@ -110,7 +114,7 @@
             <remap from="/vr_node/vision" to="/user_feedback_node/vision"/>
             <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
             <param name="json_output_dir"     value="$(arg vr_json_output_dir)"/>
-            <!-- <param name="json_cfg_file"     value="$(arg vr_json_cfg_file)"/> -->
+            <param name="json_cfg_file"     value="$(arg vr_json_cfg_file)"/>
         </node>
         <node pkg="core" type="argus_node.py" name="argus_node" output="screen" 
             if="$(eval arg('vision_mode') == 'argus')">
@@ -121,9 +125,8 @@
     <!-- Haptic Feedback -->
     <node pkg="core" type="haptic_node.py" name="haptic_node" output="screen" if="$(arg use_haptics)" />
     
-    <!-- Audio Feedback 
+    <!-- Audio Feedback -->
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" if="$(arg use_audio)"/>
-    -->
 
     <!-- Visualization -->
 
