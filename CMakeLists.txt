@@ -91,6 +91,7 @@ add_service_files(
     GUISettings.srv
     TactorIndexFunctions.srv
     PlayAudioSrv.srv
+    NavGoals.srv
 )
 
 ## Generate actions in the 'action' folder
@@ -106,6 +107,7 @@ generate_messages(
     std_msgs
     sensor_msgs
     geometry_msgs
+    rviz_plugin_waypoint_selector
 )
 
 

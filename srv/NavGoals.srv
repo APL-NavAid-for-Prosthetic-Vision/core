@@ -1,0 +1,10 @@
+
+# request
+
+bool save_to_file
+
+---
+
+# response
+rviz_plugin_waypoint_selector/Waypoint[] waypoints
+int32 current_waypoint_index
