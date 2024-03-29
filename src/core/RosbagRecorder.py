@@ -66,6 +66,8 @@ class RosbagRecorder:
         rosbag_config_file= string with the config file to use for rosbag
         """
 
+        rospy.logwarn("RosbagRecorder::start()")
+
         if self.state is RosbagState.RECORDING:
             rospy.logwarn(f"RosbagRecorder: recording for {self.rosbag_output_file_prefix} is already in progress; could not begin new recording for {rosbag_output_file_prefix}")
             return
@@ -84,12 +86,16 @@ class RosbagRecorder:
         #  add parent folder
         rosbag_output_file = os.path.join(self.rosbag_output_dir, output_filename)
         
+        rospy.logwarn(f"RosbagRecorder  rosbag_output_file {rosbag_output_file}")
+
         # get list of topics to record from rosbag config file
         rosbag_cfgs = self.__config_file_yaml_parser(rosbag_config_file)
         topics_arg = ""
         for topic in rosbag_cfgs["topics"]:
             topics_arg = topics_arg + topic + " "
         
+        rospy.logwarn(f"RosbagRecorder  topics_arg {topics_arg}")
+
         # create terminal command to begin rosbag recording
         rosbag_record_cmd =  self.record_base_cmd + f"-O {rosbag_output_file} {topics_arg}"
         # print(f"  rosbag_record_cmd =  '{rosbag_record_cmd}'")
@@ -97,7 +103,23 @@ class RosbagRecorder:
 
         ## Initiate process to start recording
 
-        process = subprocess.Popen(rosbag_record_cmd, stdin=subprocess.PIPE, shell=True, executable='/bin/bash')
+        rospy.logwarn(f"RosbagRecorder  starting process cmd: {rosbag_record_cmd}...")
+
+        
+        process = subprocess.Popen(rosbag_record_cmd, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, shell=True, executable='/bin/bash')
+        
+        #process = subprocess.Popen(rosbag_record_cmd, stdin=subprocess.PIPE, shell=True, executable='/bin/bash')
+        rospy.logwarn(f"  ...returned")
+
+        try:
+            _, _ = process.communicate(timeout=5)
+            rospy.logwarn(f"  HI SETH")
+        except subprocess.TimeoutExpired as e:
+            rospy.logwarn(f"  subprocess.TimeoutExpired  ... {e}")
+    
+
+        
+        
         self.process_pid = process.pid
         # print(f"  process_pid =  '{self.process_pid}'")
 
@@ -116,6 +138,8 @@ class RosbagRecorder:
         """ stops the process running rosbag recording
 
         """
+
+        rospy.logwarn("RosbagRecorder::stop()")
 
         if self.state is RosbagState.IDLE:
             rospy.logwarn(f"RosbagRecorder: recording is already stopped")

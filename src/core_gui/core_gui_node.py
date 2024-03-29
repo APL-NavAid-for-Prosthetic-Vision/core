@@ -22,7 +22,6 @@ from sensor_msgs.msg import Image
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstaclesLocalMap
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsRequest
-from core.msg import SetGuiSettings
 from core.StimROI import StimROI
 from haptic_device.msg import HapticActuationState
 from main_window import MainWindow

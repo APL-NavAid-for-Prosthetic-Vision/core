@@ -766,8 +766,6 @@ class CoreNode:
         resp.argus_filter_ce_contrast_gain, \
         resp.argus_filter_ce_invariant_pixel_count = self.vision.getArgusFilterParamters()
 
-        #rospy.logwarn(f"\n\nGUI Settings Response\n{resp}")
-
         # rosbag recording
         resp.is_rosbag_recording = self.rosbagRecorder.is_rosbag_recording()
         # rosbag output file
