@@ -206,12 +206,17 @@ class CoreNode:
         self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
 
         # wait for external services to be available
-        while True:
+        while not rospy.is_shutdown():
             try:
-                rospy.wait_for_service("/rtabmap/baseToCam_Transform", timeout=15)
-                break
-            except rospy.ServiceException as e:
+                rospy.wait_for_service("/rtabmap/baseToCam_Transform", timeout=30)
+                break # exit loop since it is now available
+            except rospy.ROSException as e:
                 rospy.logwarn("service call not available: %s"%e)
+                time.sleep(5)
+            except rospy.ROSInterruptException as e:
+                # handle case when wait is interrupted
+                rospy.loginfo("ROS Interrupt recieved while waiting for service, exiting node ")
+                break
 
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
