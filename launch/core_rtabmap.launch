@@ -29,10 +29,10 @@
     <arg name="oculus_ip_address"     default="192.168.3.102"/>
     <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg.json"/> -->
-    <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im10x6_fov18x11.json"/>
+    <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im10x6_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov18x11.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im20x12_fov36x22.json"/> -->
-    <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im40x24_fov18x11.json"/> -->
+    <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im40x24_fov18x11.json"/>
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_im80x48_fov36x22.json"/> -->
     <!-- <arg name="vr_json_cfg_file"      default="$(find core)/cfg/vr_cfg_mapping_passthrough.json"/> -->
     
@@ -42,7 +42,7 @@
 
     <!-- Global ROS Parameters -->
     <param name="jetson_platform"        value="$(arg jetson_platform)"/>
-    <arg name="user_cfg_file"            default="$(find core)/cfg/user_cfg.yaml"/>
+    <arg name="user_cfg_file"            default="$(find core)/cfg/user_cfg_nico.yaml"/>
     <include file="$(find core)/launch/include/common.launch">
         <arg name="user_cfg_file"            default="$(arg user_cfg_file)"/>
     </include>

@@ -205,6 +205,13 @@ class CoreNode:
         self.pub_nav_stops_signal = rospy.Publisher("/core/nav_stops", EmptyMsg, queue_size=1)
         self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
 
+        # wait for external services to be available
+        while True:
+            try:
+                rospy.wait_for_service("/rtabmap/baseToCam_Transform", timeout=15)
+                break
+            except rospy.ServiceException as e:
+                rospy.logwarn("service call not available: %s"%e)
 
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
