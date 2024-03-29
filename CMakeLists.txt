@@ -80,7 +80,6 @@ add_message_files(
     HapticStop.msg
     PlayAudio.msg
     StringArray.msg
-    SetGuiSettings.msg
     VRCfg.msg
 )
 

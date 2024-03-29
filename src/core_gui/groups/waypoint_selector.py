@@ -170,7 +170,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug("exit WaypointSelector::rows_moved_callback()")
 
-    @pyqtSlot()
+    @pyqtSlot(QListWidgetItem)
     def item_clicked_callback(self, item: QListWidgetItem):
         """
         This returns the waypoint item that was clicked.
@@ -178,7 +178,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
         The GUI does not automatically deselect the clicked item if it was already selected.
         """
 
-        rospy.logwarn("WaypointSelector::item_clicked_callback()")
+        rospy.logdebug("WaypointSelector::item_clicked_callback()")
 
         selected_index = int(self.get_selected_waypoint_index())
         

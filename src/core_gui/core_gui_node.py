@@ -98,7 +98,7 @@ class CoreGuiNode(WidgetBase, QObject):
         self.send_tactor_index_functions_request()
 
         # ROS Subscribers
-        rospy.Subscriber("/core/set_gui_settings", SetGuiSettings, self.set_gui_settings_callback, queue_size=1)
+        rospy.Subscriber("/core/set_gui_settings", GUISettingsResponse, self.set_gui_settings_callback, queue_size=1)
         rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
         rospy.Subscriber("/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/core/local_obstacle_map_image", Image, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
@@ -170,20 +170,13 @@ class CoreGuiNode(WidgetBase, QObject):
     # ROS Callbacks
     #---------------------
     
-    def set_gui_settings_callback(self, msg: SetGuiSettings):
+    def set_gui_settings_callback(self, msg: GUISettingsResponse):
         """
         Callback to set GUI settings
         """
 
-        # get full set of parameters from GUI
-        gui_settings = GUISettingsRequest()
-        self.get_state(gui_settings)
-
-        # update parameters in msg
-        gui_settings.is_navigating = msg.is_navigating
-
         # set gui parameters
-        self.set_state(gui_settings)
+        self.set_state(msg)
 
 
     def haptic_callback(self, msg: HapticActuationState):

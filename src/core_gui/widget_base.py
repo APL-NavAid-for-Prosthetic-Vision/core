@@ -1,6 +1,5 @@
 
 from core.srv import GUISettingsRequest, GUISettingsResponse
-from core.msg import SetGuiSettings
 
 from typing import Union
 
@@ -42,7 +41,7 @@ class WidgetBase():
         return settings
 
 
-    def set_state(self, settings: Union[GUISettingsResponse, SetGuiSettings]):
+    def set_state(self, settings: GUISettingsResponse):
         """
         This method should upate the widget state corresponding to
         any fields of the settings argument and return a boolean for

@@ -37,7 +37,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleFrameData, MapManagerStats, ObstaclesLocalMap #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
-from core.msg import SetGuiSettings, VRCfg
+from core.msg import VRCfg
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisionFeedback import VisionMode, VisionFeedback
@@ -188,7 +188,7 @@ class CoreNode:
 
         # ROS publishers
         # gui
-        self.pub_set_gui_settings = rospy.Publisher('/core/set_gui_settings', SetGuiSettings, queue_size=1)
+        self.pub_set_gui_settings = rospy.Publisher('/core/set_gui_settings', GUISettingsResponse, queue_size=1)
         self.pub_goal_coord_to_gui = rospy.Publisher("/core/set_goal_coordinate", Point, queue_size=1)
         self.pub_waypoints_to_gui = rospy.Publisher("/core/set_waypoints", Waypoints, queue_size=1)
         self.pub_landmarks_to_gui = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
@@ -426,8 +426,6 @@ class CoreNode:
             except rospy.ROSException as e:
                 rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_remove_topic}'")
                 timeout_period = 10.0
-
-        rospy.logwarn("SENDING SERVICE CALL: Remove all landmarks")
 
         # send service request
         reqMsg = LandmarksRemoveRequest()
@@ -1493,8 +1491,8 @@ class CoreNode:
 
 
     def publish_set_gui_settings(self):
-        msg = SetGuiSettings()
-        msg.is_navigating = self.is_navigating
+
+        msg = self.build_gui_settings_response()
         self.pub_set_gui_settings.publish(msg)
 
 
