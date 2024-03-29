@@ -24,6 +24,9 @@ from std_msgs.msg import Bool as BoolMsg
 from ugv_msgs.msg import Goal, Goals, GoalStatus
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Transform
+import os.path as os_path
+import yaml
+from datetime import datetime
 
 import roslaunch
 import rosnode
@@ -36,7 +39,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
     LandmarksRemove, LandmarksRemoveRequest, LandmarksRemoveResponse
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleFrameData, MapManagerStats, ObstaclesLocalMap #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
-from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
+from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse, NavGoals, NavGoalsResponse, NavGoalsRequest
 from core.msg import VRCfg
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
@@ -69,6 +72,7 @@ class CoreNode:
 
         ## Rosbag recorder object
         self.rosbagRecorder = RosbagRecorder(self.app_cfg["rosbag_recorder"])
+        self.user_home_dir = self.rosbagRecorder.user_home_dir 
 
         # pass stim image object from here so that updates to
         # stim image parameters propogate throughout the application
@@ -181,11 +185,6 @@ class CoreNode:
         self.T_cam2body = None  # (static) transformation from body to camera frame
         #  ----------------------
 
-        # ROS services
-        self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
-        self.tactor_index_function_service = rospy.Service('/core/indexed_tactor_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
-        #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
-
         # ROS publishers
         # gui
         self.pub_set_gui_settings = rospy.Publisher('/core/set_gui_settings', GUISettingsResponse, queue_size=1)
@@ -217,6 +216,19 @@ class CoreNode:
         self.pub_nav_stops_signal = rospy.Publisher("/core/nav_stops", EmptyMsg, queue_size=1)
         self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
 
+        # wait for external services to be available
+        while not rospy.is_shutdown():
+            try:
+                rospy.wait_for_service("/rtabmap/baseToCam_Transform", timeout=30)
+                break # exit loop since it is now available
+            except rospy.ROSException as e:
+                rospy.logwarn("service call not available: %s"%e)
+                time.sleep(5)
+            except rospy.ROSInterruptException as e:
+                # handle case when wait is interrupted
+                rospy.loginfo("ROS Interrupt recieved while waiting for service, exiting node ")
+                break
+
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
         rospy.Subscriber("/t265/odom/sample", Odometry, self.odom_callback, queue_size=1000, buff_size=500*1000*2)
@@ -245,6 +257,12 @@ class CoreNode:
         self.proxy_landmarks_insert = rospy.ServiceProxy(self.srv_landmarks_insert_topic, LandmarksInsert)
         self.proxy_landmarks_remove = rospy.ServiceProxy(self.srv_landmarks_remove_topic, LandmarksRemove)
         
+
+        # ROS services
+        self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
+        self.tactor_index_function_service = rospy.Service('/core/indexed_tactor_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
+        #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
+        self.get_nav_goals_service = rospy.Service('/core/get_nav_goals', NavGoals, self.get_nav_goals_callback)
 
         # Call ROS services
         # setting this won't work unless we wait for ROS service to be available 
@@ -1533,6 +1551,54 @@ class CoreNode:
         elif msg.status == msg.MOVED_GOAL:
             #rospy.logdebug(f"UGV Goal Status Callback: MOVED_GOAL (pass)")
             pass
+
+
+    def get_nav_goals_callback(self, req: NavGoalsRequest):
+        """ ROS service callback to get the nav goals as messa
+        """
+
+        res = NavGoalsResponse()
+
+        with self.nav_goals_lock:
+            # goals are in order: first index -> start ... last index -> stop
+            nav_goals = copy.deepcopy(self.nav_goals) # deep copy
+            nav_goal_idx = self.nav_goal_idx          # current 
+
+        res.waypoints = nav_goals
+        res.current_waypoint_index = nav_goal_idx
+
+        if req.save_to_file:
+            timestamp = datetime.now().strftime("%H_%M_%S")
+            output_dir = self.app_cfg["rosbag_recorder"]["rosbag_output_dir"]
+            file_name = f"nav-goals_{timestamp}.yaml"
+            outputfile_path = os_path.join(self.user_home_dir, output_dir, file_name)
+
+            data = self.__nav_goals_to_dict(nav_goal_idx, nav_goals)
+
+            with open(outputfile_path, 'w') as yaml_file:
+                yaml.dump(data, yaml_file)
+
+        return res
+
+
+    def __nav_goals_to_dict(self, nav_goal_idx, nav_goals) -> dict:
+        """ private method for converting Waypoints to python dict structure
+        """
+
+        data = {}
+        data['current_waypoint_index'] = nav_goal_idx
+        data['waypoints'] = []
+
+        for goal in nav_goals:
+            waypoint = {}
+            waypoint["name"] = goal.name
+            waypoint["x"] = goal.position.x
+            waypoint["y"] = goal.position.y
+            waypoint["z"] = goal.position.z
+
+            data['waypoints'].append(waypoint)
+
+        return data
 
 
     def update_nav_goal(self):
