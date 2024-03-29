@@ -178,7 +178,7 @@ class WaypointSelector(WidgetBase, QGroupBox):
         The GUI does not automatically deselect the clicked item if it was already selected.
         """
 
-        rospy.logdebug("WaypointSelector::item_clicked_callback()")
+        rospy.logwarn("WaypointSelector::item_clicked_callback()")
 
         selected_index = int(self.get_selected_waypoint_index())
         

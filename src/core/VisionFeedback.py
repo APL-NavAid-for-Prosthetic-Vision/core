@@ -713,9 +713,6 @@ class VisionFeedback:
         rospy.logwarn("overlay_nav_goal_on_roi() is deprecated method")
         #rospy.logerr("overlay_nav_goal_on_roi()")
 
-        # TODO: only draw portion of pillar above ground
-        # TODO: handle rotated roi
-
         # compute pixel location of goal within the FOV
         half_horiz_fov = self.stimROI.stim_fov_w_deg / 2.0
         half_vert_fov = self.stimROI.stim_fov_h_deg / 2.0
@@ -813,9 +810,6 @@ class VisionFeedback:
         """
 
         rospy.logwarn("overlay_landmarks_on_roi() is deprecated method")
-
-        # TODO: only draw portion of pillar above ground
-        # TODO: handle rotated roi
 
         # blink state
         if self.landmark_blink_enable and self.landmark_blink_rate > 0:

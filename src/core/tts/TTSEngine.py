@@ -103,10 +103,10 @@ class TTSEngine(ABC):
 
             # remove corrupted file
             try:
-                rospy.lowwarn(f"Attempting to remove audio file: {filename}")
+                rospy.logwarn(f"Attempting to remove audio file: {filename}")
                 os.remove(filename)
             except FileNotFoundError:
-                rospy.lowwarn(f" ...{filename} not found")
+                rospy.logwarn(f" ...{filename} not found")
         
         return sound
 

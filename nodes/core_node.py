@@ -17,7 +17,7 @@ import rospy
 from cv_bridge import CvBridge
 import tf
 from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped, Point
-from std_msgs.msg import Int32, Empty as EmptyMsg
+from std_msgs.msg import Int32, String, Empty as EmptyMsg
 from nav_msgs.msg import Odometry
 from nav_msgs.msg import Path
 from std_msgs.msg import Bool as BoolMsg
@@ -37,7 +37,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleFrameData, MapManagerStats, ObstaclesLocalMap #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse
-from core.msg import StringArray, SetGuiSettings, VRCfg
+from core.msg import SetGuiSettings, VRCfg
 from core import utility
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core.VisionFeedback import VisionMode, VisionFeedback
@@ -63,7 +63,7 @@ class CoreNode:
 
         self.cfg = AppCfg()
         self.app_cfg = self.cfg.get_app_cfg()
-        self.user_cfg = self.cfg.get_user_cfg()  # TODO: parameter update
+        self.user_cfg = self.cfg.get_user_cfg()
 
         self.publish_debug_images = False
 
@@ -230,9 +230,9 @@ class CoreNode:
         # gui
         rospy.Subscriber("/core_gui/set_goal_coordinate", Point, self.set_goal_coordinate_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", Int32, self.add_landmarks_to_waypoints_callback)
+        rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", Int32, self.add_landmark_to_waypoints_callback)
         rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/load_landmarks_from_file", StringArray, self.gui_load_landmarks_from_file_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/load_landmarks_from_file", String, self.gui_load_landmarks_from_file_callback, queue_size=1)
         rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map, queue_size=1)
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
@@ -271,7 +271,9 @@ class CoreNode:
         self.rosbagRecorder.stop()
 
 
-    def gui_load_landmarks_from_file_callback(self, filename: StringArray):
+    def gui_load_landmarks_from_file_callback(self, msg: String):
+
+        filename = msg.data
 
         if not os.path.exists(filename):
             return
@@ -280,10 +282,18 @@ class CoreNode:
         yaml_data = None
         with open(filename, 'r') as stream:
             try:
-                data = yaml.safe_load(stream)
+                yaml_data = yaml.safe_load(stream)
             except yaml.YAMLError as exc:
                 rospy.logerr(exc)
                 return
+            
+        # yaml data validation
+        if yaml_data is None:
+            rospy.logwarn(f"No YAML data loaded from landmark file {filename}")
+            return
+        if "landmarks_map_coords" not in yaml_data and "landmarks_body_coords" not in yaml_data:
+            rospy.logwarn(f"landmark file {filename} does not have landmarks_map_coords or landmarks_body_coords entries; no landmarks added")
+            return
 
         timestamp = rospy.get_time()
 
@@ -308,16 +318,20 @@ class CoreNode:
         # process YAML data
         landmarks = []
         # process map-coordinate landmarks
-        if yaml_data["landmarks_map_coords"] is not None:
+        if "landmarks_map_coords" in yaml_data and yaml_data["landmarks_map_coords"] is not None:
             for yaml_landmark in yaml_data["landmarks_map_coords"]:
                 
+                #print(f"yaml_landmark (map_coords)\n {yaml_landmark}")
+
                 landmark = Landmark()
                 landmark.landmarkId = yaml_landmark[0]
                 landmark.description = yaml_landmark[1]
                 landmark.timeStamp = timestamp
                 
                 # get the landmark position in camera coordinates
-                P_map = np.array(yaml_landmark[2]).reshape(3,1)
+                pos = yaml_landmark[2] # 3-element vector
+                pos.append(1) # add 4th-element for homogeneous vector
+                P_map = np.array(pos).reshape(4,1)
                 P_cam = np.matmul(T_cam2map, P_map)
                 
                 # store the landmark pose in camera coordinates
@@ -340,16 +354,20 @@ class CoreNode:
                 landmarks.append(landmark)
 
         # process body-coordinate landmarks
-        if yaml_data["landmarks_body_coords"] is not None:
+        if "landmarks_body_coords" in yaml_data and yaml_data["landmarks_body_coords"] is not None:
             for yaml_landmark in yaml_data["landmarks_body_coords"]:
                 
+                #print(f"yaml_landmark (body_coords)\n {yaml_landmark}")
+
                 landmark = Landmark()
                 landmark.landmarkId = yaml_landmark[0]
                 landmark.description = yaml_landmark[1]
                 landmark.timeStamp = timestamp
                 
                 # get the landmark position in camera coordinates
-                P_body = np.array(yaml_landmark[2]).reshape(3,1)
+                pos = yaml_landmark[2] # 3-element vector
+                pos.append(1) # add 4th-element for homogeneous vector
+                P_body = np.array(pos).reshape(4,1)
                 P_cam = np.matmul(T_cam2body, P_body)
                 
                 # store the landmark pose in camera coordinates
@@ -650,6 +668,7 @@ class CoreNode:
         resp.landmark_scaling = self.vision.landmark_scaling
         resp.landmark_blink_enable = self.vision.landmark_blink_enable
         resp.landmark_blink_rate = self.vision.landmark_blink_rate
+        resp.default_landmark_load_dir = self.default_landmark_load_dir
 
         # vision settings
         resp.vision_override = self.vision.enable_vision_override
@@ -807,27 +826,24 @@ class CoreNode:
             self.update_nav_goal()
 
 
-    def add_landmarks_to_waypoints_callback(self, msg: Int32):  ## TODO: Int32Array
-        
-        #rospy.loginfo(f"add_landmarks_to_waypoints_callback\n{msg}")
+    def add_landmark_to_waypoints_callback(self, msg: Int32):
 
         with self.waypoints_lock:
-            # add the specified landmark ids to waypoints
-            for landmark_name in msg.data:
-                id = int(landmark_name.split("-")[1])
-                landmark = self.get_landmark_by_id(id)
-                if landmark is None:
-                    rospy.logerr(f"Landmark {landmark_name} not found for adding to waypoints")
-                    continue
-                else:
-                    wpt = Waypoint()
-                    wpt.position = Point(
-                        landmark.landmarkPose_WorldCoords.translation.x, 
-                        landmark.landmarkPose_WorldCoords.translation.y, 
-                        landmark.landmarkPose_WorldCoords.translation.z
-                    )
-                    wpt.name = landmark_name
-                    self.waypoints.append(wpt)
+            # add the specified landmark id to waypoints
+            landmark_id = msg.data
+            landmark = self.get_landmark_by_id(landmark_id)
+            if landmark is None:
+                rospy.logerr(f"Landmark ID {landmark_id} not found; could not add landmark to waypoints")
+                return
+            else:
+                wpt = Waypoint()
+                wpt.position = Point(
+                    landmark.landmarkPose_WorldCoords.translation.x, 
+                    landmark.landmarkPose_WorldCoords.translation.y, 
+                    landmark.landmarkPose_WorldCoords.translation.z
+                )
+                wpt.name = landmark.description
+                self.waypoints.append(wpt)
 
         self.publish_gui_waypoints()
 
@@ -1207,11 +1223,6 @@ class CoreNode:
 
         else:
             with self.landmarks_lock:
-
-                # ###############  REMOVE ##################
-                self.landmark_print_count = self.landmark_print_count + 1
-                if self.landmark_print_count % 1 == 0:
-                    rospy.logerr(f"update_landmark_map_locations num landmarks = {len(resp1.landmarks)}")
 
                 # update global landmark variables
                 self.landmarks = resp1.landmarks
@@ -2577,9 +2588,6 @@ class CoreNode:
         Params
             stimImg   stimulation image cropped and downscaled 
         """
-
-        # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
-        # TODO: scale nav goal brightness for some settings (i.e., Depth) and only show if in range?
         
         # get the current transformation from body to map coordinates
         T_map2body = self.get_T_map2body()

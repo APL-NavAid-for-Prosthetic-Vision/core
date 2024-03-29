@@ -6,13 +6,12 @@ from PyQt5.QtWidgets import *
 import os
 import traceback
 import rospy
-from std_msgs.msg import Int32, Empty
+from std_msgs.msg import Int32, Empty, String
 
 # custom modules
 from rtabmap_ros.srv import *
 from rtabmap_ros.msg import Landmark, Landmarks
 from widget_base import WidgetBase
-from core.msg import StringArray
 from core.srv import GUISettingsRequest, GUISettingsResponse
 
 
@@ -41,8 +40,8 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
         # ROS publishers 
         self.pub_selected_landmark = rospy.Publisher("/core_gui/set_selected_landmark_id", Int32, queue_size=1)
-        self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", StringArray, queue_size=1)
-        self.pub_load_landmarks_from_file = rospy.Publisher("/core_gui/load_landmarks_from_file", StringArray, queue_size=1)
+        self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", Int32, queue_size=1)
+        self.pub_load_landmarks_from_file = rospy.Publisher("/core_gui/load_landmarks_from_file", String, queue_size=1)
         self.pub_remove_all_landmarks_from_map = rospy.Publisher("/core_gui/remove_all_landmarks", Empty, queue_size=1)
 
         # ROS subscribers
@@ -268,27 +267,14 @@ class LandmarkControl(WidgetBase, QGroupBox):
         msg.data = self.selected_landmark_id
         self.pub_add_to_waypoints.publish(msg)
 
-        # # Get selected landmarks
-        # selected_widgets = self.widget_list.selectedItems()
-        # if len(selected_widgets) == 0:
-        #     return
- 
-        # # publish selected landmarks
-        # msg = Int32()
-        # for widget in selected_widgets:
-        #     msg.data.append(widget.landmarkName)
-        # self.pub_add_to_waypoints.publish(msg)
-
-
     @pyqtSlot()
     def clear_all_clicked_callback(self):
 
+        # first deselect any selected landmark
+        self.set_selected_landmark_id(None)
+
         # publish request to clear all landmarks
         self.pub_remove_all_landmarks_from_map.publish()
-
-        # # clear current set of landmarks
-        # self.widget_list.clear()
-        # self.set_selected_landmark_id(None)
 
     # Core does not have support for clearing specific landmarks outside RTABMap
     # therefore, we can only request to clear all of landmarks at once from here
@@ -329,7 +315,9 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.load_landmarks_from_file_editor.setText(landmark_file)
         
         # publish load landmarks message
-        self.pub_load_landmarks_from_file.publish(StringArray(landmark_file))
+        msg = String()
+        msg.data = landmark_file
+        self.pub_load_landmarks_from_file.publish(msg)
 
         # The landmark file editor display is not a state change that needs to be sent to core
         # if self.widget_initialized:
@@ -367,12 +355,12 @@ class LandmarkControl(WidgetBase, QGroupBox):
             item.setSelected(False)
             self.set_selected_landmark_id(None)
 
+
     #
     # NOTE: This callback modifies the GUI directly from the callback thread
     #       rather than using a slot to modify the GUI from the GUI Main thread.
-    #       As a result, this could occasionally crash the Qt GUI. However, this
-    #       is a low-rate call back that in testing seems to be sufficiently stable
-    #       for practical use. The reason for modifying the GUI directly
+    #       As a result, this could occasionally crash the Qt GUI.
+    #       The reason for modifying the GUI directly
     #       from this thread is that using a slot would require defining a 
     #       complicated custom data type to hold the landmark message which
     #       would take some time to implement.
@@ -383,12 +371,10 @@ class LandmarkControl(WidgetBase, QGroupBox):
         Set landmarks shown by GUI
         """
 
-        # clear GUI landmarks without changing the selected landmark ID
-        #self.clear_gui_landmarks(False)
-
         # first delete any landmarks not included in the new set
         new_landmark_ids = [landmark.landmarkId for landmark in msg.landmarks]
-        for index in range(0, self.widget_list.count()):
+        # iterate in reverse order to allow item removal while iterating by index
+        for index in range(self.widget_list.count()-1, -1, -1):
             item = self.widget_list.item(index)
             if item.landmarkId not in new_landmark_ids:
                 # if landmark is selected, deselect it prior to removal
@@ -405,24 +391,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
                 self.add_landmark_to_gui(landmark.description, landmark.landmarkId)
             # update landmark info
             self.landmarks[landmark.landmarkId] = landmark
-
-
-        # # restore selected landmark ID if it still exists or clear it otherwise
-        # if self.selected_landmark_id is not None:
-
-        #     if self.selected_landmark_id in self.landmarks.keys():
-        #         # reselect the landmark_id in the GUI without publishing a change
-        #         # since the selection didn't change, just the widget list is being rebuilt
-        #         for index in range(0, self.widget_list.count()):
-        #             item = self.widget_list.item(index)
-        #             if self.selected_landmark_id == item.landmarkId:
-        #                 item.setSelected(True)
-        #             else:
-        #                 item.setSelected(False)
-        #     else:
-        #         # reset the selected landmark to None if the selected landmark was removed
-        #         self.set_selected_landmark_id(None)
-
 
 
     ### Other Methods
@@ -534,8 +502,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
     def set_selected_landmark_id(self, landmark_id):
 
-        rospy.logwarn("set_selected_landmark_id ...")
-
         if self.selected_landmark_id != landmark_id:
 
             # verify that the requested landmark exists
@@ -545,28 +511,19 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
             self.selected_landmark_id = landmark_id
 
-            rospy.logwarn(" point A")
-
             # select item matching landmark_id and deselect all other items
             for index in range(0, self.widget_list.count()):
-                rospy.logwarn(f"index: {index}")
                 item = self.widget_list.item(index)
                 if landmark_id == item.landmarkId:
-                    rospy.logwarn(" point B")
                     item.setSelected(True)
                 else:
-                    rospy.logwarn(" point C")
                     item.setSelected(False)
                     
             # publish selected landmark            
             if landmark_id is None:
-                rospy.logwarn(" publish -1")
                 self.pub_selected_landmark.publish(Int32(-1))
             else:
-                rospy.logwarn(f" publish {Int32(landmark_id)}")
                 self.pub_selected_landmark.publish(Int32(landmark_id))
-
-    rospy.logwarn("... set_selected_landmark_id done")
 
 
     # def get_selected_landmarks(self):
@@ -575,7 +532,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
     #         selectedLandmarks.append(self.landmarks[item.landmarkId])
     #     return selectedLandmarks
     
-
 
     ### Widget Base Methods
     
