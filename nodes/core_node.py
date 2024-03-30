@@ -1569,12 +1569,18 @@ class CoreNode:
             timestamp = datetime.now().strftime("%H_%M_%S")
             output_dir = self.app_cfg["rosbag_recorder"]["rosbag_output_dir"]
             file_name = f"nav-goals_{timestamp}.yaml"
-            outputfile_path = os_path.join(self.user_home_dir, output_dir, file_name)
+            output_dir = output_dir.split("/")[0:-1]
+            output_dir = os_path.join(*output_dir)
+            
+            output_file_dir = os_path.join(self.user_home_dir, output_dir, "nav_goals")
+            os.makedirs(output_file_dir, exist_ok=True)
+
+            outputfile_path = os_path.join(output_file_dir, file_name)
 
             data = self.__nav_goals_to_dict(nav_goal_idx, nav_goals)
 
-            with open(outputfile_path, 'w') as yaml_file:
-                yaml.dump(data, yaml_file)
+            with open(outputfile_path, 'w') as stream:
+                yaml.dump(data, stream, default_flow_style=False, allow_unicode=True)
 
         return res
 
@@ -1584,17 +1590,22 @@ class CoreNode:
         """
 
         data = {}
-        data['current_waypoint_index'] = nav_goal_idx
-        data['waypoints'] = []
+        data['landmarks_body_coords'] = 'null'
+        
+        data['landmarks_map_coords'] = []
 
         for goal in nav_goals:
-            waypoint = {}
-            waypoint["name"] = goal.name
-            waypoint["x"] = goal.position.x
-            waypoint["y"] = goal.position.y
-            waypoint["z"] = goal.position.z
 
-            data['waypoints'].append(waypoint)
+            # [lanmark_id: int, description: str, position: [float, float, float]]
+            
+            lanmark_id = int(goal.name.split('_')[-1])
+            description = str(goal.name)
+            position = [float(goal.position.x), float(goal.position.y), float(goal.position.z)]
+
+            waypoint = [lanmark_id, description, position]
+            waypoint_str = yaml.dump(waypoint, default_flow_style=True)
+
+            data['landmarks_map_coords'].append(waypoint_str)
 
         return data
 
