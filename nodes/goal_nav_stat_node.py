@@ -8,6 +8,7 @@ from threading import Thread, Lock
 import pathlib
 import datetime
 import yaml
+import copy
 
 # ROS Imports
 import rospy
@@ -82,7 +83,8 @@ class GoalNavStat:
         self.metric_data_desired_path = {}
 
         self.nav_path = Path()
-        self.nav_path_current_index = 0
+        self.nav_path_current_index = -1
+        self.nav_path_lock = Lock()
 
         self.state = NavState.IDLE
 
@@ -133,16 +135,35 @@ class GoalNavStat:
             self.desired_path.header.stamp = rospy.Time.now()
             self.pub_target_nav_path.publish(self.desired_path)
 
-        if self.state == NavState.NAVIGATING:
-            # update the navigation path
-            self.nav_path.header.frame_id = "map"
-            self.nav_path.header.stamp = rospy.Time.now()
-            #self.nav_path.header.seq = 
+        if self.final_goal_reached and self.analyzed:
+            if self.processing_thread is not None:
+                with self.processing_thread_completed_lock:
+                    if self.processing_thread_completed:
+                        self.processing_thread = None
+                        self.processing_thread_completed = False
 
-            self.pub_nav_path.publish(self.nav_path)
+        if self.state == NavState.NAVIGATING or self.final_goal_reached:
+
+            # update the navigation path
+
+            if self.processing_thread is not None:
+                with self.nav_path_lock:
+                    self.nav_path.header.frame_id = "map"
+                    #self.nav_path.header.seq = 
+                    self.nav_path.header.stamp = rospy.Time.now()
+                    nav_path = copy.deepcopy(self.nav_path)
+            else:
+                self.nav_path.header.frame_id = "map"
+                #self.nav_path.header.seq = 
+                self.nav_path.header.stamp = rospy.Time.now()
+                nav_path = self.nav_path   # soft copy
+
+            self.pub_nav_path.publish(nav_path)
 
             # final goal reached
             if self.final_goal_reached and not self.analyzed:
+
+                rospy.loginfo(f"  final_goal_reached: analysing data ... ")
                 
                 # find the final goal pose, based  the final goal reached signal,
                 #  We need to cosider that the recorde final goal reached signal might reflect and delayed response
@@ -150,7 +171,7 @@ class GoalNavStat:
                 final_goal_pose = PoseStamped()
 
                 # most probable pose instance
-                final_goal_pose = self.nav_path.poses[self.final_goal_reached_index]
+                final_goal_pose = nav_path.poses[self.final_goal_reached_index]
                 final_goal_index = self.final_goal_reached_index
 
                 final_goal_position = final_goal_pose.pose.position
@@ -162,7 +183,7 @@ class GoalNavStat:
                 max_cnt_search = 4 # num of point 
 
                 # check if any other near point in the path is closer ( instance earlier that index recorded with self.final_goal_reached_index )
-                for nav_pose in reversed(self.nav_path.poses):
+                for nav_pose in reversed(nav_path.poses):
 
                     # ingnore poses capture after final goal reached
                     if nav_pose.header.seq >= self.final_goal_reached_index:
@@ -193,7 +214,7 @@ class GoalNavStat:
                 self.final_to_desired_goal_dist = final_to_desired_dist
                 self.analyzed = True
                 
-                self.processing_thread = Thread(target=self.nav_data_calc_metrics, args=("calc_metric-thread"))
+                self.processing_thread = Thread(target=self.nav_data_calc_metrics, args=("calc_metric-thread",))
                 self.processing_thread.start()
 
                 # publish visual representation of final goal reached
@@ -204,10 +225,10 @@ class GoalNavStat:
                 marker.header.frame_id = "map"
                 marker.type = marker.SPHERE
                 marker.action = marker.ADD
-                marker.scale.x = 0.1  # size of the sphere
-                marker.scale.y = 0.1
-                marker.scale.z = 0.1
-                marker.color.a = 1.0
+                marker.scale.x = 0.15  # size of the sphere
+                marker.scale.y = 0.15
+                marker.scale.z = 0.15
+                marker.color.a = 0.8
                 marker.color.r = 1.0
                 marker.color.g = 0.0
                 marker.color.b = 0.0
@@ -218,12 +239,7 @@ class GoalNavStat:
 
                 self.pub_final_goal_marker.publish(marker)
 
-        if self.final_goal_reached:
-            if self.processing_thread is not None:
-                with self.processing_thread_completed_lock:
-                    if self.processing_thread_completed:
-                        self.processing_thread = None
-                        self.processing_thread_completed = False
+        
 
     
     def get_desired_path_callback(self, req: TriggerRequest):
@@ -385,7 +401,7 @@ class GoalNavStat:
 
 
         self.nav_path = Path()
-        self.nav_path_current_index = 0
+        self.nav_path_current_index = -1
 
         self.final_goal_reached = False
         self.final_goal_reached_index = 0
@@ -450,12 +466,14 @@ class GoalNavStat:
 
         self.nav_path.poses.append(pose)
         
+        
 
     def nav_final_goal_callback(self, msg: EmptyMsg):
         """ callback when the final goal has been reached.
         
         """
 
+        rospy.loginfo(f" Final Goal Reached ... ")
         self.final_goal_reached_index = self.nav_path_current_index
         self.final_goal_reached = True
 
@@ -484,7 +502,10 @@ class GoalNavStat:
         else:
             description = "visual feedback : 40x24 , fov:w=35.9, h=21.8; haptics; audio, other"
 
-        metric_data = self.__calc_metric_data(self.nav_path, target_data=False)
+        with self.nav_path_lock:
+            nav_path = copy.deepcopy(self.nav_path)
+
+        metric_data = self.__calc_metric_data(nav_path, target_data=False)
 
         metric_data["description"] = description
 
@@ -498,6 +519,9 @@ class GoalNavStat:
 
         metric_data["final_to_desired_goal_dist"] = self.final_to_desired_goal_dist
         metric_data["goal_reached"] = True
+        #
+        diff = abs(metric_data["total_path_dist"] - self.metric_data_desired_path["target_data"]["total_path_dist"])
+        metric_data["total_path_traveled_over_desired"] = diff
 
         self.trials_metric_data_path["nav_data"].append(metric_data)
 
