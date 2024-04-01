@@ -5,6 +5,9 @@ from enum import Enum
 import sys, os
 import math
 from threading import Thread, Lock
+import pathlib
+import datetime
+import yaml
 
 # ROS Imports
 import rospy
@@ -76,7 +79,7 @@ class GoalNavStat:
         self.is_desired_path_available = False
         self.desired_path = Path()
         self.desired_final_goal_pose = PoseStamped() 
-        self.metric_data_desired_path = None
+        self.metric_data_desired_path = {}
 
         self.nav_path = Path()
         self.nav_path_current_index = 0
@@ -91,7 +94,12 @@ class GoalNavStat:
         self.analyzed = False
         self.final_to_desired_goal_dist = 0
 
-        self.trials_metric_data_path = None
+        self.processing_thread = None
+        self.processing_thread_completed = False
+        self.processing_thread_completed_lock = Lock()
+        self.trials_metric_data_path = {"nav_data": []}
+
+        self.user_home_dir = pathlib.Path.home()
 
         # publisher
         self.pub_target_nav_path = rospy.Publisher("/core/stats/target_nav_path", Path, queue_size=2)
@@ -185,8 +193,8 @@ class GoalNavStat:
                 self.final_to_desired_goal_dist = final_to_desired_dist
                 self.analyzed = True
                 
-                # TODO
-                # trigger data analysis --- as parallel thread ... ?
+                self.processing_thread = Thread(target=self.nav_data_calc_metrics, args=("calc_metric-thread"))
+                self.processing_thread.start()
 
                 # publish visual representation of final goal reached
                 # It should only be send once.
@@ -209,6 +217,13 @@ class GoalNavStat:
                 marker.pose.position.z = self.final_goal_pose.pose.position.z
 
                 self.pub_final_goal_marker.publish(marker)
+
+        if self.final_goal_reached:
+            if self.processing_thread is not None:
+                with self.processing_thread_completed_lock:
+                    if self.processing_thread_completed:
+                        self.processing_thread = None
+                        self.processing_thread_completed = False
 
     
     def get_desired_path_callback(self, req: TriggerRequest):
@@ -237,18 +252,26 @@ class GoalNavStat:
 
         # send service request
         reqMsg = NavGoalsRequest()
-        reqMsg.save_to_file = False
+        reqMsg.save_to_file = True
         try:
             proxy_response = proxy_get_nav_goals(reqMsg)
-            rospy.logwarn(f"proxy_response  proxy_get_nav_goals :")
+            #rospy.logwarn(f"proxy_response  proxy_get_nav_goals returned ...")
         except rospy.ServiceException as e:
             rospy.logerr("Service call failed: %s"%e)
             res.success = False
             return res
 
         
-        # reset path
+        # reset base path
+        self.starting_pose = Pose()
+        self.is_desired_path_available = False
         self.desired_path = Path()
+        self.desired_final_goal_pose = PoseStamped() 
+        self.metric_data_desired_path = {}
+
+        msg = TriggerRequest()
+        self.clear_trial_path_callback(msg)
+
 
         # include the current pose as the starting pose of the path
         with self.current_pose_lock:
@@ -281,13 +304,22 @@ class GoalNavStat:
         self.desired_final_goal_pose = self.desired_path.poses[-1]
 
         # calc the metric data from the target path (ground truth)
-        self.metric_data_desired_path = self.__calc_metric_data(self.desired_path, target_data=True)
-
+        metric_data_desired_path = self.__calc_metric_data(self.desired_path, target_data=True)
+        
+        self.metric_data_desired_path["target_data"] = metric_data_desired_path
+        # TODO set from external parameter
+        self.metric_data_desired_path["target_data"]["description"] = "b201-simple loop" 
 
         # publish path for Rviz
         self.desired_path.header.frame_id = "map"
         self.desired_path.header.stamp = rospy.Time.now()
         self.pub_target_nav_path.publish(self.desired_path)
+
+         # update the navigation path
+        self.nav_path.header.frame_id = "map"
+        self.nav_path.header.stamp = rospy.Time.now()
+        #self.nav_path.header.seq = 
+        self.pub_nav_path.publish(self.nav_path)
 
         self.is_desired_path_available = True
         res.success = True
@@ -302,8 +334,36 @@ class GoalNavStat:
 
         resp = TriggerResponse()
 
-        ### TODO
-        ## save the all metric to a json file 
+        # wait until processing of last trial has completed
+        if self.final_goal_reached:
+            if self.processing_thread is not None:
+                self.processing_thread.join()
+                self.processing_thread = None
+
+        ## TODO updat path as external, for now relative to user 
+        store_dir = "workspace/rosbags/nav_goals"
+        file_name = "nav_goal_data_metrics"
+        output_file_dir = os.path.join(self.user_home_dir, store_dir)
+
+        # create folder if needed
+        if not os.path.isdir(output_file_dir):
+            os.makedirs(output_file_dir)
+
+        timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        output_filename = f"{file_name}_{timestamp}.txt"
+
+        output_filename_path = os.path.join(output_file_dir, output_filename)
+
+        metrics_data = {}
+        metrics_data = self.metric_data_desired_path
+
+        metrics_data.update(self.trials_metric_data_path)
+
+        with open(output_filename_path, 'w') as file:
+            yaml.dump(metrics_data, file, default_flow_style=False)
+
+
+        resp.success = True
 
 
         return resp
@@ -314,7 +374,29 @@ class GoalNavStat:
         """
         resp = TriggerResponse()
 
-        
+        if self.state == NavState.NAVIGATING:
+            # final goal reached not reached
+            if not self.final_goal_reached:
+                metric_data = {}
+                metric_data["description"] = "void"
+                metric_data["goal_reached"] = False
+    
+                self.trials_metric_data_path["nav_data"].append(metric_data)
+
+
+        self.nav_path = Path()
+        self.nav_path_current_index = 0
+
+        self.final_goal_reached = False
+        self.final_goal_reached_index = 0
+
+        self.final_goal_pose = PoseStamped()
+        self.final_goal_index = 0
+        self.analyzed = False
+        self.final_to_desired_goal_dist = 0
+
+        resp.success = True
+
         return resp
 
 
@@ -322,14 +404,18 @@ class GoalNavStat:
         """ callback to acknowledge navigation has started 
         """
 
+        if not self.is_desired_path_available:
+            rospy.loginfo(f"desired path data would be calc automatically")
+            msg = TriggerRequest()
+            self.get_desired_path_callback(msg)
+
         # reset global run time variable for new test run
         # ground truth data is not modified
-        self.nav_path = Path()
-        self.final_goal_reached = False
-        self.final_goal_reached_stamp = rospy.Time(0)
+        msg = TriggerRequest()
+        self.clear_trial_path_callback(msg)
 
-        self.nav_path_current_index = 0
 
+        # update state
         self.state = NavState.NAVIGATING
 
 
@@ -370,9 +456,53 @@ class GoalNavStat:
         
         """
 
-        self.final_goal_reached_stamp = rospy.Time.now()
         self.final_goal_reached_index = self.nav_path_current_index
         self.final_goal_reached = True
+
+
+    def nav_data_calc_metrics(self, thread_name):
+        """
+        
+        """
+
+        rospy.loginfo(f" thread name - {thread_name}")
+       
+        ## hard coded for now ...
+        ## TODO pass from external
+        description = ""
+        cnt_reached = 0
+        for trial,data in enumerate(self.trials_metric_data_path["nav_data"]):
+            if data["goal_reached"] == True:
+                cnt_reached += 1
+
+        if cnt_reached == 0:
+            description = "visual feedback : 40x24 , fov:w=35.9, h=21.8"
+        elif cnt_reached == 1:
+            description = "visual feedback : 40x24 , fov:w=35.9, h=21.8; haptics"
+        elif cnt_reached == 2:
+            description = "visual feedback : 40x24 , fov:w=35.9, h=21.8; haptics; audio"
+        else:
+            description = "visual feedback : 40x24 , fov:w=35.9, h=21.8; haptics; audio, other"
+
+        metric_data = self.__calc_metric_data(self.nav_path, target_data=False)
+
+        metric_data["description"] = description
+
+        #self.final_goal_pose.pose.position
+        #self.final_goal_pose.pose.orientation
+        metric_data["final_goal_pose"] = {}
+        metric_data["final_goal_pose"]["position"] = {}
+        metric_data["final_goal_pose"]["position"]["x"] = self.final_goal_pose.pose.position.x
+        metric_data["final_goal_pose"]["position"]["y"] = self.final_goal_pose.pose.position.y
+        metric_data["final_goal_pose"]["position"]["z"] = self.final_goal_pose.pose.position.z
+
+        metric_data["final_to_desired_goal_dist"] = self.final_to_desired_goal_dist
+        metric_data["goal_reached"] = True
+
+        self.trials_metric_data_path["nav_data"].append(metric_data)
+
+        with self.processing_thread_completed_lock:
+            self.processing_thread_completed = True
 
 
     def __calc_metric_data(self, pathMsg:Path, target_data=False) -> dict:
@@ -424,7 +554,29 @@ class GoalNavStat:
             #
             # navigation data
             #
-            pass
+            ##
+            # 1) total_path_dist: total distance of path; add distances of sequence of points (linear positions)
+            #
+            ##
+
+            total_path_dist = 0
+
+            for index, pose in enumerate(path_poses):
+                if index == 0:
+                    continue
+
+                prev_index = index - 1
+
+                if prev_index >= self.final_goal_index:
+                    break
+
+                position = path_poses[prev_index].pose.position
+                desired_position = pose.pose.position
+
+                dist = calEuclideanDist(position, desired_position)
+                total_path_dist += dist
+
+            metrics["total_path_dist"] = total_path_dist
 
 
         return metrics

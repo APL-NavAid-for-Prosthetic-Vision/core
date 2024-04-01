@@ -17,6 +17,8 @@
     <arg name="use_vision"      default="true"/>
     <arg name="use_haptics"     default="true"/>
     <arg name="use_audio"       default="false"/>
+
+    <arg name="use_nav_goal_stats"    default="false"/>
     <!-- vr -->
     <arg name="oculus_ip_address"     default="192.168.3.102"/>
     <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
@@ -64,9 +66,12 @@
     
     <!-- Audio Feedback -->
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" if="$(arg use_audio)"/>
-    
 
+   
     <!-- Visualization -->
+
+    <!-- Navigation Goal Statics -->
+    <node pkg="core" name="goal_nav_stat_node" type="goal_nav_stat_node.py" output="screen" if="$(arg use_nav_goal_stats)"/>
 
     <!-- Core GUI -->
     <node pkg="core" name="core_gui" type="core_gui_node.py" output="screen" required="true" if="$(arg use_core_gui)"/>

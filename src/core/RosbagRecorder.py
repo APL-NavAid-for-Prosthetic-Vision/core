@@ -119,7 +119,7 @@ class RosbagRecorder:
         """
 
         if self.state is RosbagState.IDLE:
-            rospy.logwarn(f"RosbagRecorder: recording was already stopped")
+            #rospy.logwarn(f"RosbagRecorder: recording was already stopped")
             return
         
         ## function to stop process

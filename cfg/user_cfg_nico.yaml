@@ -7,8 +7,8 @@ user_cfg:
   vision:
     width: 40     # (pixels) width of vision feedback image  (default = 10)
     height: 24     # (pixels) height of vision feedback image (default = 6)
-    fov_width: 18.0   # (degrees), default 18.0, width of FOV mapped to vision feedback   (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
-    fov_height: 10.8  # (degrees), default 10.8, height of FOV mapped to vision feedback (default = 10.8)
+    fov_width: 35.9   # (degrees), default 18.0, width of FOV mapped to vision feedback   (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
+    fov_height: 21.8  # (degrees), default 10.8, height of FOV mapped to vision feedback (default = 10.8)
     rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
     # Note: the Argus offsets are specified relative to the camera parameters
     #       defined for the Argus II system (i.e. they should match the offset
