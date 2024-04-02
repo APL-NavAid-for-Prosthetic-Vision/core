@@ -1016,6 +1016,7 @@ class CoreNode:
 
     def getNavOverlayPoint(self):
 
+        nav_pt = None
         # Select nav goal overlay by mode
         if self.vision.show_goal_mode == 'None':
             nav_pt = None
@@ -1029,7 +1030,7 @@ class CoreNode:
             # show the first knot in the computed path trajectory
             # (path[0] holds the current position therefore we need path[1])
             if path is not None and len(path.shape) == 2:
-                if path.shape[1] < 3:
+                if path.shape[0] < 3:
                     nav_pt = None
                 else:
                     nav_pt = path[:3, 1]    # first path knot [x,y,z]
