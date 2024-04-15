@@ -109,8 +109,7 @@ class CoreNode:
         # landmarks
         self.landmarks_lock = Lock()
         self.landmark_update_time = time.time()
-        self.landmarks = []
-        self.landmark_map_locations = []    # landmark locations in map coordinates        
+        self.landmarks = []     
         self.selected_landmark_id = None
         # set default search directory for loading landmarks from file
         #  Note: this value is referenced externally
@@ -369,6 +368,9 @@ class CoreNode:
                 convarianceArray = np.reshape(convariance, (36))
                 landmark.covariance = convarianceArray.tolist()
 
+                # landmark size
+                landmark.landmarkSize = yaml_landmark[3]
+
                 landmarks.append(landmark)
 
         # process body-coordinate landmarks
@@ -378,6 +380,7 @@ class CoreNode:
                 #print(f"yaml_landmark (body_coords)\n {yaml_landmark}")
 
                 landmark = Landmark()
+
                 landmark.landmarkId = yaml_landmark[0]
                 landmark.description = yaml_landmark[1]
                 landmark.timeStamp = timestamp
@@ -404,6 +407,10 @@ class CoreNode:
                 np.fill_diagonal(convariance, 0.01)
                 convarianceArray = np.reshape(convariance, (36))
                 landmark.covariance = convarianceArray.tolist()
+
+                # landmark size
+                landmark.landmarkSize = yaml_landmark[3]
+                print(f"loading landmark.landmarkSize {landmark.landmarkSize}")
 
                 landmarks.append(landmark)
 
@@ -1070,17 +1077,17 @@ class CoreNode:
 
         # select visible landmarks
         if self.vision.show_landmark_mode == 'None':
-            landmark_pts = []
+            landmarks = []
         elif self.vision.show_landmark_mode == 'Selected':
-            landmark_pts = selected_landmarks_map
+            landmarks = selected_landmarks_map
         elif self.vision.show_landmark_mode == 'All':
-            landmark_pts = landmarks_map
+            landmarks = landmarks_map
         else:
             rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
-            landmark_pts = []
+            landmarks = []
 
         # overlay landmark points
-        self.vision.overlay_landmarks(image, landmark_pts, T_cam2map, gnd_height, ceil_height)
+        self.vision.overlay_landmarks(image, landmarks, T_cam2map, gnd_height, ceil_height)
 
 
     def processVisionCueingOverlaysOnROI(self, stimImg, T_map2cam):
@@ -1241,15 +1248,10 @@ class CoreNode:
 
                 # update global landmark variables
                 self.landmarks = resp1.landmarks
-                self.landmark_map_locations = []
-                for landmark in self.landmarks:
-                    landmark_location_map = np.array([
-                        landmark.landmarkPose_WorldCoords.translation.x,
-                        landmark.landmarkPose_WorldCoords.translation.y,
-                        landmark.landmarkPose_WorldCoords.translation.z])
-                    self.landmark_map_locations.append(landmark_location_map)
+
                 # update gui landmarks
                 landmarks = self.landmarks.copy()
+                
             msg = Landmarks()
             msg.landmarks = landmarks
             self.pub_landmarks_to_gui.publish(msg)
@@ -2263,21 +2265,20 @@ class CoreNode:
         # copy landmark data
         with self.landmarks_lock:
             landmarks = self.landmarks.copy()   # shallow copy
-            landmark_map_locations = self.landmark_map_locations.copy()   # shallow copy
             selected_landmark_id = self.selected_landmark_id
         
         # selected landmark
-        selected_landmark_map_locations = []
+        selected_landmarks = []
         if selected_landmark_id is not None:
             # find selected landmark in landmark list
             for i, landmark in enumerate(landmarks):
                 if landmark.landmarkId == selected_landmark_id:
-                    selected_landmark_map_locations.append(landmark_map_locations[i])
+                    selected_landmarks.append(landmark)
             # handle selected landmark not found condition
-            if len(selected_landmark_map_locations) == 0:
+            if len(selected_landmarks) == 0:
                 rospy.logerr(f"CoreNode: selected landmark does not exist in landmarks list (selected landmark id {selected_landmark_id}")
 
-        return (landmark_map_locations, selected_landmark_map_locations)
+        return (landmarks, selected_landmarks)
 
 
     def get_landmark_offsets_in_map_frame(self, body_pos_map):
@@ -2285,14 +2286,19 @@ class CoreNode:
         # copy landmark data
         with self.landmarks_lock:
             landmarks = self.landmarks.copy()   # shallow copy
-            landmark_map_locations = self.landmark_map_locations.copy()   # shallow copy
             selected_landmark_id = self.selected_landmark_id
 
         # get landmark offsets in map frame
         # specified as offset vector (x,y,z)
         landmark_offsets_map = []
         landmark_distances_map = []
-        for i, landmark_location in enumerate(landmark_map_locations):
+        for landmark in landmarks:
+
+            landmark_location = np.array([
+                landmark.landmarkPose_WorldCoords.translation.x,
+                landmark.landmarkPose_WorldCoords.translation.y,
+                landmark.landmarkPose_WorldCoords.translation.z])
+            
             landmark_offset = np.subtract(landmark_location, body_pos_map)
             landmark_offsets_map.append(landmark_offset)
             landmark_distances_map.append(np.linalg.norm(landmark_offset))
@@ -2302,9 +2308,14 @@ class CoreNode:
         selected_landmark_distances_map = []
         if selected_landmark_id is not None:
             # find selected landmark in landmark list
-            for i, landmark in enumerate(landmarks):
+            for landmark in landmarks:
                 if landmark.landmarkId == selected_landmark_id:
-                    landmark_location = landmark_map_locations[i]
+
+                    landmark_location = np.array([
+                        landmark.landmarkPose_WorldCoords.translation.x,
+                        landmark.landmarkPose_WorldCoords.translation.y,
+                        landmark.landmarkPose_WorldCoords.translation.z])
+
                     landmark_offset = np.subtract(landmark_location, body_pos_map)
                     selected_landmark_offsets_map.append(landmark_offset)
                     selected_landmark_distances_map.append(np.linalg.norm(landmark_offset))
@@ -2320,7 +2331,6 @@ class CoreNode:
         # copy landmark data
         with self.landmarks_lock:
             landmarks = self.landmarks.copy()   # shallow copy
-            landmark_map_locations = self.landmark_map_locations.copy()   # shallow copy
             selected_landmark_id = self.selected_landmark_id
 
         # selected landmark
@@ -2328,9 +2338,14 @@ class CoreNode:
         selected_landmark_distances_map = []
         if selected_landmark_id is not None:
             # find selected landmark in landmark list
-            for i, landmark in enumerate(landmarks):
+            for landmark in landmarks:
                 if landmark.landmarkId == selected_landmark_id:
-                    landmark_location = landmark_map_locations[i]
+                    
+                    landmark_location = np.array([
+                        landmark.landmarkPose_WorldCoords.translation.x,
+                        landmark.landmarkPose_WorldCoords.translation.y,
+                        landmark.landmarkPose_WorldCoords.translation.z])
+
                     landmark_offset = np.subtract(landmark_location, body_pos_map)
                     selected_landmark_offsets_map.append(landmark_offset)
                     selected_landmark_distances_map.append(np.linalg.norm(landmark_offset))

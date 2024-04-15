@@ -56,7 +56,7 @@
             <arg name="obstacle_feedback_min_connected_component_size" default="$(arg obstacle_feedback_min_connected_component_size)"/>
         </include>  
     </group>
-    
+
     <!-- AR Tag Detection -->
     <group if="$(arg use_landmarks)">
         <node pkg="navmap_landmark" type="aruco_landmarks" name="aruco_landmarks" output="screen">

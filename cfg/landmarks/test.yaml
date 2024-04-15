@@ -1,6 +1,6 @@
 #
 # Define each landmark using a multi-type array formatted as follows:
-#  - [lanmark_id: int, description: str, position: [int, int, int]]
+#  - [lanmark_id: int, description: str, position_meters: [int, int, int], size_meters: int]
 #
 # If one category of landmarks is not used, set it to "null"
 #
@@ -12,5 +12,5 @@ landmarks_map_coords: null
 # For landmarks under this heading, the position parameter is specified
 # relative to current local body coordinates (X: forward, Y: left, Z: up)
 landmarks_body_coords:
-  - [1, "Feature-1", [2, 0.5, 0]]
-  - [2, "Feature-2", [4, -0.5, 0]]
+  - [1, "Feature-1", [2, 0.2, 0], 1]
+  - [2, "Feature-2", [2, -0.2, 0], 2]

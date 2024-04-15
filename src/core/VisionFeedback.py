@@ -474,9 +474,9 @@ class VisionFeedback:
                     self.goal_scaling, self.goal_size, max_depth)
 
 
-    def overlay_landmarks(self, image, landmarks_map, T_cam2map, gnd_height, ceil_height):
+    def overlay_landmarks(self, image, landmarks, T_cam2map, gnd_height, ceil_height):
 
-        if len(landmarks_map) == 0:
+        if len(landmarks) == 0:
             return
 
         # blink state
@@ -496,9 +496,20 @@ class VisionFeedback:
             max_depth = self.landmark_max_depth_ft * self.ft_to_meters
 
         # overlay each landmark
-        for i, landmark_map in enumerate(landmarks_map):
-            self.overlay_feature(image, landmark_map, T_cam2map, gnd_height, ceil_height, 
-                        self.landmark_shape, self.landmark_scaling, self.landmark_size, max_depth)
+        for landmark in landmarks:
+
+            if landmark.landmarkSize == 0.:
+                landmark_size = self.landmark_size  # use default size
+            else:
+                landmark_size = landmark.landmarkSize
+
+            landmark_location = np.array([
+                landmark.landmarkPose_WorldCoords.translation.x,
+                landmark.landmarkPose_WorldCoords.translation.y,
+                landmark.landmarkPose_WorldCoords.translation.z])
+
+            self.overlay_feature(image, landmark_location, T_cam2map, gnd_height, ceil_height, 
+                        self.landmark_shape, self.landmark_scaling, landmark_size, max_depth)
 
     
     def overlay_feature(self, image, pt_map, T_cam2map, gnd_height, ceil_height, shape="Point", scaling="Fixed", size=1.0, max_depth=None):
