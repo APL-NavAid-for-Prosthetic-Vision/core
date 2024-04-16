@@ -13,4 +13,4 @@ landmarks_map_coords: null
 # relative to current local body coordinates (X: forward, Y: left, Z: up)
 landmarks_body_coords:
   - [1, "Left_5L", [5, 0.88, 0], 0.3]
-  - [1, "Right_5S", [5, -0.88, 0], 0.15]
+  - [2, "Right_5S", [5, -0.88, 0], 0.15]

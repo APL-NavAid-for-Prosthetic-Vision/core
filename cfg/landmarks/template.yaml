@@ -16,7 +16,7 @@ landmarks_map_coords: null
 #
 #    local body coordinates are defined as: (X: forward, Y: left, Z: up)
 #    Set to "null" if no landmarks of this category are used.
-#
+#9
 landmarks_body_coords:
   - [1, "Feature-1", [2, 0.5, 0], 0]
   - [2, "Feature-2", [4, -0.5, 0], 0]
