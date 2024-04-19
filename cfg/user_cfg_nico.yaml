@@ -43,7 +43,7 @@ user_cfg:
   vr:
     display_depth: 1.0            # (meters) the apparent distance of the display from the viewpoint of the user (Must be float greater than 0)
     blur_kernel_size: "Small"     # must be 'Big', 'Medium', or 'Small'
-    blur_interpolation: 0.5       # must be a float between 0 and 1, inclusive
+    blur_interpolation: 0.35       # must be a float between 0 and 1, inclusive
     blur_downsample: 2            # must be a integer between 0 and 4, inclusive
     blur_iterations: 2            # must be a integer between 1 and 8, inclusive
     blur_gamma_correction: False  # a boolean value on whether to use gamma correction

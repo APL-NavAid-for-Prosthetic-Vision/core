@@ -13,7 +13,7 @@
    "blur_interpolation_comment": "Must be a float between 0 and 1, inclusive",
    "blur_downsample":0,
    "blur_downsample_comment": "Must be a integer between 0 and 4, inclusive",
-   "blur_iterations":0,
+   "blur_iterations":1,
    "blur_iterations_comment": "Must be a integer between 1 and 8, inclusive",
    "blur_gamma_correction": false,
    "blur_gamma_correction_comment": "A boolean value on whether to use gamma correction",

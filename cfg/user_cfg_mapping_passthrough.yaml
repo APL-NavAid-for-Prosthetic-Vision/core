@@ -6,9 +6,9 @@ user_cfg:
   # vision feedback
   vision:
     width: 160     # (pixels) width of vision feedback image  (default = 10)
-    height: 96     # (pixels) height of vision feedback image (default = 6)
-    fov_width: 65.0   # (degrees), default 18.0, width of FOV mapped to vision feedback   (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
-    fov_height: 48.0  # (degrees), default 10.8, height of FOV mapped to vision feedback (default = 10.8)
+    height: 96    # (pixels) height of vision feedback image (default = 6)
+    fov_width: 65   # (degrees), default 18.0, width of FOV mapped to vision feedback   (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
+    fov_height: 48  # (degrees), default 10.8, height of FOV mapped to vision feedback (default = 10.8)
     rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
     # Note: the Argus offsets are specified relative to the camera parameters
     #       defined for the Argus II system (i.e. they should match the offset
@@ -45,5 +45,5 @@ user_cfg:
     blur_kernel_size: "Small"     # must be 'Big', 'Medium', or 'Small'
     blur_interpolation: 0.0       # must be a float between 0 and 1, inclusive
     blur_downsample: 0            # must be a integer between 0 and 4, inclusive
-    blur_iterations: 0            # must be a integer between 1 and 8, inclusive
+    blur_iterations: 1            # must be a integer between 1 and 8, inclusive
     blur_gamma_correction: False  # a boolean value on whether to use gamma correction
