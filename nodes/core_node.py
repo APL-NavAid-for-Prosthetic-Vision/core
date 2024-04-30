@@ -516,6 +516,8 @@ class CoreNode:
         self.vision.enable_vision_override = req.vision_override
         if req.vision_mode == "None":
             self.vision.mode = VisionMode.NONE
+        elif req.vision_mode == "OnlyOverlays":
+            self.vision.mode = VisionMode.ONLY_OVERLAYS
         elif req.vision_mode == "Passthrough":
             self.vision.mode = VisionMode.PASSTHROUGH
         elif req.vision_mode == "Depth":
@@ -698,6 +700,8 @@ class CoreNode:
         resp.vision_enable = self.vision.enable_feedback
         if self.vision.mode is VisionMode.NONE:
             resp.vision_mode = "None"
+        elif self.vision.mode is VisionMode.ONLY_OVERLAYS:
+            resp.vision_mode = "OnlyOverlays"
         elif self.vision.mode is VisionMode.PASSTHROUGH:
             resp.vision_mode = "Passthrough"
         elif self.vision.mode is VisionMode.DEPTH:
@@ -967,6 +971,13 @@ class CoreNode:
             rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
             # run image pipeline
             procImg = self.vision.process_passthrough(rgbImg)
+
+        # Mode: ONLY_OVERLAYS
+        elif self.vision.mode is VisionMode.ONLY_OVERLAYS:
+            # get image
+            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+            # run image pipeline
+            procImg = self.vision.process_only_overlays(rgbImg)
 
         # Mode: NONE
         elif self.vision.mode is VisionMode.NONE:

@@ -39,6 +39,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             'Argus',
             'Obstacle',
             'Passthrough',
+            'OnlyOverlays',
             'None'
         ]
         vision_mode_label = QLabel("Mode")
@@ -360,6 +361,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             settings.vision_mode = "Depth"            
         elif self.vision_mode_combo.currentText() == "Passthrough":
             settings.vision_mode = "Passthrough"
+        elif self.vision_mode_combo.currentText() == "OnlyOverlays":
+            settings.vision_mode = "OnlyOverlays"
         elif self.vision_mode_combo.currentText() == "None":
             settings.vision_mode = "None"
         else: assert(False)
@@ -501,6 +504,9 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             state_change = True
         elif settings.vision_mode == "Passthrough" and self.vision_mode_combo.currentText() != "Passthrough":
             self.vision_mode_combo.setCurrentText("Passthrough")
+            state_change = True
+        elif settings.vision_mode == "OnlyOverlays" and self.vision_mode_combo.currentText() != "OnlyOverlays":
+            self.vision_mode_combo.setCurrentText("OnlyOverlays")
             state_change = True
         elif settings.vision_mode == "None" and self.vision_mode_combo.currentText() != "None":
             self.vision_mode_combo.setCurrentText("None")

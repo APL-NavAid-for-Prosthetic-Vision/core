@@ -35,6 +35,7 @@ class VisionMode(Enum):
     DEPTH = 3
     ARGUS = 4
     MAP_OBSTACLE = 5
+    ONLY_OVERLAYS = 6
 
 
 class VisionFeedback:
@@ -220,6 +221,19 @@ class VisionFeedback:
         # downsample to implant resolution
         #stimImg = cv2.resize(grayImg, (self.stimROI.stim_width, self.stimROI.stim_height))
         #return stimImg
+
+
+    def process_only_overlays(self, rgbImg):
+        """
+        Params:
+            rgbImg      full resolution RGB image
+        Return:
+            grayImg     full resolution grayscale image
+        """
+
+        # create an empty image that is the same size as the input image
+        blankImg = np.zeros((rgbImg.shape[0], rgbImg.shape[1]), dtype=rgbImg.dtype)
+        return blankImg
 
 
     def process_argus_filter(self, rgbImg):
