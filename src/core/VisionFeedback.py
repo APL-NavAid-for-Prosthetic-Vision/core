@@ -611,7 +611,7 @@ class VisionFeedback:
             #  NOTE: this routine assumes that the roll axis of the camera is level with the horizon
             #
             bottom_pix, top_pix = self.vision_processing.compute_vertical_pillar_pixels(
-                    pt_map, T_cam2map, gnd_height, ceil_height, elevation_clipping)
+                    pt_map, T_cam2map, gnd_height, ceil_height, None, elevation_clipping)
                     
             if bottom_pix is not None and top_pix is not None:
                 # compute the pillar bounds
