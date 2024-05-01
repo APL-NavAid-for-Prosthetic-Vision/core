@@ -24,7 +24,7 @@
     <arg name="vision_mode"     default="vr"/>  <!-- vr or argus -->
     <arg name="use_vision"      default="true"/>
     <arg name="use_haptics"     default="true"/>
-    <arg name="use_audio"       default="false"/>
+    <arg name="use_audio"       default="true"/>
 
     <arg name="use_nav_goal_stats"    default="false"/>
     <!-- vr -->
