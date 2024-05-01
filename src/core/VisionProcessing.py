@@ -364,11 +364,14 @@ class VisionProcessing:
         #                 depth_img[row_idx, col_idx] = 0
 
 
-    def compute_vertical_pillar_pixels(self, pillarPt_map, T_cam2map, gnd_height, ceil_height, P: PinholeCameraModel.projectionMatrix=None):
+    def compute_vertical_pillar_pixels(self, pillarPt_map, T_cam2map, gnd_height, ceil_height, P: PinholeCameraModel.projectionMatrix=None, elevation_clipping=True):
         """
         Compute the image coordinates for the top and bottom points of a
         pillar that extends from ground to ceiling through a given point
         on the pillar.
+
+        If elevation_clipping is False, then make pillar infinite vertical extent
+        without clipping for ground and ceiling height
 
         NOTE: to simplify the implementation this routine assumes that the
               camera is oriented level with respect to roll axis (i.e.
@@ -450,13 +453,19 @@ class VisionProcessing:
         # with np.printoptions(precision=1, suppress=True):
         #     rospy.logwarn(f"bottom {bottom_cam}  top {top_cam}  u {u}  vt {v_top}  vb {v_bottom}")
 
-        # ensure pixel values lie within the image bounds
-        if u < 0 or u >= self.caminfo.width or \
-                v_bottom < 0 or v_top > self.caminfo.height:
-            # pillar lies fully outside the bounds of the image
-            return (None, None)
-        v_bottom = min(self.caminfo.height-1, v_bottom)
-        v_top = max(0, v_top)
+        if elevation_clipping is False:
+            # make pillar of infinite vertical extent
+            # i.e., make pillar extend the full vertical extent of the image
+            v_top = 0
+            v_bottom = self.caminfo.height-1
+        else:
+            # ensure pixel values lie within the image bounds
+            if u < 0 or u >= self.caminfo.width or \
+                    v_bottom < 0 or v_top > self.caminfo.height:
+                # pillar lies fully outside the bounds of the image
+                return (None, None)
+            v_top = max(0, v_top)
+            v_bottom = min(self.caminfo.height-1, v_bottom)
 
         return (np.array([u, v_bottom]), np.array([u, v_top]))
     

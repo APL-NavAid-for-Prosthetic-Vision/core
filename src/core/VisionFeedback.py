@@ -523,10 +523,10 @@ class VisionFeedback:
                 landmark.landmarkPose_WorldCoords.translation.z])
 
             self.overlay_feature(image, landmark_location, T_cam2map, gnd_height, ceil_height, 
-                        self.landmark_shape, self.landmark_scaling, landmark_size, max_depth)
+                        self.landmark_shape, self.landmark_scaling, landmark_size, max_depth, elevation_clipping=False)  # TODO: add elevation_clipping to GUI
 
     
-    def overlay_feature(self, image, pt_map, T_cam2map, gnd_height, ceil_height, shape="Point", scaling="Fixed", size=1.0, max_depth=None):
+    def overlay_feature(self, image, pt_map, T_cam2map, gnd_height, ceil_height, shape="Point", scaling="Fixed", size=1.0, max_depth=None, elevation_clipping=True):
         """
         Params:
             image       full-res image on which to add the point overlay (image is modified in-place)
@@ -611,7 +611,7 @@ class VisionFeedback:
             #  NOTE: this routine assumes that the roll axis of the camera is level with the horizon
             #
             bottom_pix, top_pix = self.vision_processing.compute_vertical_pillar_pixels(
-                    pt_map, T_cam2map, gnd_height, ceil_height)
+                    pt_map, T_cam2map, gnd_height, ceil_height, elevation_clipping)
                     
             if bottom_pix is not None and top_pix is not None:
                 # compute the pillar bounds
