@@ -43,6 +43,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.pub_add_to_waypoints = rospy.Publisher("/core_gui/add_landmarks_to_waypoints", Int32, queue_size=1)
         self.pub_load_landmarks_from_file = rospy.Publisher("/core_gui/load_landmarks_from_file", String, queue_size=1)
         self.pub_remove_all_landmarks_from_map = rospy.Publisher("/core_gui/remove_all_landmarks", Empty, queue_size=1)
+        self.pub_set_landmarks_size = rospy.Publisher("/core_gui/set_landmarks_size", Landmarks, queue_size=1)
 
         # ROS subscribers
         rospy.Subscriber('/core/set_landmarks', Landmarks, self.set_landmarks, queue_size=1)
@@ -167,11 +168,20 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.load_landmarks_from_file_editor.setEnabled(False)
         # clear all button
         clear_all_button = QPushButton("Clear All Landmarks")
-        clear_all_button.clicked.connect(self.clear_all_clicked_callback)     
-        # rename button
-        self.landmark_line_edit = QLineEdit("")
+        clear_all_button.clicked.connect(self.clear_all_clicked_callback)
+        # rename
+        self.rename_line_edit = QLineEdit("")
         rename_button = QPushButton("Rename")
         rename_button.clicked.connect(self.rename_clicked_callback)
+        # set size
+        set_size_button = QPushButton("Set Size")
+        set_size_button.clicked.connect(self.set_size_clicked_callback)
+        self.selected_size_dspinbox = QDoubleSpinBox()
+        self.selected_size_dspinbox.setKeyboardTracking(False)
+        self.selected_size_dspinbox.setRange(.01, 10)
+        self.selected_size_dspinbox.setSingleStep(1)
+        self.selected_size_dspinbox.setValue(1)
+
         # selector widget
         self.widget_list = QListWidget()
         self.widget_list.setIconSize(QSize(100, 100))
@@ -184,9 +194,11 @@ class LandmarkControl(WidgetBase, QGroupBox):
         landmark_selector_layout.addWidget(self.load_landmarks_from_file_editor, 0, 1, 1, 1)
         landmark_selector_layout.addWidget(clear_all_button,        1, 0, 1, 1)
         landmark_selector_layout.addWidget(add_to_waypoints_button, 1, 1, 1, 1)
-        landmark_selector_layout.addWidget(self.landmark_line_edit, 2, 0, 1, 1)
-        landmark_selector_layout.addWidget(rename_button,           2, 1, 1, 1)
-        landmark_selector_layout.addWidget(self.widget_list,        3, 0, 1, 2)
+        landmark_selector_layout.addWidget(rename_button,           2, 0, 1, 1)
+        landmark_selector_layout.addWidget(self.rename_line_edit,   2, 1, 1, 1)
+        landmark_selector_layout.addWidget(set_size_button,             3, 0, 1, 1)
+        landmark_selector_layout.addWidget(self.selected_size_dspinbox, 3, 1, 1, 1)        
+        landmark_selector_layout.addWidget(self.widget_list,        4, 0, 1, 2)
         landmark_selector_group.setLayout(landmark_selector_layout)
 
         # widget layout
@@ -280,7 +292,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         items = self.widget_list.selectedItems()
         # Update name in frame sequence and widget list
         for item in items:
-            item.setText(item.text().split(": ",1)[0] + ": " + self.landmark_line_edit.text())
+            item.setText(item.text().split(": ",1)[0] + ": " + self.rename_line_edit.text())
 
     @pyqtSlot()
     def load_landmarks_from_file_button_clicked_callback(self):
@@ -299,6 +311,22 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # The landmark file editor display is not a state change that needs to be sent to core
         # if self.widget_initialized:
         #     self.state_changed()
+
+    @pyqtSlot()
+    def set_size_clicked_callback(self):
+
+        # only update the selected landmark
+        if self.selected_landmark_id is None:
+            return
+        
+        # copy the selected landmark and set its size
+        landmark = self.landmarks[self.selected_landmark_id]
+        landmark.landmarkSize = self.selected_size_dspinbox.value()
+
+        # send message to update landmarks size        
+        msg = Landmarks()
+        msg.landmarks = [landmark]
+        self.pub_set_landmarks_size.publish(msg)
 
 
     # List callbacks
@@ -361,11 +389,14 @@ class LandmarkControl(WidgetBase, QGroupBox):
                 self.widget_list.takeItem(index)
                 self.landmarks.pop(item.landmarkId, None)
 
-        # add new landmarks to GUI
+        # add new landmarks to GUI and update current landmark info
         for landmark in msg.landmarks:
             if landmark.landmarkId not in self.landmarks.keys():
                 # add landmark to GUI
-                self.add_landmark_to_gui(landmark.description, landmark.landmarkId)
+                self.add_landmark_to_gui(landmark)
+            else:
+                # update description of current landmarks (in case landmark size changed)
+                self.update_landmark_description(landmark)
             # update landmark info
             self.landmarks[landmark.landmarkId] = landmark
 
@@ -412,14 +443,14 @@ class LandmarkControl(WidgetBase, QGroupBox):
             rospy.logerr("Invalid landmark shape option")
 
 
-    def add_landmark_to_gui(self, landmark_description, landmark_id):
+    def add_landmark_to_gui(self, landmark):
         """
         add new landmark to GUI list
         """
 
         # Load landmark icon
         icon_dir = os.path.join(self.get_gui_src_dir(), 'icons')
-        icon_file = self.get_matching_filename(icon_dir, landmark_description)
+        icon_file = self.get_matching_filename(icon_dir, landmark.description)
         if icon_file is not None:
             # load icon image from file
             with open(os.path.join(icon_dir, icon_file), 'rb') as f:
@@ -440,15 +471,25 @@ class LandmarkControl(WidgetBase, QGroupBox):
         row = self.widget_list.currentRow()
 
         # Add new item to widget list
-        item = QListWidgetItem(qicon, str(row+2) + ": " + landmark_description)
-        item.landmarkId = landmark_id
-        item.landmarkName = landmark_description
+        item = QListWidgetItem(qicon, str(row+2) + ": " + landmark.description + " (size: " + f"{landmark.landmarkSize}" + ")")
+        item.landmarkId = landmark.landmarkId
+        item.landmarkName = landmark.description
+        item.landmarkSize = landmark.landmarkSize
         self.widget_list.insertItem(row+1, item)
 
         # Renumber widget list
         for i in range(row+2, self.widget_list.count()):
             item = self.widget_list.item(i)
-            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])        
+            item.setText(str(i+1) + ": " + item.text().split(": ",1)[1])
+
+
+    def update_landmark_description(self, landmark):
+
+        for index in range(0,self.widget_list.count()):
+            item = self.widget_list.item(index)
+            if item.landmarkId == landmark.landmarkId:
+                # update the item description
+                item.setText(str(index+1) + ": " + landmark.description + " (size: " + f"{landmark.landmarkSize}" + ")")
 
 
     def get_matching_filename(self, directory, filename_without_ext):

@@ -243,6 +243,7 @@ class CoreNode:
         rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
         rospy.Subscriber("/core_gui/load_landmarks_from_file", String, self.gui_load_landmarks_from_file_callback, queue_size=1)
         rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map, queue_size=1)
+        rospy.Subscriber("/core_gui/set_landmarks_size", Landmarks, self.set_landmarks_size, queue_size=1)
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
         # Couldn't get on-demand launch of the path planner to work consistently
@@ -458,6 +459,15 @@ class CoreNode:
         except rospy.ServiceException as e:
             rospy.logerr("Service call failed: %s"%e)
 
+
+    def set_landmarks_size(self, msg: Landmarks):
+
+        with self.landmarks_lock:
+            for msg_landmark in msg.landmarks:
+                for landmark in self.landmarks:
+                    if landmark.landmarkId == msg_landmark.landmarkId:
+                        # update landmark size
+                        landmark.landmarkSize = msg_landmark.landmarkSize
 
 
     ### Auxiliary Thread Routines
@@ -1259,6 +1269,18 @@ class CoreNode:
 
         else:
             with self.landmarks_lock:
+
+                # if size for a new landmark is not specified and if the landmark
+                # already exists, then transfer the old landmark size to the new
+                # landmark in case the size of this landmark was set by the GUI
+                for new_landmark in resp1.landmarks:
+                    # don't transfer old landmark size if new landmark size is specified
+                    if new_landmark.landmarkSize != 0:
+                        continue
+                    # transfer landmark size from old landmark if same landmark is found
+                    for landmark in self.landmarks:
+                        if new_landmark.landmarkId == landmark.landmarkId:
+                            new_landmark.landmarkSize = landmark.landmarkSize
 
                 # update global landmark variables
                 self.landmarks = resp1.landmarks
