@@ -97,15 +97,16 @@ class VisionFeedback:
         self.max_depth = 4.0    # meters, this is the maximum displayed depth
         self.invert_depth_intensity = False
         # landmarks
-        self.show_landmark_mode = 'None' # one of: {'None', 'Selected', 'All'}
+        self.show_landmark_mode = 'All' # one of: {'None', 'Selected', 'All'}
         self.show_occluded_landmarks = False
         self.limit_landmark_visibility_depth = False
         self.landmark_max_depth_ft = 30.0
-        self.landmark_shape = 'Point' #one of: {'Pillar', 'Point'}
+        self.landmark_shape = 'Pillar' #one of: {'Pillar', 'Point'}
         self.landmark_size = 1.0
-        self.landmark_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
+        self.landmark_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
+        self.landmark_elevation_clipping = True
         # nav goals
         self.show_goal_mode = 'None' # one of: {'None', 'Waypoint', 'FinalGoal', 'Path'}
         self.show_occluded_goals = False
@@ -113,9 +114,10 @@ class VisionFeedback:
         self.goal_max_depth_ft = 30.0
         self.goal_shape = 'Pillar'   #one of: {'Pillar', 'Point'}
         self.goal_size = 1.0
-        self.goal_scaling = 'Fixed' #one of {'Fixed', 'Dynamic'}
+        self.goal_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = True
         self.goal_blink_rate = 1.5
+        self.goal_elevation_clipping = True
         # visual cueing
         self.goal_cueing_outside_fov = False
         self.landmark_cueing_outside_fov = False
@@ -232,7 +234,7 @@ class VisionFeedback:
         """
 
         # create an empty image that is the same size as the input image
-        blankImg = np.zeros((rgbImg.shape[0], rgbImg.shape[1]), dtype=rgbImg.dtype)
+        blankImg = np.ones((rgbImg.shape[0], rgbImg.shape[1]), dtype=rgbImg.dtype) * self.background_intensity
         return blankImg
 
 
@@ -296,16 +298,18 @@ class VisionFeedback:
         # convert to grayscale for visualization
         if self.invert_depth_intensity:
             # distant objects are bright
+            zero_idx = np.where(processImg == 0)
             sub_min_idx = np.where((processImg > 0) & (processImg < min_depth_thresh))
             grayImg = (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity) + self.foreground_min_intensity).astype(np.uint8)
             grayImg[sub_min_idx] = self.foreground_min_intensity    # correct sub min depth threshold values
+            grayImg[zero_idx] = self.background_intensity           # set zero values to background intensity
         else:
             # near objects are bright
             zero_idx = np.where(processImg == 0)
             sub_min_idx = np.where((processImg > 0) & (processImg < min_depth_thresh))
             grayImg = self.foreground_max_intensity - (((processImg - min_depth_thresh) / max_depth_thresh) * (self.foreground_max_intensity - self.foreground_min_intensity)).astype(np.uint8)
-            grayImg[zero_idx] = 0   # restore zero values (since intensity inversion sets these to max brightness)
             grayImg[sub_min_idx] = self.foreground_max_intensity    # correct sub min depth threshold values
+            grayImg[zero_idx] = self.background_intensity           # set zero values to background intensity (note intensity inversion has set these to max brightness)
 
         # # debug publishing
         # if debug_publisher is not None:
@@ -484,8 +488,8 @@ class VisionFeedback:
             max_depth = self.goal_max_depth_ft * self.ft_to_meters
 
         # overlay goal point
-        self.overlay_feature(image, goal_map, T_cam2map, gnd_height, ceil_height, self.goal_shape, 
-                    self.goal_scaling, self.goal_size, max_depth)
+        self.overlay_feature(image, goal_map, T_cam2map, gnd_height, ceil_height, 
+                    self.goal_shape, self.goal_scaling, self.goal_size, max_depth, self.goal_elevation_clipping)
 
 
     def overlay_landmarks(self, image, landmarks, T_cam2map, gnd_height, ceil_height):
@@ -523,7 +527,7 @@ class VisionFeedback:
                 landmark.landmarkPose_WorldCoords.translation.z])
 
             self.overlay_feature(image, landmark_location, T_cam2map, gnd_height, ceil_height, 
-                        self.landmark_shape, self.landmark_scaling, landmark_size, max_depth, elevation_clipping=False)  # TODO: add elevation_clipping to GUI
+                        self.landmark_shape, self.landmark_scaling, landmark_size, max_depth, self.landmark_elevation_clipping)
 
     
     def overlay_feature(self, image, pt_map, T_cam2map, gnd_height, ceil_height, shape="Point", scaling="Fixed", size=1.0, max_depth=None, elevation_clipping=True):

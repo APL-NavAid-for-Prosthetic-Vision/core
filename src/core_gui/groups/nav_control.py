@@ -146,7 +146,7 @@ class NavControl(WidgetBase, QGroupBox):
         shape_label = QLabel("Shape")
         self.goal_shape_combo = QComboBox()
         self.goal_shape_combo.insertItems(0, self.goal_shape_options)
-        self.goal_shape_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.goal_shape_combo.currentIndexChanged.connect(self.goal_shape_combo_changed)
         self.goal_shape_combo.setCurrentIndex(0)
         # scaling
         self.goal_scaling_options = [
@@ -166,6 +166,10 @@ class NavControl(WidgetBase, QGroupBox):
         self.goal_size_dspinbox.setRange(.01, 10)
         self.goal_size_dspinbox.setSingleStep(1)
         self.goal_size_dspinbox.setValue(1)
+        # clip height
+        self.clip_height_checkbox = QCheckBox("Clip Height")
+        self.clip_height_checkbox.clicked.connect(self.gui_state_changed)
+        self.clip_height_checkbox.setChecked(True)
 
         # layout
         goal_settings_layout = QGridLayout()
@@ -183,7 +187,8 @@ class NavControl(WidgetBase, QGroupBox):
         goal_settings_layout.addWidget(scaling_label,                   2, 2, 1, 1, Qt.AlignRight)
         goal_settings_layout.addWidget(self.goal_scaling_combo,         2, 3, 1, 1)
         goal_settings_layout.addWidget(size_label,                      2, 4, 1, 1, Qt.AlignRight)
-        goal_settings_layout.addWidget(self.goal_size_dspinbox,          2, 5, 1, 1)
+        goal_settings_layout.addWidget(self.goal_size_dspinbox,         2, 5, 1, 1)
+        goal_settings_layout.addWidget(self.clip_height_checkbox,       3, 0, 1, 2, Qt.AlignRight)
         goal_settings_group.setLayout(goal_settings_layout)
 
         # widget layout
@@ -200,6 +205,7 @@ class NavControl(WidgetBase, QGroupBox):
         self.process_goal_scaling_combo_changed()
         self.process_limit_goal_depth_checkbox_changed()
         self.process_blink_checkbox_changed()
+        self.process_goal_shape_combo_changed()
 
         self.widget_initialized = True
 
@@ -238,6 +244,11 @@ class NavControl(WidgetBase, QGroupBox):
             self.goalCoordX_LineEdit.setEnabled(False)
             self.goalCoordY_LineEdit.setEnabled(False)
             self.set_goal_coord_button.setEnabled(False)    
+        self.gui_state_changed()
+
+    @pyqtSlot()
+    def goal_shape_combo_changed(self):
+        self.process_goal_shape_combo_changed()
         self.gui_state_changed()
 
     @pyqtSlot()
@@ -283,7 +294,7 @@ class NavControl(WidgetBase, QGroupBox):
 
     def process_goal_scaling_combo_changed(self):
         if self.goal_scaling_options[self.goal_scaling_combo.currentIndex()] == 'Fixed':
-            
+
             # step by 1 for fixed projected size in pixels
             self.goal_size_dspinbox.setSingleStep(1)
             
@@ -310,6 +321,14 @@ class NavControl(WidgetBase, QGroupBox):
             self.blink_rate_dspinbox.setEnabled(True)
         else:
             self.blink_rate_dspinbox.setEnabled(False)
+
+    def process_goal_shape_combo_changed(self):
+        if self.goal_shape_options[self.goal_shape_combo.currentIndex()] == 'Point':
+            self.clip_height_checkbox.setEnabled(False)
+        elif self.goal_shape_options[self.goal_shape_combo.currentIndex()] == 'Pillar':
+            self.clip_height_checkbox.setEnabled(True)
+        else:
+            rospy.logerr("Invalid goal shape option")
 
 
     def is_navigating(self):
@@ -442,6 +461,11 @@ class NavControl(WidgetBase, QGroupBox):
         # goal blink rate
         if settings.goal_blink_rate != self.blink_rate_dspinbox.value():
             self.blink_rate_dspinbox.setValue(settings.goal_blink_rate)
+            state_change = True            
+
+        # goal elevation clipping
+        if settings.goal_elevation_clipping != self.clip_height_checkbox.isChecked():
+            self.clip_height_checkbox.setChecked(settings.goal_elevation_clipping)
             state_change = True
 
         return state_change
@@ -475,5 +499,7 @@ class NavControl(WidgetBase, QGroupBox):
         settings.goal_blink_enable = self.blink_checkbox.isChecked()
         # goal blink rate
         settings.goal_blink_rate = self.blink_rate_dspinbox.value()
+        # goal elevation clipping
+        settings.goal_elevation_clipping = self.clip_height_checkbox.isChecked()
 
         return settings

@@ -586,6 +586,7 @@ class CoreNode:
         self.vision.landmark_scaling = req.landmark_scaling
         self.vision.landmark_blink_enable = req.landmark_blink_enable
         self.vision.landmark_blink_rate = req.landmark_blink_rate
+        self.vision.landmark_elevation_clipping = req.landmark_elevation_clipping
 
         # goal control
         self.vision.show_goal_mode = req.goal_visibility
@@ -597,6 +598,7 @@ class CoreNode:
         self.vision.goal_scaling = req.goal_scaling
         self.vision.goal_blink_enable = req.goal_blink_enable
         self.vision.goal_blink_rate = req.goal_blink_rate
+        self.vision.goal_elevation_clipping = req.goal_elevation_clipping
         # goal type
         if self.goal_type != req.goal_type:
             self.goal_type = req.goal_type
@@ -676,6 +678,7 @@ class CoreNode:
         resp.goal_scaling = self.vision.goal_scaling
         resp.goal_blink_enable = self.vision.goal_blink_enable
         resp.goal_blink_rate = self.vision.goal_blink_rate
+        resp.goal_elevation_clipping = self.vision.goal_elevation_clipping
 
         resp.goal_cueing_outside_fov = self.vision.goal_cueing_outside_fov
         resp.landmark_cueing_outside_fov = self.vision.landmark_cueing_outside_fov
@@ -693,7 +696,9 @@ class CoreNode:
         resp.landmark_scaling = self.vision.landmark_scaling
         resp.landmark_blink_enable = self.vision.landmark_blink_enable
         resp.landmark_blink_rate = self.vision.landmark_blink_rate
+        resp.landmark_elevation_clipping = self.vision.landmark_elevation_clipping
         resp.default_landmark_load_dir = self.default_landmark_load_dir
+        
 
         # vision settings
         resp.vision_override = self.vision.enable_vision_override

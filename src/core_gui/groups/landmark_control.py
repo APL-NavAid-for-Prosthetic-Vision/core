@@ -107,7 +107,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         shape_label = QLabel("Shape")
         self.landmark_shape_combo = QComboBox()
         self.landmark_shape_combo.insertItems(0, self.landmark_shape_options)
-        self.landmark_shape_combo.currentIndexChanged.connect(self.gui_state_changed)
+        self.landmark_shape_combo.currentIndexChanged.connect(self.landmark_shape_combo_changed)
         self.landmark_shape_combo.setCurrentIndex(0)
         self.landmark_shape_combo.setMaximumWidth(75)
         # scaling        
@@ -129,6 +129,10 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.landmark_size_dspinbox.setRange(.01, 10)
         self.landmark_size_dspinbox.setSingleStep(1)
         self.landmark_size_dspinbox.setValue(1)
+        # clip height
+        self.clip_height_checkbox = QCheckBox("Clip Height")
+        self.clip_height_checkbox.clicked.connect(self.gui_state_changed)
+        self.clip_height_checkbox.setChecked(True)
 
         # layout
         landmark_settings_layout = QGridLayout()
@@ -147,6 +151,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         landmark_settings_layout.addWidget(self.landmark_scaling_combo,   2, 3, 1, 1)
         landmark_settings_layout.addWidget(size_label,                    2, 4, 1, 1, Qt.AlignRight)
         landmark_settings_layout.addWidget(self.landmark_size_dspinbox,   2, 5, 1, 1)
+        landmark_settings_layout.addWidget(self.clip_height_checkbox,     3, 0, 1, 2, Qt.AlignRight)
         landmark_settings_group.setLayout(landmark_settings_layout)
 
 
@@ -194,6 +199,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.process_landmark_scaling_combo_changed()
         self.process_limit_landmark_depth_checkbox_changed()
         self.process_blink_checkbox_changed()
+        self.process_landmark_shape_combo_changed()
 
         self.widget_initialized = True
 
@@ -223,38 +229,9 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.gui_state_changed()
 
     @pyqtSlot()
-    def process_landmark_scaling_combo_changed(self):
-
-        if self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Fixed':
-            
-            # step by 1 for fixed projected size in pixels
-            self.landmark_size_dspinbox.setSingleStep(1)
-            
-            # round current value to whole number not smaller than 1
-            value = max(1, round(self.landmark_size_dspinbox.value()))
-            self.landmark_size_dspinbox.setValue(value)
-
-        elif self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Dynamic':
-            
-            # step by 0.1 for phyisical size in meters
-            self.landmark_size_dspinbox.setSingleStep(0.1)
-
-        else:
-            rospy.logerr("Invalid goal scaling option")
-
-    @pyqtSlot()
-    def process_limit_landmark_depth_checkbox_changed(self):
-        if self.limit_landmark_depth_checkbox.isChecked():
-            self.landmark_max_depth_dspinbox.setEnabled(True)
-        else:
-            self.landmark_max_depth_dspinbox.setEnabled(False)
-
-    @pyqtSlot()
-    def process_blink_checkbox_changed(self):
-        if self.blink_checkbox.isChecked():
-            self.blink_rate_dspinbox.setEnabled(True)
-        else:
-            self.blink_rate_dspinbox.setEnabled(False)
+    def landmark_shape_combo_changed(self):
+        self.process_landmark_shape_combo_changed()
+        self.gui_state_changed()
 
     @pyqtSlot()
     def add_to_waypoints_clicked_callback(self):
@@ -394,6 +371,46 @@ class LandmarkControl(WidgetBase, QGroupBox):
 
 
     ### Other Methods
+
+    def process_landmark_scaling_combo_changed(self):
+
+        if self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Fixed':
+            
+            # step by 1 for fixed projected size in pixels
+            self.landmark_size_dspinbox.setSingleStep(1)
+            
+            # round current value to whole number not smaller than 1
+            value = max(1, round(self.landmark_size_dspinbox.value()))
+            self.landmark_size_dspinbox.setValue(value)
+
+        elif self.landmark_scaling_options[self.landmark_scaling_combo.currentIndex()] == 'Dynamic':
+            
+            # step by 0.1 for phyisical size in meters
+            self.landmark_size_dspinbox.setSingleStep(0.1)
+
+        else:
+            rospy.logerr("Invalid goal scaling option")
+
+    def process_limit_landmark_depth_checkbox_changed(self):
+        if self.limit_landmark_depth_checkbox.isChecked():
+            self.landmark_max_depth_dspinbox.setEnabled(True)
+        else:
+            self.landmark_max_depth_dspinbox.setEnabled(False)
+
+    def process_blink_checkbox_changed(self):
+        if self.blink_checkbox.isChecked():
+            self.blink_rate_dspinbox.setEnabled(True)
+        else:
+            self.blink_rate_dspinbox.setEnabled(False)
+
+    def process_landmark_shape_combo_changed(self):
+        if self.landmark_shape_options[self.landmark_shape_combo.currentIndex()] == 'Point':
+            self.clip_height_checkbox.setEnabled(False)
+        elif self.landmark_shape_options[self.landmark_shape_combo.currentIndex()] == 'Pillar':
+            self.clip_height_checkbox.setEnabled(True)
+        else:
+            rospy.logerr("Invalid landmark shape option")
+
 
     def add_landmark_to_gui(self, landmark_description, landmark_id):
         """
@@ -599,6 +616,11 @@ class LandmarkControl(WidgetBase, QGroupBox):
             self.blink_rate_dspinbox.setValue(settings.landmark_blink_rate)
             state_change = True
 
+        # landmark elevation clipping
+        if settings.landmark_elevation_clipping != self.clip_height_checkbox.isChecked():
+            self.clip_height_checkbox.setChecked(settings.landmark_elevation_clipping)
+            state_change = True
+
         # landmark load from file default directory
         if settings.default_landmark_load_dir != self.default_landmark_load_dir:
             self.default_landmark_load_dir = settings.default_landmark_load_dir
@@ -629,5 +651,7 @@ class LandmarkControl(WidgetBase, QGroupBox):
         settings.landmark_blink_enable = self.blink_checkbox.isChecked()
         # landmark blink rate
         settings.landmark_blink_rate = self.blink_rate_dspinbox.value()
+        # landmark elevation clipping
+        settings.landmark_elevation_clipping = self.clip_height_checkbox.isChecked()
 
         return settings
