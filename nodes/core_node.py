@@ -192,8 +192,6 @@ class CoreNode:
         self.pub_landmarks_to_gui = rospy.Publisher("/core/set_landmarks", Landmarks, queue_size=1)
         self.pub_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/set_waypoints", Waypoints, queue_size=1)
         self.pub_clear_rviz_waypoints = rospy.Publisher("/rviz_plugin_waypoint_selector/clear_waypoints", EmptyMsg, queue_size=1)
-        # self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
-        # self.pub_local_obstacle_map_image_count = 0
         # path planner
         self.pub_ugv_launch = rospy.Publisher("/ugv/launch", BoolMsg, queue_size=1)
         self.pub_ugv_pause = rospy.Publisher("/ugv/pause", BoolMsg, queue_size=1)
@@ -1410,19 +1408,6 @@ class CoreNode:
                 msg.header.stamp = stamp
             self.pub_debug_img_1.publish(msg)
 
-
-    def publish_local_obstacle_map_image(self, img, stamp=None):
-        """
-        Publish debug image if any subscribers exist
-        """
-        if self.pub_local_obstacle_map_image.get_num_connections() > 0:
-            self.pub_local_obstacle_map_image_count += 1
-            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
-            msg.header.seq = self.pub_local_obstacle_map_image_count
-            if stamp:
-                msg.header.stamp = stamp
-            self.pub_local_obstacle_map_image.publish(msg)
-    
 
     def publish_gui_waypoints(self):
         """

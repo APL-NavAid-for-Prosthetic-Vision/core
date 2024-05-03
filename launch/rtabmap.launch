@@ -63,8 +63,8 @@
             <remap from="/camera_info"          to="/d400/color/camera_info"/>
             <param name="image_is_rectified"    value="true"/>
             <param name="marker_size"           value= "0.18"/> <!-- correct value (letter size tags) is "0.2" but use "0.18" to brings tags closer off the walls --> <!-- "0.914" -->
-            <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/>
-            <!-- <param name="marker_id"             value="17 18"/> -->
+            <!-- <param name="marker_id"             value="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"/> -->
+            <param name="marker_id"             value="17 18"/>
             <param name="reference_frame"       value="base_link"/>
             <param name="camera_frame"          value="d400_color_optical_frame"/>
             <param name="marker_frame"          value="aruco_marker_frame"/>
