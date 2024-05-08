@@ -6,6 +6,9 @@ import copy
 import math
 import numpy as np
 import cv2
+import tf
+from geometry_msgs.msg import Pose
+from nav_msgs.msg import Path
 
 from PyQt5 import QtGui
 
@@ -497,6 +500,30 @@ def unit_vector_vert_diff_deg(u, v):
     return vert_angle
 
 
+def T_to_PoseMsg(T):
+    """
+    Paramters:
+        T    4x4 homogeneous transformation matrix
+    Returns:
+        Pose message containing the transform T
+    """
+
+    # extract quaternion from matrix
+    q = tf.transformations.quaternion_from_matrix(T)
+
+    # create a Pose message
+    p = Pose()
+    p.position.x = T[0][3]
+    p.position.y = T[1][3]
+    p.position.z = T[2][3]
+    p.orientation.x = q[0]
+    p.orientation.y = q[1]
+    p.orientation.z = q[2]
+    p.orientation.w = q[3]
+
+    return p
+
+
 def project_points_to_img(pts, fx, fy, ox, oy):
     """
     Deprojects an array of 3D positions to points on image plane
@@ -562,3 +589,19 @@ def regionGrowningCorrection(image, seeds, tolerance):
             regionGrowing(image, imageOut, img_visited, seed, intensity, tolerance)
     
     return imageOut
+
+
+def integrate_total_path_length_2D(path: Path):
+    if len(path.poses) < 2:
+        return 0
+    
+    total_dist = 0
+    for i in range(1,len(path.poses)):
+        p1 = path.poses[i-1].pose.position
+        p2 = path.poses[i].pose.position
+        delta = np.mat([p2.x, p2.y]) - np.mat([p1.x, p1.y])
+        #delta = np.mat([p2.x, p2.y, p2.z]) - np.mat([p1.x, p1.y, p1.z])
+        inc_dist = np.linalg.norm(delta)
+        total_dist = total_dist + inc_dist
+    
+    return total_dist

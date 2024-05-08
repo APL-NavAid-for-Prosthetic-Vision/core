@@ -11,6 +11,9 @@ from math import sqrt
 import copy
 import cv2
 import yaml
+import os.path as os_path
+import yaml
+from datetime import datetime
 
 # ROS Imports
 import rospy
@@ -18,21 +21,15 @@ from cv_bridge import CvBridge
 import tf
 from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped, Point
 from std_msgs.msg import Int32, String, Empty as EmptyMsg
-from nav_msgs.msg import Odometry
-from nav_msgs.msg import Path
+from nav_msgs.msg import Odometry, Path
 from std_msgs.msg import Bool as BoolMsg
 from ugv_msgs.msg import Goal, Goals, GoalStatus
 from sensor_msgs.msg import Image
 from geometry_msgs.msg import Transform
-import os.path as os_path
-import yaml
-from datetime import datetime
-
 import roslaunch
 import rosnode
 
-# custom imports
-
+# Local Imports
 from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandmarks, SelectedLandmarksRequest, \
     BaseToCamTransform, BaseToCamTransformRequest, \
     LandmarksInsert, LandmarksInsertRequest, LandmarksInsertResponse, \
@@ -40,15 +37,14 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleFrameData, MapManagerStats, ObstaclesLocalMap #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse, NavGoals, NavGoalsResponse, NavGoalsRequest
-from core.msg import VRCfg
-from core import utility
+from core.msg import VRCfg, NavStats
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
+from core import utility
 from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioFeedback
 from core.StimROI import StimROI
 from core.AppCfg import AppCfg
-import core.utility
 from core.RosbagRecorder import RosbagRecorder
 
 
@@ -95,12 +91,14 @@ class CoreNode:
         # static settings
         self.landmark_update_period = 1.0   # seconds
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
-        self.path_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
+        self.path_plan_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
         #self.odom_update_rate = 20
 
         # state parameters
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
+        self.nav_start_time = None
+        self.nav_starting_pose = None
         
         # these are unused
         self.restart_path_planner_flag_lock = Lock()
@@ -131,9 +129,14 @@ class CoreNode:
         self.last_pub_nav_goal = None
         self.vision_final_goal_reached = False
         # path planning
-        self.path_lock = Lock()
-        self.path = None
-        self.path_last_update_time = None
+        self.path_plan_lock = Lock()
+        self.path_plan = None
+        self.path_plan_last_update_time = None
+        # path logging
+        self.traversed_path_lock = Lock()
+        self.traversed_path = None
+        self.traversed_path_last_update_time = None
+        self.traversed_path_update_interval = 1.0  # seconds
 
         # # obstacles
         # self.closest_component_map = {}
@@ -208,10 +211,12 @@ class CoreNode:
         #self.pub_ugv_goals = rospy.Publisher("/goal_manager/goals", Goals, queue_size=1)
         #rospy.wait_for_service('/rtabmap/selected_landmarks')
         #rospy.wait_for_service('/rtabmap/landmarks_available')
-        # Performance logging
+        # nav
         self.pub_nav_starts_signal = rospy.Publisher("/core/nav_starts", EmptyMsg, queue_size=1)
         self.pub_nav_stops_signal = rospy.Publisher("/core/nav_stops", EmptyMsg, queue_size=1)
         self.pub_nav_final_goal_reached_signal = rospy.Publisher("/core/nav_final_goal_reached", EmptyMsg, queue_size=1)
+        self.pub_traversed_path = rospy.Publisher("/core/nav_traversed_path", Path, queue_size=1)
+        self.pub_nav_stats = rospy.Publisher("/core/nav_stats", NavStats, queue_size=1)
 
         # wait for external services to be available
         while not rospy.is_shutdown():
@@ -1056,15 +1061,15 @@ class CoreNode:
         elif self.vision.show_goal_mode == 'FinalGoal':
             nav_pt = self.get_final_nav_goal_pt()
         elif self.vision.show_goal_mode == 'Path':
-            with self.path_lock:
-                path = np.copy(self.path)  # path[0:3,:]
+            with self.path_plan_lock:
+                path_plan = np.copy(self.path_plan)  # path_plan[0:3,:]
             # show the first knot in the computed path trajectory
-            # (path[0] holds the current position therefore we need path[1])
-            if path is not None and len(path.shape) == 2:
-                if path.shape[0] < 3:
+            # (path_plan[0] holds the current position therefore we need path_plan[1])
+            if path_plan is not None and len(path_plan.shape) == 2:
+                if path_plan.shape[0] < 3:
                     nav_pt = None
                 else:
-                    nav_pt = path[:3, 1]    # first path knot [x,y,z]
+                    nav_pt = path_plan[:3, 1]    # first path_plan knot [x,y,z]
         else:
             rospy.logerr(f'invalid show_goal_mode {self.vision.show_goal_mode}')
             nav_pt = None
@@ -1201,16 +1206,16 @@ class CoreNode:
         # a path msg with only 1 pose is used to clear to the path
         # trajectory on rviz and should not be processed for user feedback
         if len(msg.poses) <= 1:
-            path = None
+            path_plan = None
         else:   
-            path = np.zeros((3, len(msg.poses)))
+            path_plan = np.zeros((3, len(msg.poses)))
             for (i, pose_stamped) in enumerate(msg.poses):
-                path[0, i] = pose_stamped.pose.position.x
-                path[1, i] = pose_stamped.pose.position.y
+                path_plan[0, i] = pose_stamped.pose.position.x
+                path_plan[1, i] = pose_stamped.pose.position.y
 
-        with self.path_lock:
-            self.path = path
-            self.path_last_update_time = rospy.get_time()
+        with self.path_plan_lock:
+            self.path_plan = path_plan
+            self.path_plan_last_update_time = rospy.get_time()
 
 
     def mapping_callback(self, msg):
@@ -1391,6 +1396,26 @@ class CoreNode:
 
         with self.Tmap2body_queue_rgbd_lock:
             self.Tmap2body_queue_rgbd.append((msg.header.stamp.to_sec(), self.T_map2body))
+
+        # path logging
+        if self.is_navigating:
+            current_time = rospy.get_time()
+            T_map2body = self.get_T_map2body()
+
+            if self.traversed_path_last_update_time is None or \
+                    current_time - self.traversed_path_last_update_time >= self.traversed_path_update_interval:
+
+                # append current pose to path log
+                current_pose = PoseStamped()
+                current_pose.header.stamp = rospy.Time.from_sec(current_time)
+                current_pose.header.frame_id = "world"
+                current_pose.header.seq = len(self.traversed_path.poses) + 1
+                current_pose.pose = utility.T_to_PoseMsg(T_map2body)
+
+                with self.traversed_path_lock:
+                    self.traversed_path.poses.append(current_pose)
+                    self.traversed_path_last_update_time = current_time
+
 
         # # propogate the new pose to user feedback at the auxiliary feedback update rate
         # odom_time = msg.header.stamp.to_sec()
@@ -1767,23 +1792,23 @@ class CoreNode:
         the path tends to end a couple feet from the final destination.
         """
         # copy path values asynchronously modified by other threads
-        with self.path_lock:
-            if self.path is None:
-                path = None     # don't do np.copy(self.path) here (that will create a numpy array of None)
+        with self.path_plan_lock:
+            if self.path_plan is None:
+                path_plan = None     # don't do np.copy(self.path_plan) here (that will create a numpy array of None)
             else:
-                path = np.copy(self.path)   # shallow copy (but like deep copy for an array of literals)
-            path_last_update_time = self.path_last_update_time
+                path_plan = np.copy(self.path_plan)   # shallow copy (but like deep copy for an array of literals)
+            path_plan_last_update_time = self.path_plan_last_update_time
 
         # append final destination to end of path
         #  NOTE:  path is a 3xN np.array => append new point to last column
         final_nav_goal = self.get_final_nav_goal_pt()
-        if path is None or final_nav_goal is None:
-            path = None
+        if path_plan is None or final_nav_goal is None:
+            path_plan = None
         else:
             goal_col = np.array([final_nav_goal[0], final_nav_goal[1], 0.0]).reshape(3,1) # set z-value to zero
-            path = np.append(path, goal_col, 1)
+            path_plan = np.append(path_plan, goal_col, 1)
 
-        return path, path_last_update_time
+        return path_plan, path_plan_last_update_time
 
 
     def clear_nav_goals(self):
@@ -1817,6 +1842,15 @@ class CoreNode:
             if waypoint_updated:
                 self.publish_gui_waypoints()
 
+        # initialize traversed path
+        #  (do this before setting is_navigating to True)
+        with self.traversed_path_lock:
+            self.traversed_path = Path()
+            self.traversed_path_last_update_time = None
+        # initialize nav variables
+        self.nav_start_time = rospy.get_time()
+        self.nav_starting_pose = utility.T_to_PoseMsg(self.get_T_map2body())
+
         # enable navigation
         self.is_navigating = True
         self.publish_set_gui_settings()     # update GUI state
@@ -1835,12 +1869,49 @@ class CoreNode:
         """
 
         self.is_navigating = False
+        nav_stop_time = rospy.get_time()
+
         self.publish_set_gui_settings() # update GUI state
         
         self.publish_stop_ugv_goal()                # update nav goal controller
         self.publish_nav_goals_visualization()      # update visualizations for nav goal
         self.publish_clear_trajectory()             # update visualizations for path planning
         self.pub_nav_stops_signal.publish(EmptyMsg())      # update logging signal
+
+        with self.traversed_path_lock:
+            traversed_path = copy.copy(self.traversed_path)
+    
+        # publish traversed path
+        traversed_path.header.frame_id = "world"
+        traversed_path.header.stamp = rospy.Time.from_sec(nav_stop_time)
+        self.pub_traversed_path.publish(traversed_path)
+
+        # publish traversed path statistics
+        nav_stats = NavStats()
+        # nav time
+        nav_stats.header.stamp = rospy.Time.from_sec(nav_stop_time)
+        nav_stats.nav_time = nav_stop_time - self.nav_start_time
+        # traversed distance
+        nav_stats.traversed_distance = utility.integrate_total_path_length_2D(traversed_path)
+        # optimal nav distance
+        optimal_path = Path()
+        starting_pose = PoseStamped()
+        starting_pose.pose = self.nav_starting_pose
+        optimal_path.poses.append(starting_pose)
+        for waypoint in self.nav_goals:
+            pose = PoseStamped()
+            pose.pose.position.x = waypoint.position.x
+            pose.pose.position.y = waypoint.position.y
+            optimal_path.poses.append(pose)
+        nav_stats.optimal_distance = utility.integrate_total_path_length_2D(optimal_path)
+        self.pub_nav_stats.publish(nav_stats)
+
+        # clear variables for next time
+        with self.traversed_path_lock:
+            self.traversed_path = None
+            self.traversed_path_last_update_time = None
+        self.nav_start_time = None
+        self.nav_starting_pose = None
 
 
     def close_rtabmap(self):
@@ -2017,15 +2088,15 @@ class CoreNode:
         if self.haptic.mode is HapticMode.PATH:
             
             # get current path to destination
-            path, path_last_update_time = self.get_path_for_feedback()
-            if path is None:
+            path_plan, path_plan_last_update_time = self.get_path_for_feedback()
+            if path_plan is None:
                 return
 
             # check that path was recently updated
-            if current_time - path_last_update_time > self.path_max_update_interval:
+            if current_time - path_plan_last_update_time > self.path_plan_max_update_interval:
                 # this condition is not an error as it will regularly occur if path goal is not set
                 # but we should not keep sending path guidance in this case
-                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_plan_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
                 return
 
             # get local copy of map to body transform
@@ -2037,7 +2108,7 @@ class CoreNode:
             body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
 
             # run haptic feedback
-            self.haptic.process_path(path, body_pos_map, body_look_dir_map)
+            self.haptic.process_path(path_plan, body_pos_map, body_look_dir_map)
             self.haptic_last_update_time = current_time
 
 
@@ -2071,7 +2142,7 @@ class CoreNode:
         # if goal_reached:
         #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
         #     self.pub_goal_status.publish(goal_satus_msg)
-        #     self.path = None
+        #     self.path_plan = None
         #     if self.nav_goal_idx == len(self.nav_goals) - 1:
         #         self.haptic.play_goal_pattern()
         #         self.audio.play_goal_audio()
@@ -2188,15 +2259,15 @@ class CoreNode:
         if self.audio.enable_path_guidance:
 
             # get current path to destination
-            path, path_last_update_time = self.get_path_for_feedback()
-            if path is None:
+            path_plan, path_plan_last_update_time = self.get_path_for_feedback()
+            if path_plan is None:
                 return
 
             # check that path was recently updated
-            if current_time - path_last_update_time > self.path_max_update_interval:
+            if current_time - path_plan_last_update_time > self.path_plan_max_update_interval:
                 # this condition is not an error as it will regularly occur if path goal is not set
                 # but we should not keep sending path guidance in this case
-                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_plan_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
                 return
 
             # get the current location of the body origin in map coordinates
@@ -2206,7 +2277,7 @@ class CoreNode:
             bodyOrigin_map = T_map2body[:3, 3]
 
             # Send to Audio feedback
-            self.audio.process_path(path, bodyOrigin_map)
+            self.audio.process_path(path_plan, bodyOrigin_map)
             self.audio_last_update_time = current_time
 
 
@@ -2214,7 +2285,7 @@ class CoreNode:
         # if goal_reached:
         #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
         #     self.pub_goal_status.publish(goal_satus_msg)
-        #     self.path = None
+        #     self.path_plan = None
         #     if self.nav_goal_idx == len(self.nav_goals) - 1:
         #         self.haptic.play_goal_pattern()
         #         self.audio.play_goal_audio()
@@ -2453,6 +2524,7 @@ class CoreNode:
         rospy.logwarn("restart_path_planner_callback()")
         with self.restart_path_planner_flag_lock:
             self.restart_path_planner_flag = True
+
 
     def restart_path_planner(self):
 
@@ -2719,9 +2791,9 @@ class CoreNode:
             # process nav goal overlay
             #rospy.logwarn(f"goal_distance_map {goal_distance_map} goal_offset_map {goal_offset_map}")
             if goal_distance_map is not None and goal_offset_map is not None:
-                with self.path_lock:
-                    path = np.copy(self.path)  # path[0:3,:]
-                self.vision.overlay_nav_goal_on_roi(stimImg, body_look_dir_map, goal_offset_map, goal_distance_map, path)
+                with self.path_plan_lock:
+                    path_plan = np.copy(self.path_plan)  # path_plan[0:3,:]
+                self.vision.overlay_nav_goal_on_roi(stimImg, body_look_dir_map, goal_offset_map, goal_distance_map, path_plan)
 
         # ---------------
         # Landmarks

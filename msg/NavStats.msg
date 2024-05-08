@@ -1,0 +1,4 @@
+Header header
+float32 nav_time
+float32 traversed_distance
+float32 optimal_distance
