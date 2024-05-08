@@ -1,0 +1,16 @@
+#
+# Define each landmark using a multi-type array formatted as follows:
+#  - [lanmark_id: int, description: str, position: [int, int, int]]
+#
+# If one category of landmarks is not used, set it to "null"
+#
+
+# For landmarks under this heading, the position parameter is specified
+# relative to map coordinates of RTABMap
+landmarks_map_coords: null
+
+# For landmarks under this heading, the position parameter is specified
+# relative to current local body coordinates (X: forward, Y: left, Z: up)
+landmarks_body_coords:
+  - [1, "Left_3S", [3, 0.518, 0], 0.1]
+  - [2, "Right_4L", [4, -0.691, 0], 0.2]
