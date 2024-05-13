@@ -16,7 +16,7 @@ import math
 # ROS Imports
 import rospy
 from cv_bridge import CvBridge
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CompressedImage
 
 # custom modules
 from rtabmap_ros.srv import *
@@ -98,13 +98,13 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # ROS Subscribers
         rospy.Subscriber("/core/set_gui_settings", GUISettingsResponse, self.set_gui_settings_callback, queue_size=1)
-        rospy.Subscriber("/vis/core/local_obstacle_map_image", Image, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
-        rospy.Subscriber("/vis/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
-        rospy.Subscriber("/vis/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
-        rospy.Subscriber("/vis/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=2*1024*1024)
-        rospy.Subscriber("/vis/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
-        rospy.Subscriber("/vis/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
-        rospy.Subscriber("/vis/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
+        # rospy.Subscriber("/vis/core/local_obstacle_map_image", Image, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
+        # rospy.Subscriber("/vis/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
+        # rospy.Subscriber("/vis/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/vis/d400/color/image_rect", CompressedImage, self.rgb_callback, queue_size=1, buff_size=2*1024*1024)
+        # rospy.Subscriber("/vis/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
+        # rospy.Subscriber("/vis/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
+        # rospy.Subscriber("/vis/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
 
     
     def debug_window_close_event_callback(self):
@@ -218,8 +218,17 @@ class CoreGuiNode(WidgetBase, QObject):
         Callback for rgb image from camera
         """
         #rospy.logdebug("rgb_callback()")
-        rgbImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+
+        # Compressed Image Format
+        # convert compressed image into CV2 format
+        np_arr = np.fromstring(msg.data, np.uint8)
+        rgbImg = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+
+        # # Image Format (non-compressed)
+        # rgbImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+
         self.process_rgb_image(rgbImg)
+        
         #rospy.logdebug("return from rgb_callback()")
 
 
@@ -227,7 +236,15 @@ class CoreGuiNode(WidgetBase, QObject):
         """
         Callback for depth image from camera
         """
-        depthImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+
+        # Compressed Image Format
+        # convert compressed image into CV2 format
+        np_arr = np.fromstring(msg.data, np.uint8)
+        depthImg = cv2.imdecode(np_arr, cv2.IMREAD_GRAYSCALE)
+
+        # # Image Format (non-compressed)
+        # depthImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+        
         self.process_depth_image(depthImg)
 
 
@@ -235,7 +252,15 @@ class CoreGuiNode(WidgetBase, QObject):
         """
         Callback for semantic image from navmap
         """
-        semanticImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+
+        # Compressed Image Format
+        # convert compressed image into CV2 format
+        np_arr = np.fromstring(msg.data, np.uint8)
+        semanticImg = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+
+        # # Image Format (non-compressed)
+        # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+        
         self.process_semantic_image(semanticImg)
 
 
@@ -267,6 +292,7 @@ class CoreGuiNode(WidgetBase, QObject):
     #---------------------
 
     def process_vision_feedback_image(self, img):
+        
         # resize for qt        
         # data for Qt images must be 32-bit (4-byte) alignmed and each scan line must
         # also be 32-bit alignment
@@ -325,9 +351,11 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def process_rgb_image(self, rgbImg):
-        # resize for qt
-        resize_factor = 0.5
+        
+        # resize for qt to ensure 32-bit alignment
+        resize_factor = 1.0
         rgbImg = self.resize_for_qt(rgbImg, rgbImg.shape[0]*resize_factor, rgbImg.shape[1]*resize_factor)
+
         # draw implant ROI border on image
         self.stimROI.draw_roi_on_image(rgbImg)
 
@@ -338,7 +366,9 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def process_depth_image(self, depthImg):
+        
         depthImg = depthImg.copy()
+        
         # convert to grayscale
         min_depth_value = self.min_display_depth*1000
         max_depth_value = self.max_display_depth*1000
@@ -352,8 +382,9 @@ class CoreGuiNode(WidgetBase, QObject):
         grayImg[sub_min_idx] = max_depth_intensity
         # convert to color
         colorImg = np.stack((grayImg,)*3, axis=-1)
-        # resize for qt
-        resize_factor = 0.25
+
+        # resize for qt to ensure 32-bit alignment
+        resize_factor = 1.0
         colorImg = self.resize_for_qt(colorImg, colorImg.shape[0]*resize_factor, colorImg.shape[1]*resize_factor)
         # draw implant ROI on image
         self.stimROI.draw_roi_on_image(colorImg)
@@ -365,8 +396,9 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def process_semantic_image(self, semanticImg):
-        # resize image for qt
-        resize_factor = 0.25
+        
+        # resize for qt to ensure 32-bit alignment
+        resize_factor = 1.0
         semanticImg = self.resize_for_qt(semanticImg, semanticImg.shape[0]*resize_factor, semanticImg.shape[1]*resize_factor)
         # draw implant ROI border on image
         self.stimROI.draw_roi_on_image(semanticImg)
@@ -378,7 +410,8 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def process_debug_image1(self, debugImg):
-        # resize image for qt
+        
+        # resize for qt to ensure 32-bit alignment
         resize_factor = 1.0
         debugImg = self.resize_for_qt(debugImg, debugImg.shape[0]*resize_factor, debugImg.shape[1]*resize_factor)
 
