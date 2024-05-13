@@ -9,7 +9,8 @@
     
     <!-- visualization -->
     <arg name="use_rviz"        default="true"/>
-    <arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>
+    <arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_lightweight_for_remote_monitor.rviz"/>
+    <!--<arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>-->
     <!-- mapping -->
     <arg name="rtabmap_mode"    default="mapping"/> <!-- mapping or localization -->
     <arg name="use_landmarks"   default="true"/>

@@ -106,7 +106,7 @@ class VisionFeedback:
         self.landmark_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
-        self.landmark_elevation_clipping = True
+        self.landmark_elevation_clipping = False
         # nav goals
         self.show_goal_mode = 'None' # one of: {'None', 'Waypoint', 'FinalGoal', 'Path'}
         self.show_occluded_goals = False
