@@ -71,13 +71,19 @@
    
     <!-- Visualization -->
 
-    <!-- Navigation Goal Statics -->
-    <node pkg="core" name="goal_nav_stat_node" type="goal_nav_stat_node.py" output="screen" if="$(arg use_nav_goal_stats)"/>
+    <!-- Vis Topic Repeater-->
+    <node pkg="core" name="vis_topic_repeater" type="vis_topic_repeater_node.py" output="screen" required="true" if="$(arg use_core_gui)"/>
 
     <!-- Core GUI -->
     <node pkg="core" name="core_gui" type="core_gui_node.py" output="screen" required="true" if="$(arg use_core_gui)"/>
-
-     <!-- RVIZ -->
+    
+    <!-- RVIZ -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
+
+
+    <!-- Other -->
+
+    <!-- Navigation Goal Statics -->
+    <!-- <node pkg="core" name="goal_nav_stat_node" type="goal_nav_stat_node.py" output="screen" if="$(arg use_nav_goal_stats)"/> -->
 
 </launch>

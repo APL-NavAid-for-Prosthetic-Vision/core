@@ -146,6 +146,9 @@ class VisionFeedback:
         # ROS Publishers
         self.pubVisionFeedback = rospy.Publisher("/feedback/vision", Image, queue_size=1)
         self.pub_vision_feedback_count = 0
+        # parallel publisher for remote visualization
+        # this is needed because remote monitor over wifi connection impacts preformance of subscribed topics
+        self.pubVisionFeedback_Vis = rospy.Publisher("/vis/feedback/vision", Image, queue_size=1)
 
 
     def setArgusFilterParamters(self, dog_WeightCenter, dog_WeightSurround, ce_ContrastGain, ce_InvariantPixelCountThreshold):
@@ -189,6 +192,7 @@ class VisionFeedback:
         if stamp:
             msg.header.stamp = stamp
         self.pubVisionFeedback.publish(msg)
+        self.pubVisionFeedback_Vis.publish(msg)
 
 
     # def publishDebugImg(self, img, publisher, stamp=None):

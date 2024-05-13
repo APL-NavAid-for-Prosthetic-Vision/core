@@ -187,6 +187,13 @@ class CoreNode:
         self.T_cam2body = None  # (static) transformation from body to camera frame
         #  ----------------------
 
+
+        #
+        # NOTE: topics preceded by "/vis/" means that these topics are directly subscribed to by a remote monitor
+        #       application and may have therefore have poor messaging performance due to wifi TCP/IP connection
+        #       to remote monitor, which slows all other subscribers to the same topic
+        #
+
         # ROS publishers
         # gui
         self.pub_set_gui_settings = rospy.Publisher('/core/set_gui_settings', GUISettingsResponse, queue_size=1)
@@ -203,7 +210,7 @@ class CoreNode:
         # other
         self.pub_vr_set_cfg = rospy.Publisher("/vr/set_cfg", VRCfg, queue_size=1)
         # debug
-        self.pub_debug_img_1 = rospy.Publisher("/core/debug_image1", Image, queue_size=1)
+        self.pub_debug_img_1 = rospy.Publisher("/vis/core/debug_image1", Image, queue_size=1)
         self.pub_debug_img_1_count = 0
         #self.pub_trajectory = rospy.Publisher("/device_base/traj_vis", Path, queue_size=1)
         #self.pub_plan = rospy.Publisher("/ugv/plan", BoolMsg, queue._size=1)

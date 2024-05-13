@@ -112,7 +112,7 @@ class AudioFeedback:
         # ROS publishers
         self.pub_audio_listener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pub_play_audio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
-        self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", Image, queue_size=1)
+        self.pub_local_obstacle_map_image = rospy.Publisher("/vis/core/local_obstacle_map_image", Image, queue_size=1)
         self.pub_local_obstacle_map_image_count = 0
         #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
         #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
