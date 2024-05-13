@@ -7,8 +7,10 @@
 
     <arg name="launch_prefix_str" default=""/>
     
+    <!-- Node Switching -->
+    <arg name="use_rviz"            default="true"/>
+
     <!-- visualization -->
-    <arg name="use_rviz"        default="true"/>
     <arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_lightweight_for_remote_monitor.rviz"/>
     <!--<arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>-->
     <!-- mapping -->

@@ -8,9 +8,13 @@
     <arg name="launch_prefix_str" default=""/>
     <arg name="jetson_platform"   default="Orin"/>  <!-- "Orin", "Xavier", or "None" -->
 
+    <!-- Node Switching -->
+    <arg name="use_vis_topic_repeater"  default="true"/>
+    <arg name="use_core_gui"            default="false"/>
+    <arg name="use_rviz"                default="false"/>
+    <arg name="use_nav_goal_stats"      default="false"/>
+
     <!-- visualization -->
-    <arg name="use_core_gui"    default="false"/>
-    <arg name="use_rviz"        default="false"/>
     <arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_lightweight_for_remote_monitor.rviz"/>
     <!--<arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>-->
     <!-- mapping -->
@@ -26,8 +30,6 @@
     <arg name="use_vision"      default="true"/>
     <arg name="use_haptics"     default="true"/>
     <arg name="use_audio"       default="true"/>
-
-    <arg name="use_nav_goal_stats"    default="false"/>
     <!-- vr -->
     <arg name="oculus_ip_address"     default="192.168.3.102"/>
     <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
@@ -135,15 +137,22 @@
     <!-- Audio Feedback -->
     <node pkg="core" type="audio_node.py" name="audio_node" output="screen" if="$(arg use_audio)"/>
 
+
     <!-- Visualization -->
 
-    <!-- Navigation Goal Statics -->
-    <node pkg="core" name="goal_nav_stat_node" type="goal_nav_stat_node.py" output="screen" if="$(arg use_nav_goal_stats)"/>
+    <!-- Vis Topic Repeater-->
+    <node pkg="core" name="vis_topic_repeater" type="vis_topic_repeater_node.py" output="screen" required="true" if="$(arg use_vis_topic_repeater)"/>
 
     <!-- Core GUI -->
     <node pkg="core" name="core_gui" type="core_gui_node.py" output="screen" required="true" if="$(arg use_core_gui)"/>
 
     <!-- RVIZ -->
     <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
+
+
+    <!-- Other -->
+
+    <!-- Navigation Goal Statics -->
+    <node pkg="core" name="goal_nav_stat_node" type="goal_nav_stat_node.py" output="screen" if="$(arg use_nav_goal_stats)"/>
 
 </launch>
