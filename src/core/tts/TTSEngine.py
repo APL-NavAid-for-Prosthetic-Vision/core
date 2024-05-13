@@ -80,13 +80,17 @@ class TTSEngine(ABC):
         Load audio file in OpenAL format
         """
         audio_segment = self.load_audio_segment_from_file(filename)
-        return self.audio_segment_to_sounddata(audio_segment)
+        if audio_segment is not None:
+            return self.audio_segment_to_sounddata(audio_segment)
+        else:
+            return None
 
 
     def load_audio_segment_from_file(self, filename):
         """
         Load audio file in pydub format
         """
+        sound = None
         try:
             if ".mp3" in filename:
                 sound: AudioSegment = AudioSegment.from_mp3(filename)

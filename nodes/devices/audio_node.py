@@ -62,6 +62,8 @@ class AudioNode:
             # load file
             file_path = os.path.join(self.text_dir, filename)
             audio_segment = self.engine.load_audio_segment_from_file(file_path)
+            if audio_segment is None:
+                continue
             sounddata = self.engine.audio_segment_to_sounddata(audio_segment)
             # add data to map, removing the .mp3 descriptor for sound from generated text
             desc = filename.replace('.mp3', '').replace('_', ' ')
@@ -71,6 +73,8 @@ class AudioNode:
             # load file
             file_path = os.path.join(self.audio_file_dir, filename)
             audio_segment = self.engine.load_audio_segment_from_file(file_path)
+            if audio_segment is None:
+                continue
             sounddata = self.engine.audio_segment_to_sounddata(audio_segment)
             # add data to map, keeping the .mp3 description for sound from audio file
             desc = filename.replace('_', ' ')
