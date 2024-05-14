@@ -51,7 +51,7 @@ class VisTopicRepeaterNode:
         msg_comp = CompressedImage()
         msg_comp.header = msg.header
         msg_comp.format = "jpeg"
-        msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tostring()
+        msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tobytes()
 
         # publish compressed image to visualization topic
         self.pub_color_image_vis.publish(msg_comp)
@@ -67,11 +67,16 @@ class VisTopicRepeaterNode:
         # downsize
         img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
 
+        #
+        # NOTE: depth image has data type 16UC1 which is not supported by JPG
+        #       but this is supported by PNG
+        #
+
         # convert to compressed image ROS message
         msg_comp = CompressedImage()
         msg_comp.header = msg.header
-        msg_comp.format = "jpeg"
-        msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tostring()
+        msg_comp.format = "png"
+        msg_comp.data = cv2.imencode(".png", img_resize)[1].tobytes()
 
         # publish compressed image to visualization topic
         self.pub_depth_image_vis.publish(msg_comp)
@@ -91,7 +96,7 @@ class VisTopicRepeaterNode:
         msg_comp = CompressedImage()
         msg_comp.header = msg.header
         msg_comp.format = "jpeg"
-        msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tostring()
+        msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tobytes()
 
         # publish compressed image to visualization topic
         self.pub_semantic_image_vis.publish(msg_comp)

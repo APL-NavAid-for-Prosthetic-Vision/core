@@ -98,13 +98,13 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # ROS Subscribers
         rospy.Subscriber("/core/set_gui_settings", GUISettingsResponse, self.set_gui_settings_callback, queue_size=1)
-        # rospy.Subscriber("/vis/core/local_obstacle_map_image", Image, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
-        # rospy.Subscriber("/vis/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
-        # rospy.Subscriber("/vis/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
+        rospy.Subscriber("/vis/core/local_obstacle_map_image", Image, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/vis/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/vis/d400/color/image_rect", CompressedImage, self.rgb_callback, queue_size=1, buff_size=2*1024*1024)
-        # rospy.Subscriber("/vis/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
-        # rospy.Subscriber("/vis/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
-        # rospy.Subscriber("/vis/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/vis/d400/depth/image_rect_raw", CompressedImage, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
+        rospy.Subscriber("/vis/rtabmap/semantic/image_mask", CompressedImage, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/vis/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
 
     
     def debug_window_close_event_callback(self):
@@ -221,7 +221,7 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # Compressed Image Format
         # convert compressed image into CV2 format
-        np_arr = np.fromstring(msg.data, np.uint8)
+        np_arr = np.frombuffer(msg.data, np.uint8)
         rgbImg = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
 
         # # Image Format (non-compressed)
@@ -239,8 +239,8 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # Compressed Image Format
         # convert compressed image into CV2 format
-        np_arr = np.fromstring(msg.data, np.uint8)
-        depthImg = cv2.imdecode(np_arr, cv2.IMREAD_GRAYSCALE)
+        np_arr = np.frombuffer(msg.data, np.uint8)
+        depthImg = cv2.imdecode(np_arr, cv2.IMREAD_UNCHANGED)
 
         # # Image Format (non-compressed)
         # depthImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
@@ -255,7 +255,7 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # Compressed Image Format
         # convert compressed image into CV2 format
-        np_arr = np.fromstring(msg.data, np.uint8)
+        np_arr = np.frombuffer(msg.data, np.uint8)
         semanticImg = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
 
         # # Image Format (non-compressed)

@@ -23,10 +23,10 @@ class HapticNode:
         # Start Node
         rospy.init_node('haptic_node', anonymous=True)
 
-        haptic_actuation_state_topic = '/vis/haptic_device/haptic_actuation_state'
+        haptic_actuation_state_topic = '/haptic_device/haptic_actuation_state'
 
         # Create and Connect to Haptic Device
-        self.device = HapticDevice(haptic_actuation_state_topic)    
+        self.device = HapticDevice(haptic_actuation_state_topic)
 
         # Subscribers
         rospy.Subscriber("/feedback/haptic", HapticPatternMsg, self.haptic_callback, queue_size=1)
