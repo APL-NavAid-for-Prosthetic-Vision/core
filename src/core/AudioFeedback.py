@@ -17,7 +17,7 @@ import rospy
 from cv_bridge import CvBridge
 from tf import transformations
 from geometry_msgs.msg import Point
-from sensor_msgs.msg import PointCloud, Image
+from sensor_msgs.msg import PointCloud, Image, CompressedImage
 from std_msgs.msg import Empty
 
 from core.srv import PlayAudioSrv, PlayAudioSrvRequest, PlayAudioSrvResponse
@@ -112,7 +112,7 @@ class AudioFeedback:
         # ROS publishers
         self.pub_audio_listener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
         self.pub_play_audio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
-        self.pub_local_obstacle_map_image = rospy.Publisher("/vis/core/local_obstacle_map_image", Image, queue_size=1)
+        self.pub_local_obstacle_map_image = rospy.Publisher("/core/local_obstacle_map_image", CompressedImage, queue_size=1)
         self.pub_local_obstacle_map_image_count = 0
         #self.pubFeedbackAudio3D = rospy.Publisher("/feedback/audio3d", Audio3D, queue_size=1)
         #self.pubAudioSource = rospy.Publisher("/feedback/audioSource", AudioSource, queue_size=1)
@@ -586,7 +586,7 @@ class AudioFeedback:
         #     print("\n")
 
 
-        # Build local obstacle image
+        # Build local obstacle image for display on GUI
         #
         # build a 2D image for a top-down view of local obstacles
         # center this image on the body frame and orient the forward body direction
@@ -760,7 +760,15 @@ class AudioFeedback:
         """
         if self.pub_local_obstacle_map_image.get_num_connections() > 0:
             self.pub_local_obstacle_map_image_count += 1
-            msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+
+            # for CompressedImage message
+            msg = CompressedImage()
+            msg.format = "jpeg"
+            msg.data = cv2.imencode(".jpg", img)[1].tobytes()
+
+            # for Image message
+            #msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
+            
             msg.header.seq = self.pub_local_obstacle_map_image_count
             if stamp:
                 msg.header.stamp = stamp

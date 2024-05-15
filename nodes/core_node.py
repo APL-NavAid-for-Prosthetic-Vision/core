@@ -2248,6 +2248,7 @@ class CoreNode:
             bodyOrigin_map_2d = T_map2body[:2,3]    # becomes a 1D row vector
 
             # Send to Audio feedback
+            #print("process local obstacle map")
             self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, grid_width, grid_height, grid_resolution_per_meter)
             self.audio_last_update_time = current_time
 

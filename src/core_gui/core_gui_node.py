@@ -99,7 +99,7 @@ class CoreGuiNode(WidgetBase, QObject):
         # ROS Subscribers
         rospy.Subscriber("/core/set_gui_settings", GUISettingsResponse, self.set_gui_settings_callback, queue_size=1)
         rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
-        rospy.Subscriber("/vis/core/local_obstacle_map_image", Image, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
+        rospy.Subscriber("/core/local_obstacle_map_image", CompressedImage, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/vis/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/vis/d400/color/image_rect", CompressedImage, self.rgb_callback, queue_size=1, buff_size=2*1024*1024)
         rospy.Subscriber("/vis/d400/depth/image_rect_raw", CompressedImage, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
@@ -209,7 +209,15 @@ class CoreGuiNode(WidgetBase, QObject):
 
 
     def local_obstacle_map_image_callback(self, msg):
-        obstacleImg = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+
+        # for CompressedImage message
+        # convert compressed image into CV2 format
+        np_arr = np.frombuffer(msg.data, np.uint8)
+        obstacleImg = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+        
+        # for Image message (non-compressed)
+        #obstacleImg = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        
         self.process_local_obstacle_map_image(obstacleImg)
         
 

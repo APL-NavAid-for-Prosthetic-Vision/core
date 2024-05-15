@@ -2,17 +2,17 @@
 
     <!-- Arguments -->
 
-    <arg name="use_rviz" default="true"/>
     <arg name="use_core_gui" default="true"/>
+    <arg name="use_rviz" default="true"/>
 
     <arg name="rviz_config"     default="$(find core)/launch/include/rviz/rtk_lightweight_for_remote_monitor.rviz"/>
     <!--<arg name="rviz_config" default="$(find core)/launch/include/rviz/rtk_rs_perception.rviz"/>-->
-
-
-    <!-- RVIZ -->
-    <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
+    
     
     <!-- Core GUI -->
     <node name="core_gui" pkg="core" type="core_gui_node.py" output="screen" required="true" if="$(arg use_core_gui)"/> 
+
+    <!-- RVIZ -->
+    <node name="rviz" pkg="rviz" type="rviz" args="-d $(arg rviz_config)" required="true" if="$(arg use_rviz)"/>
 
 </launch>
