@@ -135,8 +135,6 @@ class AudioFeedback:
     def reannounce_path_guidance_callback(self, msg):
         self.set_reannounce_path_guidance()
 
-
-
     def set_use_ding_for_obstacle_alert(self, use_ding: bool):
         self.use_ding_for_obstacle_alert = use_ding        
         if use_ding:
@@ -169,7 +167,7 @@ class AudioFeedback:
             self.reannounce_path_guidance = False
 
 
-    def process_path(self, path, bodyOrigin_map):
+    def process_path(self, path):
         """
         path    numpy array (2xn) with (x,y) values
         """
@@ -182,27 +180,50 @@ class AudioFeedback:
 
         with self.reannounce_path_guidance_lock:
             if self.reannounce_path_guidance:
-                announce_path_length = True
+                announce_path = True
                 self.reannounce_path_guidance = False
             else:
-                announce_path_length = False
+                announce_path = False
                 if self.last_announced_path_length is None:
                     # always announce initial path length
-                    announce_path_length = True
+                    announce_path = True
                 else:
                     # otherwise only announce if we crossed a path announcement interval
                     for interval in self.path_length_announcement_intervals:
                         if path_length <= interval and self.last_announced_path_length > interval:
-                            announce_path_length = True
+                            announce_path = True
                             break
 
-        if announce_path_length:
-            self.announce_path_length(path_length, bodyOrigin_map)
+        if announce_path:
+            path_position = path[:3,1]
+            self.announce_path_length(path_length, path_position)
             self.last_announced_path_length = path_length
 
 
+    def update_listener_position(self, body_pos_map, body_look_dir_map, body_up_dir_map):
+
+        listener_msg = AudioListener()
+        
+        orientation = [
+            body_look_dir_map[0],
+            body_look_dir_map[1],
+            body_look_dir_map[2],
+            body_up_dir_map[0],
+            body_up_dir_map[1],
+            body_up_dir_map[2]
+        ]
+
+        velocity = [0,0,0]
+
+        listener_msg.position = body_pos_map
+        listener_msg.orientation = orientation
+        listener_msg.velocity = velocity
+
+        self.pub_audio_listener.publish(listener_msg)
+
+
     def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray,
-                                   grid_width: int, grid_height: int, grid_resolution_per_meter: float) -> None:
+                                   grid_width: int, grid_height: int, grid_resolution_per_meter: float, publish_obstacle_map: bool) -> None:
         """
         obstacles_map_2d    numpy array (num_pts x 2)
                             local obstacle points in the x-y plane wrt 2D map coordinates
@@ -548,7 +569,7 @@ class AudioFeedback:
                 #rospy.logwarn(f"far announcement: map_point {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*self.meters_to_ft} at {zoneElement.point_heading}")
         # announce all new obstacles
         if len(new_announcements) > 0:
-            self.announce_obstacles(new_announcements)
+            self.announce_obstacles(new_announcements, bodyOrigin_map_2d)
 
         # # Debug
         # print(f"new_announcements: {len(new_announcements)}, near_announcements: {len(self.obstacles_near_announced_map)}, far_announcements: {len(self.obstacles_far_announced_map)}")
@@ -586,172 +607,157 @@ class AudioFeedback:
         #     print("\n")
 
 
-        # Build local obstacle image for display on GUI
-        #
-        # build a 2D image for a top-down view of local obstacles
-        # center this image on the body frame and orient the forward body direction
-        # upwards in the image
-        #
-        #   image coordinates follow convention:
-        #     img_x = right in img
-        #     img_y = down in img
-        #
-        #   we want the body frame axes to align with the image axes as follows:
-        #     body_x -> up in img    (-img_y)
-        #     body_y -> left in img  (-img_x)
+        if publish_obstacle_map:
 
-        # transform to metric image coordinates
-        points_img_2d = np.empty(obstacles_body_2d.shape)
-        points_img_2d[:,0] = -obstacles_body_2d[:,1]
-        points_img_2d[:,1] = -obstacles_body_2d[:,0]
-        # convert from metric image to pixel coordinates
-        img_center = np.array([grid_width/2, grid_height/2])
-        points_pixel = np.round((points_img_2d * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
-        # clip to image bounds
-        valid_x = np.logical_and(points_pixel[:,0] >= 0, points_pixel[:,0] < grid_width)
-        valid_y = np.logical_and(points_pixel[:,1] >= 0, points_pixel[:,1] < grid_height)
-        valid_pts = np.logical_and(valid_x, valid_y)
-        points_pixel_valid = points_pixel[valid_pts,:]
+            # Build local obstacle image for display on GUI
+            #
+            # build a 2D image for a top-down view of local obstacles
+            # center this image on the body frame and orient the forward body direction
+            # upwards in the image
+            #
+            #   image coordinates follow convention:
+            #     img_x = right in img
+            #     img_y = down in img
+            #
+            #   we want the body frame axes to align with the image axes as follows:
+            #     body_x -> up in img    (-img_y)
+            #     body_y -> left in img  (-img_x)
 
-        # build image
-        obstacleImg = np.zeros((grid_height, grid_width, 3), np.uint8)
-        # white:  obstacles 
-        obstacleImg[points_pixel_valid[:,1], points_pixel_valid[:,0], :] = 255
-        # gray:  user position
-        #   if grid has an even number of rows & columns then mark the 4 pixels surrounding the grid center
-        #   otherwise mark the one center pixel
-        center_row = grid_height//2
-        center_col = grid_width//2
-        if grid_height % 2 == 0 and grid_width % 2 == 0:
-            obstacleImg[center_row:center_row+1,center_col:center_col+1,:] = np.array([150,150,150])
-        else:
-            obstacleImg[center_row,center_col,:] = np.array([150,150,150])
-        # green:  far announcements 
-        for i, point_map in enumerate(self.obstacles_far_announced_map):
-            point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
-            point_img = np.array([-point_body[1], -point_body[0]])
-            point_pixel = np.round((point_img * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
-            if point_pixel[0] >= 0 and point_pixel[0] < grid_width and point_pixel[1] >= 0 and point_pixel[1] < grid_height:
-                obstacleImg[point_pixel[1], point_pixel[0], :] = np.array([0, 255, 0])
+            # transform to metric image coordinates
+            points_img_2d = np.empty(obstacles_body_2d.shape)
+            points_img_2d[:,0] = -obstacles_body_2d[:,1]
+            points_img_2d[:,1] = -obstacles_body_2d[:,0]
+            # convert from metric image to pixel coordinates
+            img_center = np.array([grid_width/2, grid_height/2])
+            points_pixel = np.round((points_img_2d * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
+            # clip to image bounds
+            valid_x = np.logical_and(points_pixel[:,0] >= 0, points_pixel[:,0] < grid_width)
+            valid_y = np.logical_and(points_pixel[:,1] >= 0, points_pixel[:,1] < grid_height)
+            valid_pts = np.logical_and(valid_x, valid_y)
+            points_pixel_valid = points_pixel[valid_pts,:]
 
-            # # Debug
-            # # ---------   
-            #     if near_points_changed or far_points_changed:
-            #         rospy.logerr(f"plotting far pixel [{point_pixel[1]},{point_pixel[0]}]  map: {point_map}, body: {point_body}, img: {point_img}, pixel: {point_pixel}")
-            # else:
-            #     rospy.logerr(f"obstacleImg point ({point_pixel[0]},{point_pixel[1]}) is out of bounds")
-            # # ---------
-        # red:  near announcements 
-        for i, point_map in enumerate(self.obstacles_near_announced_map):
-            point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
-            point_img = np.array([-point_body[1], -point_body[0]])
-            point_pixel = np.round((point_img * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
-            if point_pixel[0] >= 0 and point_pixel[0] < grid_width and point_pixel[1] >= 0 and point_pixel[1] < grid_height:
-                obstacleImg[point_pixel[1], point_pixel[0], :] = np.array([255, 0, 0])
-                
-            # # Debug
-            # # ---------
-            #     if near_points_changed or far_points_changed:
-            #         rospy.logerr(f"plotting near pixel [{point_pixel[1]},{point_pixel[0]}]  map: {point_map}, body: {point_body}, img: {point_img}, pixel: {point_pixel}")
-            # else:
-            #     rospy.logerr(f"obstacleImg point ({point_pixel[0]},{point_pixel[1]}) is out of bounds")
-            # # ---------
+            # build image
+            obstacleImg = np.zeros((grid_height, grid_width, 3), np.uint8)
+            # white:  obstacles 
+            obstacleImg[points_pixel_valid[:,1], points_pixel_valid[:,0], :] = 255
+            # gray:  user position
+            #   if grid has an even number of rows & columns then mark the 4 pixels surrounding the grid center
+            #   otherwise mark the one center pixel
+            center_row = grid_height//2
+            center_col = grid_width//2
+            if grid_height % 2 == 0 and grid_width % 2 == 0:
+                obstacleImg[center_row:center_row+1,center_col:center_col+1,:] = np.array([150,150,150])
+            else:
+                obstacleImg[center_row,center_col,:] = np.array([150,150,150])
+            # green:  far announcements 
+            for i, point_map in enumerate(self.obstacles_far_announced_map):
+                point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
+                point_img = np.array([-point_body[1], -point_body[0]])
+                point_pixel = np.round((point_img * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
+                if point_pixel[0] >= 0 and point_pixel[0] < grid_width and point_pixel[1] >= 0 and point_pixel[1] < grid_height:
+                    obstacleImg[point_pixel[1], point_pixel[0], :] = np.array([0, 255, 0])
 
-        # publish local obstacle image
-        self.publish_local_obstacle_map_image(obstacleImg)
+                # # Debug
+                # # ---------   
+                #     if near_points_changed or far_points_changed:
+                #         rospy.logerr(f"plotting far pixel [{point_pixel[1]},{point_pixel[0]}]  map: {point_map}, body: {point_body}, img: {point_img}, pixel: {point_pixel}")
+                # else:
+                #     rospy.logerr(f"obstacleImg point ({point_pixel[0]},{point_pixel[1]}) is out of bounds")
+                # # ---------
+            # red:  near announcements 
+            for i, point_map in enumerate(self.obstacles_near_announced_map):
+                point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
+                point_img = np.array([-point_body[1], -point_body[0]])
+                point_pixel = np.round((point_img * grid_resolution_per_meter) + img_center).astype(np.int32)  # shift the body origin to the image center
+                if point_pixel[0] >= 0 and point_pixel[0] < grid_width and point_pixel[1] >= 0 and point_pixel[1] < grid_height:
+                    obstacleImg[point_pixel[1], point_pixel[0], :] = np.array([255, 0, 0])
+                    
+                # # Debug
+                # # ---------
+                #     if near_points_changed or far_points_changed:
+                #         rospy.logerr(f"plotting near pixel [{point_pixel[1]},{point_pixel[0]}]  map: {point_map}, body: {point_body}, img: {point_img}, pixel: {point_pixel}")
+                # else:
+                #     rospy.logerr(f"obstacleImg point ({point_pixel[0]},{point_pixel[1]}) is out of bounds")
+                # # ---------
+
+            # publish local obstacle image
+            self.publish_local_obstacle_map_image(obstacleImg)
 
         self.one_shot_debug = False
         self.clear_reannounce_obstacles()
 
 
-    def process_landmarks(self, body_pos_map, body_look_dir_map, landmarks):
+    def process_landmarks(self, body_pos_map, landmarks):
+
+        rospy.logerr("AudioFeedback::process_landmarks is deprecated and needs to be updated")
         
-        if not landmarks or len(landmarks) == 0:
-            return
+        # if not landmarks or len(landmarks) == 0:
+        #     return
 
-        listener_msg = AudioListener()
+        # if time.time() - self.landmark_last_process_time < self.landmark_speech_period:
+        #     return
+        # self.landmark_last_process_time = time.time()
 
-        self.position = np.copy(body_pos_map)
-        
-        orientation = [
-            body_look_dir_map[0],
-            body_look_dir_map[1],
-            body_look_dir_map[2],
-            0,0,1
-        ]
-
-        velocity = [0,0,0]
-
-        listener_msg.position = self.position
-        listener_msg.orientation = orientation
-        listener_msg.velocity = velocity
-
-        self.pub_audio_listener.publish(listener_msg)
-
-        if time.time() - self.landmark_last_process_time < self.landmark_speech_period:
-            return
-        self.landmark_last_process_time = time.time()
-
-        sequential = False
-        positions = []
-        words = []
-        for landmark in landmarks:
+        # sequential = False
+        # positions = []
+        # words = []
+        # for landmark in landmarks:
             
-            announce_dist = False
-            if landmark.landmarkId not in self.object_text_map:
-                continue
+        #     announce_dist = False
+        #     if landmark.landmarkId not in self.object_text_map:
+        #         continue
 
-            location = np.array([
-                landmark.landmarkPose_WorldCoords.translation.x,
-                landmark.landmarkPose_WorldCoords.translation.y,
-                landmark.landmarkPose_WorldCoords.translation.z
-            ])
+        #     location = np.array([
+        #         landmark.landmarkPose_WorldCoords.translation.x,
+        #         landmark.landmarkPose_WorldCoords.translation.y,
+        #         landmark.landmarkPose_WorldCoords.translation.z
+        #     ])
 
-            distance = np.linalg.norm(location - body_pos_map)
-            distance = 3.28084 * distance #feet conversion
+        #     distance = np.linalg.norm(location - body_pos_map)
+        #     distance = 3.28084 * distance #feet conversion
 
             
-            if landmark.landmarkId not in self.landmark_Id_to_distance_map.keys():
-                self.landmark_Id_to_distance_map[landmark.landmarkId] = distance
+        #     if landmark.landmarkId not in self.landmark_Id_to_distance_map.keys():
+        #         self.landmark_Id_to_distance_map[landmark.landmarkId] = distance
             
-            if distance < self.landmark_dist_threshold_ft:
-                announce_dist = True
+        #     if distance < self.landmark_dist_threshold_ft:
+        #         announce_dist = True
 
-            saved_distance = self.landmark_Id_to_distance_map[landmark.landmarkId]
+        #     saved_distance = self.landmark_Id_to_distance_map[landmark.landmarkId]
 
-            if abs(saved_distance - distance) > saved_distance * self.landmark_announce_percent_change:
-                if distance <= self.landmark_secondary_dist_threshold_ft:
-                    announce_dist = True
+        #     if abs(saved_distance - distance) > saved_distance * self.landmark_announce_percent_change:
+        #         if distance <= self.landmark_secondary_dist_threshold_ft:
+        #             announce_dist = True
                 
-                self.landmark_Id_to_distance_map[landmark.landmarkId] = distance
+        #         self.landmark_Id_to_distance_map[landmark.landmarkId] = distance
             
             
-            text = self.object_text_map[landmark.landmarkId]
+        #     text = self.object_text_map[landmark.landmarkId]
             
-            if announce_dist:
-                text = text + f" {round(distance)} feet"
-                positions.append(location)
-                words.append(text)
+        #     if announce_dist:
+        #         text = text + f" {round(distance)} feet"
+        #         positions.append(location)
+        #         words.append(text)
 
-        if len(words) > 0:
+        # if len(words) > 0:
 
-            positions = np.array(positions).flatten()
-            audio_msg = PlayAudio()
-            self.landmark_announce_count += 1
-            audio_msg.seq_id = self.landmark_announce_count
-            audio_msg.use_spatial_sound = True
-            audio_msg.sequential = sequential
-            audio_msg.words = words
-            audio_msg.positions = positions
-            self.play_audio_msg(audio_msg)
+        #     positions = np.array(positions).flatten()
+        #     audio_msg = PlayAudio()
+        #     self.landmark_announce_count += 1
+        #     audio_msg.seq_id = self.landmark_announce_count
+        #     audio_msg.use_spatial_sound = True
+        #     audio_msg.sequential = sequential
+        #     audio_msg.words = words
+        #     audio_msg.positions = positions
+        #     self.play_audio_msg(audio_msg)
 
-            # state = al.ALint(0)
-            # if len(sources) == 0:
-            #     return
-            # self.update_source_state(sources[0], state)
-            # while(state.value == al.AL_PLAYING):
-            #     self.update_source_state(sources[0], state)
-            #     time.sleep(0.01)
+        #     # state = al.ALint(0)
+        #     # if len(sources) == 0:
+        #     #     return
+        #     # self.update_source_state(sources[0], state)
+        #     # while(state.value == al.AL_PLAYING):
+        #     #     self.update_source_state(sources[0], state)
+        #     #     time.sleep(0.01)
 
 
     def publish_local_obstacle_map_image(self, img, stamp=None):
@@ -810,7 +816,7 @@ class AudioFeedback:
         return path_length
 
 
-    def announce_obstacles(self, zone_elements: List[ZoneElement]):
+    def announce_obstacles(self, zone_elements: List[ZoneElement], bodyOrigin_map_2d):
         """
         zone_elements   list of ZoneElement objects to be announced
         """
@@ -818,9 +824,10 @@ class AudioFeedback:
         if len(zone_elements) == 0:
             return
         
-        segments = []
+        phrases = []
 
         # obstacle alert
+        phrase = AudioPhrase()
         segment = AudioPhraseSegment()
         if len(zone_elements) == 1:
             segment.element = self.obstacle_alert_sound_singular
@@ -829,10 +836,13 @@ class AudioFeedback:
         segment.element_type = self.obstacle_alert_type
         segment.volume_adjust_db = self.obstacle_alert_volume_adjust_db
         segment.clip_end_seconds = self.obstacle_alert_clip_end_seconds
-        segments.append(segment)
+        phrase.segments = [segment]
+        phrase.position = [bodyOrigin_map_2d[0], bodyOrigin_map_2d[1], 0]
+        phrases.append(phrase)
 
         # obstacle description
         for i, zone_element in enumerate(zone_elements):
+
             # adjust the heading by -15 degrees (for the start of the 12 o'clock zone)
             # and divide by the 30 degree zone width to find the o'clock position
             oclock_angle = int(round(zone_element.point_heading - (-15))) // 30
@@ -854,7 +864,8 @@ class AudioFeedback:
             # add "and" as seperate text before last obstacle
             if i == len(zone_elements)-2:
                 parts.append("and")
-
+            
+            segments = []
             for text in parts:
                 segment = AudioPhraseSegment()
                 segment.element = text
@@ -862,35 +873,44 @@ class AudioFeedback:
                 segment.clip_end_seconds = self.split_text_clip_end_seconds
                 segments.append(segment)
 
+            phrase = AudioPhrase()
+            phrase.segments = segments
+            phrase.position = zone_element.point_map
+            phrases.append(phrase)
+
         audio_msg = PlayAudio()
         audio_msg.use_spatial_sound = True
         audio_msg.seq_id = 0
-        audio_msg.sequential = False
-        audio_msg.phrases = [AudioPhrase(segments)]
-        audio_msg.positions = np.array([1, 0, 0])
+        audio_msg.sequential = True
+        audio_msg.phrases = phrases
         self.play_audio_msg(audio_msg)
 
 
-    def announce_path_length(self, path_length, position):
+    def announce_path_length(self, path_length, path_position):
 
         segment = AudioPhraseSegment()
         segment.element = f"Destination {round(self.meters_to_ft * path_length)} feet"
         segment.element_type = 'text'
 
+        phrase = AudioPhrase
+        phrase.segments = [segment]
+        phrase.position = path_position
+
         audio_msg = PlayAudio()
-        audio_msg.use_spatial_sound = True
+        audio_msg.use_spatial_sound = False
         audio_msg.seq_id = 0
         audio_msg.sequential = False
-        audio_msg.phrases = [AudioPhrase([segment])]
-        audio_msg.positions = position + np.array([1, 0, 0])
+        audio_msg.phrases = [phrase]
         self.play_audio_msg(audio_msg)
 
 
-    def announce_path(self, path, position):
+    def announce_path(self, path, body_position_map):
         
-        dir_towards_path = path[:2, 1]
-        next_node_distance = np.linalg.norm(dir_towards_path)
-        ang_oclock = int(-1 * ((math.atan2(dir_towards_path[1], dir_towards_path[0]) * (180/np.pi) + 15) // 30) % 12)
+        path_pos = path[:3,1]
+        dir_towards_path_2d = path_pos[:2] - body_position_map[:2]
+
+        next_node_distance = np.linalg.norm(dir_towards_path_2d)
+        ang_oclock = int(-1 * ((math.atan2(dir_towards_path_2d[1], dir_towards_path_2d[0]) * (180/np.pi) + 15) // 30) % 12)
         if ang_oclock == 0:
             ang_oclock = 12
 
@@ -898,12 +918,15 @@ class AudioFeedback:
         segment.element = f"Path {ang_oclock} o'clock {round(next_node_distance * self.meters_to_ft)} feet"
         segment.element_type = 'text'
             
+        phrase = AudioPhrase()
+        phrase.segments=[segment]
+        phrase.position = path_pos
+
         audio_msg = PlayAudio()
         audio_msg.use_spatial_sound = True
         audio_msg.seq_id = 0
         audio_msg.sequential = False
-        audio_msg.phrases = [AudioPhrase([segment])]
-        audio_msg.positions = position + np.array([1, 0, 0])
+        audio_msg.phrases = [phrase]
         self.play_audio_msg(audio_msg)
 
 
@@ -930,27 +953,33 @@ class AudioFeedback:
         segment.element = f"Object at {oclock_angle} o'clock"
         segment.element_type = 'text'
 
+        phrase = AudioPhrase()
+        phrase.segments = [segment]
+        phrase.position = point
+
         audio_msg = PlayAudio()
         audio_msg.use_spatial_sound = True
         audio_msg.seq_id = 0
         audio_msg.sequential = False
-        audio_msg.phrases = [AudioPhrase([segment])]
-        audio_msg.positions = np.array([1, 0, 0])
+        audio_msg.phrases = [phrase]
         self.play_audio_msg(audio_msg)
         
 
-    def play_goal_audio(self):
+    def play_goal_audio(self, body_pos_map):
 
         segment = AudioPhraseSegment()
         segment.element = "goal reached!"
         segment.element_type = 'text'
 
+        phrase = AudioPhrase()
+        phrase.segments = [segment]
+        phrase.position = body_pos_map
+
         audio_msg = PlayAudio()
         audio_msg.use_spatial_sound = True
         audio_msg.seq_id = 0
         audio_msg.sequential = False
-        audio_msg.phrases = [AudioPhrase([segment])]
-        audio_msg.positions = np.array([1, 0, 0])
+        audio_msg.phrases = [phrase]
         self.play_audio_msg(audio_msg)
 
     

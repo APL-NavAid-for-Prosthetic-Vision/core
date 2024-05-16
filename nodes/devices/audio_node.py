@@ -5,7 +5,7 @@ from turtle import position
 import numpy as np
 import time
 import os, sys
-from openal import audio, al, loaders
+from openal import audio, al, alc, loaders
 from threading import Lock
 import copy
 
@@ -28,11 +28,15 @@ class AudioNode:
     def __init__(self):
 
         self.engine = TTSGoogle()
+        self.playing_lock = Lock()
 
         # set up audio drivers
         self.sink = audio.SoundSink()
         self.sink.activate()
-        self.playing_lock = Lock()
+
+        # disable distance-based sound attenuation
+        #  NOTE: this must be done after calling sink.activate() because sink.activate() overrides this setting
+        al.alDistanceModel(al.AL_NONE)
 
         # bookkeeping
         self.src_file_dir: str = os.path.dirname(os.path.realpath(__file__))
@@ -41,17 +45,16 @@ class AudioNode:
 
         self.processed_sounddata = {}  # Dictonary of processed audio: string -> sounddata: Sounddata
         self.load_pregenerated_audio()
-        
+
         # ROS services
         self.play_audio_service = rospy.Service('/feedback/playAudioSrv', PlayAudioSrv, self.play_audio_service_callback)
 
         # ROS subscribers
         rospy.Subscriber("/feedback/audioListener", AudioListener, self.audio_listener_callback, queue_size=1)
-        rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=10)
+        rospy.Subscriber("/feedback/playAudio", PlayAudio, self.play_audio_callback, queue_size=1)
         
         #rospy.Subscriber("/feedback/audio3d", Audio3D, self.audio3d_callback, queue_size=1)
         #rospy.Subscriber("/feedback/audioSource", AudioSource, self.audio_source_callback, queue_size=1)
-
 
     def load_pregenerated_audio(self):
         """
@@ -119,7 +122,7 @@ class AudioNode:
         return sounddata
         
 
-    def create_sounddata_and_source(self, phrase: AudioPhrase, position = None):
+    def create_sounddata_and_source(self, phrase: AudioPhrase):
         """
         Creates a text to speech audio clip and source if it doesn't already exist
         """
@@ -138,8 +141,7 @@ class AudioNode:
                 final_sounddata.size += sounddata.size
 
         source = audio.SoundSource()
-        if position is not None:
-            source.position = position
+        source.position = phrase.position
 
         return source, final_sounddata
 
@@ -152,6 +154,7 @@ class AudioNode:
         self.sink.listener.orientation = msg.orientation
         self.sink.listener.velocity = msg.velocity
         self.sink.process_listener()
+
         #rospy.logerr(f"LISTENER UPDATED \nnew position: {self.sink.listener.position} \nnew orientation: {self.sink.listener.orientation}")
 
 
@@ -159,7 +162,7 @@ class AudioNode:
         """
         General audio playback callback, takes in a playaudio message with words to say, position and whether to play them sequentially or parallel
         """
-        self.play_audio(self, msg)
+        self.play_audio(msg)
 
 
     def play_audio_service_callback(self, req: PlayAudioSrvRequest) -> PlayAudioSrvResponse:
@@ -172,18 +175,20 @@ class AudioNode:
 
     def play_audio(self, msg: PlayAudio):
 
+        #print("Playing Audio:")
+        #print(msg)
+
         # wait for prior playback to complete (in case of multi-threaded calls)
         with self.playing_lock:
 
             if msg.use_spatial_sound:
 
                 # generate audio sources
-                positions = np.array(msg.positions).reshape(-1, 3) #reshape into multiple position arrays (because 2d arrays aren't compatible with ros messages)
                 sources = []
                 source_state_map = {} #a map of source and its current state (i.e. playing, complete, paused), for use with parrallel/sequential processing
                 for i, phrase in enumerate(msg.phrases):
 
-                    source, sounddata = self.create_sounddata_and_source(phrase, positions[i])
+                    source, sounddata = self.create_sounddata_and_source(phrase)
 
                     self.queue_source(source, sounddata)
                     sources.append(source)
@@ -222,6 +227,8 @@ class AudioNode:
                 
                 # self.engine.speak(msg.phrases[0].elements[0], use_spatial_sound=False)
                 #return
+        
+        #print("Done\n")
 
 
     def queue_source(self, source, sounddata):
@@ -301,7 +308,60 @@ class AudioNode:
 # main function
 if __name__ == '__main__':
     
+    run_test_script = False
+
     rospy.init_node('audio_node', anonymous=True)
     
     an = AudioNode()
-    rospy.spin()
+    if not run_test_script:
+        rospy.spin()
+    
+
+    ### TEST SCRIPT ###
+
+    else:
+        #al.alDistanceModel(al.AL_NONE)
+        print(f"  __main__ alGetInteger(AL_DISTANCE_MODEL {al.alGetInteger(al.AL_DISTANCE_MODEL)}")
+
+        msg = AudioListener()
+        msg.position = [0,0,0]
+        msg.orientation = [1,0,0, 0,0,1]
+        msg.velocity = [0,0,0]
+        an.audio_listener_callback(msg)
+
+        msg = PlayAudio()
+        msg.use_spatial_sound = True
+        msg.seq_id = 0
+        msg.sequential = False
+        
+        segment = AudioPhraseSegment()
+        segment.element = "notification_sound_1_short.mp3"
+        segment.element_type = "audio_file"
+        segment.clip_end_seconds = 0.31
+        segment.volume_adjust_db = 5.0
+
+        phrase = AudioPhrase()
+        phrase.segments = [segment]
+
+        pub_play_audio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
+
+        try:
+            inc = 0
+            while not rospy.core.is_shutdown():
+                rospy.rostime.wallsleep(1.0)
+
+                inc = inc + 1
+                inc = inc % 10
+                pos = [0, inc - 5, 0]
+
+                msg.seq_id = msg.seq_id + 1
+
+                phrase.position = pos
+                msg.phrases = [phrase]
+
+                print(msg)
+                pub_play_audio.publish(msg)
+
+        except KeyboardInterrupt:
+            print("keyboard interrupt, shutting down")
+            rospy.core.signal_shutdown('keyboard interrupt')

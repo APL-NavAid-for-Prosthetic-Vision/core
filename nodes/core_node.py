@@ -38,6 +38,7 @@ from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, Obstacle
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse, NavGoals, NavGoalsResponse, NavGoalsRequest
 from core.msg import VRCfg, NavStats
+from std_msgs.msg import Bool
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core import utility
 from core.VisionFeedback import VisionMode, VisionFeedback
@@ -186,13 +187,8 @@ class CoreNode:
         self.T_body2cam = None  # (static) transformation from camera to body frame
         self.T_cam2body = None  # (static) transformation from body to camera frame
         #  ----------------------
+        self.publish_obstacle_map = True
 
-
-        #
-        # NOTE: topics preceded by "/vis/" means that these topics are directly subscribed to by a remote monitor
-        #       application and may have therefore have poor messaging performance due to wifi TCP/IP connection
-        #       to remote monitor, which slows all other subscribers to the same topic
-        #
 
         # ROS publishers
         # gui
@@ -256,6 +252,8 @@ class CoreNode:
         rospy.Subscriber("/core_gui/load_landmarks_from_file", String, self.gui_load_landmarks_from_file_callback, queue_size=1)
         rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map, queue_size=1)
         rospy.Subscriber("/core_gui/set_landmarks_size", Landmarks, self.set_landmarks_size, queue_size=1)
+        rospy.Subscriber('/core_gui/show_obstacle_map', Bool, self.show_obstacle_map_callback, queue_size=1)
+
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
         # Couldn't get on-demand launch of the path planner to work consistently
@@ -271,8 +269,8 @@ class CoreNode:
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/indexed_tactor_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
-        #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
         self.get_nav_goals_service = rospy.Service('/core/get_nav_goals', NavGoals, self.get_nav_goals_callback)
+        #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
 
         # Call ROS services
         # setting this won't work unless we wait for ROS service to be available 
@@ -295,191 +293,8 @@ class CoreNode:
         self.haptic_feedback_thread.join()
         self.audio_feedback_thread.join()
 
-        ## close rosbag recorder if it still recording
+        # close rosbag recorder if still recording
         self.rosbagRecorder.stop()
-
-
-    def gui_load_landmarks_from_file_callback(self, msg: String):
-
-        filename = msg.data
-
-        if not os.path.exists(filename):
-            return
-
-        # parse yaml file containing list of landmarks
-        yaml_data = None
-        with open(filename, 'r') as stream:
-            try:
-                yaml_data = yaml.safe_load(stream)
-            except yaml.YAMLError as exc:
-                rospy.logerr(exc)
-                return
-            
-        # yaml data validation
-        if yaml_data is None:
-            rospy.logwarn(f"No YAML data loaded from landmark file {filename}")
-            return
-        if "landmarks_map_coords" not in yaml_data and "landmarks_body_coords" not in yaml_data:
-            rospy.logwarn(f"landmark file {filename} does not have landmarks_map_coords or landmarks_body_coords entries; no landmarks added")
-            return
-
-        timestamp = rospy.get_time()
-
-        # get needed transforms
-        T_cam2body = self.get_T_cam2body()
-        T_map2body = self.get_T_map2body()
-        T_body2map = tf.transformations.inverse_matrix(T_map2body)
-        T_cam2map = np.matmul(T_cam2body, T_body2map)
-        T_map2cam = tf.transformations.inverse_matrix(T_cam2map)
-
-        # build odometry transform for camera to map coordinates
-        quat = tf.transformations.quaternion_from_matrix(T_map2cam)
-        transform_map2cam = Transform()
-        transform_map2cam.translation.x = T_map2cam[3,0]
-        transform_map2cam.translation.y = T_map2cam[3,1]
-        transform_map2cam.translation.z = T_map2cam[3,2]
-        transform_map2cam.rotation.x = quat[0]
-        transform_map2cam.rotation.y = quat[1]
-        transform_map2cam.rotation.z = quat[2]
-        transform_map2cam.rotation.w = quat[3]
-
-        # process YAML data
-        landmarks = []
-        # process map-coordinate landmarks
-        if "landmarks_map_coords" in yaml_data and yaml_data["landmarks_map_coords"] is not None:
-            for yaml_landmark in yaml_data["landmarks_map_coords"]:
-                
-                #print(f"yaml_landmark (map_coords)\n {yaml_landmark}")
-
-                landmark = Landmark()
-                landmark.landmarkId = yaml_landmark[0]
-                landmark.description = yaml_landmark[1]
-                landmark.timeStamp = timestamp
-                
-                # get the landmark position in camera coordinates
-                pos = yaml_landmark[2] # 3-element vector
-                pos.append(1) # add 4th-element for homogeneous vector
-                P_map = np.array(pos).reshape(4,1)
-                P_cam = np.matmul(T_cam2map, P_map)
-                
-                # store the landmark pose in camera coordinates
-                transform = Transform()
-                transform.translation.x = P_cam[0]
-                transform.translation.y = P_cam[1]
-                transform.translation.z = P_cam[2]
-                transform.rotation.w = 1
-                landmark.landmarkPose = transform
-
-                # store odometry transform
-                landmark.odometryPose = transform_map2cam
-
-                # set a non-zero covariance along the diagonal
-                convariance = np.zeros((6, 6), dtype=np.double)
-                np.fill_diagonal(convariance, 0.01)
-                convarianceArray = np.reshape(convariance, (36))
-                landmark.covariance = convarianceArray.tolist()
-
-                # landmark size
-                landmark.landmarkSize = yaml_landmark[3]
-
-                landmarks.append(landmark)
-
-        # process body-coordinate landmarks
-        if "landmarks_body_coords" in yaml_data and yaml_data["landmarks_body_coords"] is not None:
-            for yaml_landmark in yaml_data["landmarks_body_coords"]:
-                
-                #print(f"yaml_landmark (body_coords)\n {yaml_landmark}")
-
-                landmark = Landmark()
-
-                landmark.landmarkId = yaml_landmark[0]
-                landmark.description = yaml_landmark[1]
-                landmark.timeStamp = timestamp
-                
-                # get the landmark position in camera coordinates
-                pos = yaml_landmark[2] # 3-element vector
-                pos.append(1) # add 4th-element for homogeneous vector
-                P_body = np.array(pos).reshape(4,1)
-                P_cam = np.matmul(T_cam2body, P_body)
-                
-                # store the landmark pose in camera coordinates
-                transform = Transform()
-                transform.translation.x = P_cam[0]
-                transform.translation.y = P_cam[1]
-                transform.translation.z = P_cam[2]
-                transform.rotation.w = 1
-                landmark.landmarkPose = transform
-
-                # store odometry transform
-                landmark.odometryPose = transform_map2cam
-
-                # set a non-zero covariance along the diagonal
-                convariance = np.zeros((6, 6), dtype=np.double)
-                np.fill_diagonal(convariance, 0.01)
-                convarianceArray = np.reshape(convariance, (36))
-                landmark.covariance = convarianceArray.tolist()
-
-                # landmark size
-                landmark.landmarkSize = yaml_landmark[3]
-                print(f"loading landmark.landmarkSize {landmark.landmarkSize}")
-
-                landmarks.append(landmark)
-
-        self.add_landmarks_to_map(landmarks)
-
-
-    def add_landmarks_to_map(self, landmarks: Landmarks):
-
-        # wait for service to come online (wait indefinitely)
-        service_online = False
-        timeout_period = 3.0
-        while not service_online:
-            try:
-                rospy.wait_for_service(self.srv_landmarks_insert_topic, timeout_period)
-                service_online = True
-            except rospy.ROSException as e:
-                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_insert_topic}'")
-                timeout_period = 10.0
-
-        # send service request
-        reqMsg = LandmarksInsertRequest()
-        reqMsg.landmarks = landmarks
-        try:
-            response = self.proxy_landmarks_insert(reqMsg)
-        except rospy.ServiceException as e:
-            rospy.logerr("Service call failed: %s"%e)   
-
-
-    def remove_all_landmarks_from_map(self, msg: EmptyMsg):
-
-        # wait for service to come online (wait indefinitely)
-        service_online = False
-        timeout_period = 3.0
-        while not service_online:
-            try:
-                rospy.wait_for_service(self.srv_landmarks_remove_topic, timeout_period)
-                service_online = True
-            except rospy.ROSException as e:
-                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_remove_topic}'")
-                timeout_period = 10.0
-
-        # send service request
-        reqMsg = LandmarksRemoveRequest()
-        reqMsg.removeAll = True
-        try:
-            response = self.proxy_landmarks_remove(reqMsg)
-        except rospy.ServiceException as e:
-            rospy.logerr("Service call failed: %s"%e)
-
-
-    def set_landmarks_size(self, msg: Landmarks):
-
-        with self.landmarks_lock:
-            for msg_landmark in msg.landmarks:
-                for landmark in self.landmarks:
-                    if landmark.landmarkId == msg_landmark.landmarkId:
-                        # update landmark size
-                        landmark.landmarkSize = msg_landmark.landmarkSize
 
 
     ### Auxiliary Thread Routines
@@ -504,18 +319,7 @@ class CoreNode:
             rospy.sleep(1.0/self.audio_feedback_thread_rate_hz)
 
 
-    ### ROS Callbacks
-
-    def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
-        """
-        ROS service callback to handle request for haptic tactor index functions
-        (typically called by GUI)
-        """
-        resp = TactorIndexFunctionsResponse()
-        
-        resp.indexed_tactor_functions = self.app_cfg['haptic']['indexed_tactor_functions']
-        return resp
-
+    ### GUI Routines 
 
     def gui_settings_request_callback(self, req: GUISettingsRequest):
         """
@@ -832,6 +636,19 @@ class CoreNode:
         except rospy.ServiceException as e:
             rospy.logerr("rtabmap always update service call failed: %s"%e)
             return
+
+
+    ### ROS Callbacks
+
+    def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
+        """
+        ROS service callback to handle request for haptic tactor index functions
+        (typically called by GUI)
+        """
+        resp = TactorIndexFunctionsResponse()
+        
+        resp.indexed_tactor_functions = self.app_cfg['haptic']['indexed_tactor_functions']
+        return resp
 
 
     def set_goal_coordinate_callback(self, msg: Point):
@@ -1450,6 +1267,191 @@ class CoreNode:
             self.gnd_reference_height = msg.octomap_gnd_height
 
 
+    def gui_load_landmarks_from_file_callback(self, msg: String):
+
+        filename = msg.data
+
+        if not os.path.exists(filename):
+            return
+
+        # parse yaml file containing list of landmarks
+        yaml_data = None
+        with open(filename, 'r') as stream:
+            try:
+                yaml_data = yaml.safe_load(stream)
+            except yaml.YAMLError as exc:
+                rospy.logerr(exc)
+                return
+            
+        # yaml data validation
+        if yaml_data is None:
+            rospy.logwarn(f"No YAML data loaded from landmark file {filename}")
+            return
+        if "landmarks_map_coords" not in yaml_data and "landmarks_body_coords" not in yaml_data:
+            rospy.logwarn(f"landmark file {filename} does not have landmarks_map_coords or landmarks_body_coords entries; no landmarks added")
+            return
+
+        timestamp = rospy.get_time()
+
+        # get needed transforms
+        T_cam2body = self.get_T_cam2body()
+        T_map2body = self.get_T_map2body()
+        T_body2map = tf.transformations.inverse_matrix(T_map2body)
+        T_cam2map = np.matmul(T_cam2body, T_body2map)
+        T_map2cam = tf.transformations.inverse_matrix(T_cam2map)
+
+        # build odometry transform for camera to map coordinates
+        quat = tf.transformations.quaternion_from_matrix(T_map2cam)
+        transform_map2cam = Transform()
+        transform_map2cam.translation.x = T_map2cam[3,0]
+        transform_map2cam.translation.y = T_map2cam[3,1]
+        transform_map2cam.translation.z = T_map2cam[3,2]
+        transform_map2cam.rotation.x = quat[0]
+        transform_map2cam.rotation.y = quat[1]
+        transform_map2cam.rotation.z = quat[2]
+        transform_map2cam.rotation.w = quat[3]
+
+        # process YAML data
+        landmarks = []
+        # process map-coordinate landmarks
+        if "landmarks_map_coords" in yaml_data and yaml_data["landmarks_map_coords"] is not None:
+            for yaml_landmark in yaml_data["landmarks_map_coords"]:
+                
+                #print(f"yaml_landmark (map_coords)\n {yaml_landmark}")
+
+                landmark = Landmark()
+                landmark.landmarkId = yaml_landmark[0]
+                landmark.description = yaml_landmark[1]
+                landmark.timeStamp = timestamp
+                
+                # get the landmark position in camera coordinates
+                pos = yaml_landmark[2] # 3-element vector
+                pos.append(1) # add 4th-element for homogeneous vector
+                P_map = np.array(pos).reshape(4,1)
+                P_cam = np.matmul(T_cam2map, P_map)
+                
+                # store the landmark pose in camera coordinates
+                transform = Transform()
+                transform.translation.x = P_cam[0]
+                transform.translation.y = P_cam[1]
+                transform.translation.z = P_cam[2]
+                transform.rotation.w = 1
+                landmark.landmarkPose = transform
+
+                # store odometry transform
+                landmark.odometryPose = transform_map2cam
+
+                # set a non-zero covariance along the diagonal
+                convariance = np.zeros((6, 6), dtype=np.double)
+                np.fill_diagonal(convariance, 0.01)
+                convarianceArray = np.reshape(convariance, (36))
+                landmark.covariance = convarianceArray.tolist()
+
+                # landmark size
+                landmark.landmarkSize = yaml_landmark[3]
+
+                landmarks.append(landmark)
+
+        # process body-coordinate landmarks
+        if "landmarks_body_coords" in yaml_data and yaml_data["landmarks_body_coords"] is not None:
+            for yaml_landmark in yaml_data["landmarks_body_coords"]:
+                
+                #print(f"yaml_landmark (body_coords)\n {yaml_landmark}")
+
+                landmark = Landmark()
+
+                landmark.landmarkId = yaml_landmark[0]
+                landmark.description = yaml_landmark[1]
+                landmark.timeStamp = timestamp
+                
+                # get the landmark position in camera coordinates
+                pos = yaml_landmark[2] # 3-element vector
+                pos.append(1) # add 4th-element for homogeneous vector
+                P_body = np.array(pos).reshape(4,1)
+                P_cam = np.matmul(T_cam2body, P_body)
+                
+                # store the landmark pose in camera coordinates
+                transform = Transform()
+                transform.translation.x = P_cam[0]
+                transform.translation.y = P_cam[1]
+                transform.translation.z = P_cam[2]
+                transform.rotation.w = 1
+                landmark.landmarkPose = transform
+
+                # store odometry transform
+                landmark.odometryPose = transform_map2cam
+
+                # set a non-zero covariance along the diagonal
+                convariance = np.zeros((6, 6), dtype=np.double)
+                np.fill_diagonal(convariance, 0.01)
+                convarianceArray = np.reshape(convariance, (36))
+                landmark.covariance = convarianceArray.tolist()
+
+                # landmark size
+                landmark.landmarkSize = yaml_landmark[3]
+                landmarks.append(landmark)
+
+        self.add_landmarks_to_map(landmarks)
+
+
+    def add_landmarks_to_map(self, landmarks: Landmarks):
+
+        # wait for service to come online (wait indefinitely)
+        service_online = False
+        timeout_period = 3.0
+        while not service_online:
+            try:
+                rospy.wait_for_service(self.srv_landmarks_insert_topic, timeout_period)
+                service_online = True
+            except rospy.ROSException as e:
+                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_insert_topic}'")
+                timeout_period = 10.0
+
+        # send service request
+        reqMsg = LandmarksInsertRequest()
+        reqMsg.landmarks = landmarks
+        try:
+            response = self.proxy_landmarks_insert(reqMsg)
+        except rospy.ServiceException as e:
+            rospy.logerr("Service call failed: %s"%e)   
+
+
+    def remove_all_landmarks_from_map(self, msg: EmptyMsg):
+
+        # wait for service to come online (wait indefinitely)
+        service_online = False
+        timeout_period = 3.0
+        while not service_online:
+            try:
+                rospy.wait_for_service(self.srv_landmarks_remove_topic, timeout_period)
+                service_online = True
+            except rospy.ROSException as e:
+                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_remove_topic}'")
+                timeout_period = 10.0
+
+        # send service request
+        reqMsg = LandmarksRemoveRequest()
+        reqMsg.removeAll = True
+        try:
+            response = self.proxy_landmarks_remove(reqMsg)
+        except rospy.ServiceException as e:
+            rospy.logerr("Service call failed: %s"%e)
+
+
+    def set_landmarks_size(self, msg: Landmarks):
+
+        with self.landmarks_lock:
+            for msg_landmark in msg.landmarks:
+                for landmark in self.landmarks:
+                    if landmark.landmarkId == msg_landmark.landmarkId:
+                        # update landmark size
+                        landmark.landmarkSize = msg_landmark.landmarkSize
+
+
+    def show_obstacle_map_callback(self, msg: Bool):
+        self.publish_obstacle_map = msg.data
+
+
     def publish_debug_img_1(self, img, stamp=None):
         """
         Publish debug image if any subscribers exist
@@ -1825,8 +1827,17 @@ class CoreNode:
 
 
     def final_goal_reached(self):
+
+        # get local copy of map to body transform
+        T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
+
+        # get body position and look direction relative to map
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+
         self.haptic.play_goal_pattern()
-        self.audio.play_goal_audio()
+        self.audio.play_goal_audio(body_pos_map)
 
         self.vision_final_goal_reached = True
         self.pub_nav_final_goal_reached_signal.publish(EmptyMsg())
@@ -2194,6 +2205,19 @@ class CoreNode:
         if current_time - self.audio_last_update_time < 1.0/self.audio.feedback_update_rate:
             return
 
+        # get local copy of map to body transform
+        T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
+
+        # get body position and look direction relative to map
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+        # get body up direction relative to map
+        body_up_dir_map = self.get_body_up_direction(T_map2body)
+        
+        # update audio listener position
+        self.audio.update_listener_position(body_pos_map, body_look_dir_map, body_up_dir_map)
+
         self.update_audio_feedback_local_obstacle_map(current_time)
         self.update_audio_feedback_path(current_time)
         #self.update_audio_feedback_landmarks(T_map2body, current_time)
@@ -2249,7 +2273,9 @@ class CoreNode:
 
             # Send to Audio feedback
             #print("process local obstacle map")
-            self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, grid_width, grid_height, grid_resolution_per_meter)
+            self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, 
+                                                  grid_width, grid_height, grid_resolution_per_meter,
+                                                  self.publish_obstacle_map)
             self.audio_last_update_time = current_time
 
             # # column vector format:
@@ -2278,14 +2304,8 @@ class CoreNode:
                 rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_plan_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
                 return
 
-            # get the current location of the body origin in map coordinates
-            T_map2body = self.get_T_map2body()
-            if T_map2body is None:
-                return
-            bodyOrigin_map = T_map2body[:3, 3]
-
             # Send to Audio feedback
-            self.audio.process_path(path_plan, bodyOrigin_map)
+            self.audio.process_path(path_plan)
             self.audio_last_update_time = current_time
 
 
@@ -2324,8 +2344,20 @@ class CoreNode:
 
         # extract translation
         body_pos = T_new2body[:3,3]
+        # extract look direction
         body_look_dir = T_new2body[:3,:3].dot(np.array((1,0,0)))
         return body_pos, body_look_dir
+
+
+    def get_body_up_direction(self, T_new2body):
+        """
+        Get body up direction in new coordinate frame
+        where look direction is along the x-axis in the body frame
+        """
+
+        # extract up direction
+        body_up_dir = T_new2body[:3,:3].dot(np.array((0,0,1)))
+        return body_up_dir
 
 
     def compute_body_look_dir_offsets(self, body_look_dir_map, landmark_offsets_map):

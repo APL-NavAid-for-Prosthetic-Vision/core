@@ -45,8 +45,8 @@ class TTSGoogle(TTSEngine):
             obj: gTTS = gTTS(text=text, lang=self.lang, slow=self.slow)
         
             # save to file
+            print(f"TTSGoogle: creating file: {audio_path}")
             obj.save(audio_path)
-            print(f"TTSGoogle: created file: {audio_path}")
         
         return AudioSegment.from_mp3(audio_path)
 

@@ -6,6 +6,7 @@ import cv2
 # ROS Imports
 import rospy
 from cv_bridge import CvBridge
+from std_msgs.msg import Bool
 from sensor_msgs.msg import Image, CompressedImage
 
 
@@ -26,6 +27,10 @@ class VisTopicRepeaterNode:
 
         self.cv_bridge = CvBridge()
 
+        self.show_rgb = True
+        self.show_semantic = True
+        self.show_depth = True
+
         # ROS publishers
         self.pub_color_image_vis = rospy.Publisher('/vis/d400/color/image_rect', CompressedImage, queue_size=1)
         self.pub_depth_image_vis = rospy.Publisher('/vis/d400/depth/image_rect_raw', CompressedImage, queue_size=1)
@@ -35,26 +40,31 @@ class VisTopicRepeaterNode:
         rospy.Subscriber("/d400/color/image_rect", Image, self.rgb_callback, queue_size=1, buff_size=2*1024*1024)
         rospy.Subscriber("/d400/depth/image_rect_raw", Image, self.depth_callback, queue_size=1, buff_size=2*1024*1024)
         rospy.Subscriber("/rtabmap/semantic/image_mask", Image, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
-
+        rospy.Subscriber('/core_gui/show_rgb', Bool, self.show_rgb_callback, queue_size=1)
+        rospy.Subscriber('/core_gui/show_semantic', Bool, self.show_semantic_callback, queue_size=1)
+        rospy.Subscriber('/core_gui/show_depth', Bool, self.show_depth_callback, queue_size=1)
+        
 
     def rgb_callback(self, msg):
         """
         Callback for rgb image from camera
         """
 
-        # read into CV2 format
-        img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
-        # downsize
-        img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
+        if self.show_rgb:
 
-        # convert to compressed image ROS message
-        msg_comp = CompressedImage()
-        msg_comp.header = msg.header
-        msg_comp.format = "jpeg"
-        msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tobytes()
+            # read into CV2 format
+            img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+            # downsize
+            img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
 
-        # publish compressed image to visualization topic
-        self.pub_color_image_vis.publish(msg_comp)
+            # convert to compressed image ROS message
+            msg_comp = CompressedImage()
+            msg_comp.header = msg.header
+            msg_comp.format = "jpeg"
+            msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tobytes()
+
+            # publish compressed image to visualization topic
+            self.pub_color_image_vis.publish(msg_comp)
 
 
     def depth_callback(self, msg):
@@ -62,24 +72,26 @@ class VisTopicRepeaterNode:
         Callback for depth image from camera
         """
 
-        # read into CV2 format
-        img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
-        # downsize
-        img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
+        if self.show_depth:
 
-        #
-        # NOTE: depth image has data type 16UC1 which is not supported by JPG
-        #       but this is supported by PNG
-        #
+            # read into CV2 format
+            img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+            # downsize
+            img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
 
-        # convert to compressed image ROS message
-        msg_comp = CompressedImage()
-        msg_comp.header = msg.header
-        msg_comp.format = "png"
-        msg_comp.data = cv2.imencode(".png", img_resize)[1].tobytes()
+            #
+            # NOTE: depth image has data type 16UC1 which is not supported by JPG
+            #       but this is supported by PNG
+            #
 
-        # publish compressed image to visualization topic
-        self.pub_depth_image_vis.publish(msg_comp)
+            # convert to compressed image ROS message
+            msg_comp = CompressedImage()
+            msg_comp.header = msg.header
+            msg_comp.format = "png"
+            msg_comp.data = cv2.imencode(".png", img_resize)[1].tobytes()
+
+            # publish compressed image to visualization topic
+            self.pub_depth_image_vis.publish(msg_comp)
 
 
     def semantic_callback(self, msg):
@@ -87,19 +99,31 @@ class VisTopicRepeaterNode:
         Callback for semantic image from navmap
         """
 
-        # read into CV2 format
-        img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
-        # downsize
-        img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
+        if self.show_semantic:
 
-        # convert to compressed image ROS message
-        msg_comp = CompressedImage()
-        msg_comp.header = msg.header
-        msg_comp.format = "jpeg"
-        msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tobytes()
+            # read into CV2 format
+            img = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
+            # downsize
+            img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
 
-        # publish compressed image to visualization topic
-        self.pub_semantic_image_vis.publish(msg_comp)
+            # convert to compressed image ROS message
+            msg_comp = CompressedImage()
+            msg_comp.header = msg.header
+            msg_comp.format = "jpeg"
+            msg_comp.data = cv2.imencode(".jpg", img_resize)[1].tobytes()
+
+            # publish compressed image to visualization topic
+            self.pub_semantic_image_vis.publish(msg_comp)
+
+
+    def show_rgb_callback(self, msg: Bool):
+        self.show_rgb = msg.data
+
+    def show_semantic_callback(self, msg: Bool):
+        self.show_semantic = msg.data
+
+    def show_depth_callback(self, msg: Bool):
+        self.show_depth = msg.data
 
 
 if __name__ == '__main__':
