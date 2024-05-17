@@ -1240,6 +1240,19 @@ class CoreNode:
                     self.traversed_path.poses.append(current_pose)
                     self.traversed_path_last_update_time = current_time
 
+        
+        # update audio listener position if audio is playing
+        if self.audio.enable_feedback and self.audio.playing:
+            T_map2body = self.get_T_map2body()
+            
+            # get body position and look direction relative to map
+            body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+            # get body up direction relative to map
+            body_up_dir_map = self.get_body_up_direction(T_map2body)
+            
+            # update listener position for audio
+            self.audio.update_listener_position(body_pos_map, body_look_dir_map, body_up_dir_map)
+
 
         # # propogate the new pose to user feedback at the auxiliary feedback update rate
         # odom_time = msg.header.stamp.to_sec()
@@ -2216,6 +2229,7 @@ class CoreNode:
         body_up_dir_map = self.get_body_up_direction(T_map2body)
         
         # update audio listener position
+        # since this isn't updated by the odometry routine until audio starts playing
         self.audio.update_listener_position(body_pos_map, body_look_dir_map, body_up_dir_map)
 
         self.update_audio_feedback_local_obstacle_map(current_time)

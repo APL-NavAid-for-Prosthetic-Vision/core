@@ -334,21 +334,45 @@ if __name__ == '__main__':
         msg.seq_id = 0
         msg.sequential = False
         
+        segments = []
         segment = AudioPhraseSegment()
         segment.element = "notification_sound_1_short.mp3"
         segment.element_type = "audio_file"
         segment.clip_end_seconds = 0.31
         segment.volume_adjust_db = 5.0
+        segments.append(segment)
+
+        segment = AudioPhraseSegment()
+        segment.element = "11 o'clock at 1 feet"
+        segment.element_type = "text"
+        segment.clip_end_seconds = 0.31
+        segment.volume_adjust_db = 5.0
+        segments.append(segment)
+
+        segment = AudioPhraseSegment()
+        segment.element = "and"
+        segment.element_type = "text"
+        segment.clip_end_seconds = 0.31
+        segment.volume_adjust_db = 5.0
+        segments.append(segment)
+
+        segment = AudioPhraseSegment()
+        segment.element = "1 o'clock at 6 feet"
+        segment.element_type = "text"
+        segment.clip_end_seconds = 0.31
+        segment.volume_adjust_db = 5.0
+        segments.append(segment)
+
 
         phrase = AudioPhrase()
-        phrase.segments = [segment]
+        phrase.segments = segments
 
         pub_play_audio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
 
         try:
             inc = 0
             while not rospy.core.is_shutdown():
-                rospy.rostime.wallsleep(1.0)
+                rospy.rostime.wallsleep(10.0)
 
                 inc = inc + 1
                 inc = inc % 10
