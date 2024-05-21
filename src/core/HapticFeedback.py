@@ -41,7 +41,7 @@ class HapticFeedback:
 
         # Application parameters
         self.mode = HapticMode.PATH     # used externally
-        self.enable_feedback = True     # used externally
+        self.enable_feedback = False     # used externally
         self.feedback_update_rate = 4   # used externally
         
         self.actuation_duration = 0.02

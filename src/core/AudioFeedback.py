@@ -62,9 +62,9 @@ class AudioFeedback:
         # Application Parameters
         self.one_shot_debug = False
 
-        self.enable_feedback = True         # used externally
+        self.enable_feedback = False         # used externally
         self.enable_obstacle_alert = True   # used externally
-        self.enable_path_guidance = True    # used externally
+        self.enable_path_guidance = False    # used externally
         self.feedback_update_rate = 4       # used externally
 
         self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
@@ -72,7 +72,8 @@ class AudioFeedback:
         self.use_ding_for_obstacle_alert = True
         self.obstacle_announce_only_closest = False
         self.obstacle_limit_closest_to_announcement_range = False
-        self.obstacle_announce_range_from_center_deg = 45
+        self.obstacle_announce_range_from_center_near_deg = 90
+        self.obstacle_announce_range_from_center_far_deg = 45
         self.obstacle_announce_distance_near_ft = 2
         self.obstacle_announce_distance_far_ft = 6
         self.obstacle_clear_distance_near_ft = 6
@@ -251,8 +252,9 @@ class AudioFeedback:
         # divide the local space into directional "o'clock" zones (30 deg zones)
         # to compute the number of zones on one side of center, subtract 15 deg 
         # to account for half of the central zone
-        num_zones_each_side = int((self.obstacle_announce_range_from_center_deg - 15) // 30)
-        partial_end_zone_width = (self.obstacle_announce_range_from_center_deg - 15) % 30
+        max_obstacle_announce_range_from_center_deg = max(self.obstacle_announce_range_from_center_near_deg, self.obstacle_announce_range_from_center_far_deg)
+        num_zones_each_side = int((max_obstacle_announce_range_from_center_deg - 15) // 30)
+        partial_end_zone_width = (max_obstacle_announce_range_from_center_deg - 15) % 30
         if partial_end_zone_width > 5:
             # add additional end-zones when the announcement range extends at least
             # 5 degrees into partial ending zone regions
@@ -273,11 +275,6 @@ class AudioFeedback:
         #  2. clear points from the announcment histories that have become too distant
         #  3. categorize the points by announcement zone, finding the closest point in each zone
         #
-        # NOTE: iterate through the map points in reverse so that distant points can be removed 
-        #       during iteration as needed (since if a point is removed while iterating forward
-        #       then the point after it will be skipped in the next iteration)
-        #
-
         near_zones = [[] for i in range(num_zones)] # don't do [[]] * num_zones (it puts the same list object at all element positions)
         far_zones = [[] for i in range(num_zones)]
         near_zones_closest_index = [None] * num_zones
@@ -310,7 +307,7 @@ class AudioFeedback:
                 near_points_announced_body.append(point_body)
 
             # 3. categorize points by zone and find the closest point for each zoned region
-            if abs(point_heading_deg) > self.obstacle_announce_range_from_center_deg:
+            if abs(point_heading_deg) > self.obstacle_announce_range_from_center_near_deg:
                 # add point to unzoned region
                 near_unzoned.append(zoneElement)
             else:
@@ -341,7 +338,7 @@ class AudioFeedback:
                 far_points_announced_body.append(point_body)
 
             # 3. categorize points by zone and find the closest point for each zoned region
-            if abs(point_heading_deg) > self.obstacle_announce_range_from_center_deg:
+            if abs(point_heading_deg) > self.obstacle_announce_range_from_center_far_deg:
                 # add point to unzoned region
                 far_unzoned.append(zoneElement)
             else:
@@ -393,13 +390,6 @@ class AudioFeedback:
                 if self.one_shot_debug: print(f"heading: {obstacle_point_heading}, body: {obstacle_point_body}, distance: {math.sqrt(obstacle_square_distance)*self.meters_to_ft}")
 
                 # compute zone parameters
-                # skip points lieing outside the announcement zones
-                if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_deg:
-                    if not self.obstacle_limit_closest_to_announcement_range:
-                        closest_obstacle_processed = True
-                    continue
-                else:
-                    closest_obstacle_processed = True
                 obstacle_zone_index = (obstacle_point_heading + zone_origin_offset_from_center) // 30
                 obstacle_zone_index = int(min(max(0, obstacle_zone_index), num_zones-1))
 
@@ -409,6 +399,15 @@ class AudioFeedback:
                 far_threshold_met = False
                 # near announcement
                 if obstacle_square_distance <= announce_square_distance_near:
+
+                    # skip points lieing outside the near announcement angle
+                    if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_near_deg:
+                        if not self.obstacle_limit_closest_to_announcement_range:
+                            closest_obstacle_processed = True
+                        continue
+                    else:
+                        closest_obstacle_processed = True
+
                     near_threshold_met = True
 
                     if self.one_shot_debug:
@@ -421,6 +420,8 @@ class AudioFeedback:
                     if new_near_zones[obstacle_zone_index] is not None and obstacle_square_distance >= new_near_zones[obstacle_zone_index].square_distance:
                         continue    # a closer new obstacle exists
 
+                    # check if a closer prior announcement exists
+                    # unless a forced reannouncement has been requested
                     if not self.reannounce_obstacles:
 
                         # check previous near announcements in this zone
@@ -439,6 +440,15 @@ class AudioFeedback:
 
                 # far announcement
                 elif obstacle_square_distance <= announce_square_distance_far:
+
+                    # skip points lieing outside the far announcement angle
+                    if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_far_deg:
+                        if not self.obstacle_limit_closest_to_announcement_range:
+                            closest_obstacle_processed = True
+                        continue
+                    else:
+                        closest_obstacle_processed = True
+
                     #print(f"far_threshold_met:  obstacle_square_distance {obstacle_square_distance} <= announce_square_distance_far {announce_square_distance_far}")
                     far_threshold_met = True
 
@@ -548,24 +558,22 @@ class AudioFeedback:
                     continue
 
         # announce the newly queued zones
-        far_points_changed = False
-        near_points_changed = False
+        # far_points_changed = False
+        # near_points_changed = False
         new_announcements = []
         for zoneElement in new_near_zones:
             if zoneElement is not None:
                 # add new announcment
                 new_announcements.append(zoneElement)
-                #self.announce_obstacle(zoneElement)
                 # append to announcement history
                 self.obstacles_near_announced_map.append(zoneElement.point_map)
-                near_points_changed = True
+                #near_points_changed = True
                 #rospy.logwarn(f"near announcement: map {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*self.meters_to_ft} at {zoneElement.point_heading}")
         for zoneElement in new_far_zones:
             if zoneElement is not None:
                 new_announcements.append(zoneElement)
-                #self.announce_obstacle(zoneElement)
                 self.obstacles_far_announced_map.append(zoneElement.point_map)
-                far_points_changed = True
+                #far_points_changed = True
                 #rospy.logwarn(f"far announcement: map_point {zoneElement.point_map}, body {zoneElement.point_body}, distance: {math.sqrt(zoneElement.square_distance)*self.meters_to_ft} at {zoneElement.point_heading}")
         # announce all new obstacles
         if len(new_announcements) > 0:

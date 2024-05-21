@@ -84,7 +84,7 @@ class VisionFeedback:
         #        the feedback rate when using the Argus device.
         #
         self.mode = VisionMode.DEPTH
-        self.enable_feedback = True
+        self.enable_feedback = False
         self.enable_vision_override = False
         self.foreground_max_intensity = 225
         self.foreground_min_intensity = 20
@@ -102,7 +102,7 @@ class VisionFeedback:
         self.limit_landmark_visibility_depth = False
         self.landmark_max_depth_ft = 30.0
         self.landmark_shape = 'Pillar' #one of: {'Pillar', 'Point'}
-        self.landmark_size = 1.0
+        self.landmark_size = 0.1
         self.landmark_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
@@ -113,7 +113,7 @@ class VisionFeedback:
         self.limit_goal_visibility_depth = False
         self.goal_max_depth_ft = 30.0
         self.goal_shape = 'Pillar'   #one of: {'Pillar', 'Point'}
-        self.goal_size = 1.0
+        self.goal_size = 0.1
         self.goal_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = True
         self.goal_blink_rate = 1.5
@@ -168,10 +168,8 @@ class VisionFeedback:
     def setEnableFeedback(self, state):
         self.enable_feedback = state
         if not self.enable_feedback:
-            # clear vision feedback if disabled
+            # send empty frame to clear vision feedback upon disable
             img = np.zeros([self.stimROI.stim_width, self.stimROI.stim_height], np.uint8)
-
-            rospy.logwarn(f"setEnableFeedback {img.shape}")
             self.publishVisionFeedback(img, rospy.get_rostime())
 
 

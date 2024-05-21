@@ -391,7 +391,8 @@ class CoreNode:
         self.audio.set_use_ding_for_obstacle_alert(req.audio_use_ding_for_obstacle_alert)
         self.audio.obstacle_announce_only_closest = req.audio_obstacle_announce_only_closest
         self.audio.obstacle_limit_closest_to_announcement_range = req.audio_obstacle_limit_closest_to_announcement_range
-        self.audio.obstacle_announce_range_from_center_deg = req.audio_obstacle_announce_range_from_center_deg
+        self.audio.obstacle_announce_range_from_center_near_deg = req.audio_obstacle_announce_angle_from_center_near_deg
+        self.audio.obstacle_announce_range_from_center_far_deg = req.audio_obstacle_announce_angle_from_center_far_deg
         self.audio.obstacle_announce_distance_near_ft = req.audio_obstacle_announce_distance_near_ft
         self.audio.obstacle_announce_distance_far_ft = req.audio_obstacle_announce_distance_far_ft
         self.audio.obstacle_clear_distance_near_ft = req.audio_obstacle_clear_distance_near_ft
@@ -578,7 +579,8 @@ class CoreNode:
         resp.audio_use_ding_for_obstacle_alert = self.audio.use_ding_for_obstacle_alert
         resp.audio_obstacle_announce_only_closest = self.audio.obstacle_announce_only_closest
         resp.audio_obstacle_limit_closest_to_announcement_range = self.audio.obstacle_limit_closest_to_announcement_range
-        resp.audio_obstacle_announce_range_from_center_deg = self.audio.obstacle_announce_range_from_center_deg
+        resp.audio_obstacle_announce_angle_from_center_near_deg = self.audio.obstacle_announce_range_from_center_near_deg
+        resp.audio_obstacle_announce_angle_from_center_far_deg = self.audio.obstacle_announce_range_from_center_far_deg
         resp.audio_obstacle_announce_distance_near_ft = self.audio.obstacle_announce_distance_near_ft
         resp.audio_obstacle_announce_distance_far_ft = self.audio.obstacle_announce_distance_far_ft
         resp.audio_obstacle_clear_distance_near_ft = self.audio.obstacle_clear_distance_near_ft
