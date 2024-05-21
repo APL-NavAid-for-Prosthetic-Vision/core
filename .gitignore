@@ -9,4 +9,4 @@ __pycache__/
 .history/
 
 # Misc Files
-*.mp3
+#*.mp3
