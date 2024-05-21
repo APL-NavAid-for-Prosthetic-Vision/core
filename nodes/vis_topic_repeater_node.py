@@ -131,6 +131,4 @@ if __name__ == '__main__':
     node = VisTopicRepeaterNode()
             
     rospy.spin()
-
-    node.shutdown()
     

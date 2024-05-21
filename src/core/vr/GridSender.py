@@ -54,13 +54,18 @@ class GridSender:
     #sends json configurations from the json file to over tcp to Unity
     def send_config(self):
 
+        print("GridSender::Send_config()")
+
         #Reads configurations of the json file
         with open(self.cfg_file_path) as f:
             try:
                 self.configurations = json.load(f)
                 #check if the resolution's width and height are integers
-                width = self.configurations["resolution"][0]
-                height = self.configurations["resolution"][1]
+                height = self.configurations["resolution"][0]
+                width = self.configurations["resolution"][1]
+
+                print(f"configuring width {width} x height {height}")
+
                 if not isinstance(width, int) and width > 0:
                     print(f"GridSender: Error: The width configuration should be a integer greater than 0.")
                     sys.exit(1)
@@ -96,6 +101,9 @@ class GridSender:
             #close connection
             TCPClientSocket.close()
         except:
+            print(f"GridSender: Error sending configuration to VR device")
+            #close connection
+            TCPClientSocket.close()
             pass
                 
 

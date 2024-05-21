@@ -151,14 +151,14 @@ class VisionFeedback:
         self.pubVisionFeedback_Vis = rospy.Publisher("/vis/feedback/vision", Image, queue_size=1)
 
 
-    def setArgusFilterParamters(self, dog_WeightCenter, dog_WeightSurround, ce_ContrastGain, ce_InvariantPixelCountThreshold):
+    def setArgusFilterParameters(self, dog_WeightCenter, dog_WeightSurround, ce_ContrastGain, ce_InvariantPixelCountThreshold):
         self.argus_pipeline.weightCenter = dog_WeightCenter
         self.argus_pipeline.weightSurround = dog_WeightSurround
         self.argus_pipeline.contrastGain = ce_ContrastGain
         self.argus_pipeline.invariantPixelCountThreshold = ce_InvariantPixelCountThreshold
         
 
-    def getArgusFilterParamters(self):
+    def getArgusFilterParameters(self):
         return self.argus_pipeline.weightCenter, \
             self.argus_pipeline.weightSurround, \
             self.argus_pipeline.contrastGain, \

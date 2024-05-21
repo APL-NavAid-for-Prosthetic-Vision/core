@@ -464,10 +464,11 @@ class CoreNode:
         self.vr_cfg.blur_downsample = req.vr_blur_downsample
         self.vr_cfg.blur_iterations = req.vr_blur_iterations
         self.vr_cfg.blur_gamma_correction = req.vr_blur_gamma_correction
+        rospy.logwarn("Publish VRCfg")
         self.pub_vr_set_cfg.publish(self.vr_cfg)
 
         # Argus Filter
-        self.vision.setArgusFilterParamters(
+        self.vision.setArgusFilterParameters(
             req.argus_filter_dog_weight_center,
             req.argus_filter_dog_weight_surround,
             req.argus_filter_ce_contrast_gain,
@@ -606,7 +607,7 @@ class CoreNode:
         resp.argus_filter_dog_weight_center, \
         resp.argus_filter_dog_weight_surround, \
         resp.argus_filter_ce_contrast_gain, \
-        resp.argus_filter_ce_invariant_pixel_count = self.vision.getArgusFilterParamters()
+        resp.argus_filter_ce_invariant_pixel_count = self.vision.getArgusFilterParameters()
 
         # rosbag recording
         resp.is_rosbag_recording = self.rosbagRecorder.is_rosbag_recording()
