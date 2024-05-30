@@ -84,11 +84,11 @@ class VisionFeedback:
         #        the feedback rate when using the Argus device.
         #
         self.mode = VisionMode.DEPTH
-        self.enable_feedback = False
+        self.enable_feedback = True
         self.enable_vision_override = False
         self.foreground_max_intensity = 225
         self.foreground_min_intensity = 20
-        self.background_intensity = 13
+        self.background_intensity = 25 # 13
         self.overlay_intensity = 255
         self.remove_ground_plane = True
         # depth settings

@@ -40,7 +40,7 @@ class GridSender:
             print(f"GridSender: Error: {tcp_port} is an invalid tcp port. It must be between {port_lower_limit} and {port_upper_limit}.")
             sys.exit(1)
             
-        #check if udp is between the lower and upper limit    
+        #check if udp is between the lower and upper limit
         if port_lower_limit <= udp_port and udp_port <= port_upper_limit:
             self.udp_port = udp_port
         else:
@@ -50,11 +50,12 @@ class GridSender:
         # Create a UDP socket at client side
         self.UDPClientSocket = socket.socket(family=socket.AF_INET, type=socket.SOCK_DGRAM)
              
+        self.grid_counter = 0
         
     #sends json configurations from the json file to over tcp to Unity
     def send_config(self):
 
-        print("GridSender::Send_config()")
+        print("GridSender::send_config()")
 
         #Reads configurations of the json file
         with open(self.cfg_file_path) as f:
@@ -63,8 +64,6 @@ class GridSender:
                 #check if the resolution's width and height are integers
                 height = self.configurations["resolution"][0]
                 width = self.configurations["resolution"][1]
-
-                print(f"configuring width {width} x height {height}")
 
                 if not isinstance(width, int) and width > 0:
                     print(f"GridSender: Error: The width configuration should be a integer greater than 0.")
@@ -81,30 +80,35 @@ class GridSender:
 
         # Create a tcp socket at client side
         TCPClientSocket = socket.socket(family=socket.AF_INET, type=socket.SOCK_STREAM)
+        connected = False
         try:
             #set timeout period (sec)
-            timeout = 5            
+            timeout = 5   
             TCPClientSocket.settimeout(timeout)
             #connect to Unity server on Oculus Go
             TCPClientSocket.connect(serverSocket)
-            print(f"GridSender: Connected to {self.ip_address}:{self.tcp_port}")
-        except socket.timeout:
-            print(f"GridSender: Error: Connection timed out after {timeout} seconds...")
-            # sys.exit(1)
-            #close connection
-            TCPClientSocket.close()
+            connected = True
 
-        try:  
-            #send json to Unity server on Oculus Go
-            bytes_sent = TCPClientSocket.send(bytes(json.dumps(self.configurations), 'utf-8'))
-            print("GridSender: Sent configurations...")
-            #close connection
-            TCPClientSocket.close()
-        except:
-            print(f"GridSender: Error sending configuration to VR device")
-            #close connection
-            TCPClientSocket.close()
-            pass
+            print(f"GridSender: Connected to {self.ip_address}:{self.tcp_port}")
+
+        except socket.timeout:
+            print(f"GridSender: ERROR: Connection timed out after {timeout} seconds...")
+
+        if connected:
+            try:
+                print(f"GridSender: sending configuration:")
+                print(self.configurations)
+                print("/n")
+
+                #send json to Unity server on Oculus Go
+                bytes_sent = TCPClientSocket.send(bytes(json.dumps(self.configurations), 'utf-8'))
+                print(f"  ... {bytes_sent} bytes sent")
+
+            except:
+                print(f"GridSender: Error sending configuration to VR device")
+
+        #close connection
+        TCPClientSocket.close()
                 
 
     #sends a "width" by "height" integer array called "grid" over udp to Unity
@@ -113,7 +117,7 @@ class GridSender:
         #read with and height from the json dictionary
         height = self.configurations["resolution"][0]
         width = self.configurations["resolution"][1]
-        
+
         #check if grid is the right size
         if len(grid) != width * height:
             print(f"Error: Sent integer array has size of {len(grid)}. Must have an array of size {width}x{height}={width*height}, according to {self.cfg_file_path}.")
@@ -121,6 +125,10 @@ class GridSender:
         #turn the integer array into an array of bytes
         byteArray = bytearray(grid)
         
+        self.grid_counter = self.grid_counter + 1
+        if self.grid_counter % 10 == 0:
+            print(f"send_grid {self.grid_counter}: {width} x {height}  (size {len(byteArray)} bytes)")
+
         # # Create a UDP socket at client side
         # UDPClientSocket = socket.socket(family=socket.AF_INET, type=socket.SOCK_DGRAM)
 

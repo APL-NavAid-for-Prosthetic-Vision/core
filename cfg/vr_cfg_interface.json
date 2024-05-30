@@ -1,0 +1,1 @@
+{"resolution": [12, 20], "fov_width": 36.0, "fov_height": 22.0, "grid_rotation": 0.0, "depth": 1.0, "blur_kernel_size": "Small", "blur_interpolation": 0.5, "blur_downsample": 2, "blur_iterations": 2, "blur_gamma_correction": false}

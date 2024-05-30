@@ -12,8 +12,7 @@ from threading import Lock
 # ROS Imports
 import rospy
 from sensor_msgs.msg import Image
-from std_msgs.msg import Int32
-from core.msg import VRCfg
+from core.msg import VRSettings
 
 # Custom Imports
 from core.vr.GridSender import GridSender
@@ -47,17 +46,29 @@ class VRNode:
         self.initialized = False
         self.initialized_lock = Lock()
         self.last_vr_update_time = 0
+        self.json_output_file = os.path.join(self.json_output_dir, 'vr_cfg_interface.json')
+
+        # VR Settings
+        self.width = None
+        self.height = None
+        self.fov_width = None
+        self.fov_height = None
+        self.rotation = None
+        self.display_depth = None
+        self.blur_kernel_size = None
+        self.blur_interpolation = None
+        self.blur_downsample = None
+        self.blur_iterations = None
+        self.blur_gamma_correction = None
 
         # initialize VR settings from ROS parameters
-        self.set_cfg_from_ros_params()
-        
-        # create cfg file for sending parameters to the VR
-        self.json_output_file = os.path.join(self.json_output_dir, 'vr_cfg_last_run_output.json')
-        self.write_output_json()
+        #self.set_cfg_from_ros_params()
+        # write cfg file for sending parameters to the VR
+        # self.write_output_json()
 
         # GridSender
         self.grid_sender = GridSender(self.oculus_ip_address, self.tcp_port, self.udp_port, self.json_output_file)
-        self.update_cfg()
+        #self.update_cfg()
 
         # CV Bridge
         self.cv_bridge = CvBridge()
@@ -67,28 +78,84 @@ class VRNode:
 
         # Subscribers
         rospy.Subscriber("/feedback/vision", Image, self.vision_callback, queue_size=1, buff_size=8*1024*1024)
-        rospy.Subscriber("/vr/set_cfg", VRCfg, self.set_cfg_callback, queue_size=1)
-        # rospy.Subscriber("/vr_node/width", Int32, self.width_callback)
-        # rospy.Subscriber("/vr_node/height", Int32, self.height_callback)
-        # rospy.Subscriber("/vr_node/rotation", Int32, self.rotation_callback)
+        rospy.Subscriber("/vr/set_settings", VRSettings, self.set_settings_callback, queue_size=1)
 
 
-    def set_cfg_from_ros_params(self):
-        # load user_cfg from ROS params
-        app_cfg = AppCfg()
-        user_cfg = app_cfg.get_user_cfg()
-        # store cfg parameters
-        self.width = user_cfg["vision"]["width"]
-        self.height = user_cfg["vision"]["height"]
-        self.fov_width = user_cfg["vision"]["fov_width"]
-        self.fov_height = user_cfg["vision"]["fov_height"]
-        self.rotation = user_cfg["vision"]["rotation"]
-        self.display_depth = user_cfg["vr"]["display_depth"]
-        self.blur_kernel_size = user_cfg["vr"]["blur_kernel_size"]
-        self.blur_interpolation = user_cfg["vr"]["blur_interpolation"]
-        self.blur_downsample = user_cfg["vr"]["blur_downsample"]
-        self.blur_iterations = user_cfg["vr"]["blur_iterations"]
-        self.blur_gamma_correction = user_cfg["vr"]["blur_gamma_correction"]
+    def set_settings_callback(self, msg: VRSettings):
+
+        settings_changed = False
+
+        if self.width != msg.width:
+            print(f"  width {self.width} -> {msg.width}")
+            self.width = msg.width
+            settings_changed = True
+        if self.height != msg.height:
+            print(f"  height {self.height} -> {msg.height}")
+            self.height = msg.height
+            settings_changed = True
+        if self.fov_width != msg.fov_width:
+            print(f"  fov_width {self.fov_width} -> {msg.fov_width}")
+            self.fov_width = msg.fov_width
+            settings_changed = True
+        if self.fov_height != msg.fov_height:
+            print(f"  fov_height {self.fov_height} -> {msg.fov_height}")
+            self.fov_height = msg.fov_height
+            settings_changed = True
+        if self.rotation != msg.rotation:
+            print(f"  rotation {self.rotation} -> {msg.rotation}")
+            self.rotation = msg.rotation
+            settings_changed = True
+        if self.display_depth != msg.display_depth:
+            print(f"  display_depth {self.display_depth} -> {msg.display_depth}")
+            self.display_depth = msg.display_depth
+            settings_changed = True
+        if self.blur_kernel_size != msg.blur_kernel_size:
+            print(f"  blur_kernel_size {self.blur_kernel_size} -> {msg.blur_kernel_size}")
+            self.blur_kernel_size = msg.blur_kernel_size
+            settings_changed = True
+        if self.blur_interpolation != msg.blur_interpolation:
+            print(f"  blur_interpolation {self.blur_interpolation} -> {msg.blur_interpolation}")
+            self.blur_interpolation = msg.blur_interpolation
+            settings_changed = True
+        if self.blur_downsample != msg.blur_downsample:
+            print(f"  blur_downsample {self.blur_downsample} -> {msg.blur_downsample}")
+            self.blur_downsample = msg.blur_downsample
+            settings_changed = True
+        if self.blur_iterations != msg.blur_iterations:
+            print(f"  blur_iterations {self.blur_iterations} -> {msg.blur_iterations}")
+            self.blur_iterations = msg.blur_iterations
+            settings_changed = True
+        if self.blur_gamma_correction != msg.blur_gamma_correction:
+            print(f"  blur_gamma_correction {self.blur_gamma_correction} -> {msg.blur_gamma_correction}")
+            self.blur_gamma_correction = msg.blur_gamma_correction
+            settings_changed = True
+
+        if settings_changed:
+            print("settings changed:")
+            self.update_cfg()
+
+        with self.initialized_lock:
+            if self.initialized is False:
+                rospy.loginfo("VR Initialized")
+            self.initialized = True
+
+
+    # def set_cfg_from_ros_params(self):
+    #     # load user_cfg from ROS params
+    #     app_cfg = AppCfg()
+    #     user_cfg = app_cfg.get_user_cfg()
+    #     # store cfg parameters
+    #     self.width = user_cfg["vision"]["width"]
+    #     self.height = user_cfg["vision"]["height"]
+    #     self.fov_width = user_cfg["vision"]["fov_width"]
+    #     self.fov_height = user_cfg["vision"]["fov_height"]
+    #     self.rotation = user_cfg["vision"]["rotation"]
+    #     self.display_depth = user_cfg["vr"]["display_depth"]
+    #     self.blur_kernel_size = user_cfg["vr"]["blur_kernel_size"]
+    #     self.blur_interpolation = user_cfg["vr"]["blur_interpolation"]
+    #     self.blur_downsample = user_cfg["vr"]["blur_downsample"]
+    #     self.blur_iterations = user_cfg["vr"]["blur_iterations"]
+    #     self.blur_gamma_correction = user_cfg["vr"]["blur_gamma_correction"]
 
 
     # Generate output json file for sending current cfg parameters to the VR device
@@ -97,7 +164,7 @@ class VRNode:
         data['resolution'] = [self.height, self.width]
         data['fov_width'] = self.fov_width
         data['fov_height'] = self.fov_height
-        data['grid_rotation'] = self.rotation
+        data['grid_rotation'] = -self.rotation  # invert rotation direction for VR
         data['depth'] = self.display_depth
         data['blur_kernel_size'] = self.blur_kernel_size
         data['blur_interpolation'] = self.blur_interpolation
@@ -110,16 +177,20 @@ class VRNode:
 
 
     def update_cfg(self):
+
         # Generate json file
         self.write_output_json()
 
         # Send json file to device
-        self.initialized = False
-        while not self.initialized:
+        connected = False
+        last_time = None
+        while not connected:
             try:
                 self.grid_sender.send_config()
             except OSError:
-                rospy.logerr_once("Failed to send configs to Oculus. \nMaybe it isn't ON or isn't connected. Will keep trying...")
+                if last_time is None or rospy.get_time() - last_time > 5.0:
+                    rospy.logerr_once("Failed to send VR configuration to Oculus. Maybe it isn't ON or isn't connected. Will keep trying...")
+                    last_time = rospy.get_time()
                 
                 if rospy.is_shutdown():
                     return  # return to quit node if ROS is shutting down
@@ -127,16 +198,16 @@ class VRNode:
                     # attempt connection again periodically
                     time.sleep(1.0)
             else:
-                self.initialized = True
+                connected = True
 
 
     # Receive image to display
     def vision_callback(self, msg):
 
-        # with self.initialized_lock:
-        #     if not self.initialized:
-        #         print("GridSender: not initialized, return")
-        #         return
+        with self.initialized_lock:
+            if not self.initialized:
+                print("VR not initialized")
+                return
 
         # limit VR update to specified rate
         msg_time = msg.header.stamp.to_sec()
@@ -168,46 +239,6 @@ class VRNode:
             # Send array to VR headset
             self.grid_sender.send_grid(array)
 
-
-    def set_cfg_callback(self, msg: VRCfg):
-
-        settings_changed = False
-        if self.width != msg.width:
-            self.width = msg.width
-            settings_changed = True
-        if self.height != msg.height:
-            self.height = msg.height
-            settings_changed = True
-        if self.fov_width != msg.fov_width:
-            self.fov_width = msg.fov_width
-            settings_changed = True
-        if self.fov_height != msg.fov_height:
-            self.fov_height = msg.fov_height
-            settings_changed = True
-        if self.rotation != msg.rotation:
-            self.rotation = msg.rotation
-            settings_changed = True
-        if self.display_depth != msg.display_depth:
-            self.display_depth = msg.display_depth
-            settings_changed = True
-        if self.blur_kernel_size != msg.blur_kernel_size:
-            self.blur_kernel_size = msg.blur_kernel_size
-            settings_changed = True
-        if self.blur_interpolation != msg.blur_interpolation:
-            self.blur_interpolation = msg.blur_interpolation
-            settings_changed = True
-        if self.blur_downsample != msg.blur_downsample:
-            self.blur_downsample = msg.blur_downsample
-            settings_changed = True
-        if self.blur_iterations != msg.blur_iterations:
-            self.blur_iterations = msg.blur_iterations
-            settings_changed = True
-        if self.blur_gamma_correction != msg.blur_gamma_correction:
-            self.blur_gamma_correction = msg.blur_gamma_correction
-            settings_changed = True
-
-        if settings_changed:
-            self.update_cfg()
 
 
 # main function
@@ -250,12 +281,23 @@ if __name__ == '__main__':
                 init_fov_width = data['fov_width']
                 init_fov_height = data['fov_height']
 
-                print(f"")
-
             except json.decoder.JSONDecodeError:
                 print(f"GridSender: Error: {json_file_path} is not a properly formated json file.")
                 import sys
-                sys.exit(1)    
+                sys.exit(1)
+
+        # confirm/wait for connection to VR 
+        connected = False
+        while not connected:
+            try:
+                grid_sender.send_config()
+            except OSError:
+                print("Failed to communicate with Oculus. \nMaybe it isn't ON or isn't connected.")
+                # attempt connection again periodically
+                time.sleep(1.0)
+            else:
+                connected = True
+
 
         while True:
 

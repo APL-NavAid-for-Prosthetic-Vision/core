@@ -43,7 +43,7 @@ class VisionStimTab(WidgetBase, QWidget):
         self.height_spinbox.valueChanged.connect(self.gui_state_changed)
         self.height_spinbox.setRange(1, 1000)
         self.height_spinbox.setSingleStep(1)
-        self.height_spinbox.setValue(10)
+        self.height_spinbox.setValue(6)
         # fov width
         fov_width_label = QLabel("FOV Width (deg)")
         self.fov_width_dspinbox = QDoubleSpinBox()
@@ -59,7 +59,7 @@ class VisionStimTab(WidgetBase, QWidget):
         self.fov_height_dspinbox.valueChanged.connect(self.gui_state_changed)
         self.fov_height_dspinbox.setRange(1.0, 180.0)
         self.fov_height_dspinbox.setSingleStep(1.0)
-        self.fov_height_dspinbox.setValue(11.0)
+        self.fov_height_dspinbox.setValue(10.8)
         # rotation
         rotation_label = QLabel("Image Rotation (deg)")
         self.rotation_dspinbox = QDoubleSpinBox()

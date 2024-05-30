@@ -37,7 +37,7 @@ from rtabmap_ros.srv import LandmarksQuery, LandmarksQueryRequest, SelectedLandm
 from rtabmap_ros.msg import Landmark, Landmarks, RGBDSemanticDetection, ObstacleFrameData, MapManagerStats, ObstaclesLocalMap #, TrackedVisibilityPt, TrackedVisibilityPts
 from rviz_plugin_waypoint_selector.msg import Waypoints, Waypoint
 from core.srv import GUISettings, GUISettingsRequest, GUISettingsResponse, TactorIndexFunctions, TactorIndexFunctionsResponse, NavGoals, NavGoalsResponse, NavGoalsRequest
-from core.msg import VRCfg, NavStats
+from core.msg import VRSettings, NavStats
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse, Trigger, TriggerRequest, TriggerResponse, Empty, EmptyRequest, EmptyResponse
 from core import utility
@@ -45,6 +45,7 @@ from core.VisionFeedback import VisionMode, VisionFeedback
 from core.HapticFeedback import HapticMode, HapticFeedback
 from core.AudioFeedback import AudioFeedback
 from core.StimROI import StimROI
+from core.VR import VR
 from core.AppCfg import AppCfg
 from core.RosbagRecorder import RosbagRecorder
 
@@ -74,7 +75,7 @@ class CoreNode:
         # pass stim image object from here so that updates to
         # stim image parameters propogate throughout the application
         self.stimROI = StimROI()
-        self.vr_cfg = VRCfg()
+        self.vr = VR()
 
         # state information and processing routines for user feedback
         self.vision = VisionFeedback(self.stimROI)
@@ -204,7 +205,7 @@ class CoreNode:
         self.pub_ugv_goal = rospy.Publisher("/device_base/goal", Goal, queue_size=1)
         self.pub_trajectory = rospy.Publisher("/republish/0_rrt_pre_smooth", Path, queue_size=1)
         # other
-        self.pub_vr_set_cfg = rospy.Publisher("/vr/set_cfg", VRCfg, queue_size=1)
+        self.pub_vr_settings = rospy.Publisher("/vr/set_settings", VRSettings, queue_size=1)
         # debug
         self.pub_debug_img_1 = rospy.Publisher("/vis/core/debug_image1", Image, queue_size=1)
         self.pub_debug_img_1_count = 0
@@ -265,12 +266,14 @@ class CoreNode:
         self.proxy_landmarks_insert = rospy.ServiceProxy(self.srv_landmarks_insert_topic, LandmarksInsert)
         self.proxy_landmarks_remove = rospy.ServiceProxy(self.srv_landmarks_remove_topic, LandmarksRemove)
         
-
         # ROS services
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/indexed_tactor_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
         self.get_nav_goals_service = rospy.Service('/core/get_nav_goals', NavGoals, self.get_nav_goals_callback)
         #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
+
+        # initialize VR settings
+        self.pub_vr_settings.publish(self.vr.get_vr_settings_msg())
 
         # Call ROS services
         # setting this won't work unless we wait for ROS service to be available 
@@ -329,161 +332,169 @@ class CoreNode:
         #rospy.logwarn(f"\n\n==============\nGUI Settings Request\n{req}")
 
         if req.request_settings:
+            # just return current settings
             quick_resp = self.build_gui_settings_response()
             return quick_resp
-
-        # app settings
-        self.publish_debug_images = req.debug_images_enabled
-
-        # vision settings
-        self.vision.setEnableFeedback(req.vision_enable)
-        self.vision.enable_vision_override = req.vision_override
-        if req.vision_mode == "None":
-            self.vision.mode = VisionMode.NONE
-        elif req.vision_mode == "OnlyOverlays":
-            self.vision.mode = VisionMode.ONLY_OVERLAYS
-        elif req.vision_mode == "Passthrough":
-            self.vision.mode = VisionMode.PASSTHROUGH
-        elif req.vision_mode == "Depth":
-            self.vision.mode = VisionMode.DEPTH      
-        elif req.vision_mode == "Argus":
-            self.vision.mode = VisionMode.ARGUS
-        elif req.vision_mode == "Obstacle":
-            self.vision.mode = VisionMode.MAP_OBSTACLE
-        else:
-            rospy.logerr("Invalid vision_mode, mode not changed!")
-        self.vision.foreground_min_intensity = req.vision_foreground_min_intensity
-        self.vision.foreground_max_intensity = req.vision_foreground_max_intensity
-        self.vision.background_intensity = req.vision_background_intensity
-        self.vision.min_depth = req.vision_min_depth
-        self.vision.max_depth = req.vision_max_depth
-        self.vision.remove_ground_plane = req.vision_remove_ground
         
-        # stimulation parameters
-        self.stimROI.set_stimulation_parameters(
-            width=req.vision_width,
-            height=req.vision_height,
-            fov_width=req.vision_fov_width,
-            fov_height=req.vision_fov_height,
-            rotation_deg=req.vision_rotation,
-            argus_offset_x=req.argus_offset_x,
-            argus_offset_y=req.argus_offset_y
-        )
-        
-        # haptic settings
-        self.haptic.enable_feedback = req.haptic_enable
-        if req.haptic_mode == "Path":
-            self.haptic.mode = HapticMode.PATH
-        elif req.haptic_mode == "Landmark":
-            self.haptic.mode = HapticMode.LANDMARK
         else:
-            rospy.logerr("Invalid haptic_mode; mode not changed!")    
-        self.haptic.invert_y = req.haptic_invert_y
-        self.haptic.feedback_update_rate = req.haptic_pulse_rate
 
-        # audio settings
-        self.audio.enable_feedback = req.audio_enable
-        self.audio.enable_obstacle_alert = req.audio_enable_obstacle_alert
-        self.audio.enable_path_guidance = req.audio_enable_path_guidance
-        self.audio.feedback_update_rate = req.audio_update_rate
+            # otherwise update settings to match the settings in the request
 
-        # audio obstacle settings
-        self.audio.set_use_ding_for_obstacle_alert(req.audio_use_ding_for_obstacle_alert)
-        self.audio.obstacle_announce_only_closest = req.audio_obstacle_announce_only_closest
-        self.audio.obstacle_limit_closest_to_announcement_range = req.audio_obstacle_limit_closest_to_announcement_range
-        self.audio.obstacle_announce_range_from_center_near_deg = req.audio_obstacle_announce_angle_from_center_near_deg
-        self.audio.obstacle_announce_range_from_center_far_deg = req.audio_obstacle_announce_angle_from_center_far_deg
-        self.audio.obstacle_announce_distance_near_ft = req.audio_obstacle_announce_distance_near_ft
-        self.audio.obstacle_announce_distance_far_ft = req.audio_obstacle_announce_distance_far_ft
-        self.audio.obstacle_clear_distance_near_ft = req.audio_obstacle_clear_distance_near_ft
-        self.audio.obstacle_clear_distance_far_ft = req.audio_obstacle_clear_distance_far_ft
-        self.audio.obstacle_clearance_angle_deg = req.audio_obstacle_clearance_angle_deg
-        self.audio.obstacle_clearance_distance_near_ft = req.audio_obstacle_clearance_distance_near_ft
-        self.audio.obstacle_clearance_distance_far_ft = req.audio_obstacle_clearance_distance_far_ft
+            # app settings
+            self.publish_debug_images = req.debug_images_enabled
 
-        # landmark control
-        self.vision.show_landmark_mode = req.landmark_visibility
-        self.vision.show_occluded_landmarks = req.show_occluded_landmarks
-        self.vision.limit_landmark_visibility_depth = req.limit_landmark_visibility_depth
-        self.vision.landmark_max_depth_ft = req.landmark_max_depth_ft
-        self.vision.landmark_shape = req.landmark_shape
-        self.vision.landmark_size = req.landmark_size
-        self.vision.landmark_scaling = req.landmark_scaling
-        self.vision.landmark_blink_enable = req.landmark_blink_enable
-        self.vision.landmark_blink_rate = req.landmark_blink_rate
-        self.vision.landmark_elevation_clipping = req.landmark_elevation_clipping
+            # vision settings
+            self.vision.setEnableFeedback(req.vision_enable)
+            self.vision.enable_vision_override = req.vision_override
+            if req.vision_mode == "None":
+                self.vision.mode = VisionMode.NONE
+            elif req.vision_mode == "OnlyOverlays":
+                self.vision.mode = VisionMode.ONLY_OVERLAYS
+            elif req.vision_mode == "Passthrough":
+                self.vision.mode = VisionMode.PASSTHROUGH
+            elif req.vision_mode == "Depth":
+                self.vision.mode = VisionMode.DEPTH      
+            elif req.vision_mode == "Argus":
+                self.vision.mode = VisionMode.ARGUS
+            elif req.vision_mode == "Obstacle":
+                self.vision.mode = VisionMode.MAP_OBSTACLE
+            else:
+                rospy.logerr("Invalid vision_mode, mode not changed!")
+            self.vision.foreground_min_intensity = req.vision_foreground_min_intensity
+            self.vision.foreground_max_intensity = req.vision_foreground_max_intensity
+            self.vision.background_intensity = req.vision_background_intensity
+            self.vision.min_depth = req.vision_min_depth
+            self.vision.max_depth = req.vision_max_depth
+            self.vision.remove_ground_plane = req.vision_remove_ground
+            
+            # stimulation parameters
+            self.stimROI.set_stimulation_parameters(
+                width=req.vision_width,
+                height=req.vision_height,
+                fov_width=req.vision_fov_width,
+                fov_height=req.vision_fov_height,
+                rotation_deg=req.vision_rotation,
+                argus_offset_x=req.argus_offset_x,
+                argus_offset_y=req.argus_offset_y
+            )
+            
+            # haptic settings
+            self.haptic.enable_feedback = req.haptic_enable
+            if req.haptic_mode == "Path":
+                self.haptic.mode = HapticMode.PATH
+            elif req.haptic_mode == "Landmark":
+                self.haptic.mode = HapticMode.LANDMARK
+            else:
+                rospy.logerr("Invalid haptic_mode; mode not changed!")    
+            self.haptic.invert_y = req.haptic_invert_y
+            self.haptic.feedback_update_rate = req.haptic_pulse_rate
 
-        # goal control
-        self.vision.show_goal_mode = req.goal_visibility
-        self.vision.show_occluded_goals = req.show_occluded_goals
-        self.vision.limit_goal_visibility_depth = req.limit_goal_visibility_depth
-        self.vision.goal_max_depth_ft = req.goal_max_depth_ft
-        self.vision.goal_shape = req.goal_shape        
-        self.vision.goal_size = req.goal_size
-        self.vision.goal_scaling = req.goal_scaling
-        self.vision.goal_blink_enable = req.goal_blink_enable
-        self.vision.goal_blink_rate = req.goal_blink_rate
-        self.vision.goal_elevation_clipping = req.goal_elevation_clipping
-        # goal type
-        if self.goal_type != req.goal_type:
-            self.goal_type = req.goal_type
+            # audio settings
+            self.audio.enable_feedback = req.audio_enable
+            self.audio.enable_obstacle_alert = req.audio_enable_obstacle_alert
+            self.audio.enable_path_guidance = req.audio_enable_path_guidance
+            self.audio.feedback_update_rate = req.audio_update_rate
+
+            # audio obstacle settings
+            self.audio.set_use_ding_for_obstacle_alert(req.audio_use_ding_for_obstacle_alert)
+            self.audio.obstacle_announce_only_closest = req.audio_obstacle_announce_only_closest
+            self.audio.obstacle_limit_closest_to_announcement_range = req.audio_obstacle_limit_closest_to_announcement_range
+            self.audio.obstacle_announce_range_from_center_near_deg = req.audio_obstacle_announce_angle_from_center_near_deg
+            self.audio.obstacle_announce_range_from_center_far_deg = req.audio_obstacle_announce_angle_from_center_far_deg
+            self.audio.obstacle_announce_distance_near_ft = req.audio_obstacle_announce_distance_near_ft
+            self.audio.obstacle_announce_distance_far_ft = req.audio_obstacle_announce_distance_far_ft
+            self.audio.obstacle_clear_distance_near_ft = req.audio_obstacle_clear_distance_near_ft
+            self.audio.obstacle_clear_distance_far_ft = req.audio_obstacle_clear_distance_far_ft
+            self.audio.obstacle_clearance_angle_deg = req.audio_obstacle_clearance_angle_deg
+            self.audio.obstacle_clearance_distance_near_ft = req.audio_obstacle_clearance_distance_near_ft
+            self.audio.obstacle_clearance_distance_far_ft = req.audio_obstacle_clearance_distance_far_ft
+
+            # landmark control
+            self.vision.show_landmark_mode = req.landmark_visibility
+            self.vision.show_occluded_landmarks = req.show_occluded_landmarks
+            self.vision.limit_landmark_visibility_depth = req.limit_landmark_visibility_depth
+            self.vision.landmark_max_depth_ft = req.landmark_max_depth_ft
+            self.vision.landmark_shape = req.landmark_shape
+            self.vision.landmark_size = req.landmark_size
+            self.vision.landmark_scaling = req.landmark_scaling
+            self.vision.landmark_blink_enable = req.landmark_blink_enable
+            self.vision.landmark_blink_rate = req.landmark_blink_rate
+            self.vision.landmark_elevation_clipping = req.landmark_elevation_clipping
+
+            # goal control
+            self.vision.show_goal_mode = req.goal_visibility
+            self.vision.show_occluded_goals = req.show_occluded_goals
+            self.vision.limit_goal_visibility_depth = req.limit_goal_visibility_depth
+            self.vision.goal_max_depth_ft = req.goal_max_depth_ft
+            self.vision.goal_shape = req.goal_shape        
+            self.vision.goal_size = req.goal_size
+            self.vision.goal_scaling = req.goal_scaling
+            self.vision.goal_blink_enable = req.goal_blink_enable
+            self.vision.goal_blink_rate = req.goal_blink_rate
+            self.vision.goal_elevation_clipping = req.goal_elevation_clipping
+            # goal type
+            if self.goal_type != req.goal_type:
+                self.goal_type = req.goal_type
+                self.update_nav_goal()
+            else:
+                self.goal_type = req.goal_type
+
+            self.vision.goal_cueing_outside_fov = req.goal_cueing_outside_fov
+            self.vision.landmark_cueing_outside_fov = req.landmark_cueing_outside_fov
+            self.vision.visual_cueing_size = req.visual_cueing_size
+            self.vision.visual_cueing_blink_rate = req.visual_cueing_blink_rate
+            self.vision.goal_reached_cueing = req.visual_goal_reached_cueing
+
+            # mapping control
+            self.update_map_always_update(req.map_always_update)
+
+            # nav control
             self.update_nav_goal()
-        else:
-            self.goal_type = req.goal_type
+            if req.is_navigating and not self.is_navigating:
+                self.start_navigation()
+            elif not req.is_navigating and self.is_navigating:
+                self.stop_navigation()
 
-        self.vision.goal_cueing_outside_fov = req.goal_cueing_outside_fov
-        self.vision.landmark_cueing_outside_fov = req.landmark_cueing_outside_fov
-        self.vision.visual_cueing_size = req.visual_cueing_size
-        self.vision.visual_cueing_blink_rate = req.visual_cueing_blink_rate
-        self.vision.goal_reached_cueing = req.visual_goal_reached_cueing
+            # close map
+            if req.is_map_closed and not self.is_map_closed:
+                # should only be called once
+                self.close_rtabmap()
 
-        # mapping control
-        self.update_map_always_update(req.map_always_update)
+            # VR control
+            vr_settings_changed = self.vr.set_vr_parameters(
+                width=req.vision_width,
+                height=req.vision_height,
+                fov_width=req.vision_fov_width,
+                fov_height=req.vision_fov_height,
+                rotation=req.vision_rotation,
+                display_depth=req.vr_display_depth,
+                blur_kernel_size=req.vr_blur_kernel_size,
+                blur_interpolation=req.vr_blur_interpolation,
+                blur_downsample=req.vr_blur_downsample,
+                blur_iterations=req.vr_blur_iterations,
+                blur_gamma_correction=req.vr_blur_gamma_correction
+            )
+            if vr_settings_changed:
+                rospy.logwarn("Publish VRSettings")
+                self.pub_vr_settings.publish(self.vr.get_vr_settings_msg())
 
-        # nav control
-        self.update_nav_goal()
-        if req.is_navigating and not self.is_navigating:
-            self.start_navigation()
-        elif not req.is_navigating and self.is_navigating:
-            self.stop_navigation()
+            # Argus Filter
+            self.vision.setArgusFilterParameters(
+                req.argus_filter_dog_weight_center,
+                req.argus_filter_dog_weight_surround,
+                req.argus_filter_ce_contrast_gain,
+                req.argus_filter_ce_invariant_pixel_count
+            )
 
-        # close map
-        if req.is_map_closed and not self.is_map_closed:
-            # should only be called once
-            self.close_rtabmap()
+            # Rosbag Recording
+            if req.is_rosbag_recording == True and self.rosbagRecorder.is_rosbag_recording() == False:
+                rospy.loginfo(f"-----> ROSBAG RECORDING START REQUESTED:  (prefix {req.rosbag_output_file_prefix})")
+                self.rosbagRecorder.start(req.rosbag_output_file_prefix, req.rosbag_config_file)
+            elif req.is_rosbag_recording == False and self.rosbagRecorder.is_rosbag_recording() == True:
+                rospy.loginfo("-----> ROSBAG RECORDING STOP REQUESTED:")
+                self.rosbagRecorder.stop()
 
-        # VR control
-        self.vr_cfg.width = req.vision_width
-        self.vr_cfg.height = req.vision_height
-        self.vr_cfg.fov_width = req.vision_fov_width
-        self.vr_cfg.fov_height = req.vision_fov_height
-        self.vr_cfg.rotation = req.vision_rotation
-        self.vr_cfg.display_depth = req.vr_display_depth
-        self.vr_cfg.blur_kernel_size = req.vr_blur_kernel_size
-        self.vr_cfg.blur_interpolation = req.vr_blur_interpolation
-        self.vr_cfg.blur_downsample = req.vr_blur_downsample
-        self.vr_cfg.blur_iterations = req.vr_blur_iterations
-        self.vr_cfg.blur_gamma_correction = req.vr_blur_gamma_correction
-        rospy.logwarn("Publish VRCfg")
-        self.pub_vr_set_cfg.publish(self.vr_cfg)
-
-        # Argus Filter
-        self.vision.setArgusFilterParameters(
-            req.argus_filter_dog_weight_center,
-            req.argus_filter_dog_weight_surround,
-            req.argus_filter_ce_contrast_gain,
-            req.argus_filter_ce_invariant_pixel_count
-        )
-
-        # Rosbag Recording
-        if req.is_rosbag_recording == True and self.rosbagRecorder.is_rosbag_recording() == False:
-            rospy.loginfo(f"-----> ROSBAG RECORDING START REQUESTED:  (prefix {req.rosbag_output_file_prefix})")
-            self.rosbagRecorder.start(req.rosbag_output_file_prefix, req.rosbag_config_file)
-        elif req.is_rosbag_recording == False and self.rosbagRecorder.is_rosbag_recording() == True:
-            rospy.loginfo("-----> ROSBAG RECORDING STOP REQUESTED:")
-            self.rosbagRecorder.stop()
-
-        return self.build_gui_settings_response()
+            return self.build_gui_settings_response()
 
 
     def build_gui_settings_response(self):
@@ -560,6 +571,14 @@ class CoreNode:
         resp.argus_offset_x = self.stimROI.argus_offset_x
         resp.argus_offset_y = self.stimROI.argus_offset_y
 
+        # VR parameters
+        resp.vr_display_depth = self.vr.display_depth
+        resp.vr_blur_kernel_size = self.vr.blur_kernel_size
+        resp.vr_blur_interpolation = self.vr.blur_interpolation
+        resp.vr_blur_downsample = self.vr.blur_downsample
+        resp.vr_blur_iterations = self.vr.blur_iterations
+        resp.vr_blur_gamma_correction = self.vr.blur_gamma_correction
+
         # haptic settings
         resp.haptic_enable = self.haptic.enable_feedback
         if self.haptic.mode is HapticMode.PATH:
@@ -594,14 +613,6 @@ class CoreNode:
         resp.map_always_update = self.map_always_update
         resp.is_navigating = self.is_navigating
         resp.is_map_closed = self.is_map_closed
-
-        # VR control
-        resp.vr_display_depth = self.vr_cfg.display_depth
-        resp.vr_blur_kernel_size = self.vr_cfg.blur_kernel_size
-        resp.vr_blur_interpolation = self.vr_cfg.blur_interpolation
-        resp.vr_blur_downsample = self.vr_cfg.blur_downsample
-        resp.vr_blur_iterations = self.vr_cfg.blur_iterations
-        resp.vr_blur_gamma_correction = self.vr_cfg.blur_gamma_correction
 
         # Argus Filter
         resp.argus_filter_dog_weight_center, \

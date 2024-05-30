@@ -18,6 +18,18 @@ if __name__ == "__main__":
     #grid_sender.send_test_grid(duration=99999, grid_type = 'checkerboard')
     #grid_sender.send_test_grid(duration=99999, grid_type = 'grid_wave')
     
+    # confirm/wait for connection to VR 
+    connected = False
+    while not connected:
+        try:
+            grid_sender.send_config()
+        except OSError:
+            print("Failed to send VR configuration to Oculus. \nMaybe it isn't ON or isn't connected.")
+            # attempt connection again periodically
+            time.sleep(1.0)
+        else:
+            connected = True
+
     loop_count = 1
     while True:
 
