@@ -1,5 +1,5 @@
 import os
-from core.vr.GridSender import GridSender
+from core.src.core.GridSender import GridSender
 
 import time
 import math

@@ -20,6 +20,16 @@ user_cfg:
     argus_offset_y: 0 # (pixels) vertical offset of output FOV relative to the center of input image from the camera
                       #          (measured relative to the y-axis of the input image)
 
+  # VR Headset
+  # These settings apply when using VR as the vision feedback device
+  vr:
+    display_depth: 1.0            # (meters) the apparent distance of the display from the viewpoint of the user (Must be float greater than 0)
+    blur_kernel_size: "Small"     # must be 'Big', 'Medium', or 'Small'
+    blur_interpolation: 0.5       # must be a float between 0 and 1, inclusive
+    blur_downsample: 2            # must be a integer between 0 and 4, inclusive
+    blur_iterations: 2            # must be a integer between 1 and 8, inclusive
+    blur_gamma_correction: False  # a boolean value on whether to use gamma correction
+
   # haptic feedback
   haptic:
     invert_y: False   # flip tactor placement for up/down directions
@@ -37,13 +47,3 @@ user_cfg:
       contrast_gain: 2    # (valid range [2,10]) contrast gain, set to 2 for min contrast (cannot turn off)
       invariant_pixel_count: 100  # (valid range [1,240]) pixel count (ordered by brightness) at which to set the invariant brightness level (set in CFS - clinical fitting system)
 
-
-  # Settings specific to the VR Headset
-  # These settings apply when using VR as the vision feedback device
-  vr:
-    display_depth: 1.0            # (meters) the apparent distance of the display from the viewpoint of the user (Must be float greater than 0)
-    blur_kernel_size: "Small"     # must be 'Big', 'Medium', or 'Small'
-    blur_interpolation: 0.5       # must be a float between 0 and 1, inclusive
-    blur_downsample: 2            # must be a integer between 0 and 4, inclusive
-    blur_iterations: 2            # must be a integer between 1 and 8, inclusive
-    blur_gamma_correction: False  # a boolean value on whether to use gamma correction

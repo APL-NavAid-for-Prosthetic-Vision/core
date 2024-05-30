@@ -475,7 +475,7 @@ class CoreNode:
                 blur_gamma_correction=req.vr_blur_gamma_correction
             )
             if vr_settings_changed:
-                rospy.logwarn("Publish VRSettings")
+                #rospy.logwarn("Publish VRSettings")
                 self.pub_vr_settings.publish(self.vr.get_vr_settings_msg())
 
             # Argus Filter

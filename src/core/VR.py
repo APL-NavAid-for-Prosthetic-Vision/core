@@ -43,6 +43,7 @@ class VR:
         self.blur_gamma_correction = userinfo['vr']['blur_gamma_correction']
 
 
+
     def set_vr_parameters(self, **kwargs):
 
         settings_changed = False
