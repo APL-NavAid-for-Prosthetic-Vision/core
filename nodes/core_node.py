@@ -1951,6 +1951,8 @@ class CoreNode:
         nav_stats.optimal_distance = utility.integrate_total_path_length_2D(optimal_path)
         self.pub_nav_stats.publish(nav_stats)
 
+        print(f"\nNav Stats:\n{nav_stats}\n\n")
+
         # clear variables for next time
         with self.traversed_path_lock:
             self.traversed_path = None

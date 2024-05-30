@@ -55,7 +55,6 @@ class VisionFeedback:
 
         # ROS parameters
         app_cfg = AppCfg()
-        userinfo = app_cfg.get_user_cfg()
 
         self.caminfo = app_cfg.get_cam_cfg()
         self.fx = self.caminfo.K[0]
@@ -84,11 +83,11 @@ class VisionFeedback:
         #        the feedback rate when using the Argus device.
         #
         self.mode = VisionMode.DEPTH
-        self.enable_feedback = True
+        self.enable_feedback = False
         self.enable_vision_override = False
         self.foreground_max_intensity = 225
-        self.foreground_min_intensity = 20
-        self.background_intensity = 25 # 13
+        self.foreground_min_intensity = 30
+        self.background_intensity = 0
         self.overlay_intensity = 255
         self.remove_ground_plane = True
         # depth settings
@@ -97,7 +96,7 @@ class VisionFeedback:
         self.max_depth = 4.0    # meters, this is the maximum displayed depth
         self.invert_depth_intensity = False
         # landmarks
-        self.show_landmark_mode = 'All' # one of: {'None', 'Selected', 'All'}
+        self.show_landmark_mode = 'None' # one of: {'None', 'Selected', 'All'}
         self.show_occluded_landmarks = False
         self.limit_landmark_visibility_depth = False
         self.landmark_max_depth_ft = 30.0
@@ -106,7 +105,7 @@ class VisionFeedback:
         self.landmark_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
-        self.landmark_elevation_clipping = False
+        self.landmark_elevation_clipping = True
         # nav goals
         self.show_goal_mode = 'None' # one of: {'None', 'Waypoint', 'FinalGoal', 'Path'}
         self.show_occluded_goals = False
