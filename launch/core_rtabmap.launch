@@ -32,7 +32,6 @@
     <arg name="use_audio"       default="true"/>
     <!-- vr -->
     <arg name="oculus_ip_address"     default="192.168.3.102"/>
-    <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
 
     <!-- rosbags -->
     <arg name="rosbag_file_path"    default="/home/slamr01/workspace/rosbags/test.bag"/>
@@ -113,7 +112,6 @@
             if="$(eval arg('vision_mode') == 'vr')" >
             <remap from="/vr_node/vision" to="/user_feedback_node/vision"/>
             <param name="oculus_ip_address" value="$(arg oculus_ip_address)"/>
-            <param name="json_output_dir"     value="$(arg vr_json_output_dir)"/>
         </node>
         <node pkg="core" type="argus_node.py" name="argus_node" output="screen" 
             if="$(eval arg('vision_mode') == 'argus')">

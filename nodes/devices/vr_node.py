@@ -2,20 +2,22 @@
 
 # Python Imports
 import os
-
-from cv_bridge import CvBridge
-import numpy as np
+import socket
 import json
 import time
+import sys
+import time
+
+import numpy as np
 from threading import Lock
 
 # ROS Imports
 import rospy
+from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
 from core.msg import VRSettings
 
 # Custom Imports
-from core.GridSender import GridSender
 from core.AppCfg import AppCfg
 
 
@@ -34,7 +36,6 @@ class VRNode:
         rospy.init_node('vr_node', anonymous=True)        
 
         # ROS Paramters
-        self.json_output_dir = rospy.get_param('~json_output_dir', os.path.join(os.path.dirname(__file__))) # path to directory for writing json files to communicate with the vr app
         self.oculus_ip_address = rospy.get_param('~oculus_ip_address', "192.168.0.10")
         self.tcp_port = rospy.get_param('~tcp_port', 11000) # tcp port that will be used to send configurations
         self.udp_port = rospy.get_param('~udp_port', 9997)  # udp port that will be used to stream images
@@ -42,11 +43,35 @@ class VRNode:
 
         rospy.loginfo(f"OCULUS IP: {self.oculus_ip_address}")
 
+        # ip validation
+        try:
+            # check if ip is valid
+            socket.inet_aton(self.oculus_ip_address)
+        except socket.error:
+            rospy.logerr(f"VRNode: CRITICAL ERROR: {self.oculus_ip_address} is an invalid ip address.  --- TERMINATING NODE ---")
+            sys.exit(1)
+        
+        # port validation
+        # check if tcp is between the lower and upper limit
+        port_lower_limit = 1024
+        port_upper_limit = 65535        
+        if self.tcp_port < port_lower_limit or self.tcp_port > port_upper_limit:
+            rospy.logerr(f"VRNode: CRITICAL ERROR: {self.tcp_port} is an invalid tcp port. It must be between {port_lower_limit} and {port_upper_limit}.  --- TERMINATING NODE ---")
+            sys.exit(1)
+            
+        #check if udp is between the lower and upper limit
+        if self.udp_port < port_lower_limit or self.udp_port > port_upper_limit:
+            rospy.logerr(f"VRNode: CRITICAL ERROR: {self.udp_port} is an invalid udp port. It must be between {port_lower_limit} and {port_upper_limit}.  --- TERMINATING NODE ---")
+            sys.exit(1)
+
+        # Create a UDP socket at client side
+        self.UDPClientSocket = socket.socket(family=socket.AF_INET, type=socket.SOCK_DGRAM)
+             
+
         # state parameters
         self.initialized = False
         self.initialized_lock = Lock()
         self.last_vr_update_time = 0
-        self.json_output_file = os.path.join(self.json_output_dir, 'vr_interface.json')
 
         # VR Settings
         self.width = None
@@ -60,9 +85,6 @@ class VRNode:
         self.blur_downsample = None
         self.blur_iterations = None
         self.blur_gamma_correction = None
-
-        # GridSender
-        self.grid_sender = GridSender(self.oculus_ip_address, self.tcp_port, self.udp_port, self.json_output_file)
 
         # CV Bridge
         self.cv_bridge = CvBridge()
@@ -139,35 +161,61 @@ class VRNode:
 
     def update_cfg(self):
         '''
-        Send current VR settings to VR device
+        Send current VR settings over TCP to Unity App running on VR Device
         '''
 
-        # Generate json file
-        self.write_output_json()
+        #print("VRNode::update_cfg()")
 
-        # Send json file to device
         connected = False
-        last_time = None
+        last_attempt_time = None
         while not connected:
+            
+            # Create a tcp socket at client side
+            TCPClientSocket = socket.socket(family=socket.AF_INET, type=socket.SOCK_STREAM)
+            
             try:
-                self.grid_sender.send_config()
-            except OSError:
-                if last_time is None or rospy.get_time() - last_time > 5.0:
+                # configure socket timeout
+                timeout = 5   # seconds
+                TCPClientSocket.settimeout(timeout)
+
+                # connect to Unity server on Oculus Go
+                serverSocket = (self.oculus_ip_address, self.tcp_port)
+                TCPClientSocket.connect(serverSocket)
+
+                #print(f"VRNode: Connected to {self.ip_address}:{self.tcp_port}")
+
+                # send VR paramters to Unity server on VR device formatted as json data
+                bytes_sent = TCPClientSocket.send(bytes(json.dumps(self.get_json_formatted_params()), 'utf-8'))
+                
+                #print(f"  ... {bytes_sent} bytes sent")
+
+                connected = True
+
+            except socket.timeout:
+                rospy.logerr(f"VRNode: ERROR: connection timeout after {timeout} seconds sending configuration to VR device...")
+
+            except socket.error:
+                rospy.logerr(f"VRNode: ERROR: socket error sending configuration to VR device")
+
+            finally:
+                # close connection
+                TCPClientSocket.close()
+
+            if not connected:
+                if last_attempt_time is None or rospy.get_time() - last_attempt_time > 5.0:
                     rospy.logerr("Failed to send VR configuration to Oculus. Maybe it isn't ON or isn't connected. Will keep trying...")
-                    last_time = rospy.get_time()
+                    last_attempt_time = rospy.get_time()
                 
                 if rospy.is_shutdown():
                     return  # return to quit node if ROS is shutting down
                 else:
                     # attempt connection again periodically
                     time.sleep(1.0)
-            else:
-                connected = True
 
     
-    def write_output_json(self):
+    def get_json_formatted_params(self):
         '''
-        Generate output json file for sending current cfg parameters to the VR device
+        Format VR settings for json data format used by VR device
         '''
 
         data = {}
@@ -181,9 +229,7 @@ class VRNode:
         data['blur_downsample'] = self.blur_downsample
         data['blur_iterations'] = self.blur_iterations
         data['blur_gamma_correction'] = self.blur_gamma_correction
-    
-        with open(self.json_output_file, 'w') as outfile:
-            json.dump(data, outfile)
+        return data
 
 
     def vision_callback(self, msg):
@@ -202,12 +248,29 @@ class VRNode:
             
             self.last_vr_update_time = msg_time
 
-            # Convert message to CV image
+            # convert message to CV image
             image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+
+            # check image size
+            if image.shape[0] != self.height or image.shape[1] != self.width:
+                rospy.logerr(f"ERROR: Received VR image size {image.shape} does not match configured size {self.width}x{self.height}.")
+                return
 
             # Resize Image
             #image = cv2.resize(image, (self.user_cfg["vision"]["width"], self.user_cfg["vision"]["height"]), interpolation=cv2.INTER_AREA)
+            
+            # Convert image to byte array
             image_uint8 = image.astype(np.uint8)
+            tmp_img = np.flip(image_uint8, axis=0)
+            tmp_img = np.flip(tmp_img, axis=1)
+            byteArray = bytearray(tmp_img.flatten())
+            
+            try:
+                # Send byte array to server using UDP socket
+                serverAddressPort = (self.oculus_ip_address, self.udp_port)        
+                self.UDPClientSocket.sendto(byteArray, serverAddressPort)
+            except socket.error:
+                rospy.logerr("ERROR: problem sending image frame to VR Device over UDP socket")
 
             # Publish image for debug visualization
             if self.pubVisionDebug.get_num_connections() > 0:            
@@ -215,17 +278,123 @@ class VRNode:
                 msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
                 self.pubVisionDebug.publish(msg)
 
-            # Convert image to byte array
-            image_uint8 = np.flip(image_uint8, axis=0)
-            image_uint8 = np.flip(image_uint8, axis=1)
-            array = image_uint8.flatten()
 
-            #if array.shape[0] != 60:
-            #    rospy.logerr(f"Array shape {array.shape}")
 
-            # Send array to VR headset
-            self.grid_sender.send_grid(array)
+    
+    ### Legacy Methods ###
 
+    def write_settings_to_json(self):
+        '''
+        Write VR settings to JSON file
+        '''
+        with open(self.json_output_file, 'w') as outfile:
+            json.dump(self.get_json_formatted_params(), outfile)
+
+
+    def load_settings_from_json(self, cfg_file_path):
+        '''
+        Read VR settings from JSON file
+        '''
+
+        # check if configuration file exists
+        if not os.path.isfile(cfg_file_path):
+            rospy.logerr(f"ERROR: cfg_file_path '{cfg_file_path}' does not exist.")
+            return None
+
+        # read configurations from json file
+        json_data = None
+        with open(cfg_file_path) as f:
+            try:
+                # load data from file
+                json_data = json.load(f)
+
+                #check if the resolution's width and height are integers
+                height = json_data["resolution"][0]
+                width = json_data["resolution"][1]
+                if not isinstance(width, int) and width > 0:
+                    rospy.logerr(f"VRNode: ERROR: The width configuration should be a integer greater than 0.")
+                    return None
+                if not isinstance(height, int) and height > 0:
+                    rospy.logerr(f"VRNode: ERROR: The height configuration should be a integer greater than 0.")
+                    return None
+                    
+            except json.decoder.JSONDecodeError:
+                rospy.logerr(f"ERROR: {self.cfg_file_path} is not a properly formated json file.")
+                return None
+        
+        return json_data
+
+
+
+    def send_test_grid(self, duration, grid_type='checkerboard'):
+        """
+        sends a test "width" by "height" integer array over udp to Unity for a specified duration
+
+        type: 'checkerboard' or 'grid_wave'
+        """
+
+        print("send_test_grid() has not yet been updated to work with refactored VRNode class")
+    
+    #     #send configuration first
+    #     self.send_config()
+        
+    #     #create server address port
+    #     serverAddressPort  = (self.ip_address, self.udp_port)
+    
+    #     #create a UDP socket at client side
+    #     UDPClientSocket = socket.socket(family=socket.AF_INET, type=socket.SOCK_DGRAM)
+
+    #     #------------create sample pattern wave pattern------------
+    #     height = self.configurations["resolution"][0]
+    #     width = self.configurations["resolution"][1]
+        
+    #     #set beginning time for pattern to start
+    #     t = time.time()
+    #     t_prev = time.time()
+        
+    #     print("Sending Test Grid")
+        
+    #     #keep looping for a certain duration
+    #     while duration > t - t_prev:
+        
+    #         #buffer that will contain an array of bytes
+    #         buffer = []
+            
+    #         #time in seconds since the program started
+    #         t = time.time()
+            
+    #         # create grid pattern
+    #         if grid_type == 'checkerboard':
+    #             # checkerboard pattern
+    #             count = 0
+    #             for i in range(height):
+    #                 if (width % 2) == 0:
+    #                     count += 1
+    #                 for j in range(width):
+    #                     value = (count % 2) * 255
+    #                     count += 1
+    #                     #add value to buffer
+    #                     buffer.append(int(value))
+    #         elif grid_type == 'grid_wave':
+    #             # grid wave pattern
+    #             for i in range(width):
+    #                 for j in range(height):
+    #                     #math function to create pattern
+    #                     it = i-width/2
+    #                     jt = j-height/2
+    #                     value = 127.5 * math.cos(-t+(it**2+jt**2)**(.5))+127.5
+    #                     #add value to buffer
+    #                     buffer.append(int(value))
+            
+    #         # convert pattern into a byte array
+    #         byteArray = bytearray(buffer)
+            
+    #         # send grid to server using created UDP socket
+    #         UDPClientSocket.sendto(byteArray, serverAddressPort)
+            
+    #         # sleep for a short duration
+    #         time.sleep(0.05)
+    
 
 
 # main function
@@ -246,107 +415,108 @@ if __name__ == '__main__':
     # this test dynamically changes the size of the image sending multiple configs to the headset
 
     else:
+        print("Main Test has not yet been updated to work with refactored VRNode class")
 
-        import math
-        oculus_ip_address = "192.168.3.102"
-        tcp_port = 11000    #tcp port that will be used to send configurations
-        udp_port = 9997     #udp port that will be used to stream images
-        json_file_path = os.path.join(os.path.dirname(__file__), '../../cfg/vr_cfg_test.json')  # path to cfg file for vr device
+        # import math
+        # oculus_ip_address = "192.168.3.102"
+        # tcp_port = 11000    #tcp port that will be used to send configurations
+        # udp_port = 9997     #udp port that will be used to stream images
+        # json_file_path = os.path.join(os.path.dirname(__file__), '../../cfg/vr_cfg_test.json')  # path to cfg file for vr device
 
-        # initialize grid sender
-        grid_sender = GridSender(oculus_ip_address , tcp_port, udp_port, json_file_path)
+        # # initialize grid sender
+        # grid_sender = GridSender(oculus_ip_address , tcp_port, udp_port, json_file_path)
         
-        grid_type='grid_wave' #'checkerboard'
-        duration = 2
+        # grid_type='grid_wave' #'checkerboard'
+        # duration = 2
 
-        with open(json_file_path) as f:
-            try:
-                data = json.load(f)
-                #check if the resolution's width and height are integers
-                init_height = data["resolution"][0]
-                init_width = data["resolution"][1]
-                init_fov_width = data['fov_width']
-                init_fov_height = data['fov_height']
+        # with open(json_file_path) as f:
+        #     try:
+        #         data = json.load(f)
+        #         #check if the resolution's width and height are integers
+        #         init_height = data["resolution"][0]
+        #         init_width = data["resolution"][1]
+        #         init_fov_width = data['fov_width']
+        #         init_fov_height = data['fov_height']
 
-            except json.decoder.JSONDecodeError:
-                print(f"GridSender: Error: {json_file_path} is not a properly formated json file.")
-                import sys
-                sys.exit(1)
+        #     except json.decoder.JSONDecodeError:
+        #         print(f"GridSender: Error: {json_file_path} is not a properly formated json file.")
+        #         import sys
+        #         sys.exit(1)
 
-        # confirm/wait for connection to VR 
-        connected = False
-        while not connected:
-            try:
-                grid_sender.send_config()
-            except OSError:
-                print("Failed to communicate with Oculus. \nMaybe it isn't ON or isn't connected.")
-                # attempt connection again periodically
-                time.sleep(1.0)
-            else:
-                connected = True
+        # # confirm/wait for connection to VR 
+        # connected = False
+        # while not connected:
+        #     try:
+        #         grid_sender.send_config()
+        #     except OSError:
+        #         print("Failed to communicate with Oculus. \nMaybe it isn't ON or isn't connected.")
+        #         # attempt connection again periodically
+        #         time.sleep(1.0)
+        #     else:
+        #         connected = True
 
 
-        while True:
+        # while True:
 
-            height = init_height
-            width = init_width
+        #     height = init_height
+        #     width = init_width
 
-            for loop_count in range(3):
+        #     for loop_count in range(3):
 
-                print(f"Test Grid Loop {loop_count};   width {width} x height {height}")
+        #         print(f"Test Grid Loop {loop_count};   width {width} x height {height}")
 
-                # update cfg file
-                data['resolution'] = [height, width]
-                data['fov_width'] = init_fov_width + loop_count*10
-                data['fov_height'] = init_fov_height + loop_count*10
-                with open(json_file_path, 'w') as outfile:
-                    json.dump(data, outfile)
+        #         # update cfg file
+        #         data['resolution'] = [height, width]
+        #         data['fov_width'] = init_fov_width + loop_count*10
+        #         data['fov_height'] = init_fov_height + loop_count*10
+        #         with open(json_file_path, 'w') as outfile:
+        #             json.dump(data, outfile)
 
-                #send configuration first
-                grid_sender.send_config()
+        #         #send configuration first
+        #         grid_sender.send_config()
 
-                #set beginning time for pattern to start
-                t = time.time()
-                t_prev = time.time()
+        #         #set beginning time for pattern to start
+        #         t = time.time()
+        #         t_prev = time.time()
                 
-                #keep looping for a certain duration
-                while duration > t - t_prev:
+        #         #keep looping for a certain duration
+        #         while duration > t - t_prev:
                 
-                    #buffer that will contain an array of bytes
-                    buffer = []
+        #             #buffer that will contain an array of bytes
+        #             buffer = []
                     
-                    #time in seconds since the program started
-                    t = time.time()
+        #             #time in seconds since the program started
+        #             t = time.time()
                     
-                    # create grid pattern
-                    if grid_type == 'checkerboard':
-                        # checkerboard pattern
-                        count = 0
-                        for i in range(height):
-                            if (width % 2) == 0:
-                                count += 1
-                            for j in range(width):
-                                value = (count % 2) * 255
-                                count += 1
-                                #add value to buffer
-                                buffer.append(int(value))
-                    elif grid_type == 'grid_wave':
-                        # grid wave pattern
-                        for i in range(width):
-                            for j in range(height):
-                                #math function to create pattern
-                                it = i-width/2
-                                jt = j-height/2
-                                value = 127.5 * math.cos(-t+(it**2+jt**2)**(.5))+127.5
-                                #add value to buffer
-                                buffer.append(int(value))
+        #             # create grid pattern
+        #             if grid_type == 'checkerboard':
+        #                 # checkerboard pattern
+        #                 count = 0
+        #                 for i in range(height):
+        #                     if (width % 2) == 0:
+        #                         count += 1
+        #                     for j in range(width):
+        #                         value = (count % 2) * 255
+        #                         count += 1
+        #                         #add value to buffer
+        #                         buffer.append(int(value))
+        #             elif grid_type == 'grid_wave':
+        #                 # grid wave pattern
+        #                 for i in range(width):
+        #                     for j in range(height):
+        #                         #math function to create pattern
+        #                         it = i-width/2
+        #                         jt = j-height/2
+        #                         value = 127.5 * math.cos(-t+(it**2+jt**2)**(.5))+127.5
+        #                         #add value to buffer
+        #                         buffer.append(int(value))
                     
-                    #print(f"num buffer elements {len(buffer)} should be {height*width} for width {width} x height {height}")
-                    grid_sender.send_grid(buffer)
-                    #print(f"num buffer elements after send_grid is {len(buffer)}")
+        #             #print(f"num buffer elements {len(buffer)} should be {height*width} for width {width} x height {height}")
+        #             grid_sender.send_grid(buffer)
+        #             #print(f"num buffer elements after send_grid is {len(buffer)}")
                     
-                    # sleep for a short duration
-                    time.sleep(0.05)
+        #             # sleep for a short duration
+        #             time.sleep(0.05)
 
-                height = height * 2
-                width = width * 2
+        #         height = height * 2
+        #         width = width * 2

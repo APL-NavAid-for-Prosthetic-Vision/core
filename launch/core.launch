@@ -24,7 +24,6 @@
     <arg name="use_audio"       default="true"/>
     <!-- vr -->
     <arg name="oculus_ip_address"     default="192.168.3.102"/>
-    <arg name="vr_json_output_dir"    default="$(find core)/cfg"/>
 
     <!-- Global ROS Parameters -->
     <param name="jetson_platform"       value="$(arg jetson_platform)"/>
