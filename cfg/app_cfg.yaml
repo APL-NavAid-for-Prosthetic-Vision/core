@@ -18,10 +18,14 @@ rosbag_recorder:
   rosbag_output_dir: "workspace/rosbags/stats_recorder"
 
   # path to dir where to look for the config files, 
-  # relative to project root directory $PROJECT/<default_rosbag_config_dir>
+  # relative to project root directory ($PROJECT/)
   default_rosbag_config_dir: "cfg/rosbag_recorder"
 
 
-landmarks:
+app:
 
   default_landmark_load_dir: "cfg/landmarks"
+
+  # path to dir holding GUI preset files
+  # relative to project root directory ($PROJECT/)
+  default_preset_file_dir: "cfg/gui_presets"

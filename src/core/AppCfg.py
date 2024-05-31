@@ -46,7 +46,8 @@ class AppCfg:
 
     def get_app_cfg(self):
 
-        cfg = {'haptic':{}, 'rosbag_recorder':{}, 'landmarks':{}}
+        cfg = {'haptic':{}, 'rosbag_recorder':{}, 'app':{}}
+
         # haptic cfg        
         indexed_tactor_functions = rospy.get_param('haptic/indexed_tactor_functions', ['far_left','left','right','far_right','forward','up','reserved','down'])
         function_to_tactor_index = {}
@@ -57,11 +58,14 @@ class AppCfg:
         cfg['haptic']['function_to_tactor_index'] = function_to_tactor_index
 
         # rosbag_recorder cfg
-        cfg['rosbag_recorder']['rosbag_output_dir'] = rospy.get_param('rosbag_recorder/rosbag_output_dir', 1) 
-        cfg['rosbag_recorder']['default_rosbag_config_dir'] = rospy.get_param('rosbag_recorder/default_rosbag_config_dir', 1)
+        cfg['rosbag_recorder']['rosbag_output_dir'] = rospy.get_param('rosbag_recorder/rosbag_output_dir', '') 
+        cfg['rosbag_recorder']['default_rosbag_config_dir'] = rospy.get_param('rosbag_recorder/default_rosbag_config_dir', '')
 
-        # rosbag_recorder cfg
-        cfg['landmarks']['default_landmark_load_dir'] = rospy.get_param('landmarks/default_landmark_load_dir', 1)
+        # general app cfg
+        # default dir for landmark definitions
+        cfg['app']['default_landmark_load_dir'] = rospy.get_param('landmarks/default_landmark_load_dir', '')
+        # default dir for gui presets
+        cfg['app']['default_preset_file_dir'] = rospy.get_param('default_preset_file_dir', '')
 
         return cfg
 

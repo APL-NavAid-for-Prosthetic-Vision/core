@@ -253,7 +253,7 @@ class VRNode:
 
             # check image size
             if image.shape[0] != self.height or image.shape[1] != self.width:
-                rospy.logerr(f"ERROR: Received VR image size {image.shape} does not match configured size {self.width}x{self.height}.")
+                rospy.logerr(f"ERROR: Received VR image size {image.shape[1]}x{image.shape[0]} does not match configured size {self.width}x{self.height}")
                 return
 
             # Resize Image

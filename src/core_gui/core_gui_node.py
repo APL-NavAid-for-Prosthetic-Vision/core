@@ -12,6 +12,7 @@ import numpy as np
 import cv2
 import os
 import math
+import yaml
 
 # ROS Imports
 import rospy
@@ -93,7 +94,7 @@ class CoreGuiNode(WidgetBase, QObject):
         rospy.wait_for_service('/core/gui_settings')
         rospy.wait_for_service('/core/indexed_tactor_functions')
         # initialize GUI with values from Core
-        self.send_gui_settings_request(True)
+        self.initialize_gui_from_core()
         self.send_tactor_index_functions_request()
 
         # ROS Subscribers
@@ -106,12 +107,21 @@ class CoreGuiNode(WidgetBase, QObject):
         rospy.Subscriber("/vis/rtabmap/semantic/image_mask", CompressedImage, self.semantic_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/vis/core/debug_image1", Image, self.debug_image1_callback, queue_size=1, buff_size=4*1024*1024)
 
-    
-    def debug_window_close_event_callback(self):
-        self.sensor_display.disable_debug_images()
         
+    def initialize_gui_from_core(self):
+        """
+        This function retrieves the current settings from core without changing
+        any settings
+        """
 
-    def send_gui_settings_request(self, request_settings=False):
+        # build settings request message to get current settings from core
+        settings_request = GUISettingsRequest(request_settings=True)
+
+        # send message to core
+        self.send_gui_settings_request(settings_request)
+
+
+    def send_gui_settings_request(self, settings_request: GUISettingsRequest):
         """
         Send a service call to core to either get or set the settings
         values in core that are controlled by the GUI
@@ -122,13 +132,6 @@ class CoreGuiNode(WidgetBase, QObject):
         """
         rospy.logdebug("send_gui_settings_request()")
         
-        if request_settings:
-            # build message to get current settings from core
-            settings_request = GUISettingsRequest(request_settings=request_settings)
-        else:
-            # build message to set current settings in core
-            settings_request = self.get_state(GUISettingsRequest())
-
         try:
             # send message to core
             resp = self.gui_settings_query(settings_request)
@@ -137,7 +140,7 @@ class CoreGuiNode(WidgetBase, QObject):
             rospy.logerr("GUISettings service call failed: %s"%e)
             return
 
-        # update gui to match state response provided by core
+        # update gui to match state response received from core
         self.set_state(resp)
 
         rospy.logdebug("  return from send_gui_settings_request()")
@@ -163,6 +166,10 @@ class CoreGuiNode(WidgetBase, QObject):
         self.sensor_display.set_function_to_tactor_indexes(function_to_tactor_index)
 
         rospy.logdebug("return from send_tactor_index_functions_request()")
+
+
+    def debug_window_close_event_callback(self):
+        self.sensor_display.disable_debug_images()
 
 
     #---------------------
@@ -293,6 +300,122 @@ class CoreGuiNode(WidgetBase, QObject):
         """
         debugImg = self.cv_bridge.imgmsg_to_cv2(msg, "passthrough")
         self.process_debug_image1(debugImg)
+
+
+    #---------------------
+    # Qt Slots
+    #
+    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
+    #        and has the advantage of reducing the amount of memory used and is slightly faster
+    #
+    #---------------------
+
+    @pyqtSlot(list)
+    def haptic_feedback_slot(self, actuatorIntensities):
+        # display image on GUI
+        self.sensor_display.set_haptic_state(actuatorIntensities)
+
+    @pyqtSlot(QImage)
+    def vision_feedback_image_slot(self, img: QImage):
+        # display image on GUI
+        self.sensor_display.set_vision_feedback_image(img)
+
+    @pyqtSlot(QImage)
+    def local_obstacle_map_image_slot(self, img: QImage):
+        # display image on GUI
+        self.sensor_display.set_local_obstacle_map_image(img)
+
+    @pyqtSlot(QImage)
+    def rgb_image_slot(self, img: QImage):
+        # display image on GUI
+        self.sensor_display.set_rgb_image(img)
+
+    @pyqtSlot(QImage)
+    def depth_image_slot(self, img: QImage):
+        # display image on GUI
+        self.sensor_display.set_depth_image(img)
+
+    @pyqtSlot(QImage)
+    def semantic_image_slot(self, img: QImage):
+        # display image on GUI
+        self.sensor_display.set_semantic_image(img)
+
+    @pyqtSlot(QImage)
+    def debug_image1_slot(self, img: QImage):
+        # display image on GUI
+        self.debug_window.set_debug_image1(img)
+
+
+    #---------------------
+    # WidgetBase methods
+    #---------------------
+
+    def state_changed(self):
+
+        # hide / show debug window
+        if self.sensor_display.is_debug_images_enabled() and self.debug_window.isHidden():
+            self.debug_window.show()
+        elif not self.sensor_display.is_debug_images_enabled() and self.debug_window.isVisible():
+            self.debug_window.hide()
+
+        # build message to set current settings in core to match GUI settings
+        settings_request = self.get_state(GUISettingsRequest())
+        # send message to core
+        self.send_gui_settings_request(settings_request)
+
+
+    def set_state(self, settings: GUISettingsResponse):
+
+        # update local paramters
+        state_change = self.stimROI.set_stimulation_parameters(
+            width=settings.vision_width,
+            height=settings.vision_height,
+            fov_width=settings.vision_fov_width,
+            fov_height=settings.vision_fov_height,
+            rotation_deg=settings.vision_rotation,
+            argus_offset_x=settings.argus_offset_x,
+            argus_offset_y=settings.argus_offset_y
+        )
+        # propagate parameters to widget children
+        if WidgetBase.set_state(self, settings):
+            state_change = True
+        return state_change
+
+
+    def get_gui_src_dir(self):
+        return self.gui_src_dir
+
+    def set_min_display_depth(self, min_depth):
+        self.min_display_depth = min_depth
+
+    def set_max_display_depth(self, max_depth):
+        self.max_display_depth = max_depth
+
+    def apply_preset_file(self, preset_file):
+        
+        # build message to set current settings in core to match GUI settings
+        settings_request = self.get_state(GUISettingsRequest())
+
+        # update settings with values from preset file
+        # get preset data
+        yaml_data = None
+        with open(preset_file, 'r') as stream:
+            try:
+                yaml_data = yaml.safe_load(stream)
+            except yaml.YAMLError as exc:
+                rospy.logerr(exc)
+                rospy.logerr(f"CoreGuiNode: ERROR: failed to settings from preset file {preset_file}")
+                return    
+        # check that preset data exists
+        if yaml_data is None:
+            rospy.logwarn(f"No data found in preset file {preset_file}")
+            return
+        # modify settings to match preset data
+        for attr in yaml_data:
+            setattr(settings_request, attr, yaml_data[attr])
+
+        # send message to core
+        self.send_gui_settings_request(settings_request)
 
 
     #---------------------
@@ -463,94 +586,6 @@ class CoreGuiNode(WidgetBase, QObject):
         return img
 
 
-    #---------------------
-    # Qt Slots
-    #
-    #  NOTE: the decorator @pyqtSlot() is optional, but is required in some cases
-    #        and has the advantage of reducing the amount of memory used and is slightly faster
-    #
-    #---------------------
-
-    @pyqtSlot(list)
-    def haptic_feedback_slot(self, actuatorIntensities):
-        # display image on GUI
-        self.sensor_display.set_haptic_state(actuatorIntensities)
-
-    @pyqtSlot(QImage)
-    def vision_feedback_image_slot(self, img: QImage):
-        # display image on GUI
-        self.sensor_display.set_vision_feedback_image(img)
-
-    @pyqtSlot(QImage)
-    def local_obstacle_map_image_slot(self, img: QImage):
-        # display image on GUI
-        self.sensor_display.set_local_obstacle_map_image(img)
-
-    @pyqtSlot(QImage)
-    def rgb_image_slot(self, img: QImage):
-        # display image on GUI
-        self.sensor_display.set_rgb_image(img)
-
-    @pyqtSlot(QImage)
-    def depth_image_slot(self, img: QImage):
-        # display image on GUI
-        self.sensor_display.set_depth_image(img)
-
-    @pyqtSlot(QImage)
-    def semantic_image_slot(self, img: QImage):
-        # display image on GUI
-        self.sensor_display.set_semantic_image(img)
-
-    @pyqtSlot(QImage)
-    def debug_image1_slot(self, img: QImage):
-        # display image on GUI
-        self.debug_window.set_debug_image1(img)
-
-
-    #---------------------
-    # WidgetBase methods
-    #---------------------
-
-    def state_changed(self):
-
-        # hide / show debug window
-        if self.sensor_display.is_debug_images_enabled() and self.debug_window.isHidden():
-            self.debug_window.show()
-        elif not self.sensor_display.is_debug_images_enabled() and self.debug_window.isVisible():
-            self.debug_window.hide()
-
-        # send new GUI values to core
-        self.send_gui_settings_request()
-
-
-    def set_state(self, settings: GUISettingsResponse):
-
-        # update stimulation parameters received from Core
-        self.stimROI.set_stimulation_parameters(
-            width=settings.vision_width,
-            height=settings.vision_height,
-            fov_width=settings.vision_fov_width,
-            fov_height=settings.vision_fov_height,
-            rotation_deg=settings.vision_rotation,
-            argus_offset_x=settings.argus_offset_x,
-            argus_offset_y=settings.argus_offset_y
-        )
-
-        # propagate to widget children
-        state_change = WidgetBase.set_state(self, settings)
-
-        return state_change
-
-
-    def get_gui_src_dir(self):
-        return self.gui_src_dir
-
-    def set_min_display_depth(self, min_depth):
-        self.min_display_depth = min_depth
-
-    def set_max_display_depth(self, max_depth):
-        self.max_display_depth = max_depth
-
 
 # Main function
 if __name__ == '__main__':
@@ -565,6 +600,7 @@ if __name__ == '__main__':
     # Qt Application
     App = QApplication(sys.argv)
     
+    # Initialize ROS GUI Node
     gui = CoreGuiNode()
     
     # start the Qt App 

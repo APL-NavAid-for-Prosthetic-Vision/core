@@ -87,22 +87,34 @@ class StimROI:
 
 
     def set_stimulation_parameters(self, **kwargs):
-        if 'width' in kwargs:
-            self.stim_width = kwargs['width']        
-        if 'height' in kwargs:
+        
+        state_changed = False
+        
+        if 'width' in kwargs and self.stim_width != kwargs['width']:
+            self.stim_width = kwargs['width']
+            state_changed = True
+        if 'height' in kwargs and self.stim_height != kwargs['height']:
             self.stim_height = kwargs['height']
-        if 'fov_width' in kwargs:
+            state_changed = True
+        if 'fov_width' in kwargs and self.stim_fov_w_deg != kwargs['fov_width']:
             self.stim_fov_w_deg = kwargs['fov_width']
-        if 'fov_height' in kwargs:
+            state_changed = True
+        if 'fov_height' in kwargs and self.stim_fov_h_deg != kwargs['fov_height']:
             self.stim_fov_h_deg = kwargs['fov_height']
-        if 'rotation_deg' in kwargs:
+            state_changed = True
+        if 'rotation_deg' in kwargs and self.stim_rotation_deg != kwargs['rotation_deg']:
             self.stim_rotation_deg = kwargs['rotation_deg']
-        if 'argus_offset_x' in kwargs:
+            state_changed = True
+        if 'argus_offset_x' in kwargs and self.argus_offset_x != kwargs['argus_offset_x']:
             self.argus_offset_x = kwargs['argus_offset_x']
-        if 'argus_offset_y' in kwargs:
+            state_changed = True
+        if 'argus_offset_y' in kwargs and self.argus_offset_y != kwargs['argus_offset_y']:
             self.argus_offset_y = kwargs['argus_offset_y']
+            state_changed = True
 
         self.precompute_stim_image_parameters()
+
+        return state_changed
 
 
     def precompute_stim_image_parameters(self):

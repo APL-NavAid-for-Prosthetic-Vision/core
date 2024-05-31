@@ -11,6 +11,7 @@ from groups.waypoint_selector import WaypointSelector
 from groups.map_control import MapControl
 from groups.audio_reannounce import AudioReannounce
 from groups.rosbag_control import RosbagControl
+from groups.executive_control import ExecutiveControl
 
 
 class MainTab(WidgetBase, QWidget): 
@@ -27,6 +28,7 @@ class MainTab(WidgetBase, QWidget):
     def build_widget(self):
 
         # child widgets
+        self.executive_control = ExecutiveControl(self)
         self.audio_reannounce = AudioReannounce(self)
         self.map_control = MapControl(self)
         self.landmark_control = LandmarkControl(self)
@@ -35,6 +37,7 @@ class MainTab(WidgetBase, QWidget):
         self.waypoint_selector = WaypointSelector(self)
 
         # WidgetBase
+        self.widget_children.append(self.executive_control)
         self.widget_children.append(self.audio_reannounce)
         self.widget_children.append(self.map_control)
         self.widget_children.append(self.landmark_control)
@@ -45,6 +48,7 @@ class MainTab(WidgetBase, QWidget):
         # tab layout
         layout_col1 = QVBoxLayout()
         layout_col1.setAlignment(Qt.AlignTop)
+        layout_col1.addWidget(self.executive_control)
         layout_col1.addWidget(self.audio_reannounce)
         layout_col1.addWidget(self.map_control)
         layout_col1.addWidget(self.landmark_control)

@@ -35,7 +35,7 @@ class WidgetBase():
         that corresponds to the state of this widget and return the 
         updated settings
         """
-        # propagate settings update down to children
+        # propagate settings to child widgets
         for child in self.widget_children:
             settings = child.get_state(settings)
         return settings
@@ -51,7 +51,7 @@ class WidgetBase():
             True:   at least 1 setting was updated
             False:  no settings changed
         """
-        # propagate settings update down to children
+        # propagate settings to child widgets
         state_change = False
         for child in self.widget_children:
             if child.set_state(settings):
@@ -68,6 +68,10 @@ class WidgetBase():
     def set_max_display_depth(self, max_depth):
         self.widget_parent.set_max_display_depth(max_depth)
 
+    def apply_preset_file(self, preset_file):
+        # pass preset file up the chain to the gui core node
+        self.widget_parent.apply_preset_file(preset_file)
+
 
     # -------------------------
     # Derived Class Method Templates
@@ -77,7 +81,7 @@ class WidgetBase():
     """
     def get_state(self, settings: GUISettingsRequest):
 
-        # propagate to widget children
+        # propagate to child widgets
         settings = WidgetBase.get_state(settings)
 
         # process for this widget
@@ -90,7 +94,7 @@ class WidgetBase():
     """
     def set_state(self, settings: GUISettingsResponse):
 
-        # propagate to widget children
+        # propagate to child widgets
         state_change = WidgetBase.set_state(settings)
 
         # process for this widget

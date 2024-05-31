@@ -111,10 +111,12 @@ class CoreNode:
         self.landmark_update_time = time.time()
         self.landmarks = []     
         self.selected_landmark_id = None
-        # set default search directory for loading landmarks from file
-        #  Note: this value is referenced externally
+
+        # set default search directories
+        #  Note: these values are referenced externally
         project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-        self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["landmarks"]["default_landmark_load_dir"])
+        self.default_preset_file_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_preset_file_dir"])
+        self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_landmark_load_dir"])
 
         # waypoints
         self.waypoints_lock = Lock()
@@ -504,6 +506,9 @@ class CoreNode:
         """
         resp = GUISettingsResponse()
 
+        # gui preset default config directory
+        resp.default_preset_file_dir = self.default_preset_file_dir
+
         # goal control
         resp.goal_visibility = self.vision.show_goal_mode
         resp.show_occluded_goals = self.vision.show_occluded_goals
@@ -536,7 +541,6 @@ class CoreNode:
         resp.landmark_elevation_clipping = self.vision.landmark_elevation_clipping
         resp.default_landmark_load_dir = self.default_landmark_load_dir
         
-
         # vision settings
         resp.vision_override = self.vision.enable_vision_override
         resp.vision_enable = self.vision.enable_feedback
@@ -1918,10 +1922,10 @@ class CoreNode:
 
         self.publish_set_gui_settings() # update GUI state
         
-        self.publish_stop_ugv_goal()                # update nav goal controller
-        self.publish_nav_goals_visualization()      # update visualizations for nav goal
-        self.publish_clear_trajectory()             # update visualizations for path planning
-        self.pub_nav_stops_signal.publish(EmptyMsg())      # update logging signal
+        self.publish_stop_ugv_goal()                    # update nav goal controller
+        self.publish_nav_goals_visualization()          # update visualizations for nav goal
+        self.publish_clear_trajectory()                 # update visualizations for path planning
+        self.pub_nav_stops_signal.publish(EmptyMsg())   # update logging signal
 
         with self.traversed_path_lock:
             traversed_path = copy.copy(self.traversed_path)
