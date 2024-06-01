@@ -54,8 +54,6 @@ from core.RosbagRecorder import RosbagRecorder
 class CoreNode:
 
     def __init__(self):
-        
-        self.landmark_print_count = 0
 
         rospy.init_node('core_node', anonymous=False)
 
@@ -66,23 +64,25 @@ class CoreNode:
         self.app_cfg = self.cfg.get_app_cfg()
         self.user_cfg = self.cfg.get_user_cfg()
 
-        self.publish_debug_images = False
-
-        ## Rosbag recorder object
-        self.rosbagRecorder = RosbagRecorder(self.app_cfg["rosbag_recorder"])
-        self.user_home_dir = self.rosbagRecorder.user_home_dir 
-
-        # pass stim image object from here so that updates to
-        # stim image parameters propogate throughout the application
+        # create stim image object here and pass by reference to member objects
+        # so that updates to stim image parameters propogate throughout the application
         self.stimROI = StimROI()
         self.vr = VR()
 
-        # state information and processing routines for user feedback
+        # feedback objects
+        # contain state information and processing routines for user feedback
         self.vision = VisionFeedback(self.stimROI)
         self.haptic = HapticFeedback()
         self.audio = AudioFeedback()
         
+        ## Rosbag recorder object
+        self.rosbagRecorder = RosbagRecorder(self.app_cfg["rosbag_recorder"]) 
+
         # dynamic settings
+        # feedback
+        self.feedback_enable = False
+        self.publish_debug_images = False
+        self.publish_obstacle_map = True
         # nav goals
         self.goal_type = 'Waypoint' #one of: {'Waypoint','Landmark','Coordinate','None'}
         # mapping
@@ -91,33 +91,29 @@ class CoreNode:
         self.is_map_closed = False    # only trigger when rtabmap has been closed
 
         # static settings
+        # update rates
         self.landmark_update_period = 1.0   # seconds
         self.max_odom_mapping_time_difference = 0.05  # maximum time difference allowed between a paired odometry and mapping update
         self.path_plan_max_update_interval = 2.0   # seconds; maximum time since last path update to continue sending path feedback
         #self.odom_update_rate = 20
-
-        # state parameters
-        self.haptic_last_update_time = 0.0
-        self.audio_last_update_time = 0.0
-        self.nav_start_time = None
-        self.nav_starting_pose = None
-        
-        # these are unused
-        self.restart_path_planner_flag_lock = Lock()
-        self.restart_path_planner_flag = False
-
-        # landmarks
-        self.landmarks_lock = Lock()
-        self.landmark_update_time = time.time()
-        self.landmarks = []     
-        self.selected_landmark_id = None
-
-        # set default search directories
+        # default search directories
         #  Note: these values are referenced externally
         project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
         self.default_preset_file_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_preset_file_dir"])
         self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_landmark_load_dir"])
 
+        # state parameters
+        # feeback
+        self.haptic_last_update_time = 0.0
+        self.audio_last_update_time = 0.0
+        # nav
+        self.nav_start_time = None
+        self.nav_starting_pose = None
+        # landmarks
+        self.landmarks_lock = Lock()
+        self.landmark_update_time = time.time()
+        self.landmarks = []     
+        self.selected_landmark_id = None
         # waypoints
         self.waypoints_lock = Lock()
         self.waypoints = []
@@ -141,25 +137,19 @@ class CoreNode:
         self.traversed_path = None
         self.traversed_path_last_update_time = None
         self.traversed_path_update_interval = 1.0  # seconds
-
-        # # obstacles
-        # self.closest_component_map = {}
-        # self.closest_component_list = []
-        # self.all_component_points = []
-        # self.component_lock = Lock()
-
+        # path planner restart utility
+        # (didn't work, unused)
+        self.restart_path_planner_flag_lock = Lock()
+        self.restart_path_planner_flag = False
         # local obstacles
         self.local_obstacles_lock = Lock()
         self.local_obstacles_map_2d = None
         self.local_obstacles_map_grid_cols = None
         self.local_obstacles_map_grid_rows = None
         self.local_obstacles_map_grid_resolution_per_meter = None
-        
         # visibility tracking
         self.tracked_visibility_pts = []
-
-        # state
-        # mapping        
+        # mapping
         self.mapping_msg = None
         self.mapping_lock = Lock()
         self.gnd_height_lock = Lock()
@@ -190,7 +180,6 @@ class CoreNode:
         self.T_body2cam = None  # (static) transformation from camera to body frame
         self.T_cam2body = None  # (static) transformation from body to camera frame
         #  ----------------------
-        self.publish_obstacle_map = True
 
 
         # ROS publishers
@@ -253,10 +242,9 @@ class CoreNode:
         rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", Int32, self.add_landmark_to_waypoints_callback)
         rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
         rospy.Subscriber("/core_gui/load_landmarks_from_file", String, self.gui_load_landmarks_from_file_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map, queue_size=1)
-        rospy.Subscriber("/core_gui/set_landmarks_size", Landmarks, self.set_landmarks_size, queue_size=1)
+        rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/set_landmarks_size_callback", Landmarks, self.set_landmarks_size_callback, queue_size=1)
         rospy.Subscriber('/core_gui/show_obstacle_map', Bool, self.show_obstacle_map_callback, queue_size=1)
-
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
         # Couldn't get on-demand launch of the path planner to work consistently
@@ -324,6 +312,248 @@ class CoreNode:
             rospy.sleep(1.0/self.audio_feedback_thread_rate_hz)
 
 
+    # Support Routines for Auxiliary Threads
+
+    def update_haptic_feedback(self):
+        """
+        Update haptic feedback
+        """
+
+        if not self.feedback_enable or not self.haptic.enable_feedback:
+            return
+        
+        current_time = rospy.get_time()
+
+        # limit feedback rate
+        if current_time - self.haptic_last_update_time < 1.0/self.haptic.feedback_update_rate:
+            return
+
+        self.update_haptic_feedback_path(current_time)
+        self.update_haptic_feedback_landmarks(current_time)
+
+
+    def update_haptic_feedback_path(self, current_time):
+        """
+        Process haptic feedback for path following
+        """
+
+        if self.haptic.mode is HapticMode.PATH:
+            
+            # get current path to destination
+            path_plan, path_plan_last_update_time = self.get_path_for_feedback()
+            if path_plan is None:
+                return
+
+            # check that path was recently updated
+            if current_time - path_plan_last_update_time > self.path_plan_max_update_interval:
+                # this condition is not an error as it will regularly occur if path goal is not set
+                # but we should not keep sending path guidance in this case
+                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_plan_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+                return
+
+            # get local copy of map to body transform
+            T_map2body = self.get_T_map2body()
+            if T_map2body is None:
+                return
+
+            # get body position and look direction relative to map
+            body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+
+            # run haptic feedback
+            self.haptic.process_path(path_plan, body_pos_map, body_look_dir_map)
+            self.haptic_last_update_time = current_time
+
+            # goal_reached = self.check_goal_reached(thresh=0.6) 
+            # if goal_reached:
+            #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
+            #     self.pub_goal_status.publish(goal_satus_msg)
+            #     self.path_plan = None
+            #     if self.nav_goal_idx == len(self.nav_goals) - 1:
+            #         self.haptic.play_goal_pattern()
+            #         self.audio.play_goal_audio()
+            #     self.nav_goal_idx += 1
+            #     self.publish_nav_goals_visualization()
+            #     return
+
+
+    def update_haptic_feedback_landmarks(self, current_time):
+        """
+        Process haptic feedback for landmark localization
+        """
+
+        if self.haptic.mode is HapticMode.LANDMARK:
+
+            # check that landmarks exist
+            if len(selected_landmark_offsets_map) == 0:
+                return
+
+            # get local copy of map to body transform
+            T_map2body = self.get_T_map2body()
+            if T_map2body is None:
+                return
+
+            # get body position and look direction relative to map
+            body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+            
+            # get selected landmark data
+            selected_landmark_offsets_map, selected_landmark_distances_map = self.get_selected_landmark_offsets_in_map_frame(body_pos_map)
+
+            # run haptic feedback
+            self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
+            self.haptic_last_update_time = current_time
+
+
+    def update_audio_feedback(self):
+        """
+        Update audio feedback
+        """
+
+        if not self.feedback_enable or not self.audio.enable_feedback:
+            return
+
+        # wait for prior audio to complete if needed
+        # (do this so that we have small latency bewteen generating and playing an audio message
+        # so that body position content is as accurate as possible when played)
+        while self.audio.playing:
+            time.sleep(0.01)
+        
+        current_time = rospy.get_time()
+
+        # limit feedback rate
+        if current_time - self.audio_last_update_time < 1.0/self.audio.feedback_update_rate:
+            return
+
+        # get local copy of map to body transform
+        T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
+
+        # get body position and look direction relative to map
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+        # get body up direction relative to map
+        body_up_dir_map = self.get_body_up_direction(T_map2body)
+        
+        # update audio listener position
+        # since this isn't updated by the odometry routine until audio starts playing
+        self.audio.update_listener_position(body_pos_map, body_look_dir_map, body_up_dir_map)
+
+        self.update_audio_feedback_local_obstacle_map(current_time)
+        self.update_audio_feedback_path(current_time)
+        #self.update_audio_feedback_landmarks(T_map2body, current_time)
+
+
+    def update_audio_feedback_local_obstacle_map(self, current_time: float):
+        
+        if self.audio.enable_obstacle_alert:
+                
+            # copy local obstacle map data modified by other threads
+            with self.local_obstacles_lock:
+                points_map_2d = copy.deepcopy(self.local_obstacles_map_2d)
+                grid_width = self.local_obstacles_map_grid_cols
+                grid_height = self.local_obstacles_map_grid_rows
+                grid_resolution_per_meter = self.local_obstacles_map_grid_resolution_per_meter
+
+            if points_map_2d is None:
+                return
+
+            # transform points to horizon-level, body-centered coordinates
+            #
+            #  Note:  this is not the same as transforming the points completely into the body frame
+            #         as the body frame may be pitched or rolled off-level, here we want to
+            #         remain level with the ground (level wrt map x,y axes) and only yaw
+            #         to align the x-axis with the body heading
+            #
+            #  Note:  to simplify this partial transformation, first recenter the points at the body
+            #         origin and then apply the rotation for change in heading; note that this
+            #         is different from the customary transformation procedure of rotate-first,
+            #         translate-second
+            #
+            # get the current body to map transformation
+            T_map2body = self.get_T_map2body()
+            if T_map2body is None:
+                rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing")
+                return
+            # invert to get the map to body transformation
+            T_body2map = utility.invertXfm3D(T_map2body)
+
+            # Rotation
+            # compute the yaw to rotate from 2D map coordinates to body heading
+            roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
+            zaxis = (0, 0, 1)
+            Rz_body_map = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # extract the 2d rotation component
+            # row vector format:
+            # take rotation transpose for use with row-vector format
+            Rz_map_body = np.transpose(Rz_body_map) 
+            #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
+
+            # Translation
+            # get the location of the body origin in map coordinates
+            bodyOrigin_map_2d = T_map2body[:2,3]    # becomes a 1D row vector
+
+            # Send to Audio feedback
+            #print("process local obstacle map")
+            self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, 
+                                                  grid_width, grid_height, grid_resolution_per_meter,
+                                                  self.publish_obstacle_map)
+            self.audio_last_update_time = current_time
+
+            # # column vector format:
+            # # get the location of the body origin in map coordinates
+            # bodyOrigin_map_2d = T_map2body[:2,3].reshape((-1,1))  # reshape to column vector (i.e. 2D array with 1 column)
+            # # first recenter on the body origin
+            # # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
+            # points_body_2d = np.matmul(Rz_body_map, (points_map_2d - bodyOrigin_map_2d))
+            # # Send local obstacle data to Audio node
+            # self.audio.process_local_obstacle_map(points_map_2d, points_body_2d, bodyOrigin_map_2d, Rz_body_map)
+
+
+    def update_audio_feedback_path(self, current_time):
+
+        if self.audio.enable_path_guidance:
+
+            # get current path to destination
+            path_plan, path_plan_last_update_time = self.get_path_for_feedback()
+            if path_plan is None:
+                return
+
+            # check that path was recently updated
+            if current_time - path_plan_last_update_time > self.path_plan_max_update_interval:
+                # this condition is not an error as it will regularly occur if path goal is not set
+                # but we should not keep sending path guidance in this case
+                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_plan_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
+                return
+
+            # Send to Audio feedback
+            self.audio.process_path(path_plan)
+            self.audio_last_update_time = current_time
+
+            # goal_reached = self.check_goal_reached(thresh=0.6) 
+            # if goal_reached:
+            #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
+            #     self.pub_goal_status.publish(goal_satus_msg)
+            #     self.path_plan = None
+            #     if self.nav_goal_idx == len(self.nav_goals) - 1:
+            #         self.haptic.play_goal_pattern()
+            #         self.audio.play_goal_audio()
+            #     self.nav_goal_idx += 1
+            #     self.publish_nav_goals_visualization()
+            #     return
+
+
+    # def update_audio_feedback_landmarks(self, T_map2body, current_time):
+    #     """
+    #     Process audio feedback for landmark localization
+    #     """
+    #     # audio
+    #     landmarks = self.get_landmarks()
+    #     if self.audio.enable_feedback:
+    #         if len(landmark_map_locations) > 0:
+    #             # limit update rate to the audio update period
+    #             if current_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
+    #                 self.audio_last_update_time = current_time      
+    #                 self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
+
+
     ### GUI Routines 
 
     def gui_settings_request_callback(self, req: GUISettingsRequest):
@@ -339,11 +569,11 @@ class CoreNode:
             return quick_resp
         
         else:
-
-            # otherwise update settings to match the settings in the request
+            # otherwise update core settings to match the message
 
             # app settings
-            self.publish_debug_images = req.debug_images_enabled
+            self.feedback_enable = req.feedback_enable
+            self.publish_debug_images = req.debug_images_enable
 
             # vision settings
             self.vision.setEnableFeedback(req.vision_enable)
@@ -421,7 +651,7 @@ class CoreNode:
             self.vision.landmark_scaling = req.landmark_scaling
             self.vision.landmark_blink_enable = req.landmark_blink_enable
             self.vision.landmark_blink_rate = req.landmark_blink_rate
-            self.vision.landmark_elevation_clipping = req.landmark_elevation_clipping
+            self.vision.landmark_shape_elevation_clipping = req.landmark_shape_elevation_clipping
 
             # goal control
             self.vision.show_goal_mode = req.goal_visibility
@@ -433,7 +663,7 @@ class CoreNode:
             self.vision.goal_scaling = req.goal_scaling
             self.vision.goal_blink_enable = req.goal_blink_enable
             self.vision.goal_blink_rate = req.goal_blink_rate
-            self.vision.goal_elevation_clipping = req.goal_elevation_clipping
+            self.vision.goal_shape_elevation_clipping = req.goal_shape_elevation_clipping
             # goal type
             if self.goal_type != req.goal_type:
                 self.goal_type = req.goal_type
@@ -506,6 +736,9 @@ class CoreNode:
         """
         resp = GUISettingsResponse()
 
+        # app settings
+        resp.feedback_enable = self.feedback_enable
+
         # gui preset default config directory
         resp.default_preset_file_dir = self.default_preset_file_dir
 
@@ -520,7 +753,7 @@ class CoreNode:
         resp.goal_scaling = self.vision.goal_scaling
         resp.goal_blink_enable = self.vision.goal_blink_enable
         resp.goal_blink_rate = self.vision.goal_blink_rate
-        resp.goal_elevation_clipping = self.vision.goal_elevation_clipping
+        resp.goal_shape_elevation_clipping = self.vision.goal_shape_elevation_clipping
 
         resp.goal_cueing_outside_fov = self.vision.goal_cueing_outside_fov
         resp.landmark_cueing_outside_fov = self.vision.landmark_cueing_outside_fov
@@ -538,7 +771,7 @@ class CoreNode:
         resp.landmark_scaling = self.vision.landmark_scaling
         resp.landmark_blink_enable = self.vision.landmark_blink_enable
         resp.landmark_blink_rate = self.vision.landmark_blink_rate
-        resp.landmark_elevation_clipping = self.vision.landmark_elevation_clipping
+        resp.landmark_shape_elevation_clipping = self.vision.landmark_shape_elevation_clipping
         resp.default_landmark_load_dir = self.default_landmark_load_dir
         
         # vision settings
@@ -636,512 +869,7 @@ class CoreNode:
         return resp
 
 
-    def update_map_always_update(self, setting: bool = None):
-
-        if setting == None:
-            try:
-                update_map_query = rospy.ServiceProxy('/rtabmap/get_map_always_update', Trigger)
-                resp = update_map_query(TriggerRequest())
-                return resp.success
-            except:
-                rospy.logerr("rtabmap get always update service call failed: %s"%e)
-                return False
-
-        try:
-            update_map_query = rospy.ServiceProxy('/rtabmap/map_always_update', SetBool)
-            resp =  update_map_query(SetBoolRequest(setting))
-            self.map_always_update = resp.success
-        except rospy.ServiceException as e:
-            rospy.logerr("rtabmap always update service call failed: %s"%e)
-            return
-
-
     ### ROS Callbacks
-
-    def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
-        """
-        ROS service callback to handle request for haptic tactor index functions
-        (typically called by GUI)
-        """
-        resp = TactorIndexFunctionsResponse()
-        
-        resp.indexed_tactor_functions = self.app_cfg['haptic']['indexed_tactor_functions']
-        return resp
-
-
-    def set_goal_coordinate_callback(self, msg: Point):
-
-        with self.gui_goal_coordinate_lock:
-            self.gui_goal_coordinate = msg
-
-        if self.goal_type == "Coordinate":
-            self.update_nav_goal()
-
-
-    def set_selected_landmark_callback(self, msg: Int32):
-
-        with self.landmarks_lock:
-            if msg.data <= 0:
-                self.selected_landmark_id = None
-            else:
-                self.selected_landmark_id = msg.data
-
-        if self.goal_type == "Landmark":
-            self.update_nav_goal()
-
-
-    def set_waypoints_callback(self, msg: Waypoints):
-        """
-        Set waypoints from GUI
-        """
-        #rospy.loginfo(f"nav_goal_idx\n{msg}")
-
-        waypoints = msg.waypoints
-        self.update_waypoints_with_landmark_positions(waypoints)
-        
-        with self.waypoints_lock:
-            self.waypoints = waypoints
-            self.current_waypoint_index = msg.current_waypoint_index
-        
-        # update visualizations
-        self.publish_gui_waypoints()
-        self.publish_nav_goals_visualization()
-
-        if self.goal_type == "Waypoint":
-            self.update_nav_goal()
-
-
-    def add_landmark_to_waypoints_callback(self, msg: Int32):
-
-        with self.waypoints_lock:
-            # add the specified landmark id to waypoints
-            landmark_id = msg.data
-            landmark = self.get_landmark_by_id(landmark_id)
-            if landmark is None:
-                rospy.logerr(f"Landmark ID {landmark_id} not found; could not add landmark to waypoints")
-                return
-            else:
-                wpt = Waypoint()
-                wpt.position = Point(
-                    landmark.landmarkPose_WorldCoords.translation.x, 
-                    landmark.landmarkPose_WorldCoords.translation.y, 
-                    landmark.landmarkPose_WorldCoords.translation.z
-                )
-                wpt.name = landmark.description
-                self.waypoints.append(wpt)
-
-        self.publish_gui_waypoints()
-
-        if self.goal_type == "Waypoint":
-            self.update_nav_goal()        
-
-
-    def rviz_waypoints_callback(self, msg: Waypoints):
-        """
-        Set waypoints from RVIZ as the new nav goals
-        """
-
-        waypoints = msg.waypoints
-        self.update_waypoints_with_landmark_positions(waypoints)
-
-        with self.waypoints_lock:
-            self.waypoints = waypoints
-            
-        # publish updates
-        self.publish_gui_waypoints()
-
-        if self.goal_type == "Waypoint":
-            self.update_nav_goal()
-
-
-    # def tracked_visibility_pts_callback(self, msg: TrackedVisibilityPts):
-    #     """
-    #     Update the visibility status of visible-point tracking
-    #     """
-    #     pass
-
-
-    def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):     
-
-        # load the map points into a numpy array (x,y components only)
-        # row vector format:
-        points_map_2d = np.empty((len(msg.point_cloud.points),2))
-        for i, point in enumerate(msg.point_cloud.points):
-            points_map_2d[i,0] = point.x
-            points_map_2d[i,1] = point.y
-            #points_map_2d[i,:] = np.array([point.x, point.y])
-        # # column vector format:
-        # points_map_2d = np.empty((2,len(msg.point_cloud.points)))
-        # for i, point in enumerate(msg.point_cloud.points):
-        #     points_map_2d[:,i] = np.array([point.x, point.y])
-
-        with self.local_obstacles_lock:
-            self.local_obstacles_map_2d = points_map_2d
-            self.local_obstacles_map_grid_cols = msg.grid_cols
-            self.local_obstacles_map_grid_rows = msg.grid_rows
-            self.local_obstacles_map_grid_resolution_per_meter = msg.grid_resolution_per_meter
-
-
-    def rgbds_callback(self, msg: RGBDSemanticDetection):
-        """
-        Callback for RGB Depth Semantic images
-        """
-
-        #rospy.logdebug("rgbds_callback()")
-
-        # transforms
-        # get static camera to body transformation
-        T_body2cam = self.get_T_body2cam()
-        # get time-synchronized camera pose for this data
-        rgbd_time = msg.header.stamp.to_sec()
-        T_map2body = None
-        with self.Tmap2body_queue_rgbd_lock:
-            while self.Tmap2body_queue_rgbd and self.Tmap2body_queue_rgbd[0][0] < rgbd_time + self.rgbd_odom_time_offset:
-                pose_time, T_map2body = self.Tmap2body_queue_rgbd.popleft()
-        # compute camera to map transformation
-        T_map2cam = None
-        if T_body2cam is not None and T_map2body is not None:
-            T_map2cam = np.matmul(T_map2body, T_body2cam)
-
-        # ground / ceiling height
-        with self.gnd_height_lock:
-            gnd_height = self.gnd_reference_height
-
-
-        image_precropped = False
-
-        # Mode: ARGUS
-        if self.vision.mode is VisionMode.ARGUS:
-            # get image
-            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-            # run Argus pipeline
-            procImg = self.vision.process_argus_filter(rgbImg)
-            image_precropped = True
-
-        # Mode: DEPTH
-        elif self.vision.mode is VisionMode.DEPTH:
-            # get image
-            depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-            # run image pipeline
-            procImg = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam) #, debug_publisher)
-
-        # Mode: PASSTHROUGH
-        elif self.vision.mode is VisionMode.PASSTHROUGH:
-            # get image
-            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-            # run image pipeline
-            procImg = self.vision.process_passthrough(rgbImg)
-
-        # Mode: ONLY_OVERLAYS
-        elif self.vision.mode is VisionMode.ONLY_OVERLAYS:
-            # get image
-            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-            # run image pipeline
-            procImg = self.vision.process_only_overlays(rgbImg)
-
-        # Mode: NONE
-        elif self.vision.mode is VisionMode.NONE:
-            # generate blank image with background intensity 
-            procImg = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
-            image_precropped = True
-
-        else:
-            return
-
-        #
-        # NOTE: MAP_OBSTACLE mode is handled in obstacle_frame_data_callback
-        #
-        # # Mode: OBSTACLE
-        # elif self.vision.mode is VisionMode.OBSTACLE:
-        #     # # get images
-        #     # depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-        #     # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
-        #     # # run image pipeline
-        #     # self.vision.process_obstacle_filter(depthImg, semanticImg)
-
-        if not image_precropped:
-
-            # process vision overlays on the full-res image
-            # (image modified in-place)
-            if T_map2cam is not None:
-                self.processVisionOverlays(procImg, T_map2cam, gnd_height)
-
-            # now crop to ROI
-            roiImg = self.stimROI.crop_to_roi(procImg, interp=cv2.INTER_NEAREST)
-
-            # downsample to implant resolution
-            stimImg = cv2.resize(roiImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
-            
-            # debug publishing
-            if self.publish_debug_images:
-                # publish full-res processed image as debug
-                debugImg = self.stimROI.draw_roi_on_image(procImg)
-                debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
-                self.publish_debug_img_1(debugImg)
-        else:
-            stimImg = procImg
-
-        if T_map2cam is not None:
-            # process vision cueing on the final stimulation image
-            #
-            #   NOTE: presently, this is only works properly for a non-rotated ROI
-            #
-            self.processVisionCueingOverlaysOnROI(stimImg, T_map2cam)
-
-        # publish vision feedback image
-        self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
-
-
-    def getNavOverlayPoint(self):
-
-        nav_pt = None
-        # Select nav goal overlay by mode
-        if self.vision.show_goal_mode == 'None':
-            nav_pt = None
-        elif self.vision.show_goal_mode == 'Waypoint':
-            nav_pt = self.get_nav_goal_pt()
-        elif self.vision.show_goal_mode == 'FinalGoal':
-            nav_pt = self.get_final_nav_goal_pt()
-        elif self.vision.show_goal_mode == 'Path':
-            with self.path_plan_lock:
-                path_plan = np.copy(self.path_plan)  # path_plan[0:3,:]
-            # show the first knot in the computed path trajectory
-            # (path_plan[0] holds the current position therefore we need path_plan[1])
-            if path_plan is not None and len(path_plan.shape) == 2:
-                if path_plan.shape[0] < 3:
-                    nav_pt = None
-                else:
-                    nav_pt = path_plan[:3, 1]    # first path_plan knot [x,y,z]
-        else:
-            rospy.logerr(f'invalid show_goal_mode {self.vision.show_goal_mode}')
-            nav_pt = None
-        return nav_pt
-    
-
-    def processVisionOverlays(self, image, T_map2cam, gnd_height):
-        """
-        This routine processes vision feedback overlays for a full-resolution image
-
-        Params
-            procImage    full-resolution processed image prior to crop and downscaling for ROI
-        """
-
-        # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
-        # TODO: scale nav goal brightness for some settings (i.e., Depth)?
-
-        T_cam2map = tf.transformations.inverse_matrix(T_map2cam)
-        ceil_height = gnd_height + 2
-
-        # ---------------
-        # Nav Goal
-
-        nav_pt = self.getNavOverlayPoint()
-        if nav_pt is not None:
-            # overlay nav goal on image
-            self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, ceil_height)
-
-        # ---------------
-        # Landmarks
-
-        # get landmark offsets relative to map
-        landmarks_map, selected_landmarks_map = self.get_landmarks_in_map_frame()
-
-        # select visible landmarks
-        if self.vision.show_landmark_mode == 'None':
-            landmarks = []
-        elif self.vision.show_landmark_mode == 'Selected':
-            landmarks = selected_landmarks_map
-        elif self.vision.show_landmark_mode == 'All':
-            landmarks = landmarks_map
-        else:
-            rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
-            landmarks = []
-
-        # overlay landmark points
-        self.vision.overlay_landmarks(image, landmarks, T_cam2map, gnd_height, ceil_height)
-
-
-    def processVisionCueingOverlaysOnROI(self, stimImg, T_map2cam):
-        """
-        This routine processes vision feedback overlays for cueing to points outside
-        the ROI field of view.
-
-        NOTE: this implementation only works properly for non-rotated ROI
-
-        Params
-            stimImg    cropped and downsampled ROI image
-        """
-
-        # get the current transformation from body to map coordinates
-        T_map2body = self.get_T_map2body()
-        if T_map2body is None:
-            return
-
-        # get body position and look direction relative to map
-        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-
-        # ---------------
-        # Nav Goal
-
-        if self.vision.show_goal_mode != 'None' and self.vision.goal_cueing_outside_fov:
-
-            # overlay nav point on image
-            nav_pt = self.getNavOverlayPoint()
-            if nav_pt is not None:
-            
-                # get nav goal offset relative to map
-                goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(nav_pt, body_pos_map)
-                
-                # process nav goal overlay
-                if goal_distance_map is not None and goal_offset_map is not None:
-                    self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, goal_offset_map)
-
-        # ---------------
-        # Landmarks
-
-        if self.vision.landmark_cueing_outside_fov:
-
-            # get landmark offsets relative to map
-            landmark_offsets_map, landmark_distances_map, \
-            selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
-
-            # select what landmarks to display
-            if self.vision.show_landmark_mode == 'All':
-                landmark_offsets = landmark_offsets_map
-            elif self.vision.show_landmark_mode == 'Selected':
-                landmark_offsets = selected_landmark_offsets_map
-            elif self.vision.show_landmark_mode == 'None':
-                landmark_offsets = []
-            else: assert(False)
-
-            # process landmark cue overlay
-            for landmark_offset in landmark_offsets:
-                self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, landmark_offset)
-
-        # ----------
-        # final_goal_reached
-        if self.vision_final_goal_reached and self.vision.goal_reached_cueing:
-            goal_reached_cue_completed = self.vision.overlay_goal_reached_cue_roi(stimImg)
-            if goal_reached_cue_completed:
-                # update if cueing when cueing comepleted
-                self.vision_final_goal_reached = False
-
-
-    def path_callback(self, msg):
-        """
-        Updates path from path planner
-        """
-        # No in use --------------
-        # # Get TF tranform from base_link to world coordinates
-        # try:
-        #     (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
-        # except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
-        #     rospy.logerr("CoreNode: TF lookup failed")
-        #     return
-        #  --------------
-
-        # extract path from message
-        # a path msg from nav control will always have at least 2 poses:
-        #   [0] - your current position
-        #   [1] - the first waypoint
-        #
-        # a path msg with only 1 pose is used to clear to the path
-        # trajectory on rviz and should not be processed for user feedback
-        if len(msg.poses) <= 1:
-            path_plan = None
-        else:   
-            path_plan = np.zeros((3, len(msg.poses)))
-            for (i, pose_stamped) in enumerate(msg.poses):
-                path_plan[0, i] = pose_stamped.pose.position.x
-                path_plan[1, i] = pose_stamped.pose.position.y
-
-        with self.path_plan_lock:
-            self.path_plan = path_plan
-            self.path_plan_last_update_time = rospy.get_time()
-
-
-    def mapping_callback(self, msg):
-        """
-        Updates user orientation with last registration update from mapping
-        Also updates landmark positions at the defined landmark update rate
-        """
-
-        # Map pose
-        # save pose for mapping update
-        t_map2body_mapping = [
-            msg.pose.pose.position.x,
-            msg.pose.pose.position.y,
-            msg.pose.pose.position.z
-        ]
-        q_map2body_mapping = [
-            msg.pose.pose.orientation.x,
-            msg.pose.pose.orientation.y,
-            msg.pose.pose.orientation.z,
-            msg.pose.pose.orientation.w
-        ]
-        R_map2body_mapping = tf.transformations.quaternion_matrix(q_map2body_mapping)
-
-
-        with self.mapping_lock:
-            self.T_map2body_mapping = utility.buildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
-            self.mapping_msg = msg
-            self.mapping_updated_for_odom = True
-
-        # rospy.logwarn(f"=========  mapping update  (time: {mapping_time})")
-        # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
-        # #rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")        
-
-        # Landmarks
-        if time.time() - self.landmark_update_time > self.landmark_update_period:                        
-            # update landmark postions and selected landmark
-            self.update_landmark_map_locations()
-            self.landmark_update_time = time.time()
-
-
-    def update_landmark_map_locations(self):
-        """
-        Query the map for all landmarks and update the map location stored
-        for each landmark
-        """
-
-        # query landmarks from mapping
-        try:
-            # all landmarks
-            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)           
-            resp1 = query_service(LandmarksQueryRequest(False, 20.0))
-
-        except rospy.ServiceException as e:
-            rospy.logerr("Service call failed: %s"%e)
-            return
-
-        else:
-            with self.landmarks_lock:
-
-                # if size for a new landmark is not specified and if the landmark
-                # already exists, then transfer the old landmark size to the new
-                # landmark in case the size of this landmark was set by the GUI
-                for new_landmark in resp1.landmarks:
-                    # don't transfer old landmark size if new landmark size is specified
-                    if new_landmark.landmarkSize != 0:
-                        continue
-                    # transfer landmark size from old landmark if same landmark is found
-                    for landmark in self.landmarks:
-                        if new_landmark.landmarkId == landmark.landmarkId:
-                            new_landmark.landmarkSize = landmark.landmarkSize
-
-                # update global landmark variables
-                self.landmarks = resp1.landmarks
-
-                # update gui landmarks
-                landmarks = self.landmarks.copy()
-                
-            msg = Landmarks()
-            msg.landmarks = landmarks
-            self.pub_landmarks_to_gui.publish(msg)
-
-        # update landmark-based positions stored elsewhere
-        self.update_nav_goals_and_waypoints_with_landmark_positions()
-        
 
     def odom_callback(self, msg):
         """
@@ -1290,12 +1018,317 @@ class CoreNode:
         #     self.update_haptic_feedback()
 
 
+    def rgbds_callback(self, msg: RGBDSemanticDetection):
+        """
+        Callback for RGB Depth Semantic images
+        """
+
+        #rospy.logdebug("rgbds_callback()")
+
+        # transforms
+        # get static camera to body transformation
+        T_body2cam = self.get_T_body2cam()
+        # get time-synchronized camera pose for this data
+        rgbd_time = msg.header.stamp.to_sec()
+        T_map2body = None
+        with self.Tmap2body_queue_rgbd_lock:
+            while self.Tmap2body_queue_rgbd and self.Tmap2body_queue_rgbd[0][0] < rgbd_time + self.rgbd_odom_time_offset:
+                pose_time, T_map2body = self.Tmap2body_queue_rgbd.popleft()
+        # compute camera to map transformation
+        T_map2cam = None
+        if T_body2cam is not None and T_map2body is not None:
+            T_map2cam = np.matmul(T_map2body, T_body2cam)
+
+        # ground / ceiling height
+        with self.gnd_height_lock:
+            gnd_height = self.gnd_reference_height
+
+
+        image_precropped = False
+
+        # Mode: ARGUS
+        if self.vision.mode is VisionMode.ARGUS:
+            # get image
+            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+            # run Argus pipeline
+            procImg = self.vision.process_argus_filter(rgbImg)
+            image_precropped = True
+
+        # Mode: DEPTH
+        elif self.vision.mode is VisionMode.DEPTH:
+            # get image
+            depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+            # run image pipeline
+            procImg = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam) #, debug_publisher)
+
+        # Mode: PASSTHROUGH
+        elif self.vision.mode is VisionMode.PASSTHROUGH:
+            # get image
+            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+            # run image pipeline
+            procImg = self.vision.process_passthrough(rgbImg)
+
+        # Mode: ONLY_OVERLAYS
+        elif self.vision.mode is VisionMode.ONLY_OVERLAYS:
+            # get image
+            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+            # run image pipeline
+            procImg = self.vision.process_only_overlays(rgbImg)
+
+        # Mode: NONE
+        elif self.vision.mode is VisionMode.NONE:
+            # generate blank image with background intensity 
+            procImg = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
+            image_precropped = True
+
+        else:
+            return
+
+        #
+        # NOTE: MAP_OBSTACLE mode is handled in obstacle_frame_data_callback
+        #
+        # # Mode: OBSTACLE
+        # elif self.vision.mode is VisionMode.OBSTACLE:
+        #     # # get images
+        #     # depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+        #     # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+        #     # # run image pipeline
+        #     # self.vision.process_obstacle_filter(depthImg, semanticImg)
+
+        if not image_precropped:
+
+            # process vision overlays on the full-res image
+            # (image modified in-place)
+            if T_map2cam is not None:
+                self.processVisionOverlays(procImg, T_map2cam, gnd_height)
+
+            # now crop to ROI
+            roiImg = self.stimROI.crop_to_roi(procImg, interp=cv2.INTER_NEAREST)
+
+            # downsample to implant resolution
+            stimImg = cv2.resize(roiImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
+            
+            # debug publishing
+            if self.publish_debug_images:
+                # publish full-res processed image as debug
+                debugImg = self.stimROI.draw_roi_on_image(procImg)
+                debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
+                self.publish_debug_img_1(debugImg)
+        else:
+            stimImg = procImg
+
+        if T_map2cam is not None:
+            # process vision cueing on the final stimulation image
+            #
+            #   NOTE: presently, this is only works properly for a non-rotated ROI
+            #
+            self.processVisionCueingOverlaysOnROI(stimImg, T_map2cam)
+
+        # publish vision feedback image
+        if self.feedback_enable:
+            self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
+
+
+    def path_callback(self, msg):
+        """
+        Updates path from path planner
+        """
+        # No in use --------------
+        # # Get TF tranform from base_link to world coordinates
+        # try:
+        #     (trans,rot) = self.listener.lookupTransform('/device_base/base_link', '/world', rospy.Time(0))
+        # except (tf.LookupException, tf.ConnectivityException, tf.ExtrapolationException):
+        #     rospy.logerr("CoreNode: TF lookup failed")
+        #     return
+        #  --------------
+
+        # extract path from message
+        # a path msg from nav control will always have at least 2 poses:
+        #   [0] - your current position
+        #   [1] - the first waypoint
+        #
+        # a path msg with only 1 pose is used to clear to the path
+        # trajectory on rviz and should not be processed for user feedback
+        if len(msg.poses) <= 1:
+            path_plan = None
+        else:   
+            path_plan = np.zeros((3, len(msg.poses)))
+            for (i, pose_stamped) in enumerate(msg.poses):
+                path_plan[0, i] = pose_stamped.pose.position.x
+                path_plan[1, i] = pose_stamped.pose.position.y
+
+        with self.path_plan_lock:
+            self.path_plan = path_plan
+            self.path_plan_last_update_time = rospy.get_time()
+
+
+    def mapping_callback(self, msg):
+        """
+        Updates user orientation with last registration update from mapping
+        Also updates landmark positions at the defined landmark update rate
+        """
+
+        # Map pose
+        # save pose for mapping update
+        t_map2body_mapping = [
+            msg.pose.pose.position.x,
+            msg.pose.pose.position.y,
+            msg.pose.pose.position.z
+        ]
+        q_map2body_mapping = [
+            msg.pose.pose.orientation.x,
+            msg.pose.pose.orientation.y,
+            msg.pose.pose.orientation.z,
+            msg.pose.pose.orientation.w
+        ]
+        R_map2body_mapping = tf.transformations.quaternion_matrix(q_map2body_mapping)
+
+
+        with self.mapping_lock:
+            self.T_map2body_mapping = utility.buildXfm3D(R_map2body_mapping[:3,:3], t_map2body_mapping)
+            self.mapping_msg = msg
+            self.mapping_updated_for_odom = True
+
+        # rospy.logwarn(f"=========  mapping update  (time: {mapping_time})")
+        # rospy.logwarn(f"T_map2body_mapping:  {self.T_map2body_mapping[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body_mapping)}")
+        # #rospy.logwarn(f"T_map2body:          {self.T_map2body[:3,3]}  {tf.transformations.quaternion_from_matrix(self.T_map2body)}")        
+
+        # Landmarks
+        if time.time() - self.landmark_update_time > self.landmark_update_period:                        
+            # update landmark postions and selected landmark
+            self.update_landmark_map_locations()
+            self.landmark_update_time = time.time()
+
+
     def ground_height_callback(self, msg):
         """
         ROS callback updating the ground reference height
         """
         with self.gnd_height_lock:
             self.gnd_reference_height = msg.octomap_gnd_height
+
+    def tactor_index_functions_request_callback(self, req: TactorIndexFunctions):
+        """
+        ROS service callback to handle request for haptic tactor index functions
+        (typically called by GUI)
+        """
+        resp = TactorIndexFunctionsResponse()
+        
+        resp.indexed_tactor_functions = self.app_cfg['haptic']['indexed_tactor_functions']
+        return resp
+
+
+    def set_goal_coordinate_callback(self, msg: Point):
+
+        with self.gui_goal_coordinate_lock:
+            self.gui_goal_coordinate = msg
+
+        if self.goal_type == "Coordinate":
+            self.update_nav_goal()
+
+
+    def set_selected_landmark_callback(self, msg: Int32):
+
+        with self.landmarks_lock:
+            if msg.data <= 0:
+                self.selected_landmark_id = None
+            else:
+                self.selected_landmark_id = msg.data
+
+        if self.goal_type == "Landmark":
+            self.update_nav_goal()
+
+
+    def set_waypoints_callback(self, msg: Waypoints):
+        """
+        Set waypoints from GUI
+        """
+        #rospy.loginfo(f"nav_goal_idx\n{msg}")
+
+        waypoints = msg.waypoints
+        self.update_waypoints_with_landmark_positions(waypoints)
+        
+        with self.waypoints_lock:
+            self.waypoints = waypoints
+            self.current_waypoint_index = msg.current_waypoint_index
+        
+        # update visualizations
+        self.publish_gui_waypoints()
+        self.publish_nav_goals_visualization()
+
+        if self.goal_type == "Waypoint":
+            self.update_nav_goal()
+
+
+    def add_landmark_to_waypoints_callback(self, msg: Int32):
+
+        with self.waypoints_lock:
+            # add the specified landmark id to waypoints
+            landmark_id = msg.data
+            landmark = self.get_landmark_by_id(landmark_id)
+            if landmark is None:
+                rospy.logerr(f"Landmark ID {landmark_id} not found; could not add landmark to waypoints")
+                return
+            else:
+                wpt = Waypoint()
+                wpt.position = Point(
+                    landmark.landmarkPose_WorldCoords.translation.x, 
+                    landmark.landmarkPose_WorldCoords.translation.y, 
+                    landmark.landmarkPose_WorldCoords.translation.z
+                )
+                wpt.name = landmark.description
+                self.waypoints.append(wpt)
+
+        self.publish_gui_waypoints()
+
+        if self.goal_type == "Waypoint":
+            self.update_nav_goal()        
+
+
+    def rviz_waypoints_callback(self, msg: Waypoints):
+        """
+        Set waypoints from RVIZ as the new nav goals
+        """
+
+        waypoints = msg.waypoints
+        self.update_waypoints_with_landmark_positions(waypoints)
+
+        with self.waypoints_lock:
+            self.waypoints = waypoints
+            
+        # publish updates
+        self.publish_gui_waypoints()
+
+        if self.goal_type == "Waypoint":
+            self.update_nav_goal()
+
+
+    # def tracked_visibility_pts_callback(self, msg: TrackedVisibilityPts):
+    #     """
+    #     Update the visibility status of visible-point tracking
+    #     """
+    #     pass
+
+
+    def obstacles_local_map_callback(self, msg: ObstaclesLocalMap):     
+
+        # load the map points into a numpy array (x,y components only)
+        # row vector format:
+        points_map_2d = np.empty((len(msg.point_cloud.points),2))
+        for i, point in enumerate(msg.point_cloud.points):
+            points_map_2d[i,0] = point.x
+            points_map_2d[i,1] = point.y
+            #points_map_2d[i,:] = np.array([point.x, point.y])
+        # # column vector format:
+        # points_map_2d = np.empty((2,len(msg.point_cloud.points)))
+        # for i, point in enumerate(msg.point_cloud.points):
+        #     points_map_2d[:,i] = np.array([point.x, point.y])
+
+        with self.local_obstacles_lock:
+            self.local_obstacles_map_2d = points_map_2d
+            self.local_obstacles_map_grid_cols = msg.grid_cols
+            self.local_obstacles_map_grid_rows = msg.grid_rows
+            self.local_obstacles_map_grid_resolution_per_meter = msg.grid_resolution_per_meter
 
 
     def gui_load_landmarks_from_file_callback(self, msg: String):
@@ -1425,29 +1458,7 @@ class CoreNode:
         self.add_landmarks_to_map(landmarks)
 
 
-    def add_landmarks_to_map(self, landmarks: Landmarks):
-
-        # wait for service to come online (wait indefinitely)
-        service_online = False
-        timeout_period = 3.0
-        while not service_online:
-            try:
-                rospy.wait_for_service(self.srv_landmarks_insert_topic, timeout_period)
-                service_online = True
-            except rospy.ROSException as e:
-                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_insert_topic}'")
-                timeout_period = 10.0
-
-        # send service request
-        reqMsg = LandmarksInsertRequest()
-        reqMsg.landmarks = landmarks
-        try:
-            response = self.proxy_landmarks_insert(reqMsg)
-        except rospy.ServiceException as e:
-            rospy.logerr("Service call failed: %s"%e)   
-
-
-    def remove_all_landmarks_from_map(self, msg: EmptyMsg):
+    def remove_all_landmarks_from_map_callback(self, msg: EmptyMsg):
 
         # wait for service to come online (wait indefinitely)
         service_online = False
@@ -1469,7 +1480,7 @@ class CoreNode:
             rospy.logerr("Service call failed: %s"%e)
 
 
-    def set_landmarks_size(self, msg: Landmarks):
+    def set_landmarks_size_callback(self, msg: Landmarks):
 
         with self.landmarks_lock:
             for msg_landmark in msg.landmarks:
@@ -1482,6 +1493,81 @@ class CoreNode:
     def show_obstacle_map_callback(self, msg: Bool):
         self.publish_obstacle_map = msg.data
 
+
+    def ugv_goal_status_callback(self, msg: GoalStatus):
+
+        #rospy.logwarn(f"CoreNode::ugv_goal_status_callback...\n{msg}")
+
+        if msg.status == msg.COMPLETE or \
+           msg.status == msg.MOVED_GOAL_COMPLETE:
+            
+            #rospy.logdebug(f"UGV Goal Status Callback: COMPLETE or MOVED_GOAL_COMPLETE")
+
+            with self.nav_goals_lock:
+                if self.nav_goal_idx == len(self.nav_goals) - 1:
+                    final_goal_reached = True
+                else:
+                    final_goal_reached = False
+
+            if final_goal_reached:
+                #rospy.logdebug(f"   ...final goal reached")
+                self.final_goal_reached()
+
+            else:
+                if self.goal_type == "Waypoint":
+                    #rospy.logdebug(f"   ...moving to next waypoint")
+                    # select next goal
+                    with self.waypoints_lock:
+                        self.current_waypoint_index += 1
+                    self.publish_gui_waypoints()
+                    self.update_nav_goal()
+                else:
+                    rospy.logerr("UGV Goal Status Callback: COMPLETE -- not using waypoints, yet final goal not reached; this should never happen")
+                    #assert(False)
+
+        elif msg.status == msg.FAILURE:
+            rospy.logerr("UGV Goal Status Callback: FAILURE")
+        
+        elif msg.status == msg.MOVED_GOAL:
+            #rospy.logdebug(f"UGV Goal Status Callback: MOVED_GOAL (pass)")
+            pass
+
+
+    def get_nav_goals_callback(self, req: NavGoalsRequest):
+        """ ROS service callback to get the nav goals as messa
+        """
+
+        res = NavGoalsResponse()
+
+        with self.nav_goals_lock:
+            # goals are in order: first index -> start ... last index -> stop
+            nav_goals = copy.deepcopy(self.nav_goals) # deep copy
+            nav_goal_idx = self.nav_goal_idx          # current 
+
+        res.waypoints = nav_goals
+        res.current_waypoint_index = nav_goal_idx
+
+        if req.save_to_file:
+            timestamp = datetime.now().strftime("%H_%M_%S")
+            output_dir = self.app_cfg["rosbag_recorder"]["rosbag_output_dir"]
+            file_name = f"nav-goals_{timestamp}.yaml"
+            output_dir = output_dir.split("/")[0:-1]
+            output_dir = os_path.join(*output_dir)
+            
+            output_file_dir = os_path.join(self.rosbagRecorder.user_home_dir, output_dir, "nav_goals")
+            os.makedirs(output_file_dir, exist_ok=True)
+
+            outputfile_path = os_path.join(output_file_dir, file_name)
+
+            data = self.__nav_goals_to_dict(nav_goal_idx, nav_goals)
+
+            with open(outputfile_path, 'w') as stream:
+                yaml.dump(data, stream, default_flow_style=False, allow_unicode=True)
+
+        return res
+
+
+    # ROS Publishing Routines
 
     def publish_debug_img_1(self, img, stamp=None):
         """
@@ -1603,77 +1689,228 @@ class CoreNode:
         self.pub_set_gui_settings.publish(msg)
 
 
-    def ugv_goal_status_callback(self, msg: GoalStatus):
+    # Support Routines
 
-        #rospy.logwarn(f"CoreNode::ugv_goal_status_callback...\n{msg}")
+    def update_map_always_update(self, setting: bool = None):
 
-        if msg.status == msg.COMPLETE or \
-           msg.status == msg.MOVED_GOAL_COMPLETE:
-            
-            #rospy.logdebug(f"UGV Goal Status Callback: COMPLETE or MOVED_GOAL_COMPLETE")
+        if setting == None:
+            try:
+                update_map_query = rospy.ServiceProxy('/rtabmap/get_map_always_update', Trigger)
+                resp = update_map_query(TriggerRequest())
+                return resp.success
+            except:
+                rospy.logerr("rtabmap get always update service call failed: %s"%e)
+                return False
 
-            with self.nav_goals_lock:
-                if self.nav_goal_idx == len(self.nav_goals) - 1:
-                    final_goal_reached = True
+        try:
+            update_map_query = rospy.ServiceProxy('/rtabmap/map_always_update', SetBool)
+            resp = update_map_query(SetBoolRequest(setting))
+            self.map_always_update = resp.success
+        except rospy.ServiceException as e:
+            rospy.logerr("rtabmap always update service call failed: %s"%e)
+            return
+
+
+    def getNavOverlayPoint(self):
+
+        nav_pt = None
+        # Select nav goal overlay by mode
+        if self.vision.show_goal_mode == 'None':
+            nav_pt = None
+        elif self.vision.show_goal_mode == 'Waypoint':
+            nav_pt = self.get_nav_goal_pt()
+        elif self.vision.show_goal_mode == 'FinalGoal':
+            nav_pt = self.get_final_nav_goal_pt()
+        elif self.vision.show_goal_mode == 'Path':
+            with self.path_plan_lock:
+                path_plan = np.copy(self.path_plan)  # path_plan[0:3,:]
+            # show the first knot in the computed path trajectory
+            # (path_plan[0] holds the current position therefore we need path_plan[1])
+            if path_plan is not None and len(path_plan.shape) == 2:
+                if path_plan.shape[0] < 3:
+                    nav_pt = None
                 else:
-                    final_goal_reached = False
+                    nav_pt = path_plan[:3, 1]    # first path_plan knot [x,y,z]
+        else:
+            rospy.logerr(f'invalid show_goal_mode {self.vision.show_goal_mode}')
+            nav_pt = None
+        return nav_pt
+    
 
-            if final_goal_reached:
-                #rospy.logdebug(f"   ...final goal reached")
-                self.final_goal_reached()
+    def processVisionOverlays(self, image, T_map2cam, gnd_height):
+        """
+        This routine processes vision feedback overlays for a full-resolution image
 
-            else:
-                if self.goal_type == "Waypoint":
-                    #rospy.logdebug(f"   ...moving to next waypoint")
-                    # select next goal
-                    with self.waypoints_lock:
-                        self.current_waypoint_index += 1
-                    self.publish_gui_waypoints()
-                    self.update_nav_goal()
-                else:
-                    rospy.logerr("UGV Goal Status Callback: COMPLETE -- not using waypoints, yet final goal not reached; this should never happen")
-                    #assert(False)
-
-        elif msg.status == msg.FAILURE:
-            rospy.logerr("UGV Goal Status Callback: FAILURE")
-        
-        elif msg.status == msg.MOVED_GOAL:
-            #rospy.logdebug(f"UGV Goal Status Callback: MOVED_GOAL (pass)")
-            pass
-
-
-    def get_nav_goals_callback(self, req: NavGoalsRequest):
-        """ ROS service callback to get the nav goals as messa
+        Params
+            procImage    full-resolution processed image prior to crop and downscaling for ROI
         """
 
-        res = NavGoalsResponse()
+        # TODO: check if nav goal / landmarks are visible (not blocked by obstacles)
+        # TODO: scale nav goal brightness for some settings (i.e., Depth)?
 
-        with self.nav_goals_lock:
-            # goals are in order: first index -> start ... last index -> stop
-            nav_goals = copy.deepcopy(self.nav_goals) # deep copy
-            nav_goal_idx = self.nav_goal_idx          # current 
+        T_cam2map = tf.transformations.inverse_matrix(T_map2cam)
+        ceil_height = gnd_height + 2
 
-        res.waypoints = nav_goals
-        res.current_waypoint_index = nav_goal_idx
+        # ---------------
+        # Nav Goal
 
-        if req.save_to_file:
-            timestamp = datetime.now().strftime("%H_%M_%S")
-            output_dir = self.app_cfg["rosbag_recorder"]["rosbag_output_dir"]
-            file_name = f"nav-goals_{timestamp}.yaml"
-            output_dir = output_dir.split("/")[0:-1]
-            output_dir = os_path.join(*output_dir)
+        nav_pt = self.getNavOverlayPoint()
+        if nav_pt is not None:
+            # overlay nav goal on image
+            self.vision.overlay_nav_goal(image, nav_pt, T_cam2map, gnd_height, ceil_height)
+
+        # ---------------
+        # Landmarks
+
+        # get landmark offsets relative to map
+        landmarks_map, selected_landmarks_map = self.get_landmarks_in_map_frame()
+
+        # select visible landmarks
+        if self.vision.show_landmark_mode == 'None':
+            landmarks = []
+        elif self.vision.show_landmark_mode == 'Selected':
+            landmarks = selected_landmarks_map
+        elif self.vision.show_landmark_mode == 'All':
+            landmarks = landmarks_map
+        else:
+            rospy.logerr(f'invalid show_landmark_mode {self.vision.show_landmark_mode}')
+            landmarks = []
+
+        # overlay landmark points
+        self.vision.overlay_landmarks(image, landmarks, T_cam2map, gnd_height, ceil_height)
+
+
+    def processVisionCueingOverlaysOnROI(self, stimImg, T_map2cam):
+        """
+        This routine processes vision feedback overlays for cueing to points outside
+        the ROI field of view.
+
+        NOTE: this implementation only works properly for non-rotated ROI
+
+        Params
+            stimImg    cropped and downsampled ROI image
+        """
+
+        # get the current transformation from body to map coordinates
+        T_map2body = self.get_T_map2body()
+        if T_map2body is None:
+            return
+
+        # get body position and look direction relative to map
+        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
+
+        # ---------------
+        # Nav Goal
+
+        if self.vision.show_goal_mode != 'None' and self.vision.goal_cueing_outside_fov:
+
+            # overlay nav point on image
+            nav_pt = self.getNavOverlayPoint()
+            if nav_pt is not None:
             
-            output_file_dir = os_path.join(self.user_home_dir, output_dir, "nav_goals")
-            os.makedirs(output_file_dir, exist_ok=True)
+                # get nav goal offset relative to map
+                goal_offset_map, goal_distance_map = self.get_pt_offset_in_map_frame(nav_pt, body_pos_map)
+                
+                # process nav goal overlay
+                if goal_distance_map is not None and goal_offset_map is not None:
+                    self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, goal_offset_map)
 
-            outputfile_path = os_path.join(output_file_dir, file_name)
+        # ---------------
+        # Landmarks
 
-            data = self.__nav_goals_to_dict(nav_goal_idx, nav_goals)
+        if self.vision.landmark_cueing_outside_fov:
 
-            with open(outputfile_path, 'w') as stream:
-                yaml.dump(data, stream, default_flow_style=False, allow_unicode=True)
+            # get landmark offsets relative to map
+            landmark_offsets_map, landmark_distances_map, \
+            selected_landmark_offsets_map, selected_landmark_distances_map = self.get_landmark_offsets_in_map_frame(body_pos_map)
 
-        return res
+            # select what landmarks to display
+            if self.vision.show_landmark_mode == 'All':
+                landmark_offsets = landmark_offsets_map
+            elif self.vision.show_landmark_mode == 'Selected':
+                landmark_offsets = selected_landmark_offsets_map
+            elif self.vision.show_landmark_mode == 'None':
+                landmark_offsets = []
+            else: assert(False)
+
+            # process landmark cue overlay
+            for landmark_offset in landmark_offsets:
+                self.vision.cue_point_outside_roi_fov(stimImg, body_look_dir_map, landmark_offset)
+
+        # ----------
+        # final_goal_reached
+        if self.vision_final_goal_reached and self.vision.goal_reached_cueing:
+            goal_reached_cue_completed = self.vision.overlay_goal_reached_cue_roi(stimImg)
+            if goal_reached_cue_completed:
+                # update if cueing when cueing comepleted
+                self.vision_final_goal_reached = False
+
+
+    def update_landmark_map_locations(self):
+        """
+        Query the map for all landmarks and update the map location stored
+        for each landmark
+        """
+
+        # query landmarks from mapping
+        try:
+            # all landmarks
+            query_service = rospy.ServiceProxy('/rtabmap/landmarks_available', LandmarksQuery)           
+            resp1 = query_service(LandmarksQueryRequest(False, 20.0))
+
+        except rospy.ServiceException as e:
+            rospy.logerr("Service call failed: %s"%e)
+            return
+
+        else:
+            with self.landmarks_lock:
+
+                # if size for a new landmark is not specified and if the landmark
+                # already exists, then transfer the old landmark size to the new
+                # landmark in case the size of this landmark was set by the GUI
+                for new_landmark in resp1.landmarks:
+                    # don't transfer old landmark size if new landmark size is specified
+                    if new_landmark.landmarkSize != 0:
+                        continue
+                    # transfer landmark size from old landmark if same landmark is found
+                    for landmark in self.landmarks:
+                        if new_landmark.landmarkId == landmark.landmarkId:
+                            new_landmark.landmarkSize = landmark.landmarkSize
+
+                # update global landmark variables
+                self.landmarks = resp1.landmarks
+
+                # update gui landmarks
+                landmarks = self.landmarks.copy()
+                
+            msg = Landmarks()
+            msg.landmarks = landmarks
+            self.pub_landmarks_to_gui.publish(msg)
+
+        # update landmark-based positions stored elsewhere
+        self.update_nav_goals_and_waypoints_with_landmark_positions()
+
+
+    def add_landmarks_to_map(self, landmarks: Landmarks):
+
+        # wait for service to come online (wait indefinitely)
+        service_online = False
+        timeout_period = 3.0
+        while not service_online:
+            try:
+                rospy.wait_for_service(self.srv_landmarks_insert_topic, timeout_period)
+                service_online = True
+            except rospy.ROSException as e:
+                rospy.logerr(f"Timeout waiting for service '{self.srv_landmarks_insert_topic}'")
+                timeout_period = 10.0
+
+        # send service request
+        reqMsg = LandmarksInsertRequest()
+        reqMsg.landmarks = landmarks
+        try:
+            response = self.proxy_landmarks_insert(reqMsg)
+        except rospy.ServiceException as e:
+            rospy.logerr("Service call failed: %s"%e)   
 
 
     def __nav_goals_to_dict(self, nav_goal_idx, nav_goals) -> dict:
@@ -2111,263 +2348,6 @@ class CoreNode:
                 )
                 if nav_change > 0.15:
                     self.publish_ugv_goal()
-
-
-    def update_haptic_feedback(self):
-        """
-        Update haptic feedback
-        """
-
-        if not self.haptic.enable_feedback:
-            return
-        
-        current_time = rospy.get_time()
-
-        # limit feedback rate
-        if current_time - self.haptic_last_update_time < 1.0/self.haptic.feedback_update_rate:
-            return
-
-        self.update_haptic_feedback_path(current_time)
-        self.update_haptic_feedback_landmarks(current_time)
-
-
-    def update_haptic_feedback_path(self, current_time):
-        """
-        Process haptic feedback for path following
-        """
-
-        if self.haptic.mode is HapticMode.PATH:
-            
-            # get current path to destination
-            path_plan, path_plan_last_update_time = self.get_path_for_feedback()
-            if path_plan is None:
-                return
-
-            # check that path was recently updated
-            if current_time - path_plan_last_update_time > self.path_plan_max_update_interval:
-                # this condition is not an error as it will regularly occur if path goal is not set
-                # but we should not keep sending path guidance in this case
-                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_plan_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
-                return
-
-            # get local copy of map to body transform
-            T_map2body = self.get_T_map2body()
-            if T_map2body is None:
-                return
-
-            # get body position and look direction relative to map
-            body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-
-            # run haptic feedback
-            self.haptic.process_path(path_plan, body_pos_map, body_look_dir_map)
-            self.haptic_last_update_time = current_time
-
-
-    def update_haptic_feedback_landmarks(self, current_time):
-        """
-        Process haptic feedback for landmark localization
-        """
-
-        if self.haptic.mode is HapticMode.LANDMARK:
-
-            # check that landmarks exist
-            if len(selected_landmark_offsets_map) == 0:
-                return
-
-            # get local copy of map to body transform
-            T_map2body = self.get_T_map2body()
-            if T_map2body is None:
-                return
-
-            # get body position and look direction relative to map
-            body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-            
-            # get selected landmark data
-            selected_landmark_offsets_map, selected_landmark_distances_map = self.get_selected_landmark_offsets_in_map_frame(body_pos_map)
-
-            # run haptic feedback
-            self.haptic.process_landmarks(body_look_dir_map, selected_landmark_offsets_map)
-            self.haptic_last_update_time = current_time
-
-        #goal_reached = self.check_goal_reached(thresh=0.6) 
-        # if goal_reached:
-        #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
-        #     self.pub_goal_status.publish(goal_satus_msg)
-        #     self.path_plan = None
-        #     if self.nav_goal_idx == len(self.nav_goals) - 1:
-        #         self.haptic.play_goal_pattern()
-        #         self.audio.play_goal_audio()
-        #     self.nav_goal_idx += 1
-        #     self.publish_nav_goals_visualization()
-        #     return
-
-        # # vision
-        # if self.vision.enable_feedback and not self.vision.enable_vision_override:
-        #     if self.vision.mode is VisionMode.LANDMARK:
-        #         # select visible landmarks
-        #         if self.vision.show_landmark_mode == 'All':
-        #             landmark_offsets = landmark_offsets_map
-        #             landmark_distances = landmark_distances_map
-        #         elif self.vision.show_landmark_mode == 'Selected':
-        #             landmark_offsets = selected_landmark_offsets_map
-        #             landmark_distances = selected_landmark_distances_map
-        #         elif self.vision.show_landmark_mode == 'None':
-        #             landmark_offsets = []
-        #             landmark_distances = []
-        #         else: assert(False)
-        #         self.vision.process_landmarks(body_look_dir_map, landmark_offsets, landmark_distances)
-
-
-    def update_audio_feedback(self):
-        """
-        Update audio feedback
-        """
-
-        if not self.audio.enable_feedback:
-            return
-
-        # wait for prior audio to complete if needed
-        # (do this so that we have small latency bewteen generating and playing an audio message
-        # so that body position content is as accurate as possible when played)
-        while self.audio.playing:
-            time.sleep(0.01)
-        
-        current_time = rospy.get_time()
-
-        # limit feedback rate
-        if current_time - self.audio_last_update_time < 1.0/self.audio.feedback_update_rate:
-            return
-
-        # get local copy of map to body transform
-        T_map2body = self.get_T_map2body()
-        if T_map2body is None:
-            return
-
-        # get body position and look direction relative to map
-        body_pos_map, body_look_dir_map = self.get_body_position_look_direction(T_map2body)
-        # get body up direction relative to map
-        body_up_dir_map = self.get_body_up_direction(T_map2body)
-        
-        # update audio listener position
-        # since this isn't updated by the odometry routine until audio starts playing
-        self.audio.update_listener_position(body_pos_map, body_look_dir_map, body_up_dir_map)
-
-        self.update_audio_feedback_local_obstacle_map(current_time)
-        self.update_audio_feedback_path(current_time)
-        #self.update_audio_feedback_landmarks(T_map2body, current_time)
-
-
-    def update_audio_feedback_local_obstacle_map(self, current_time: float):
-        
-        if self.audio.enable_obstacle_alert:
-                
-            # copy local obstacle map data modified by other threads
-            with self.local_obstacles_lock:
-                points_map_2d = copy.deepcopy(self.local_obstacles_map_2d)
-                grid_width = self.local_obstacles_map_grid_cols
-                grid_height = self.local_obstacles_map_grid_rows
-                grid_resolution_per_meter = self.local_obstacles_map_grid_resolution_per_meter
-
-            if points_map_2d is None:
-                return
-
-            # transform points to horizon-level, body-centered coordinates
-            #
-            #  Note:  this is not the same as transforming the points completely into the body frame
-            #         as the body frame may be pitched or rolled off-level, here we want to
-            #         remain level with the ground (level wrt map x,y axes) and only yaw
-            #         to align the x-axis with the body heading
-            #
-            #  Note:  to simplify this partial transformation, first recenter the points at the body
-            #         origin and then apply the rotation for change in heading; note that this
-            #         is different from the customary transformation procedure of rotate-first,
-            #         translate-second
-            #
-            # get the current body to map transformation
-            T_map2body = self.get_T_map2body()
-            if T_map2body is None:
-                rospy.logwarn("obstacles_local_map_callback(): T_map2body is None, skipping processing")
-                return
-            # invert to get the map to body transformation
-            T_body2map = utility.invertXfm3D(T_map2body)
-
-            # Rotation
-            # compute the yaw to rotate from 2D map coordinates to body heading
-            roll, pitch, yaw = tf.transformations.euler_from_matrix(T_body2map, 'rxyz')
-            zaxis = (0, 0, 1)
-            Rz_body_map = tf.transformations.rotation_matrix(yaw, zaxis)[:2,:2]   # extract the 2d rotation component
-            # row vector format:
-            # take rotation transpose for use with row-vector format
-            Rz_map_body = np.transpose(Rz_body_map) 
-            #rospy.logwarn(f"Core: Yaw correction (deg): {yaw*180.0/3.14}")
-
-            # Translation
-            # get the location of the body origin in map coordinates
-            bodyOrigin_map_2d = T_map2body[:2,3]    # becomes a 1D row vector
-
-            # Send to Audio feedback
-            #print("process local obstacle map")
-            self.audio.process_local_obstacle_map(points_map_2d, bodyOrigin_map_2d, Rz_map_body, 
-                                                  grid_width, grid_height, grid_resolution_per_meter,
-                                                  self.publish_obstacle_map)
-            self.audio_last_update_time = current_time
-
-            # # column vector format:
-            # # get the location of the body origin in map coordinates
-            # bodyOrigin_map_2d = T_map2body[:2,3].reshape((-1,1))  # reshape to column vector (i.e. 2D array with 1 column)
-            # # first recenter on the body origin
-            # # then yaw to body heading keeping level with the horizon (i.e., no pitch/roll)
-            # points_body_2d = np.matmul(Rz_body_map, (points_map_2d - bodyOrigin_map_2d))
-            # # Send local obstacle data to Audio node
-            # self.audio.process_local_obstacle_map(points_map_2d, points_body_2d, bodyOrigin_map_2d, Rz_body_map)
-
-
-    def update_audio_feedback_path(self, current_time):
-
-        if self.audio.enable_path_guidance:
-
-            # get current path to destination
-            path_plan, path_plan_last_update_time = self.get_path_for_feedback()
-            if path_plan is None:
-                return
-
-            # check that path was recently updated
-            if current_time - path_plan_last_update_time > self.path_plan_max_update_interval:
-                # this condition is not an error as it will regularly occur if path goal is not set
-                # but we should not keep sending path guidance in this case
-                rospy.logdebug(f"CoreNode: last path update occurred {current_time - path_plan_last_update_time} seconds ago, skipping path-based user feedback since path was not recently updated")
-                return
-
-            # Send to Audio feedback
-            self.audio.process_path(path_plan)
-            self.audio_last_update_time = current_time
-
-
-        #goal_reached = self.check_goal_reached(thresh=0.6) 
-        # if goal_reached:
-        #     goal_satus_msg = GoalStatus(target_id=self.current_goal.target_id, status=GoalStatus.COMPLETE)
-        #     self.pub_goal_status.publish(goal_satus_msg)
-        #     self.path_plan = None
-        #     if self.nav_goal_idx == len(self.nav_goals) - 1:
-        #         self.haptic.play_goal_pattern()
-        #         self.audio.play_goal_audio()
-        #     self.nav_goal_idx += 1
-        #     self.publish_nav_goals_visualization()
-        #     return
-
-
-    # def update_audio_feedback_landmarks(self, T_map2body, current_time):
-    #     """
-    #     Process haptic feedback for landmark localization
-    #     """
-    #     # audio
-    #     landmarks = self.get_landmarks()
-    #     if self.audio.enable_feedback:
-    #         if len(landmark_map_locations) > 0:
-    #             # limit update rate to the audio update period
-    #             if current_time - self.audio_last_update_time > 1.0/self.audio.feedback_update_rate:
-    #                 self.audio_last_update_time = current_time      
-    #                 self.audio.process_landmarks(body_pos_map, body_look_dir_map, landmarks)
 
 
     def get_body_position_look_direction(self, T_new2body):

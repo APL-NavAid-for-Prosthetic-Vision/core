@@ -464,8 +464,8 @@ class NavControl(WidgetBase, QGroupBox):
             state_change = True            
 
         # goal elevation clipping
-        if settings.goal_elevation_clipping != self.clip_height_checkbox.isChecked():
-            self.clip_height_checkbox.setChecked(settings.goal_elevation_clipping)
+        if settings.goal_shape_elevation_clipping != self.clip_height_checkbox.isChecked():
+            self.clip_height_checkbox.setChecked(settings.goal_shape_elevation_clipping)
             state_change = True
 
         return state_change
@@ -500,6 +500,6 @@ class NavControl(WidgetBase, QGroupBox):
         # goal blink rate
         settings.goal_blink_rate = self.blink_rate_dspinbox.value()
         # goal elevation clipping
-        settings.goal_elevation_clipping = self.clip_height_checkbox.isChecked()
+        settings.goal_shape_elevation_clipping = self.clip_height_checkbox.isChecked()
 
         return settings

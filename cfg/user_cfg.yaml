@@ -5,20 +5,20 @@ user_cfg:
 
   # vision feedback
   vision:
-    width: 10     # (pixels) width of vision feedback image  (default = 10)
-    height: 6     # (pixels) height of vision feedback image (default = 6)
+    width: 10         # (pixels) width of vision feedback image  (default = 10)
+    height: 6         # (pixels) height of vision feedback image (default = 6)
     fov_width: 18.0   # (degrees), default 18.0, width of FOV mapped to vision feedback   (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
     fov_height: 10.8  # (degrees), default 10.8, height of FOV mapped to vision feedback (default = 10.8)
-    rotation: 0   # (degrees) rotation of ouput FOV relative to input image from camera
+    rotation: 0       # (degrees) rotation of ouput FOV relative to input image from camera
     # Note: the Argus offsets are specified relative to the camera parameters
     #       defined for the Argus II system (i.e. they should match the offset
     #       parameters calibrated for the user's Argus II device); these parameters 
     #       will go through a conversion to compute the corresponding offset values 
     #       for the camera used by this system
-    argus_offset_x: 0 # (pixels) horizontal offset of output FOV relative to the center of input image from the camera
-                      #          (measured relative to the x-axis of the input image)
-    argus_offset_y: 0 # (pixels) vertical offset of output FOV relative to the center of input image from the camera
-                      #          (measured relative to the y-axis of the input image)
+    argus_offset_x: 0 # (Argus pixels) horizontal offset of output FOV relative to the center of input image from the camera
+                      #   (measured relative to the x-axis of the input image)
+    argus_offset_y: 0 # (Argus pixels) vertical offset of output FOV relative to the center of input image from the camera
+                      #   (measured relative to the y-axis of the input image)
 
   # VR Headset
   # These settings apply when using VR as the vision feedback device
@@ -30,13 +30,8 @@ user_cfg:
     blur_iterations: 2            # must be a integer between 1 and 8, inclusive
     blur_gamma_correction: False  # a boolean value on whether to use gamma correction
 
-  # haptic feedback
-  haptic:
-    invert_y: False   # flip tactor placement for up/down directions
-
-
-  # Settings specific to the Argus II device
-  # These settings apply when using the Argus II as the vision feedback device 
+  # Settings specific to the Argus II Filter
+  # These settings apply when using the 'Argus' vision feedback mode
   argus:
     # difference of gaussian filter
     DoG:
@@ -46,4 +41,9 @@ user_cfg:
     contrast_enhancement:
       contrast_gain: 2    # (valid range [2,10]) contrast gain, set to 2 for min contrast (cannot turn off)
       invariant_pixel_count: 100  # (valid range [1,240]) pixel count (ordered by brightness) at which to set the invariant brightness level (set in CFS - clinical fitting system)
+
+  # haptic feedback
+  haptic:
+    invert_y: False   # flip tactor placement for up/down directions
+
 

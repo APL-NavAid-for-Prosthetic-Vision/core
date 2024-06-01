@@ -658,8 +658,8 @@ class LandmarkControl(WidgetBase, QGroupBox):
             state_change = True
 
         # landmark elevation clipping
-        if settings.landmark_elevation_clipping != self.clip_height_checkbox.isChecked():
-            self.clip_height_checkbox.setChecked(settings.landmark_elevation_clipping)
+        if settings.landmark_shape_elevation_clipping != self.clip_height_checkbox.isChecked():
+            self.clip_height_checkbox.setChecked(settings.landmark_shape_elevation_clipping)
             state_change = True
 
         # landmark load from file default directory
@@ -693,6 +693,6 @@ class LandmarkControl(WidgetBase, QGroupBox):
         # landmark blink rate
         settings.landmark_blink_rate = self.blink_rate_dspinbox.value()
         # landmark elevation clipping
-        settings.landmark_elevation_clipping = self.clip_height_checkbox.isChecked()
+        settings.landmark_shape_elevation_clipping = self.clip_height_checkbox.isChecked()
 
         return settings

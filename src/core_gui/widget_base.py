@@ -82,7 +82,7 @@ class WidgetBase():
     def get_state(self, settings: GUISettingsRequest):
 
         # propagate to child widgets
-        settings = WidgetBase.get_state(settings)
+        settings = WidgetBase.get_state(self, settings)
 
         # process for this widget
         # ...
@@ -95,7 +95,7 @@ class WidgetBase():
     def set_state(self, settings: GUISettingsResponse):
 
         # propagate to child widgets
-        state_change = WidgetBase.set_state(settings)
+        state_change = WidgetBase.set_state(self, settings)
 
         # process for this widget
         # ...

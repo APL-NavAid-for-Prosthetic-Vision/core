@@ -24,11 +24,7 @@ from core import utility
 from core.VisionProcessing import VisionProcessing
 from core.VisionProcessing_Argus import VisionProcessing_Argus
 
-##############################################################
-#                                                            #
-#              Landmark scaling: fixed vs dynamic            #
-#                                                            #
-##############################################################
+
 class VisionMode(Enum):
     NONE = 1
     PASSTHROUGH = 2
@@ -83,7 +79,7 @@ class VisionFeedback:
         #        the feedback rate when using the Argus device.
         #
         self.mode = VisionMode.DEPTH
-        self.enable_feedback = False
+        self.enable_feedback = True
         self.enable_vision_override = False
         self.foreground_max_intensity = 225
         self.foreground_min_intensity = 30
@@ -105,7 +101,7 @@ class VisionFeedback:
         self.landmark_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
-        self.landmark_elevation_clipping = True
+        self.landmark_shape_elevation_clipping = True
         # nav goals
         self.show_goal_mode = 'None' # one of: {'None', 'Waypoint', 'FinalGoal', 'Path'}
         self.show_occluded_goals = False
@@ -116,7 +112,7 @@ class VisionFeedback:
         self.goal_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.goal_blink_enable = True
         self.goal_blink_rate = 1.5
-        self.goal_elevation_clipping = True
+        self.goal_shape_elevation_clipping = True
         # visual cueing
         self.goal_cueing_outside_fov = False
         self.landmark_cueing_outside_fov = False
@@ -146,7 +142,7 @@ class VisionFeedback:
         self.pubVisionFeedback = rospy.Publisher("/feedback/vision", Image, queue_size=1)
         self.pub_vision_feedback_count = 0
         # parallel publisher for remote visualization
-        # this is needed because remote monitor over wifi connection impacts preformance of subscribed topics
+        # this is needed because remote monitor over wifi (TCP) impacts preformance of entire application
         self.pubVisionFeedback_Vis = rospy.Publisher("/vis/feedback/vision", Image, queue_size=1)
 
 
@@ -174,8 +170,6 @@ class VisionFeedback:
 
     def sendVisionFeedback(self, img, stamp=None):
         if self.enable_feedback and not self.enable_vision_override:
-            #rospy.logwarn(f"sendVisionFeedback {img.shape}")
-            
             self.publishVisionFeedback(img, stamp)
 
 
@@ -490,7 +484,7 @@ class VisionFeedback:
 
         # overlay goal point
         self.overlay_feature(image, goal_map, T_cam2map, gnd_height, ceil_height, 
-                    self.goal_shape, self.goal_scaling, self.goal_size, max_depth, self.goal_elevation_clipping)
+                    self.goal_shape, self.goal_scaling, self.goal_size, max_depth, self.goal_shape_elevation_clipping)
 
 
     def overlay_landmarks(self, image, landmarks, T_cam2map, gnd_height, ceil_height):
@@ -528,7 +522,7 @@ class VisionFeedback:
                 landmark.landmarkPose_WorldCoords.translation.z])
 
             self.overlay_feature(image, landmark_location, T_cam2map, gnd_height, ceil_height, 
-                        self.landmark_shape, self.landmark_scaling, landmark_size, max_depth, self.landmark_elevation_clipping)
+                        self.landmark_shape, self.landmark_scaling, landmark_size, max_depth, self.landmark_shape_elevation_clipping)
 
     
     def overlay_feature(self, image, pt_map, T_cam2map, gnd_height, ceil_height, shape="Point", scaling="Fixed", size=1.0, max_depth=None, elevation_clipping=True):

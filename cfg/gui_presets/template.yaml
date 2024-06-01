@@ -1,0 +1,6 @@
+#
+# GUI presets may only include attributes defined in the Response portion of GUISettings.srv
+#
+
+vision_enable: True
+vision_mode: "Argus"

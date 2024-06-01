@@ -26,6 +26,7 @@ class ExecutiveControl(WidgetBase, QGroupBox):
         self.widget_initialized = False
 
         self.default_preset_file_dir = "/"
+        self.preset_file = None
 
         # enable feedback checkbox
         self.feedback_enable_checkbox = QCheckBox("Enable Feedback")
@@ -39,7 +40,7 @@ class ExecutiveControl(WidgetBase, QGroupBox):
         # widget layout
         layout = QHBoxLayout()
         layout.addWidget(self.feedback_enable_checkbox)
-        layout.addWidget(self.apply_preset_button)
+        layout.addWidget(self.preset_button)
         layout.addWidget(self.preset_file_editor)
         self.setLayout(layout)
 
@@ -62,19 +63,21 @@ class ExecutiveControl(WidgetBase, QGroupBox):
         """
 
         # set the opening search directory
-        if self.preset_file_editor.text() == "":
+        if self.preset_file is None:
             # use default directory if no prior selection has been made
             search_dir = self.default_preset_file_dir
         else:
             # otherwise, use the directory of the prior selected file
-            search_dir = os.path.dirname(self.preset_file_editor.text())
+            search_dir = os.path.dirname(self.preset_file)
 
         # display file selector dialog
-        preset_file, _ = QFileDialog.getOpenFileName(self, "Select Preset File", search_dir)
-        # store user's selection
-        self.preset_file_editor.setText(preset_file)
+        self.preset_file, _ = QFileDialog.getOpenFileName(self, "Select Preset File", search_dir)
+        # display user's selection
+        self.preset_file_editor.setText(os.path.basename(self.preset_file))
         
-        self.apply_preset_file(preset_file)
+        # apply preset if not empty
+        if self.preset_file != '':
+            self.apply_preset_file(self.preset_file)
 
 
     ### Widget Base Methods
@@ -82,7 +85,7 @@ class ExecutiveControl(WidgetBase, QGroupBox):
     def get_state(self, settings: GUISettingsRequest):
 
         # pass call to child widgets
-        settings = WidgetBase.get_state(settings)
+        settings = WidgetBase.get_state(self, settings)
 
         # feedback enable
         settings.feedback_enable = self.feedback_enable_checkbox.isChecked()
@@ -98,6 +101,11 @@ class ExecutiveControl(WidgetBase, QGroupBox):
         # default preset file directory
         if settings.default_preset_file_dir != self.default_preset_file_dir:
             self.default_preset_file_dir = settings.default_preset_file_dir
+            state_change = True
+
+        # feedback enable
+        if settings.feedback_enable != self.feedback_enable_checkbox.isChecked():
+            self.feedback_enable_checkbox.setChecked(settings.feedback_enable)
             state_change = True
 
         return state_change

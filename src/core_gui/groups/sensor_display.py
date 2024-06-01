@@ -250,7 +250,6 @@ class SensorDisplay(WidgetBase, QWidget):
         self.show_debug_images_checkbox.setChecked(False)
         self.gui_state_changed()
 
-
     def is_debug_images_enabled(self):
         return self.show_debug_images_checkbox.isChecked()
 
@@ -274,7 +273,7 @@ class SensorDisplay(WidgetBase, QWidget):
         settings = WidgetBase.get_state(self, settings)
 
         # debug images enabled
-        settings.debug_images_enabled = self.show_debug_images_checkbox.isChecked()
+        settings.debug_images_enable = self.show_debug_images_checkbox.isChecked()
 
         return settings
 
@@ -294,6 +293,11 @@ class SensorDisplay(WidgetBase, QWidget):
 
         # propagate to widget children
         state_change = WidgetBase.set_state(self, settings)
+
+        # debug images enable
+        if self.show_debug_images_checkbox.isChecked() != settings.debug_images_enable:
+            self.show_debug_images_checkbox.setChecked(settings.debug_images_enable)
+            state_change = True
 
         # # min / max display depth
         # if self.vision_min_depth != settings.vision_min_depth:

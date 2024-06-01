@@ -1,6 +1,7 @@
 bool request_settings
+
 bool feedback_enable
-bool debug_images_enabled
+bool debug_images_enable
 
 bool vision_enable
 string vision_mode
@@ -53,7 +54,7 @@ string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
 string landmark_load_from_file
-bool landmark_elevation_clipping
+bool landmark_shape_elevation_clipping
 
 string goal_visibility
 bool show_occluded_goals
@@ -65,7 +66,7 @@ float32 goal_size
 string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
-bool goal_elevation_clipping
+bool goal_shape_elevation_clipping
 
 bool goal_cueing_outside_fov
 bool landmark_cueing_outside_fov
@@ -99,6 +100,9 @@ int32 argus_filter_ce_invariant_pixel_count
 string default_preset_file_dir
 string default_landmark_load_dir
 string default_rosbag_config_dir
+
+bool feedback_enable
+bool debug_images_enable
 
 bool vision_enable
 string vision_mode
@@ -150,7 +154,7 @@ float32 landmark_size
 string landmark_scaling
 bool landmark_blink_enable
 float32 landmark_blink_rate
-bool landmark_elevation_clipping
+bool landmark_shape_elevation_clipping
 
 string goal_visibility
 bool show_occluded_goals
@@ -162,7 +166,7 @@ float32 goal_size
 string goal_scaling
 bool goal_blink_enable
 float32 goal_blink_rate
-bool goal_elevation_clipping
+bool goal_shape_elevation_clipping
 
 bool goal_cueing_outside_fov
 bool landmark_cueing_outside_fov
