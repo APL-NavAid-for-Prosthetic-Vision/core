@@ -1,0 +1,18 @@
+#
+# GUI presets may only include attributes defined in the Response portion of GUISettings.srv
+#
+
+vision_enable: True
+
+# Vision Feedback Image
+vision_width: 20              # (pixels) width of vision feedback image 
+vision_height: 12             # (pixels) height of vision feedback image
+vision_fov_width: 18.0        # (degrees) width of FOV mapped to vision feedback
+vision_fov_height: 10.8       # (degrees) height of FOV mapped to vision feedback
+
+# VR Headset
+vr_blur_kernel_size: "Small"      # 'Big', 'Medium', or 'Small'
+vr_blur_interpolation: 0.35       # float between 0 and 1, inclusive
+vr_blur_downsample: 2             # integer between 0 and 4, inclusive
+vr_blur_iterations: 2             # integer between 1 and 8, inclusive
+vr_blur_gamma_correction: False   # boolean

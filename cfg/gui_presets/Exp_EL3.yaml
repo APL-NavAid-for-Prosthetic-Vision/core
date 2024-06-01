@@ -1,0 +1,15 @@
+#
+# GUI presets may only include attributes defined in the Response portion of GUISettings.srv
+#
+
+vision_enable: True
+haptic_enable: False
+audio_enable: False
+
+landmark_visibility: "All"
+limit_landmark_visibility_depth: False
+landmark_shape: "Pillar"
+landmark_size: 0.1
+landmark_scaling: "Dynamic"
+landmark_blink_enable: False
+landmark_shape_elevation_clipping: False
