@@ -85,15 +85,15 @@ class CoreNode:
         self.publish_obstacle_map = True
         # navigation
         self.goal_type = 'Waypoint' #one of: {'Waypoint','Landmark','Coordinate','None'}
-        self.nav_straight_path_to_goal_override = False     # when true, user feedback is overridden to follow
-                                                            # a straight path to the next nav goal rather than the path computed
-                                                            # by the path planner; this can be useful for edge cases such as
-                                                            # moving through narrow doorways if the path planner doesn't want
-                                                            # to go through the doorway, such as due to noise that could make the doorway
-                                                            # appear untraversible, etc.
-        self.nav_destination_reached_distance = 0.7 # distance from which a goal is considered reached
-                                                    # this impacts how close you need to be to a waypoint before the next
-                                                    # waypoint is sequence is automatically selected as the new nav goal
+        self.goal_straight_path_override = False    # when true, user feedback is overridden to follow
+                                                    # a straight path to the next nav goal rather than the path computed
+                                                    # by the path planner; this can be useful for edge cases such as
+                                                    # moving through narrow doorways if the path planner doesn't want
+                                                    # to go through the doorway, such as due to noise that could make the doorway
+                                                    # appear untraversible, etc.
+        self.goal_reached_distance = 0.7    # distance from which a goal is considered reached
+                                            # this impacts how close you need to be to a waypoint before the next
+                                            # waypoint is sequence is automatically selected as the new nav goal
         # mapping
         self.map_always_update = True # start with rtabmap localization map_always_update to be True/False
         self.is_map_closed = False    # only trigger when rtabmap has been closed
@@ -684,7 +684,10 @@ class CoreNode:
                 self.update_nav_goal()
             else:
                 self.goal_type = req.goal_type
+            self.goal_straight_path_override = req.goal_straight_path_override
+            self.goal_reached_distance = req.goal_reached_distance
 
+            # visual cueing
             self.vision.goal_cueing_outside_fov = req.goal_cueing_outside_fov
             self.vision.landmark_cueing_outside_fov = req.landmark_cueing_outside_fov
             self.vision.visual_cueing_size = req.visual_cueing_size
@@ -768,7 +771,10 @@ class CoreNode:
         resp.goal_blink_enable = self.vision.goal_blink_enable
         resp.goal_blink_rate = self.vision.goal_blink_rate
         resp.goal_shape_elevation_clipping = self.vision.goal_shape_elevation_clipping
+        resp.goal_straight_path_override = self.goal_straight_path_override
+        resp.goal_reached_distance = self.goal_reached_distance
 
+        # visual cueing
         resp.goal_cueing_outside_fov = self.vision.goal_cueing_outside_fov
         resp.landmark_cueing_outside_fov = self.vision.landmark_cueing_outside_fov
         resp.visual_cueing_size = self.vision.visual_cueing_size
@@ -2085,19 +2091,39 @@ class CoreNode:
         # copy path values asynchronously modified by other threads
         with self.path_plan_lock:
             if self.path_plan is None:
-                path_plan = None     # don't do np.copy(self.path_plan) here (that will create a numpy array of None)
+                path_plan = None    # set to None instead of np.copy(self.path_plan)
+                                    # which would create a numpy ARRAY of None
             else:
                 path_plan = np.copy(self.path_plan)   # shallow copy (but like deep copy for an array of literals)
             path_plan_last_update_time = self.path_plan_last_update_time
 
-        # append final destination to end of path
-        #  NOTE:  path is a 3xN np.array => append new point to last column
         final_nav_goal = self.get_final_nav_goal_pt()
-        if path_plan is None or final_nav_goal is None:
+        if final_nav_goal is None:
             path_plan = None
+
+        elif self.goal_straight_path_override:
+            # override the computed path to follow a straight line to the next goal position
+            # set the first position to the current position
+            if path_plan is None:
+                # get body position and look direction relative to map
+                body_pos_map, body_look_dir_map = self.get_body_position_look_direction(self.get_T_map2body())
+                body_pos = np.array((body_pos_map[0], body_pos_map[1], 0.0)) # set z-value to zero    
+                # add current body position to path plan
+                path_plan = body_pos.reshape(3,1) # reshape 1D vector to 2D array
+            else:
+                # drop all but first position from path plan since
+                # the first position is already the current position
+                path_plan = path_plan[:3,0].reshape(3,1)    # reshape to keep as 2D array rather than 1D vector
+            # add the goal position to path plan
+            next_goal = self.get_nav_goal_pt().reshape(3,1) # reshape 1D vector to 2D array
+            path_plan = np.append(path_plan, next_goal, 1)  # append column
+
         else:
-            goal_col = np.array([final_nav_goal[0], final_nav_goal[1], 0.0]).reshape(3,1) # set z-value to zero
-            path_plan = np.append(path_plan, goal_col, 1)
+            # append final destination to end of path
+            #  NOTE:  path is a 3xN np.array => append new point to last column
+            if path_plan is not None:
+                final_goal = np.array([final_nav_goal[0], final_nav_goal[1], 0.0]) # set z-value to zero
+                path_plan = np.append(path_plan, final_goal.reshape(3,1), 1)    # append column
 
         return path_plan, path_plan_last_update_time
 
