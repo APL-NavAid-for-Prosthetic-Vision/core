@@ -91,9 +91,6 @@ class CoreNode:
                                                     # moving through narrow doorways if the path planner doesn't want
                                                     # to go through the doorway, such as due to noise that could make the doorway
                                                     # appear untraversible, etc.
-        self.goal_reached_distance = 0.7    # distance from which a goal is considered reached
-                                            # this impacts how close you need to be to a waypoint before the next
-                                            # waypoint is sequence is automatically selected as the new nav goal
         # mapping
         self.map_always_update = True # start with rtabmap localization map_always_update to be True/False
         self.is_map_closed = False    # only trigger when rtabmap has been closed
@@ -685,7 +682,6 @@ class CoreNode:
             else:
                 self.goal_type = req.goal_type
             self.goal_straight_path_override = req.goal_straight_path_override
-            self.goal_reached_distance = req.goal_reached_distance
 
             # visual cueing
             self.vision.goal_cueing_outside_fov = req.goal_cueing_outside_fov
@@ -772,7 +768,6 @@ class CoreNode:
         resp.goal_blink_rate = self.vision.goal_blink_rate
         resp.goal_shape_elevation_clipping = self.vision.goal_shape_elevation_clipping
         resp.goal_straight_path_override = self.goal_straight_path_override
-        resp.goal_reached_distance = self.goal_reached_distance
 
         # visual cueing
         resp.goal_cueing_outside_fov = self.vision.goal_cueing_outside_fov

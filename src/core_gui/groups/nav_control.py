@@ -86,14 +86,6 @@ class NavControl(WidgetBase, QGroupBox):
         self.straight_path_override_checkbox = QCheckBox("Straight Path to Goal Override")
         self.straight_path_override_checkbox.clicked.connect(self.gui_state_changed)
         self.straight_path_override_checkbox.setChecked(False)
-        # size
-        goal_reached_distance_label = QLabel("Goal Reached Distance")
-        self.goal_reached_distance_dspinbox = QDoubleSpinBox()
-        self.goal_reached_distance_dspinbox.setKeyboardTracking(False)
-        self.goal_reached_distance_dspinbox.valueChanged.connect(self.gui_state_changed)
-        self.goal_reached_distance_dspinbox.setRange(.1, 3)
-        self.goal_reached_distance_dspinbox.setSingleStep(0.1)
-        self.goal_reached_distance_dspinbox.setValue(1.0)
         # layout
         goal_layout = QGridLayout()
         goal_layout.addWidget(goal_type_label,            0, 0, 1, 1)
@@ -105,7 +97,6 @@ class NavControl(WidgetBase, QGroupBox):
         goal_layout.addWidget(self.goalCoordY_Label,      1, 3, 1, 1, Qt.AlignRight)
         goal_layout.addWidget(self.goalCoordY_LineEdit,   1, 4, 1, 1)
         goal_layout.addWidget(self.straight_path_override_checkbox, 2, 0, 1, 5)
-        goal_layout.addWidget(self.goal_reached_distance_dspinbox,  3, 0, 1, 5)
         goal_group.setLayout(goal_layout)        
 
 
@@ -485,12 +476,7 @@ class NavControl(WidgetBase, QGroupBox):
         # straight path override
         if settings.goal_straight_path_override != self.straight_path_override_checkbox.isChecked():
             self.straight_path_override_checkbox.setChecked(settings.goal_straight_path_override)
-            state_change = True
-
-        # goal reached distance
-        if settings.goal_reached_distance != self.goal_reached_distance_dspinbox.value():
-            self.goal_reached_distance_dspinbox.setValue(settings.goal_reached_distance)
-            state_change = True            
+            state_change = True       
 
         return state_change
 
@@ -527,7 +513,5 @@ class NavControl(WidgetBase, QGroupBox):
         settings.goal_shape_elevation_clipping = self.clip_height_checkbox.isChecked()
         # straight path override
         settings.goal_straight_path_override = self.straight_path_override_checkbox.isChecked()
-        # goal reached distance
-        settings.goal_reached_distance = self.goal_reached_distance_dspinbox.value()
 
         return settings

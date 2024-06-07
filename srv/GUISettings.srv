@@ -68,7 +68,6 @@ bool goal_blink_enable
 float32 goal_blink_rate
 bool goal_shape_elevation_clipping
 bool goal_straight_path_override
-float32 goal_reached_distance
 
 bool goal_cueing_outside_fov
 bool landmark_cueing_outside_fov
@@ -170,7 +169,6 @@ bool goal_blink_enable
 float32 goal_blink_rate
 bool goal_shape_elevation_clipping
 bool goal_straight_path_override
-float32 goal_reached_distance
 
 bool goal_cueing_outside_fov
 bool landmark_cueing_outside_fov
