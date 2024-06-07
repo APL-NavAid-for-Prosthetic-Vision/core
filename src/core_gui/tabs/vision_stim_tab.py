@@ -169,36 +169,6 @@ class VisionStimTab(WidgetBase, QWidget):
         self.y_offset_spinbox.setValue(0)
         #self.y_offset_spinbox.setEnabled(False)
 
-        # Difference of Gaussian Filter Group
-        # weight center
-        dog_weight_center_desc = QLabel("weight of center Gaussian kernel (fixed spread of 0.7)")
-        dog_weight_center_label = QLabel("Weight Center")
-        self.dog_weight_center_spinbox = QSpinBox()
-        self.dog_weight_center_spinbox.setKeyboardTracking(False)
-        self.dog_weight_center_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.dog_weight_center_spinbox.setRange(-100, 100)
-        self.dog_weight_center_spinbox.setSingleStep(1)
-        self.dog_weight_center_spinbox.setValue(8)
-        # weight surround
-        dog_weight_surround_desc = QLabel("weight of surround Gaussian kernel (fixed spread of 2.1)")
-        dog_weight_surround_label = QLabel("Weight Surround")
-        self.dog_weight_surround_spinbox = QSpinBox()
-        self.dog_weight_surround_spinbox.setKeyboardTracking(False)
-        self.dog_weight_surround_spinbox.valueChanged.connect(self.gui_state_changed)
-        self.dog_weight_surround_spinbox.setRange(-100, 100)
-        self.dog_weight_surround_spinbox.setSingleStep(1)
-        self.dog_weight_surround_spinbox.setValue(-4)
-        # group layout
-        dog_layout = QGridLayout()
-        dog_layout.addWidget(dog_weight_center_label,           0, 0, 1, 1)
-        dog_layout.addWidget(self.dog_weight_center_spinbox,    0, 1, 1, 1)
-        dog_layout.addWidget(dog_weight_center_desc,            1, 0, 1, 2)
-        dog_layout.addWidget(dog_weight_surround_label,         2, 0, 1, 1)
-        dog_layout.addWidget(self.dog_weight_surround_spinbox,  2, 1, 1, 1)
-        dog_layout.addWidget(dog_weight_surround_desc,          3, 0, 1, 2)
-        dog_group = QGroupBox("Difference of Gaussian Filter")
-        dog_group.setLayout(dog_layout)
-
         # Contrast Enhancement Filter Group
         # contrast gain
         ce_contrast_gain_desc = QLabel("(valid range [2,10]) contrast gain, set to 2 for min contrast (cannot turn off)")
@@ -231,6 +201,36 @@ class VisionStimTab(WidgetBase, QWidget):
         ce_group = QGroupBox("Contrast Enhancement Filter")
         ce_group.setLayout(ce_layout)
 
+        # Difference of Gaussian Filter Group
+        # weight center
+        dog_weight_center_desc = QLabel("weight of center Gaussian kernel (fixed spread of 0.7)")
+        dog_weight_center_label = QLabel("Weight Center")
+        self.dog_weight_center_spinbox = QSpinBox()
+        self.dog_weight_center_spinbox.setKeyboardTracking(False)
+        self.dog_weight_center_spinbox.valueChanged.connect(self.gui_state_changed)
+        self.dog_weight_center_spinbox.setRange(-100, 100)
+        self.dog_weight_center_spinbox.setSingleStep(1)
+        self.dog_weight_center_spinbox.setValue(8)
+        # weight surround
+        dog_weight_surround_desc = QLabel("weight of surround Gaussian kernel (fixed spread of 2.1)")
+        dog_weight_surround_label = QLabel("Weight Surround")
+        self.dog_weight_surround_spinbox = QSpinBox()
+        self.dog_weight_surround_spinbox.setKeyboardTracking(False)
+        self.dog_weight_surround_spinbox.valueChanged.connect(self.gui_state_changed)
+        self.dog_weight_surround_spinbox.setRange(-100, 100)
+        self.dog_weight_surround_spinbox.setSingleStep(1)
+        self.dog_weight_surround_spinbox.setValue(-4)
+        # group layout
+        dog_layout = QGridLayout()
+        dog_layout.addWidget(dog_weight_center_label,           0, 0, 1, 1)
+        dog_layout.addWidget(self.dog_weight_center_spinbox,    0, 1, 1, 1)
+        dog_layout.addWidget(dog_weight_center_desc,            1, 0, 1, 2)
+        dog_layout.addWidget(dog_weight_surround_label,         2, 0, 1, 1)
+        dog_layout.addWidget(self.dog_weight_surround_spinbox,  2, 1, 1, 1)
+        dog_layout.addWidget(dog_weight_surround_desc,          3, 0, 1, 2)
+        dog_group = QGroupBox("Difference of Gaussian Filter")
+        dog_group.setLayout(dog_layout)
+
         # argus layout
         argus_layout = QGridLayout()
         argus_layout.addWidget(x_offset_label,          0, 0, 1, 1)
@@ -239,8 +239,8 @@ class VisionStimTab(WidgetBase, QWidget):
         argus_layout.addWidget(self.y_offset_spinbox,   0, 3, 1, 1)
         argus_layout.addWidget(offset_desc1,            1, 0, 1, 4)
         argus_layout.addWidget(offset_desc2,            2, 0, 1, 4)
-        argus_layout.addWidget(dog_group,               3, 0, 1, 4)
-        argus_layout.addWidget(ce_group,                4, 0, 1, 4)
+        argus_layout.addWidget(ce_group,                3, 0, 1, 4)
+        argus_layout.addWidget(dog_group,               4, 0, 1, 4)
         argus_group = QGroupBox("Argus II Settings")
         argus_group.setLayout(argus_layout)
 

@@ -83,11 +83,19 @@ class CoreNode:
         self.feedback_enable = False
         self.publish_debug_images = False
         self.publish_obstacle_map = True
-        # nav goals
+        # navigation
         self.goal_type = 'Waypoint' #one of: {'Waypoint','Landmark','Coordinate','None'}
+        self.nav_straight_path_to_goal_override = False     # when true, user feedback is overridden to follow
+                                                            # a straight path to the next nav goal rather than the path computed
+                                                            # by the path planner; this can be useful for edge cases such as
+                                                            # moving through narrow doorways if the path planner doesn't want
+                                                            # to go through the doorway, such as due to noise that could make the doorway
+                                                            # appear untraversible, etc.
+        self.nav_destination_reached_distance = 0.7 # distance from which a goal is considered reached
+                                                    # this impacts how close you need to be to a waypoint before the next
+                                                    # waypoint is sequence is automatically selected as the new nav goal
         # mapping
-        self.map_always_update = True #start with rtabmap localization map_always_update to be True/False
-        self.is_navigating = False
+        self.map_always_update = True # start with rtabmap localization map_always_update to be True/False
         self.is_map_closed = False    # only trigger when rtabmap has been closed
 
         # static settings
@@ -104,12 +112,9 @@ class CoreNode:
         self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_landmark_load_dir"])
 
         # state parameters
-        # feeback
+        # feedback
         self.haptic_last_update_time = 0.0
         self.audio_last_update_time = 0.0
-        # nav
-        self.nav_start_time = None
-        self.nav_starting_pose = None
         # landmarks
         self.landmarks_lock = Lock()
         self.landmark_update_time = time.time()
@@ -122,22 +127,27 @@ class CoreNode:
         # gui goal coordinate
         self.gui_goal_coordinate_lock = Lock()
         self.gui_goal_coordinate = Point()
-        # nav goals
+        # navigation
+        self.is_navigating = False
         self.nav_goals_lock = Lock()
         self.nav_goals = []
         self.nav_goal_idx = -1
         self.last_pub_nav_goal_lock = Lock()
         self.last_pub_nav_goal = None
         self.vision_final_goal_reached = False
-        # path planning
-        self.path_plan_lock = Lock()
-        self.path_plan = None
-        self.path_plan_last_update_time = None
-        # path logging
+        # nav stats
+        # these statistics begin when the system is navigating and user feedback is enabled
+        self.is_nav_recording = False
+        self.nav_recording_start_time = None
+        self.nav_recording_start_pose = None
         self.traversed_path_lock = Lock()
         self.traversed_path = None
         self.traversed_path_last_update_time = None
         self.traversed_path_update_interval = 1.0  # seconds
+        # path planning
+        self.path_plan_lock = Lock()
+        self.path_plan = None
+        self.path_plan_last_update_time = None
         # path planner restart utility
         # (didn't work, unused)
         self.restart_path_planner_flag_lock = Lock()
@@ -573,7 +583,10 @@ class CoreNode:
             # otherwise update core settings to match the message
 
             # app settings
-            self.feedback_enable = req.feedback_enable
+            if self.feedback_enable != req.feedback_enable:
+                self.feedback_enable = req.feedback_enable
+                if self.feedback_enable:
+                    self.initialize_nav_stats() # begin navigation recording if currently navigating
             self.publish_debug_images = req.debug_images_enable
 
             # vision settings
@@ -969,7 +982,7 @@ class CoreNode:
             self.Tmap2body_queue_rgbd.append((msg.header.stamp.to_sec(), self.T_map2body))
 
         # path logging
-        if self.is_navigating:
+        if self.is_nav_recording:
             current_time = rospy.get_time()
             T_map2body = self.get_T_map2body()
 
@@ -2129,15 +2142,6 @@ class CoreNode:
             if waypoint_updated:
                 self.publish_gui_waypoints()
 
-        # initialize traversed path
-        #  (do this before setting is_navigating to True)
-        with self.traversed_path_lock:
-            self.traversed_path = Path()
-            self.traversed_path_last_update_time = None
-        # initialize nav variables
-        self.nav_start_time = rospy.get_time()
-        self.nav_starting_pose = utility.T_to_PoseMsg(self.get_T_map2body())
-
         # enable navigation
         self.is_navigating = True
         self.publish_set_gui_settings()     # update GUI state
@@ -2149,6 +2153,10 @@ class CoreNode:
         # update logging signal
         self.pub_nav_starts_signal.publish(EmptyMsg())
 
+        # initialize navigation recording
+        # this only begins recording if user feedback is already enabled
+        self.initialize_nav_stats()
+
 
     def stop_navigation(self):
         """
@@ -2156,6 +2164,7 @@ class CoreNode:
         """
 
         self.is_navigating = False
+        self.is_nav_recording = False
         nav_stop_time = rospy.get_time()
 
         self.publish_set_gui_settings() # update GUI state
@@ -2165,25 +2174,64 @@ class CoreNode:
         self.publish_clear_trajectory()                 # update visualizations for path planning
         self.pub_nav_stops_signal.publish(EmptyMsg())   # update logging signal
 
+        # publish nav statistics
+        self.publish_nav_stats(nav_stop_time)
+        # clear nav statistics for next time
+        self.clear_nav_stats()
+
+
+    def initialize_nav_stats(self):
+
+        #
+        # Note: is_nav_recording is initialized separately from is_navigating so that navigational
+        #       recording begins once user feedback is enabled for human subject testing, rather than
+        #       beginning when the navigation comes online; by delaying the start of navigational
+        #       recording, it can be verified that navigation is working properly before starting
+        #       the user feedback and recording
+        #
+        
+        # before beginning navigational recording, system must be navigating 
+        # and user feedback must be enabled 
+        if not self.is_nav_recording and self.feedback_enable and self.is_navigating:
+            # initialize traversed path
+            #  (do this before setting is_navigating to True)
+            with self.traversed_path_lock:
+                self.traversed_path = Path()
+                self.traversed_path_last_update_time = None
+            # initialize nav variables
+            self.nav_recording_start_time = rospy.get_time()
+            self.nav_recording_start_pose = utility.T_to_PoseMsg(self.get_T_map2body())
+
+            self.is_nav_recording = True
+
+            print(f"\nNav Stats begin recording (starting time: {self.nav_recording_start_time})")
+
+
+    def publish_nav_stats(self, nav_stop_time):
+
         with self.traversed_path_lock:
             traversed_path = copy.copy(self.traversed_path)
+    
+        if traversed_path is None:
+            print(f"\nNav Stats: none recorded (perhaps user feedback was not enabled)\n\n")
+            return
     
         # publish traversed path
         traversed_path.header.frame_id = "world"
         traversed_path.header.stamp = rospy.Time.from_sec(nav_stop_time)
         self.pub_traversed_path.publish(traversed_path)
 
-        # publish traversed path statistics
+        # publish nav statistics
         nav_stats = NavStats()
         # nav time
         nav_stats.header.stamp = rospy.Time.from_sec(nav_stop_time)
-        nav_stats.nav_time = nav_stop_time - self.nav_start_time
+        nav_stats.nav_time = nav_stop_time - self.nav_recording_start_time
         # traversed distance
         nav_stats.traversed_distance = utility.integrate_total_path_length_2D(traversed_path)
         # optimal nav distance
         optimal_path = Path()
         starting_pose = PoseStamped()
-        starting_pose.pose = self.nav_starting_pose
+        starting_pose.pose = self.nav_recording_start_pose
         optimal_path.poses.append(starting_pose)
         for waypoint in self.nav_goals:
             pose = PoseStamped()
@@ -2195,12 +2243,13 @@ class CoreNode:
 
         print(f"\nNav Stats:\n{nav_stats}\n\n")
 
-        # clear variables for next time
+
+    def clear_nav_stats(self):
         with self.traversed_path_lock:
             self.traversed_path = None
             self.traversed_path_last_update_time = None
-        self.nav_start_time = None
-        self.nav_starting_pose = None
+        self.nav_recording_start_time = None
+        self.nav_recording_start_pose = None
 
 
     def close_rtabmap(self):
