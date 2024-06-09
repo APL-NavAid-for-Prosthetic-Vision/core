@@ -104,9 +104,10 @@ class CoreNode:
         # default search directories
         #  Note: these values are referenced externally
         project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-        self.default_preset_file_dir = "/home/slamr01/workspace/catkin_ws/src/core/cfg/gui_presets"  # TODO: revert
-        #self.default_preset_file_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_preset_file_dir"])
+        self.default_gui_preset_file_dir = "/home/slamr01/workspace/catkin_ws/src/core/cfg/gui_presets"  # TODO: revert
+        #self.default_gui_preset_file_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_gui_preset_file_dir"])
         self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_landmark_load_dir"])
+        self.default_waypoint_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_waypoint_load_dir"])
 
         # state parameters
         # feedback
@@ -249,10 +250,12 @@ class CoreNode:
         rospy.Subscriber("/core_gui/set_waypoints", Waypoints, self.set_waypoints_callback, queue_size=1)
         rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", Int32, self.add_landmark_to_waypoints_callback)
         rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/load_landmarks_from_file", String, self.gui_load_landmarks_from_file_callback, queue_size=1)
         rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map_callback, queue_size=1)
         rospy.Subscriber("/core_gui/set_landmarks_size_callback", Landmarks, self.set_landmarks_size_callback, queue_size=1)
         rospy.Subscriber('/core_gui/show_obstacle_map', Bool, self.show_obstacle_map_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/load_landmarks_from_file", String, self.gui_load_landmarks_from_file_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/load_waypoints_from_file", String, self.gui_load_waypoints_from_file_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/save_waypoints_to_file", String, self.gui_save_waypoints_to_file_callback, queue_size=1)
         # path planner
         rospy.Subscriber("/ugv/goal_status", GoalStatus, self.ugv_goal_status_callback)
         # Couldn't get on-demand launch of the path planner to work consistently
@@ -753,7 +756,7 @@ class CoreNode:
         resp.feedback_enable = self.feedback_enable
 
         # gui preset default config directory
-        resp.default_preset_file_dir = self.default_preset_file_dir
+        resp.default_gui_preset_file_dir = self.default_gui_preset_file_dir
 
         # goal control
         resp.goal_visibility = self.vision.show_goal_mode
@@ -788,6 +791,7 @@ class CoreNode:
         resp.landmark_blink_rate = self.vision.landmark_blink_rate
         resp.landmark_shape_elevation_clipping = self.vision.landmark_shape_elevation_clipping
         resp.default_landmark_load_dir = self.default_landmark_load_dir
+        resp.default_waypoint_load_dir = self.default_waypoint_load_dir
         
         # vision settings
         resp.vision_override = self.vision.enable_vision_override
@@ -1346,133 +1350,6 @@ class CoreNode:
             self.local_obstacles_map_grid_resolution_per_meter = msg.grid_resolution_per_meter
 
 
-    def gui_load_landmarks_from_file_callback(self, msg: String):
-
-        filename = msg.data
-
-        if not os.path.exists(filename):
-            return
-
-        # parse yaml file containing list of landmarks
-        yaml_data = None
-        with open(filename, 'r') as stream:
-            try:
-                yaml_data = yaml.safe_load(stream)
-            except yaml.YAMLError as exc:
-                rospy.logerr(exc)
-                return
-            
-        # yaml data validation
-        if yaml_data is None:
-            rospy.logwarn(f"No YAML data loaded from landmark file {filename}")
-            return
-        if "landmarks_map_coords" not in yaml_data and "landmarks_body_coords" not in yaml_data:
-            rospy.logwarn(f"landmark file {filename} does not have landmarks_map_coords or landmarks_body_coords entries; no landmarks added")
-            return
-
-        timestamp = rospy.get_time()
-
-        # get needed transforms
-        T_cam2body = self.get_T_cam2body()
-        T_map2body = self.get_T_map2body()
-        T_body2map = tf.transformations.inverse_matrix(T_map2body)
-        T_cam2map = np.matmul(T_cam2body, T_body2map)
-        T_map2cam = tf.transformations.inverse_matrix(T_cam2map)
-
-        # build odometry transform for camera to map coordinates
-        quat = tf.transformations.quaternion_from_matrix(T_map2cam)
-        transform_map2cam = Transform()
-        transform_map2cam.translation.x = T_map2cam[3,0]
-        transform_map2cam.translation.y = T_map2cam[3,1]
-        transform_map2cam.translation.z = T_map2cam[3,2]
-        transform_map2cam.rotation.x = quat[0]
-        transform_map2cam.rotation.y = quat[1]
-        transform_map2cam.rotation.z = quat[2]
-        transform_map2cam.rotation.w = quat[3]
-
-        # process YAML data
-        landmarks = []
-        # process map-coordinate landmarks
-        if "landmarks_map_coords" in yaml_data and yaml_data["landmarks_map_coords"] is not None:
-            for yaml_landmark in yaml_data["landmarks_map_coords"]:
-                
-                #print(f"yaml_landmark (map_coords)\n {yaml_landmark}")
-
-                landmark = Landmark()
-                landmark.landmarkId = yaml_landmark[0]
-                landmark.description = yaml_landmark[1]
-                landmark.timeStamp = timestamp
-                
-                # get the landmark position in camera coordinates
-                pos = yaml_landmark[2] # 3-element vector
-                pos.append(1) # add 4th-element for homogeneous vector
-                P_map = np.array(pos).reshape(4,1)
-                P_cam = np.matmul(T_cam2map, P_map)
-                
-                # store the landmark pose in camera coordinates
-                transform = Transform()
-                transform.translation.x = P_cam[0]
-                transform.translation.y = P_cam[1]
-                transform.translation.z = P_cam[2]
-                transform.rotation.w = 1
-                landmark.landmarkPose = transform
-
-                # store odometry transform
-                landmark.odometryPose = transform_map2cam
-
-                # set a non-zero covariance along the diagonal
-                convariance = np.zeros((6, 6), dtype=np.double)
-                np.fill_diagonal(convariance, 0.01)
-                convarianceArray = np.reshape(convariance, (36))
-                landmark.covariance = convarianceArray.tolist()
-
-                # landmark size
-                landmark.landmarkSize = yaml_landmark[3]
-
-                landmarks.append(landmark)
-
-        # process body-coordinate landmarks
-        if "landmarks_body_coords" in yaml_data and yaml_data["landmarks_body_coords"] is not None:
-            for yaml_landmark in yaml_data["landmarks_body_coords"]:
-                
-                #print(f"yaml_landmark (body_coords)\n {yaml_landmark}")
-
-                landmark = Landmark()
-
-                landmark.landmarkId = yaml_landmark[0]
-                landmark.description = yaml_landmark[1]
-                landmark.timeStamp = timestamp
-                
-                # get the landmark position in camera coordinates
-                pos = yaml_landmark[2] # 3-element vector
-                pos.append(1) # add 4th-element for homogeneous vector
-                P_body = np.array(pos).reshape(4,1)
-                P_cam = np.matmul(T_cam2body, P_body)
-                
-                # store the landmark pose in camera coordinates
-                transform = Transform()
-                transform.translation.x = P_cam[0]
-                transform.translation.y = P_cam[1]
-                transform.translation.z = P_cam[2]
-                transform.rotation.w = 1
-                landmark.landmarkPose = transform
-
-                # store odometry transform
-                landmark.odometryPose = transform_map2cam
-
-                # set a non-zero covariance along the diagonal
-                convariance = np.zeros((6, 6), dtype=np.double)
-                np.fill_diagonal(convariance, 0.01)
-                convarianceArray = np.reshape(convariance, (36))
-                landmark.covariance = convarianceArray.tolist()
-
-                # landmark size
-                landmark.landmarkSize = yaml_landmark[3]
-                landmarks.append(landmark)
-
-        self.add_landmarks_to_map(landmarks)
-
-
     def remove_all_landmarks_from_map_callback(self, msg: EmptyMsg):
 
         # wait for service to come online (wait indefinitely)
@@ -1580,6 +1457,177 @@ class CoreNode:
                 yaml.dump(data, stream, default_flow_style=False, allow_unicode=True)
 
         return res
+
+
+    def gui_load_landmarks_from_file_callback(self, msg: String):
+
+        filename = msg.data
+        if not os.path.exists(filename):
+            return
+        # parse yaml file containing list of landmarks
+        yaml_data = None
+        with open(filename, 'r') as stream:
+            try:
+                yaml_data = yaml.safe_load(stream)
+            except yaml.YAMLError as exc:
+                rospy.logerr(exc)
+                return
+        # yaml data validation
+        if yaml_data is None:
+            rospy.logwarn(f"No YAML data loaded from landmark file {filename}")
+            return
+        if "landmarks_map_coords" not in yaml_data and "landmarks_body_coords" not in yaml_data:
+            rospy.logwarn(f"landmark file {filename} does not have landmarks_map_coords or landmarks_body_coords entries; no landmarks added")
+            return
+
+        timestamp = rospy.get_time()
+
+        # get needed transforms
+        T_cam2body = self.get_T_cam2body()
+        T_map2body = self.get_T_map2body()
+        T_body2map = tf.transformations.inverse_matrix(T_map2body)
+        T_cam2map = np.matmul(T_cam2body, T_body2map)
+        T_map2cam = tf.transformations.inverse_matrix(T_cam2map)
+        # build odometry transform for camera to map coordinates
+        quat = tf.transformations.quaternion_from_matrix(T_map2cam)
+        transform_map2cam = Transform()
+        transform_map2cam.translation.x = T_map2cam[3,0]
+        transform_map2cam.translation.y = T_map2cam[3,1]
+        transform_map2cam.translation.z = T_map2cam[3,2]
+        transform_map2cam.rotation.x = quat[0]
+        transform_map2cam.rotation.y = quat[1]
+        transform_map2cam.rotation.z = quat[2]
+        transform_map2cam.rotation.w = quat[3]
+
+        # process YAML data
+        landmarks = []
+        # process map-coordinate landmarks
+        if "landmarks_map_coords" in yaml_data and yaml_data["landmarks_map_coords"] is not None:
+            for yaml_landmark in yaml_data["landmarks_map_coords"]:
+                
+                #print(f"yaml_landmark (map_coords)\n {yaml_landmark}")
+
+                landmark = Landmark()
+                landmark.landmarkId = yaml_landmark[0]
+                landmark.description = yaml_landmark[1]
+                landmark.timeStamp = timestamp
+                # get the landmark position in camera coordinates
+                pos = yaml_landmark[2] # 3-element vector
+                pos.append(1) # add 4th-element for homogeneous vector
+                P_map = np.array(pos).reshape(4,1)
+                P_cam = np.matmul(T_cam2map, P_map)
+                # store the landmark pose in camera coordinates
+                transform = Transform()
+                transform.translation.x = P_cam[0]
+                transform.translation.y = P_cam[1]
+                transform.translation.z = P_cam[2]
+                transform.rotation.w = 1
+                landmark.landmarkPose = transform
+                # store odometry transform
+                landmark.odometryPose = transform_map2cam
+                # set a non-zero covariance along the diagonal
+                convariance = np.zeros((6, 6), dtype=np.double)
+                np.fill_diagonal(convariance, 0.01)
+                convarianceArray = np.reshape(convariance, (36))
+                landmark.covariance = convarianceArray.tolist()
+                # landmark size
+                landmark.landmarkSize = yaml_landmark[3]
+                landmarks.append(landmark)
+
+        # process body-coordinate landmarks
+        if "landmarks_body_coords" in yaml_data and yaml_data["landmarks_body_coords"] is not None:
+            for yaml_landmark in yaml_data["landmarks_body_coords"]:
+                
+                #print(f"yaml_landmark (body_coords)\n {yaml_landmark}")
+
+                landmark = Landmark()
+                landmark.landmarkId = yaml_landmark[0]
+                landmark.description = yaml_landmark[1]
+                landmark.timeStamp = timestamp
+                # get the landmark position in camera coordinates
+                pos = yaml_landmark[2] # 3-element vector
+                pos.append(1) # add 4th-element for homogeneous vector
+                P_body = np.array(pos).reshape(4,1)
+                P_cam = np.matmul(T_cam2body, P_body)
+                # store the landmark pose in camera coordinates
+                transform = Transform()
+                transform.translation.x = P_cam[0]
+                transform.translation.y = P_cam[1]
+                transform.translation.z = P_cam[2]
+                transform.rotation.w = 1
+                landmark.landmarkPose = transform
+                # store odometry transform
+                landmark.odometryPose = transform_map2cam
+                # set a non-zero covariance along the diagonal
+                convariance = np.zeros((6, 6), dtype=np.double)
+                np.fill_diagonal(convariance, 0.01)
+                convarianceArray = np.reshape(convariance, (36))
+                landmark.covariance = convarianceArray.tolist()
+                # landmark size
+                landmark.landmarkSize = yaml_landmark[3]
+                landmarks.append(landmark)
+
+        self.add_landmarks_to_map(landmarks)
+
+
+    def gui_load_waypoints_from_file_callback(self, msg: String):
+
+        filename = msg.data
+        if not os.path.exists(filename):
+            return
+        # parse yaml file containing list of waypoints
+        yaml_data = None
+        with open(filename, 'r') as stream:
+            try:
+                yaml_data = yaml.safe_load(stream)
+            except yaml.YAMLError as exc:
+                rospy.logerr(exc)
+                return
+        # yaml data validation
+        if yaml_data is None:
+            rospy.logwarn(f"No YAML data loaded from waypoint file {filename}")
+            return
+        if "waypoints_map_coords" not in yaml_data:
+            rospy.logwarn(f"waypoints file {filename} does not have waypoints_map_coords entry; no waypoints added")
+            return
+
+        # process YAML data
+        # process map-coordinate waypoints
+        if "waypoints_map_coords" in yaml_data and yaml_data["waypoints_map_coords"] is not None:
+            with self.waypoints_lock:
+                for yaml_waypoint in yaml_data["waypoints_map_coords"]:
+                    
+                    #print(f"yaml_waypoint (map_coords)\n {yaml_waypoint}")
+
+                    wpt = Waypoint()
+                    wpt.name = yaml_waypoint[0]
+                    wpt.position = Point(
+                        yaml_waypoint[1][0], 
+                        yaml_waypoint[1][1], 
+                        yaml_waypoint[1][2]
+                    )
+                    self.waypoints.append(wpt)
+
+            self.publish_gui_waypoints()
+
+            if self.goal_type == "Waypoint":
+                self.update_nav_goal()
+
+
+    def gui_save_waypoints_to_file_callback(self, msg: String):
+
+        # store waypoint data to a dictionary for writing to a yaml file
+        wpt_dict = {'waypoints_map_coords': []}
+        with self.waypoints_lock:
+            for wpt in self.waypoints:
+                wpt_dict['waypoints_map_coords'].append([wpt.name, [wpt.position.x, wpt.position.y, wpt.position.z]])
+
+        # write data to yaml file
+        filename = msg.data
+        with open(filename, 'w') as stream:
+            yaml.dump(wpt_dict, stream)
+
+            print(f"\nWrote waypoints to YAML file {filename}:\n{yaml.dump(wpt_dict)}\n\n")
 
 
     # ROS Publishing Routines

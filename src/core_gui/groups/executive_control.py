@@ -25,7 +25,7 @@ class ExecutiveControl(WidgetBase, QGroupBox):
 
         self.widget_initialized = False
 
-        self.default_preset_file_dir = "/"
+        self.default_gui_preset_file_dir = "/"
         self.preset_file = None
 
         # enable feedback checkbox
@@ -65,7 +65,7 @@ class ExecutiveControl(WidgetBase, QGroupBox):
         # set the opening search directory
         if self.preset_file is None:
             # use default directory if no prior selection has been made
-            search_dir = self.default_preset_file_dir
+            search_dir = self.default_gui_preset_file_dir
         else:
             # otherwise, use the directory of the prior selected file
             search_dir = os.path.dirname(self.preset_file)
@@ -99,8 +99,8 @@ class ExecutiveControl(WidgetBase, QGroupBox):
         state_change = WidgetBase.set_state(self, settings)
 
         # default preset file directory
-        if settings.default_preset_file_dir != self.default_preset_file_dir:
-            self.default_preset_file_dir = settings.default_preset_file_dir
+        if settings.default_gui_preset_file_dir != self.default_gui_preset_file_dir:
+            self.default_gui_preset_file_dir = settings.default_gui_preset_file_dir
             state_change = True
 
         # feedback enable

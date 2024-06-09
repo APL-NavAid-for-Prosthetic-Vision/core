@@ -299,6 +299,9 @@ class LandmarkControl(WidgetBase, QGroupBox):
         
         # display file dialog for user to select the config file
         landmark_file, _ = QFileDialog.getOpenFileName(self, "Load Landmarks from File", self.default_landmark_load_dir)
+        if landmark_file == '':
+            # return if user canceled selection
+            return
 
         # store user's selection
         self.load_landmarks_from_file_editor.setText(landmark_file)

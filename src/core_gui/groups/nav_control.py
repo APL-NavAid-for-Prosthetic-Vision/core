@@ -99,7 +99,6 @@ class NavControl(WidgetBase, QGroupBox):
         goal_layout.addWidget(self.straight_path_override_checkbox, 2, 0, 1, 5)
         goal_group.setLayout(goal_layout)        
 
-
         # Goal Settings Group
         goal_settings_group = QGroupBox()
         # visibility

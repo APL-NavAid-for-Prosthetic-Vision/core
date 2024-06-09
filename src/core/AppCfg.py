@@ -62,10 +62,12 @@ class AppCfg:
         cfg['rosbag_recorder']['default_rosbag_config_dir'] = rospy.get_param('rosbag_recorder/default_rosbag_config_dir', '')
 
         # general app cfg
+        # default dir for gui presets
+        cfg['app']['default_gui_preset_file_dir'] = rospy.get_param('default_gui_preset_file_dir', '')
         # default dir for landmark definitions
         cfg['app']['default_landmark_load_dir'] = rospy.get_param('landmarks/default_landmark_load_dir', '')
-        # default dir for gui presets
-        cfg['app']['default_preset_file_dir'] = rospy.get_param('default_preset_file_dir', '')
+        # default dir for waypoint definitions
+        cfg['app']['default_waypoint_load_dir'] = rospy.get_param('landmarks/default_waypoint_load_dir', '')
 
         return cfg
 

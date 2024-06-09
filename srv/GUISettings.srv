@@ -98,8 +98,9 @@ int32 argus_filter_ce_invariant_pixel_count
 
 ---
 
-string default_preset_file_dir
+string default_gui_preset_file_dir
 string default_landmark_load_dir
+string default_waypoint_load_dir
 string default_rosbag_config_dir
 
 bool feedback_enable

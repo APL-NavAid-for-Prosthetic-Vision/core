@@ -8,7 +8,7 @@ import rospy
 import traceback
 
 # ROS
-from std_msgs.msg import Int32
+from std_msgs.msg import String, Empty
 from geometry_msgs.msg import Point
 
 # custom modules
@@ -42,6 +42,8 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         # ROS publishers 
         self.pub_waypoints = rospy.Publisher("/core_gui/set_waypoints", Waypoints, queue_size=1)
+        self.pub_load_waypoints_from_file = rospy.Publisher("/core_gui/load_waypoints_from_file", String, queue_size=1)
+        self.pub_save_waypoints_to_file = rospy.Publisher("/core_gui/save_waypoints_to_file", String, queue_size=1)
 
         # ROS subscribers
         rospy.Subscriber("/core/set_waypoints", Waypoints, self.set_waypoints_callback)
@@ -49,8 +51,23 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
     def build_widget(self):
 
+        # initialized variable prevents sending GUI state changes for value initialization
+        # while building GUI
+        self.widget_initialized = False
+
+        # reference variables
+        self.default_waypoint_load_dir = "/"
+
         # Waypoint Selector Group
         #waypoint_selector_group = QGroupBox("Waypoint Selector")
+        # waypoints load from file
+        self.load_waypoints_from_file_button = QPushButton("Load Waypoints from File")
+        self.load_waypoints_from_file_button.clicked.connect(self.load_waypoints_from_file_button_clicked_callback)
+        #self.load_waypoints_from_file_editor = QLineEdit("")
+        #self.load_waypoints_from_file_editor.setEnabled(False)
+        # waypoints save to file
+        self.save_waypoints_to_file_button = QPushButton("Save Waypoints to File")
+        self.save_waypoints_to_file_button.clicked.connect(self.save_waypoints_to_file_button_clicked_callback)
         # clear all button
         clear_all_button = QPushButton("Clear All")
         clear_all_button.clicked.connect(self.clear_all_clicked_callback)     
@@ -72,11 +89,13 @@ class WaypointSelector(WidgetBase, QGroupBox):
         #self.waypoint_list.currentItemChanged.connect(self.currentItemChanged)        
         # layout
         waypoint_selector_layout = QGridLayout()
-        waypoint_selector_layout.addWidget(clear_all_button,        0, 0, 1, 1)
-        waypoint_selector_layout.addWidget(clear_selected_button,   0, 1, 1, 1)
-        waypoint_selector_layout.addWidget(self.waypoint_line_edit, 1, 0, 1, 1)
-        waypoint_selector_layout.addWidget(rename_button,           1, 1, 1, 1)  
-        waypoint_selector_layout.addWidget(self.waypoint_list,      2, 0, 1, 2)
+        waypoint_selector_layout.addWidget(self.load_waypoints_from_file_button, 0, 0, 1, 1)
+        waypoint_selector_layout.addWidget(self.save_waypoints_to_file_button, 0, 1, 1, 1)
+        waypoint_selector_layout.addWidget(clear_all_button,        2, 0, 1, 1)
+        waypoint_selector_layout.addWidget(clear_selected_button,   2, 1, 1, 1)
+        waypoint_selector_layout.addWidget(self.waypoint_line_edit, 3, 0, 1, 1)
+        waypoint_selector_layout.addWidget(rename_button,           3, 1, 1, 1)  
+        waypoint_selector_layout.addWidget(self.waypoint_list,      4, 0, 1, 2)
         #waypoint_selector_group.setLayout(waypoint_selector_layout)
         self.setLayout(waypoint_selector_layout)
 
@@ -249,6 +268,38 @@ class WaypointSelector(WidgetBase, QGroupBox):
 
         rospy.logdebug(" return WaypointSelector::rename_clicked_callback()")
 
+    @pyqtSlot()
+    def load_waypoints_from_file_button_clicked_callback(self):
+        
+        # display file dialog for user to select the config file
+        waypoint_file, _ = QFileDialog.getOpenFileName(self, "Load Waypoints from File", self.default_waypoint_load_dir)
+        if waypoint_file == '':
+            # return if user canceled selection
+            return
+
+        # # store user's selection
+        # self.load_waypoints_from_file_editor.setText(waypoint_file)
+        
+        # publish load landmarks message
+        msg = String()
+        msg.data = waypoint_file
+        self.pub_load_waypoints_from_file.publish(msg)
+
+
+    @pyqtSlot()
+    def save_waypoints_to_file_button_clicked_callback(self):
+
+        # display file dialog for user to select the config file
+        waypoint_file, _ = QFileDialog.getSaveFileName(self, "Save Waypoints to File", self.default_waypoint_load_dir)
+        if waypoint_file == '':
+            # return if user canceled selection
+            return
+
+        # publish save landmarks message
+        msg = String()
+        msg.data = waypoint_file
+        self.pub_save_waypoints_to_file.publish(msg)
+
 
 
     ### ROS Callbacks
@@ -376,6 +427,11 @@ class WaypointSelector(WidgetBase, QGroupBox):
         rospy.logdebug("WaypointSelector::set_state()")
 
         state_change = WidgetBase.set_state(self, settings)
+
+        # waypoint load from file default directory
+        if settings.default_waypoint_load_dir != self.default_waypoint_load_dir:
+            self.default_waypoint_load_dir = settings.default_waypoint_load_dir
+            state_change = True
 
         rospy.logdebug(" return WaypointSelector::set_state()")
         return state_change

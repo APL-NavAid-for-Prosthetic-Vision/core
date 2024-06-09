@@ -24,8 +24,7 @@ rosbag_recorder:
 
 app:
 
+  # default paths are relative to project root directory ($PROJECT/)
+  default_gui_preset_file_dir: "cfg/gui_presets"
   default_landmark_load_dir: "cfg/landmarks"
-
-  # path to dir holding GUI preset files
-  # relative to project root directory ($PROJECT/)
-  default_preset_file_dir: "cfg/gui_presets"
+  default_waypoint_load_dir: "cfg/waypoints"

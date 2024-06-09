@@ -1,0 +1,9 @@
+#
+# Define each landmark using a multi-type array formatted as follows:
+#  - [description: str, position_meters: [float, float, float]]
+#
+
+# Waypoints have position specified relative to map coordinates
+waypoints_map_coords:
+  - ["Waypoint-1", [1, 0.5, 0]]
+  - ["Waypoint-2", [2, -1.5, 0]]
