@@ -164,7 +164,7 @@ class VisionFeedback:
         self.enable_feedback = state
         if not self.enable_feedback:
             # send empty frame to clear vision feedback upon disable
-            img = np.zeros([self.stimROI.stim_width, self.stimROI.stim_height], np.uint8)
+            img = np.zeros([self.stimROI.stim_height, self.stimROI.stim_width], np.uint8)
             self.publishVisionFeedback(img, rospy.get_rostime())
 
 

@@ -1048,108 +1048,113 @@ class CoreNode:
 
         #rospy.logdebug("rgbds_callback()")
 
-        # transforms
-        # get static camera to body transformation
-        T_body2cam = self.get_T_body2cam()
-        # get time-synchronized camera pose for this data
-        rgbd_time = msg.header.stamp.to_sec()
-        T_map2body = None
-        with self.Tmap2body_queue_rgbd_lock:
-            while self.Tmap2body_queue_rgbd and self.Tmap2body_queue_rgbd[0][0] < rgbd_time + self.rgbd_odom_time_offset:
-                pose_time, T_map2body = self.Tmap2body_queue_rgbd.popleft()
-        # compute camera to map transformation
-        T_map2cam = None
-        if T_body2cam is not None and T_map2body is not None:
-            T_map2cam = np.matmul(T_map2body, T_body2cam)
-
-        # ground / ceiling height
-        with self.gnd_height_lock:
-            gnd_height = self.gnd_reference_height
-
-
-        image_precropped = False
-
-        # Mode: ARGUS
-        if self.vision.mode is VisionMode.ARGUS:
-            # get image
-            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-            # run Argus pipeline
-            procImg = self.vision.process_argus_filter(rgbImg)
-            image_precropped = True
-
-        # Mode: DEPTH
-        elif self.vision.mode is VisionMode.DEPTH:
-            # get image
-            depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-            # run image pipeline
-            procImg = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam) #, debug_publisher)
-
-        # Mode: PASSTHROUGH
-        elif self.vision.mode is VisionMode.PASSTHROUGH:
-            # get image
-            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-            # run image pipeline
-            procImg = self.vision.process_passthrough(rgbImg)
-
-        # Mode: ONLY_OVERLAYS
-        elif self.vision.mode is VisionMode.ONLY_OVERLAYS:
-            # get image
-            rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
-            # run image pipeline
-            procImg = self.vision.process_only_overlays(rgbImg)
-
-        # Mode: NONE
-        elif self.vision.mode is VisionMode.NONE:
-            # generate blank image with background intensity 
-            procImg = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
-            image_precropped = True
-
-        else:
-            return
-
-        #
-        # NOTE: MAP_OBSTACLE mode is handled in obstacle_frame_data_callback
-        #
-        # # Mode: OBSTACLE
-        # elif self.vision.mode is VisionMode.OBSTACLE:
-        #     # # get images
-        #     # depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
-        #     # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
-        #     # # run image pipeline
-        #     # self.vision.process_obstacle_filter(depthImg, semanticImg)
-
-        if not image_precropped:
-
-            # process vision overlays on the full-res image
-            # (image modified in-place)
-            if T_map2cam is not None:
-                self.processVisionOverlays(procImg, T_map2cam, gnd_height)
-
-            # now crop to ROI
-            roiImg = self.stimROI.crop_to_roi(procImg, interp=cv2.INTER_NEAREST)
-
-            # downsample to implant resolution
-            stimImg = cv2.resize(roiImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
-            
-            # debug publishing
-            if self.publish_debug_images:
-                # publish full-res processed image as debug
-                debugImg = self.stimROI.draw_roi_on_image(procImg)
-                debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
-                self.publish_debug_img_1(debugImg)
-        else:
-            stimImg = procImg
-
-        if T_map2cam is not None:
-            # process vision cueing on the final stimulation image
-            #
-            #   NOTE: presently, this is only works properly for a non-rotated ROI
-            #
-            self.processVisionCueingOverlaysOnROI(stimImg, T_map2cam)
-
-        # publish vision feedback image
         if self.feedback_enable:
-            self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
+
+            # transforms
+            # get static camera to body transformation
+            T_body2cam = self.get_T_body2cam()
+            # get time-synchronized camera pose for this data
+            rgbd_time = msg.header.stamp.to_sec()
+            T_map2body = None
+            with self.Tmap2body_queue_rgbd_lock:
+                while self.Tmap2body_queue_rgbd and self.Tmap2body_queue_rgbd[0][0] < rgbd_time + self.rgbd_odom_time_offset:
+                    pose_time, T_map2body = self.Tmap2body_queue_rgbd.popleft()
+            # compute camera to map transformation
+            T_map2cam = None
+            if T_body2cam is not None and T_map2body is not None:
+                T_map2cam = np.matmul(T_map2body, T_body2cam)
+
+            # ground / ceiling height
+            with self.gnd_height_lock:
+                gnd_height = self.gnd_reference_height
+
+            image_precropped = False
+
+            # Mode: ARGUS
+            if self.vision.mode is VisionMode.ARGUS:
+                # get image
+                rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+                # run Argus pipeline
+                procImg = self.vision.process_argus_filter(rgbImg)
+                image_precropped = True
+
+            # Mode: DEPTH
+            elif self.vision.mode is VisionMode.DEPTH:
+                # get image
+                depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+                # run image pipeline
+                procImg = self.vision.process_depth_filter(depthImg, gnd_height, gnd_height+2.0, T_map2cam) #, debug_publisher)
+
+            # Mode: PASSTHROUGH
+            elif self.vision.mode is VisionMode.PASSTHROUGH:
+                # get image
+                rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+                # run image pipeline
+                procImg = self.vision.process_passthrough(rgbImg)
+
+            # Mode: ONLY_OVERLAYS
+            elif self.vision.mode is VisionMode.ONLY_OVERLAYS:
+                # get image
+                rgbImg = self.cv_bridge.imgmsg_to_cv2(msg.rgb, desired_encoding="passthrough")
+                # run image pipeline
+                procImg = self.vision.process_only_overlays(rgbImg)
+
+            # Mode: NONE
+            elif self.vision.mode is VisionMode.NONE:
+                # generate blank image with background intensity 
+                procImg = np.ones((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8) * self.vision.background_intensity
+                image_precropped = True
+
+            else:
+                rospy.logerr(f"Invalid Vision Mode {self.vision.mode}")
+                return
+
+            #
+            # NOTE: MAP_OBSTACLE mode is handled in obstacle_frame_data_callback
+            #
+            # # Mode: OBSTACLE
+            # elif self.vision.mode is VisionMode.OBSTACLE:
+            #     # # get images
+            #     # depthImg = self.cv_bridge.imgmsg_to_cv2(msg.depth, desired_encoding="passthrough")
+            #     # semanticImg = self.cv_bridge.imgmsg_to_cv2(msg.semantic_mask, desired_encoding="passthrough")
+            #     # # run image pipeline
+            #     # self.vision.process_obstacle_filter(depthImg, semanticImg)
+
+            if not image_precropped:
+
+                # process vision overlays on the full-res image
+                # (image modified in-place)
+                if T_map2cam is not None:
+                    self.processVisionOverlays(procImg, T_map2cam, gnd_height)
+
+                # now crop to ROI
+                roiImg = self.stimROI.crop_to_roi(procImg, interp=cv2.INTER_NEAREST)
+
+                # downsample to implant resolution
+                stimImg = cv2.resize(roiImg, (self.stimROI.stim_width, self.stimROI.stim_height), cv2.INTER_NEAREST)
+                
+                # debug publishing
+                if self.publish_debug_images:
+                    # publish full-res processed image as debug
+                    debugImg = self.stimROI.draw_roi_on_image(procImg)
+                    debugImg = np.stack((debugImg,)*3, axis=-1)  # convert to rgb
+                    self.publish_debug_img_1(debugImg)
+            else:
+                stimImg = procImg
+
+            if T_map2cam is not None:
+                # process vision cueing on the final stimulation image
+                #
+                #   NOTE: presently, this is only works properly for a non-rotated ROI
+                #
+                self.processVisionCueingOverlaysOnROI(stimImg, T_map2cam)
+
+        else:
+            # user feedback disabled, send a blank image to clear the visual display
+            stimImg = np.zeros((self.stimROI.stim_height, self.stimROI.stim_width), dtype=np.uint8)
+
+        # send vision feedback
+        self.vision.sendVisionFeedback(stimImg, rospy.Time.now())
 
 
     def path_callback(self, msg):
