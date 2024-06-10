@@ -1,6 +1,6 @@
 #
 # Define each landmark using a multi-type array formatted as follows:
-#  - [lanmark_id: int, description: str, position_meters: [int, int, int], size_meters: int]
+#  - [lanmark_id: int, description: str, position_meters: [float, float, float], size_meters: float]
 #
 # If one category of landmarks is not used, set it to "null"
 #

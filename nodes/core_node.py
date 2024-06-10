@@ -104,10 +104,14 @@ class CoreNode:
         # default search directories
         #  Note: these values are referenced externally
         project_root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-        self.default_gui_preset_file_dir = "/home/slamr01/workspace/catkin_ws/src/core/cfg/gui_presets"  # TODO: revert
+        
+        # TODO: revert to dynamic settings below
+        self.default_gui_preset_file_dir = "/home/slamr01/workspace/catkin_ws/src/core/cfg/gui_presets"
+        self.default_landmark_load_dir = "/home/slamr01/workspace/catkin_ws/src/core/cfg/landmarks"
+        self.default_waypoint_load_dir = "/home/slamr01/workspace/catkin_ws/src/core/cfg/waypoints"
         #self.default_gui_preset_file_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_gui_preset_file_dir"])
-        self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_landmark_load_dir"])
-        self.default_waypoint_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_waypoint_load_dir"])
+        #self.default_landmark_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_landmark_load_dir"])
+        #self.default_waypoint_load_dir = os.path.join(project_root_dir, self.app_cfg["app"]["default_waypoint_load_dir"])
 
         # state parameters
         # feedback

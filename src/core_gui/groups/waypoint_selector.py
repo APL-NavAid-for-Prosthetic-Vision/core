@@ -277,10 +277,13 @@ class WaypointSelector(WidgetBase, QGroupBox):
             # return if user canceled selection
             return
 
+        # update default load/save directory with user's selection
+        self.default_waypoint_load_dir = os.path.dirname(waypoint_file)
+
         # # store user's selection
         # self.load_waypoints_from_file_editor.setText(waypoint_file)
         
-        # publish load landmarks message
+        # publish load waypoints message
         msg = String()
         msg.data = waypoint_file
         self.pub_load_waypoints_from_file.publish(msg)
@@ -295,7 +298,10 @@ class WaypointSelector(WidgetBase, QGroupBox):
             # return if user canceled selection
             return
 
-        # publish save landmarks message
+        # update default load/save directory with user's selection
+        self.default_waypoint_load_dir = os.path.dirname(waypoint_file)
+
+        # publish save waypoints message
         msg = String()
         msg.data = waypoint_file
         self.pub_save_waypoints_to_file.publish(msg)

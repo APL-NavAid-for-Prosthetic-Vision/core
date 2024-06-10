@@ -303,6 +303,9 @@ class LandmarkControl(WidgetBase, QGroupBox):
             # return if user canceled selection
             return
 
+        # update default load directory with user's selection
+        self.default_landmark_load_dir = os.path.dirname(landmark_file)
+
         # store user's selection
         self.load_landmarks_from_file_editor.setText(landmark_file)
         
