@@ -35,7 +35,7 @@ user_cfg:
   argus:
     # difference of gaussian filter
     DoG:
-      weight_center: 8    # weight of center Gaussian kernel (fixed spread of 0.7)
+      weight_center: 5    # weight of center Gaussian kernel (fixed spread of 0.7)
       weight_surround: -4 # weight of surround Gaussian kernel (fixed spread of 2.1)
     # contrast enhancement filter
     contrast_enhancement:
