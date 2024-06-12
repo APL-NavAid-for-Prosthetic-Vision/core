@@ -783,30 +783,24 @@ class AudioFeedback:
             self.pub_local_obstacle_map_image_count += 1
 
             # for CompressedImage message
+            #
+            # NOTE: use PNG compression rather than JPEG here because
+            #       JPEG compression almost entirely blurs away distinct single-pixel colors
+            #       whereas PNG compression maintians single-pixel color differences
+            #
             msg = CompressedImage()
-            msg.format = "jpeg"
-            msg.data = cv2.imencode(".jpg", img)[1].tobytes()
+            msg.format = "png"
+            msg.data = cv2.imencode(".png", img)[1].tobytes()
+            # msg.format = "jpeg"
+            # msg.data = cv2.imencode(".jpg", img)[1].tobytes()
 
-            # for Image message
+            # for Non-Compressed Image message
             #msg = self.cv_bridge.cv2_to_imgmsg(img, encoding="passthrough")
             
             msg.header.seq = self.pub_local_obstacle_map_image_count
             if stamp:
                 msg.header.stamp = stamp
             self.pub_local_obstacle_map_image.publish(msg)
-
-        # # sort obstacle points by square distance using min heap with tuple elements:
-        # #   0: square distance to point
-        # #   1: point coordinate
-        # obstacle_min_heap = []
-        # for i in range(obstacles_body_2d.shape[1]):
-        #     obstacle_min_heap.append((np.sum(obstacles_body_2d[:,i]**2), obstacles_body_2d[:,i]))
-        # heapq.heapify(obstacle_min_heap)
-        # # process points in order of increasing distance
-        # closest_point_by_region = [None] * num_zones
-        # regions_not_visited = set([i for i in range(num_zones)])
-        # while len(obstacle_min_heap) > 0:
-        #     square_distance, point = heapq.heappop(obstacle_min_heap)
 
 
     def heading_from_bodypoint2d(self, point_2d):

@@ -79,12 +79,11 @@ class VisTopicRepeaterNode:
             # downsize
             img_resize = cv2.resize(img, (img.shape[1]//4, img.shape[0]//4))
 
-            #
-            # NOTE: depth image has data type 16UC1 which is not supported by JPG
-            #       but this is supported by PNG
-            #
-
             # convert to compressed image ROS message
+            #
+            # NOTE: depth image's 16UC1 data type is only supported by PNG compression
+            #       (it is not supported by JPEG)
+            #
             msg_comp = CompressedImage()
             msg_comp.header = msg.header
             msg_comp.format = "png"

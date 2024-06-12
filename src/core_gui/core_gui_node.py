@@ -221,7 +221,7 @@ class CoreGuiNode(WidgetBase, QObject):
         # convert compressed image into CV2 format
         np_arr = np.frombuffer(msg.data, np.uint8)
         obstacleImg = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
-        
+
         # for Image message (non-compressed)
         #obstacleImg = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
         
