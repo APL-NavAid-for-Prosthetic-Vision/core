@@ -27,6 +27,8 @@ class AudioNode:
     # Initializer
     def __init__(self):
 
+        self.print_audio_to_terminal = True
+
         self.engine = TTSGoogle()
         self.playing_lock = Lock()
 
@@ -182,6 +184,9 @@ class AudioNode:
 
         #print("Playing Audio:")
         #print(msg)
+
+        if self.print_audio_to_terminal:
+            rospy.loginfo(f"Playing Audio: {msg.phrases}")
 
         # wait for prior playback to complete (in case of multi-threaded calls)
         with self.playing_lock:

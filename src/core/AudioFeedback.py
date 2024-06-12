@@ -68,9 +68,14 @@ class AudioFeedback:
         self.feedback_update_rate = 4       # used externally
         self.announce_far_obstacles = False
 
+        self.set_use_ding_for_obstacle_alert(True)
         self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
+        self.split_generated_text = False           # if true then textual phrases will be split into small parts;
+                                                    # this allows pregenerated audio to be stored more compactly and
+                                                    # pieced together to form phrases, but causes phrases to sound robotic
+        self.split_text_clip_end_seconds = 0.31     # amount of time to remove from the end of text-generated audio segments
+                                                    # when piecing together segments to form phrases to remove delays between segments
 
-        self.use_ding_for_obstacle_alert = True
         self.obstacle_announce_only_closest = False
         self.obstacle_limit_closest_to_announcement_range = False
         self.obstacle_announce_range_from_center_near_deg = 90
@@ -83,33 +88,22 @@ class AudioFeedback:
         self.obstacle_clearance_distance_near_ft = 2
         self.obstacle_clearance_distance_far_ft = 3
         
-        self.split_generated_text = False           # if true then textual phrases will be split into small parts;
-                                                    # this allows pregenerated audio to be stored more compactly and
-                                                    # pieced together to form phrases, but causes phrases to sound robotic
-        self.split_text_clip_end_seconds = 0.31     # amount of time to remove from the end of text-generated audio segments
-                                                    # when piecing together segments to form phrases to remove delays between segments
-
-        # initialize other parameters
-        self.set_use_ding_for_obstacle_alert(self.use_ding_for_obstacle_alert)
 
         # Application State
-        self.audio_playing_lock = Lock()
         self.playing = False  # used externally
-
-        self.last_announced_path_length = None
-
+        self.audio_playing_lock = Lock()
         self.reannounce_obstacles = False
         self.reannounce_obstacles_lock = Lock()
-        
         self.reannounce_path_guidance = False
         self.reannounce_path_guidance_lock = Lock()
-
+        
         self.obstacles_near_announced_map = []
         self.obstacles_far_announced_map = []
-
         self.landmark_last_process_time = time.time()
         self.landmark_Id_to_distance_map = {}
         self.landmark_announce_count = 0
+        self.last_announced_path_length = None
+        self.last_audio_service_offline_warning = None
 
         # ROS publishers
         self.pub_audio_listener = rospy.Publisher("/feedback/audioListener", AudioListener, queue_size=1)
@@ -169,10 +163,36 @@ class AudioFeedback:
             self.reannounce_path_guidance = False
 
 
+    def update_listener_position(self, body_pos_map, body_look_dir_map, body_up_dir_map):
+
+        listener_msg = AudioListener()
+        
+        orientation = [
+            body_look_dir_map[0],
+            body_look_dir_map[1],
+            body_look_dir_map[2],
+            body_up_dir_map[0],
+            body_up_dir_map[1],
+            body_up_dir_map[2]
+        ]
+
+        velocity = [0,0,0]
+
+        listener_msg.position = body_pos_map
+        listener_msg.orientation = orientation
+        listener_msg.velocity = velocity
+
+        self.pub_audio_listener.publish(listener_msg)
+
+
     def process_path(self, path):
         """
         path    numpy array (2xn) with (x,y) values
         """
+
+        # only process if audio service is online
+        if not self.audio_service_is_online():
+           return
 
         if path is None or not self.enable_path_guidance:
             self.last_announced_path_length = None
@@ -202,28 +222,6 @@ class AudioFeedback:
             self.last_announced_path_length = path_length
 
 
-    def update_listener_position(self, body_pos_map, body_look_dir_map, body_up_dir_map):
-
-        listener_msg = AudioListener()
-        
-        orientation = [
-            body_look_dir_map[0],
-            body_look_dir_map[1],
-            body_look_dir_map[2],
-            body_up_dir_map[0],
-            body_up_dir_map[1],
-            body_up_dir_map[2]
-        ]
-
-        velocity = [0,0,0]
-
-        listener_msg.position = body_pos_map
-        listener_msg.orientation = orientation
-        listener_msg.velocity = velocity
-
-        self.pub_audio_listener.publish(listener_msg)
-
-
     def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray,
                                    grid_width: int, grid_height: int, grid_resolution_per_meter: float, publish_obstacle_map: bool) -> None:
         """
@@ -239,6 +237,10 @@ class AudioFeedback:
         Rz_map_body         2D rotation from map to body coordinates for row-formatted vectors
                             (for column-formatted vectors, this rotation transform in the reverse from body to map coordinates)
         """
+        
+        # only process if audio service is online
+        if not self.audio_service_is_online():
+           return
 
         if self.one_shot_debug: rospy.logwarn(f"grid size: {grid_width}x{grid_height}, distance_per_grid_pixel (ft): {(1/grid_resolution_per_meter)*self.meters_to_ft}")
 
@@ -700,6 +702,10 @@ class AudioFeedback:
 
         rospy.logerr("AudioFeedback::process_landmarks is deprecated and needs to be updated")
         
+        # # only process if audio service is online
+        # if not self.audio_service_is_online():
+        #    return
+
         # if not landmarks or len(landmarks) == 0:
         #     return
 
@@ -994,13 +1000,6 @@ class AudioFeedback:
     
     def play_audio_msg(self, msg: PlayAudio, blocking: bool=True):
 
-        # # wait briefly for service to come online
-        # try:
-        #     rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
-        # except rospy.ROSException as e:
-        #     rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
-        #     return
-
         # wait for prior messages to finish
         # (in case of multithreaded calls)
         with self.audio_playing_lock:
@@ -1008,16 +1007,6 @@ class AudioFeedback:
 
         # send audio message
         if blocking:
-
-            # wait for service to come online
-            playAudioSrvOnline = False
-            while not playAudioSrvOnline:
-                try:
-                    rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
-                    playAudioSrvOnline = True
-                except rospy.ROSException as e:
-                    rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
-                    return
 
             # send audio using ROS service
             # (blocks until response received)
@@ -1030,7 +1019,24 @@ class AudioFeedback:
                 return
         else:
             # send audio using ROS message
+            # (non-blocking)
             self.pub_play_audio.publish(msg)
             
         with self.audio_playing_lock:
             self.playing = False
+
+
+    def audio_service_is_online(self):
+        """
+        Returns true if audio service is online
+        otherwise displays a warning at a periodic rate and returns false
+        """
+
+        try:
+            rospy.wait_for_service(self.play_audio_srv_topic, timeout=0.01)
+            return True
+        except rospy.ROSException as e:
+            if self.last_audio_service_offline_warning is None or self.last_audio_service_offline_warning > rospy.get_time() + 4.0:
+                rospy.logwarn(f"Audio service {self.play_audio_srv_topic} is offline")
+                self.last_audio_service_offline_warning  = rospy.get_time()
+            return False
