@@ -58,6 +58,23 @@ class NavControl(WidgetBase, QGroupBox):
 
         # Goal Group
         goal_group = QGroupBox()
+        # straight path override
+        self.straight_path_override_checkbox = QCheckBox("Straight Path to Goal Override")
+        self.straight_path_override_checkbox.clicked.connect(self.gui_state_changed)
+        self.straight_path_override_checkbox.setChecked(False)
+        self.goal_type_options = [
+            'Waypoint',
+            'Landmark',
+            'Coordinate',
+            'None'
+        ]
+        # goal type
+        goal_type_label = QLabel("Goal Type")
+        self.goal_type_combo = QComboBox()
+        self.goal_type_combo.insertItems(0, self.goal_type_options)
+        self.goal_type_combo.currentIndexChanged.connect(self.goal_type_changed)
+        self.goal_type_combo.setCurrentIndex(0)
+        # goal coord
         self.goal_coord_label = QLabel("Goal Coord ")
         self.goalCoordX_Label = QLabel("X: ")
         self.goalCoordY_Label = QLabel("Y: ")
@@ -70,33 +87,17 @@ class NavControl(WidgetBase, QGroupBox):
         self.set_goal_coord_button = QPushButton("Set Goal Coord")
         self.set_goal_coord_button.clicked.connect(self.set_goal_coord_button_callback)
         self.set_goal_coord_button.setEnabled(False)
-        # goal type
-        self.goal_type_options = [
-            'Waypoint',
-            'Landmark',
-            'Coordinate',
-            'None'
-        ]
-        goal_type_label = QLabel("Goal Type")
-        self.goal_type_combo = QComboBox()
-        self.goal_type_combo.insertItems(0, self.goal_type_options)
-        self.goal_type_combo.currentIndexChanged.connect(self.goal_type_changed)
-        self.goal_type_combo.setCurrentIndex(0)
-        # straight path override
-        self.straight_path_override_checkbox = QCheckBox("Straight Path to Goal Override")
-        self.straight_path_override_checkbox.clicked.connect(self.gui_state_changed)
-        self.straight_path_override_checkbox.setChecked(False)
         # layout
         goal_layout = QGridLayout()
-        goal_layout.addWidget(goal_type_label,            0, 0, 1, 1)
-        goal_layout.addWidget(self.goal_type_combo,       0, 1, 1, 2)
-        goal_layout.addWidget(self.set_goal_coord_button, 0, 4, 1, 2)
-        goal_layout.addWidget(self.goal_coord_label,      1, 0, 1, 1)
-        goal_layout.addWidget(self.goalCoordX_Label,      1, 1, 1, 1, Qt.AlignRight)
-        goal_layout.addWidget(self.goalCoordX_LineEdit,   1, 2, 1, 1)
-        goal_layout.addWidget(self.goalCoordY_Label,      1, 3, 1, 1, Qt.AlignRight)
-        goal_layout.addWidget(self.goalCoordY_LineEdit,   1, 4, 1, 1)
-        goal_layout.addWidget(self.straight_path_override_checkbox, 2, 0, 1, 5)
+        goal_layout.addWidget(self.straight_path_override_checkbox, 0, 0, 1, 5)
+        goal_layout.addWidget(goal_type_label,            1, 0, 1, 1)
+        goal_layout.addWidget(self.goal_type_combo,       1, 1, 1, 2)
+        goal_layout.addWidget(self.set_goal_coord_button, 1, 4, 1, 2)
+        goal_layout.addWidget(self.goal_coord_label,      2, 0, 1, 1)
+        goal_layout.addWidget(self.goalCoordX_Label,      2, 1, 1, 1, Qt.AlignRight)
+        goal_layout.addWidget(self.goalCoordX_LineEdit,   2, 2, 1, 1)
+        goal_layout.addWidget(self.goalCoordY_Label,      2, 3, 1, 1, Qt.AlignRight)
+        goal_layout.addWidget(self.goalCoordY_LineEdit,   2, 4, 1, 1)
         goal_group.setLayout(goal_layout)        
 
         # Goal Settings Group

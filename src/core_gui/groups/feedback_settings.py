@@ -185,6 +185,10 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         self.audio_enable_obstacle_alert_checkbox = QCheckBox("Enable Obstacle Alert")
         self.audio_enable_obstacle_alert_checkbox.clicked.connect(self.gui_state_changed)
         self.audio_enable_obstacle_alert_checkbox.setChecked(True)
+        # enable far obstacle alert
+        self.audio_enable_far_obstacle_alert_checkbox = QCheckBox("Enable Far Obstacle Alert")
+        self.audio_enable_far_obstacle_alert_checkbox.clicked.connect(self.gui_state_changed)
+        self.audio_enable_far_obstacle_alert_checkbox.setChecked(True)
         # enable path guidance
         self.audio_enable_path_guidance_checkbox = QCheckBox("Enable Path Guidance")
         self.audio_enable_path_guidance_checkbox.clicked.connect(self.gui_state_changed)
@@ -309,6 +313,7 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         audio_layout.addWidget(audio_update_rate_label,                     0, 1, 1, 1, Qt.AlignRight)
         audio_layout.addWidget(self.audio_update_rate_qspinbox,             0, 2, 1, 1)
         audio_layout.addWidget(self.audio_enable_obstacle_alert_checkbox,   1, 0, 1, 1)
+        audio_layout.addWidget(self.audio_enable_far_obstacle_alert_checkbox, 1, 1, 1, 1)
         audio_layout.addWidget(self.audio_enable_path_guidance_checkbox,    2, 0, 1, 1)
         audio_layout.addWidget(audio_obstacle_group,                        3, 0, 1, 5)
         # group
@@ -353,15 +358,8 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
         # vision
         # enable
-        if self.vision_enable_checkbox.isChecked():
-            settings.vision_enable = True
-        else:
-            settings.vision_enable = False
-        # remove ground
-        if self.vision_remove_ground_checkbox.isChecked():
-            settings.vision_remove_ground = True
-        else:
-            settings.vision_remove_ground = False
+        settings.vision_enable = self.vision_enable_checkbox.isChecked()
+        settings.vision_remove_ground = self.vision_remove_ground_checkbox.isChecked()
         # mode
         if self.vision_mode_combo.currentText() == "Argus":
             settings.vision_mode = "Argus"
@@ -399,17 +397,11 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # cueing cueing size
         settings.visual_cueing_size = self.cue_fov_size_spinbox.value()
         # goad reached visual cueing
-        if self.cueing_goal_reached_checkbox.isChecked():
-            settings.visual_goal_reached_cueing = True
-        else:
-            settings.visual_goal_reached_cueing = False
+        settings.visual_goal_reached_cueing = self.cueing_goal_reached_checkbox.isChecked()
 
         # haptic
         # enable
-        if self.haptic_enable_checkbox.isChecked():
-            settings.haptic_enable = True
-        else:
-            settings.haptic_enable = False
+        settings.haptic_enable = self.haptic_enable_checkbox.isChecked()
         # mode
         if self.haptic_mode_combo.currentText() == "Path":
             settings.haptic_mode = "Path"
@@ -419,45 +411,21 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         # pulse rate
         settings.haptic_pulse_rate = self.pulse_rate_qspinbox.value()
         # inverted-y
-        if self.haptic_invert_y_checkbox.isChecked():
-            settings.haptic_invert_y = True
-        else:
-            settings.haptic_invert_y = False
+        settings.haptic_invert_y = self.haptic_invert_y_checkbox.isChecked()
 
         # audio
         # enable
-        if self.audio_enable_checkbox.isChecked():
-            settings.audio_enable = True
-        else:
-            settings.audio_enable = False
+        settings.audio_enable = self.audio_enable_checkbox.isChecked()
         settings.audio_update_rate = self.audio_update_rate_qspinbox.value()
-        # obstacle alert
-        if self.audio_enable_obstacle_alert_checkbox.isChecked():
-            settings.audio_enable_obstacle_alert = True
-        else:
-            settings.audio_enable_obstacle_alert = False
-        # path guidance
-        if self.audio_enable_path_guidance_checkbox.isChecked():
-            settings.audio_enable_path_guidance = True
-        else:
-            settings.audio_enable_path_guidance = False
+        settings.audio_enable_obstacle_alert = self.audio_enable_obstacle_alert_checkbox.isChecked()
+        settings.audio_enable_far_obstacle_alert = self.audio_enable_far_obstacle_alert_checkbox.isChecked()
+        settings.audio_enable_path_guidance = self.audio_enable_path_guidance_checkbox.isChecked()
 
         # audio obstacle alert settings
-        # use ding for obstacle alert
-        if self.use_ding_for_obstacle_alert_checkbox.isChecked():
-            settings.audio_use_ding_for_obstacle_alert = True
-        else:
-            settings.audio_use_ding_for_obstacle_alert = False
-        # announce only closest obstacle
-        if self.announce_closest_obstacle_checkbox.isChecked():
-            settings.audio_obstacle_announce_only_closest = True
-        else:
-            settings.audio_obstacle_announce_only_closest = False
-        # limit closest obstacle to announcement range
-        if self.limit_closest_obstacle_range_checkbox.isChecked():
-            settings.audio_obstacle_limit_closest_to_announcement_range = True
-        else:
-            settings.audio_obstacle_limit_closest_to_announcement_range = False
+        settings.audio_use_ding_for_obstacle_alert = self.use_ding_for_obstacle_alert_checkbox.isChecked()
+        settings.audio_obstacle_announce_only_closest = self.announce_closest_obstacle_checkbox.isChecked()
+        settings.audio_obstacle_limit_closest_to_announcement_range = self.limit_closest_obstacle_range_checkbox.isChecked()
+
         # numeric settings
         settings.audio_obstacle_announce_angle_from_center_near_deg = self.announcement_angle_near_qspinbox.value()
         settings.audio_obstacle_announce_angle_from_center_far_deg = self.announcement_angle_far_qspinbox.value()
@@ -603,6 +571,13 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             state_change = True
         elif not settings.audio_enable_obstacle_alert and self.audio_enable_obstacle_alert_checkbox.isChecked():
             self.audio_enable_obstacle_alert_checkbox.setChecked(False)
+            state_change = True
+        # obstacle far alert
+        if settings.audio_enable_far_obstacle_alert and not self.audio_enable_far_obstacle_alert_checkbox.isChecked():
+            self.audio_enable_far_obstacle_alert_checkbox.setChecked(True)
+            state_change = True
+        elif not settings.audio_enable_far_obstacle_alert and self.audio_enable_far_obstacle_alert_checkbox.isChecked():
+            self.audio_enable_far_obstacle_alert_checkbox.setChecked(False)
             state_change = True
         # path guidance
         if settings.audio_enable_path_guidance and not self.audio_enable_path_guidance_checkbox.isChecked():

@@ -61,8 +61,10 @@ class AudioNode:
         Loads in all previously created sounds into the source maps
         """
         
+        rospy.loginfo(f"Loading pre-generated audio from {self.text_dir}:")
         for filename in os.listdir(self.text_dir):
             # load file
+            rospy.loginfo(f"  loading {filename}")
             file_path = os.path.join(self.text_dir, filename)
             audio_segment = self.engine.load_audio_segment_from_file(file_path)
             if audio_segment is None:
@@ -72,8 +74,10 @@ class AudioNode:
             desc = filename.replace('.mp3', '').replace('_', ' ')
             self.processed_sounddata[desc] = sounddata
         
+        rospy.loginfo(f"Loading pre-generated audio from {self.audio_file_dir}:")
         for filename in os.listdir(self.audio_file_dir):
             # load file
+            rospy.loginfo(f"  loading {filename}")
             file_path = os.path.join(self.audio_file_dir, filename)
             audio_segment = self.engine.load_audio_segment_from_file(file_path)
             if audio_segment is None:
@@ -315,8 +319,8 @@ if __name__ == '__main__':
     an = AudioNode()
     if not run_test_script:
         rospy.spin()
+        pass
     
-
 
     ### TEST SCRIPT ###
 

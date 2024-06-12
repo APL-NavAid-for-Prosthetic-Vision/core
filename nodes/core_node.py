@@ -642,6 +642,7 @@ class CoreNode:
             # audio settings
             self.audio.enable_feedback = req.audio_enable
             self.audio.enable_obstacle_alert = req.audio_enable_obstacle_alert
+            self.audio.announce_far_obstacles = req.audio_enable_far_obstacle_alert
             self.audio.enable_path_guidance = req.audio_enable_path_guidance
             self.audio.feedback_update_rate = req.audio_update_rate
 
@@ -852,6 +853,7 @@ class CoreNode:
         # audio settings
         resp.audio_enable = self.audio.enable_feedback
         resp.audio_enable_obstacle_alert = self.audio.enable_obstacle_alert
+        resp.audio_enable_far_obstacle_alert = self.audio.announce_far_obstacles
         resp.audio_enable_path_guidance = self.audio.enable_path_guidance
         resp.audio_update_rate = self.audio.feedback_update_rate
 

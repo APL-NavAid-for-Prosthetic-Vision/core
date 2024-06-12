@@ -28,6 +28,7 @@ float32 haptic_pulse_rate
 
 bool audio_enable
 bool audio_enable_obstacle_alert
+bool audio_enable_far_obstacle_alert
 bool audio_enable_path_guidance
 float32 audio_update_rate
 
@@ -131,6 +132,7 @@ float32 haptic_pulse_rate
 
 bool audio_enable
 bool audio_enable_obstacle_alert
+bool audio_enable_far_obstacle_alert
 bool audio_enable_path_guidance
 float32 audio_update_rate
 

@@ -62,10 +62,11 @@ class AudioFeedback:
         # Application Parameters
         self.one_shot_debug = False
 
-        self.enable_feedback = False         # used externally
+        self.enable_feedback = True        # used externally
         self.enable_obstacle_alert = True   # used externally
-        self.enable_path_guidance = False    # used externally
+        self.enable_path_guidance = False   # used externally
         self.feedback_update_rate = 4       # used externally
+        self.announce_far_obstacles = False
 
         self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
 
@@ -439,7 +440,7 @@ class AudioFeedback:
                                     continue    # a closer global announcement exists
 
                 # far announcement
-                elif obstacle_square_distance <= announce_square_distance_far:
+                elif self.announce_far_obstacles and obstacle_square_distance <= announce_square_distance_far:
 
                     # skip points lieing outside the far announcement angle
                     if abs(obstacle_point_heading) > self.obstacle_announce_range_from_center_far_deg:
@@ -993,12 +994,12 @@ class AudioFeedback:
     
     def play_audio_msg(self, msg: PlayAudio, blocking: bool=True):
 
-        # wait briefly for service to come online
-        try:
-            rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
-        except rospy.ROSException as e:
-            rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
-            return
+        # # wait briefly for service to come online
+        # try:
+        #     rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
+        # except rospy.ROSException as e:
+        #     rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
+        #     return
 
         # wait for prior messages to finish
         # (in case of multithreaded calls)
@@ -1015,7 +1016,7 @@ class AudioFeedback:
                     rospy.wait_for_service(self.play_audio_srv_topic, timeout=3.0)
                     playAudioSrvOnline = True
                 except rospy.ROSException as e:
-                    #rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
+                    rospy.logerr(f"Timeout waiting for service '{self.play_audio_srv_topic}'")
                     return
 
             # send audio using ROS service
