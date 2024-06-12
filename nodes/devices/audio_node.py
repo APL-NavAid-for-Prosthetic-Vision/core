@@ -47,6 +47,7 @@ class AudioNode:
         self.load_pregenerated_audio()
 
         # ROS services
+        #  don't enable audio service until pregenerated audio is done loading
         self.play_audio_service = rospy.Service('/feedback/playAudioSrv', PlayAudioSrv, self.play_audio_service_callback)
 
         # ROS subscribers

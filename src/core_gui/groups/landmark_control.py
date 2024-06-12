@@ -179,8 +179,8 @@ class LandmarkControl(WidgetBase, QGroupBox):
         self.selected_size_dspinbox = QDoubleSpinBox()
         self.selected_size_dspinbox.setKeyboardTracking(False)
         self.selected_size_dspinbox.setRange(.01, 10)
-        self.selected_size_dspinbox.setSingleStep(1)
-        self.selected_size_dspinbox.setValue(1)
+        self.selected_size_dspinbox.setSingleStep(0.1)
+        self.selected_size_dspinbox.setValue(0.1)
 
         # selector widget
         self.widget_list = QListWidget()

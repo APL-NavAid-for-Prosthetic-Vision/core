@@ -62,7 +62,7 @@ class AudioFeedback:
         # Application Parameters
         self.one_shot_debug = False
 
-        self.enable_feedback = True        # used externally
+        self.enable_feedback = False        # used externally
         self.enable_obstacle_alert = True   # used externally
         self.enable_path_guidance = False   # used externally
         self.feedback_update_rate = 4       # used externally

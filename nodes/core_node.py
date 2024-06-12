@@ -255,7 +255,7 @@ class CoreNode:
         rospy.Subscriber("/core_gui/add_landmarks_to_waypoints", Int32, self.add_landmark_to_waypoints_callback)
         rospy.Subscriber("/core_gui/set_selected_landmark_id", Int32, self.set_selected_landmark_callback, queue_size=1)
         rospy.Subscriber("/core_gui/remove_all_landmarks", EmptyMsg, self.remove_all_landmarks_from_map_callback, queue_size=1)
-        rospy.Subscriber("/core_gui/set_landmarks_size_callback", Landmarks, self.set_landmarks_size_callback, queue_size=1)
+        rospy.Subscriber("/core_gui/set_landmarks_size", Landmarks, self.set_landmarks_size_callback, queue_size=1)
         rospy.Subscriber('/core_gui/show_obstacle_map', Bool, self.show_obstacle_map_callback, queue_size=1)
         rospy.Subscriber("/core_gui/load_landmarks_from_file", String, self.gui_load_landmarks_from_file_callback, queue_size=1)
         rospy.Subscriber("/core_gui/load_waypoints_from_file", String, self.gui_load_waypoints_from_file_callback, queue_size=1)
