@@ -89,7 +89,7 @@ class VisionFeedback:
         # depth settings
         self.min_depth = 1.0    # meters, this is the depth at which intensity scaling begins
                                 #         (i.e., depths below this value are not actually clipped)
-        self.max_depth = 4.0    # meters, this is the maximum displayed depth
+        self.max_depth = 5.0    # meters, this is the maximum displayed depth
         self.invert_depth_intensity = False
         # landmarks
         self.show_landmark_mode = 'None' # one of: {'None', 'Selected', 'All'}
@@ -101,7 +101,7 @@ class VisionFeedback:
         self.landmark_scaling = 'Dynamic' #one of {'Fixed', 'Dynamic'}
         self.landmark_blink_enable = False
         self.landmark_blink_rate = 1.5
-        self.landmark_shape_elevation_clipping = True
+        self.landmark_shape_elevation_clipping = False
         # nav goals
         self.show_goal_mode = 'None' # one of: {'None', 'Waypoint', 'FinalGoal', 'Path'}
         self.show_occluded_goals = False
