@@ -26,7 +26,7 @@ from core.tts.TTSGoogle import TTSGoogle
 class AudioNode:
 
     # Initializer
-    def __init__(self):
+    def __init__(self, load_pregen_audio=True):
 
         self.print_audio_to_terminal = True
 
@@ -48,7 +48,8 @@ class AudioNode:
         self.audio_file_dir: str = os.path.realpath(os.path.join(self.src_file_dir, "../../src/core/tts/audio_file"))
 
         self.processed_sounddata = {}  # Dictonary of processed audio: string -> sounddata: Sounddata
-        self.load_pregenerated_audio()
+        if load_pregen_audio:
+            self.load_pregenerated_audio()
 
         # ROS services
         #  don't enable audio service until pregenerated audio is done loading

@@ -862,13 +862,17 @@ class AudioFeedback:
 
             distance_ft = int(round(math.sqrt(zone_element.square_distance) * self.meters_to_ft))
 
-            if self.split_generated_text:
-                # split text into parts for each obstacle
-                parts = [f"{oclock_angle} o'clock", f"at {distance_ft} feet"]
+            # only include obstacle distance if 2 feet or more away
+            if distance_ft < 2:
+                parts = [f"{oclock_angle} o'clock"]
             else:
-                # keep text together for each obstacle
-                # (split text for different obstacles)    
-                parts = [f"{oclock_angle} o'clock at {distance_ft} feet"]
+                if self.split_generated_text:
+                    # split text into parts for each obstacle
+                    parts = [f"{oclock_angle} o'clock", f"at {distance_ft} feet"]
+                else:
+                    # keep text together for each obstacle
+                    # (split text for different obstacles)    
+                    parts = [f"{oclock_angle} o'clock at {distance_ft} feet"]
 
             # add "and" as seperate text before last obstacle
             if i == len(zone_elements)-2:
