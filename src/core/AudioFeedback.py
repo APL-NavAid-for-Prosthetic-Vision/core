@@ -64,12 +64,12 @@ class AudioFeedback:
 
         self.enable_feedback = False        # used externally
         self.enable_obstacle_alert = True   # used externally
-        self.enable_path_guidance = False   # used externally
-        self.feedback_update_rate = 4       # used externally
+        self.enable_path_guidance = True   # used externally
+        self.feedback_update_rate = 10       # used externally
         self.announce_far_obstacles = False
 
         self.set_use_ding_for_obstacle_alert(True)
-        self.path_length_announcement_intervals = [6,12,25,50,100,200,300]
+        self.path_length_announcement_intervals = [10,25,50,100]
         self.split_generated_text = False           # if true then textual phrases will be split into small parts;
                                                     # this allows pregenerated audio to be stored more compactly and
                                                     # pieced together to form phrases, but causes phrases to sound robotic
@@ -85,7 +85,7 @@ class AudioFeedback:
         self.obstacle_clear_distance_near_ft = 6
         self.obstacle_clear_distance_far_ft = 10
         self.obstacle_clearance_angle_deg = 30
-        self.obstacle_clearance_distance_near_ft = 2
+        self.obstacle_clearance_distance_near_ft = 1.5
         self.obstacle_clearance_distance_far_ft = 3
         
 
@@ -901,12 +901,12 @@ class AudioFeedback:
         segment.element = f"Destination {round(self.meters_to_ft * path_length)} feet"
         segment.element_type = 'text'
 
-        phrase = AudioPhrase
+        phrase = AudioPhrase()
         phrase.segments = [segment]
         phrase.position = path_position
 
         audio_msg = PlayAudio()
-        audio_msg.use_spatial_sound = False
+        audio_msg.use_spatial_sound = True
         audio_msg.seq_id = 0
         audio_msg.sequential = False
         audio_msg.phrases = [phrase]

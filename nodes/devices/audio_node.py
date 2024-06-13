@@ -8,6 +8,7 @@ import os, sys
 from openal import audio, al, alc, loaders
 from threading import Lock
 import copy
+from gtts.tts import gTTSError
 
 # ROS Imports
 import rospy
@@ -39,6 +40,7 @@ class AudioNode:
         # disable distance-based sound attenuation
         #  NOTE: this must be done after calling sink.activate() because sink.activate() overrides this setting
         al.alDistanceModel(al.AL_NONE)
+        #print(f"  __main__ alGetInteger(AL_DISTANCE_MODEL {al.alGetInteger(al.AL_DISTANCE_MODEL)}")
 
         # bookkeeping
         self.src_file_dir: str = os.path.dirname(os.path.realpath(__file__))
@@ -101,14 +103,20 @@ class AudioNode:
 
         # get audio segment data
         if segment.element_type == "text":
+
             audio_segment = self.engine.create_audio_segment_from_text(segment.element, directory)
+            if audio_segment == None:
+                rospy.logerr("text-to-speech failed to connect")
+                return None
 
         elif segment.element_type == "audio_file":
             file_path = os.path.join(self.audio_file_dir, segment.element)
             audio_segment = self.engine.load_audio_segment_from_file(file_path)
-        
+
         else:
-            raise TypeError(f"create_sounddata_from_phrase_segment(): Invalid element_type {segment.element_type}")
+            #raise TypeError(f"create_sounddata_from_phrase_segment(): Invalid element_type {segment.element_type}")
+            rospy.logerr(f"Invalid audio segment element_type {segment.element_type}")
+            return None
         
         # clip end of audio segment as specified
         if segment.clip_end_seconds > 0:
@@ -140,6 +148,9 @@ class AudioNode:
                 sounddata = self.processed_sounddata[segment.element]
             else:
                 sounddata = self.create_sounddata_from_phrase_segment(segment)
+            
+            if sounddata == None:
+                return None, None
 
             if final_sounddata == None:
                 final_sounddata = copy.copy(sounddata)
@@ -182,9 +193,6 @@ class AudioNode:
 
     def play_audio(self, msg: PlayAudio):
 
-        #print("Playing Audio:")
-        #print(msg)
-
         if self.print_audio_to_terminal:
             rospy.loginfo(f"Playing Audio: {msg.phrases}")
 
@@ -199,6 +207,9 @@ class AudioNode:
                 for i, phrase in enumerate(msg.phrases):
 
                     source, sounddata = self.create_sounddata_and_source(phrase)
+                    if source == None or sounddata == None:
+                        rospy.logerr("Failed to generate audio data")
+                        return
 
                     self.queue_source(source, sounddata)
                     sources.append(source)
@@ -317,124 +328,8 @@ class AudioNode:
 
 # main function
 if __name__ == '__main__':
-    
-    run_test_script = False
 
     rospy.init_node('audio_node', anonymous=True)
     
     an = AudioNode()
-    if not run_test_script:
-        rospy.spin()
-        pass
-    
-
-    ### TEST SCRIPT ###
-
-    else:
-        #al.alDistanceModel(al.AL_NONE)
-        #print(f"  __main__ alGetInteger(AL_DISTANCE_MODEL {al.alGetInteger(al.AL_DISTANCE_MODEL)}")
-
-        pub_play_audio = rospy.Publisher("/feedback/playAudio", PlayAudio, queue_size=1)
-
-        # wait for node to initialize
-        rospy.rostime.wallsleep(3.0)
-
-        msg = AudioListener()
-        msg.position = [0,0,0]
-        msg.orientation = [1,0,0, 0,0,1]
-        msg.velocity = [0,0,0]
-        an.audio_listener_callback(msg)
-
-        msg = PlayAudio()
-        msg.use_spatial_sound = True
-        msg.seq_id = 0
-        msg.sequential = True
-        
-        # segments = []
-        # segment = AudioPhraseSegment()
-        # segment.element = "notification_sound_1_short.mp3"
-        # segment.element_type = "audio_file"
-        # segment.clip_end_seconds = 0.31
-        # segment.volume_adjust_db = 5.0
-        # segments.append(segment)
-
-        # segment = AudioPhraseSegment()
-        # segment.element = "11 o'clock at 1 feet"
-        # segment.element_type = "text"
-        # segment.clip_end_seconds = 0.31
-        # segment.volume_adjust_db = 5.0
-        # segments.append(segment)
-
-        # segment = AudioPhraseSegment()
-        # segment.element = "and"
-        # segment.element_type = "text"
-        # segment.clip_end_seconds = 0.31
-        # segment.volume_adjust_db = 5.0
-        # segments.append(segment)
-
-        # segment = AudioPhraseSegment()
-        # segment.element = "1 o'clock at 6 feet"
-        # segment.element_type = "text"
-        # segment.clip_end_seconds = 0.31
-        # segment.volume_adjust_db = 5.0
-        # segments.append(segment)
-
-        # phrase = AudioPhrase()
-        # phrase.segments = segments
-
-        # try:
-        #     inc = 0
-        #     while not rospy.core.is_shutdown():
-        #         rospy.rostime.wallsleep(0.25)
-        #         an.wait_for_silence()
-
-        #         inc = inc + 1
-        #         inc = inc % 10
-        #         pos = [0, inc - 5, 0]
-
-        #         msg.seq_id = msg.seq_id + 1
-
-        #         phrase.position = pos
-        #         msg.phrases = [phrase]
-
-        #         print(msg)
-        #         pub_play_audio.publish(msg)
-
-        # except KeyboardInterrupt:
-        #     print("keyboard interrupt, shutting down")
-        #     rospy.core.signal_shutdown('keyboard interrupt')
-
-
-        try:
-            # pre-generate audio for all expected positions
-            oclock_angles = ['9','10','11','12','1','2','3']
-            distances = ['1','2','3','4','5','6','7','8']
-            for oclock in oclock_angles:
-                for distance in distances:
-
-                    segment = AudioPhraseSegment()
-                    segment.element = f"{oclock} o'clock at {distance} feet"
-                    segment.element_type = "text"
-                    segment.clip_end_seconds = 0.31
-                    segment.volume_adjust_db = 5.0
-
-                    phrase = AudioPhrase()
-                    phrase.segments = [segment]
-                    msg.phrases = [phrase]
-
-                    an.wait_for_silence()
-                    
-                    print(msg)
-                    pub_play_audio.publish(msg)
-
-                    rospy.rostime.wallsleep(2.0)
-
-                    if rospy.core.is_shutdown():
-                        break
-                
-                if rospy.core.is_shutdown():
-                    break
-
-        except KeyboardInterrupt:
-            print("keyboard interrupt, shutting down")
-            rospy.core.signal_shutdown('keyboard interrupt')
+    rospy.spin()

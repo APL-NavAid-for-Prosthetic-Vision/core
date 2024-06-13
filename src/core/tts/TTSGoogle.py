@@ -2,6 +2,7 @@
 
 # Python Imports
 from gtts import gTTS
+from gtts.tts import gTTSError
 import os, sys
 from pydub import AudioSegment, playback
 import pydub
@@ -42,11 +43,21 @@ class TTSGoogle(TTSEngine):
         if not os.path.exists(audio_path) or force_regen:
 
             # generate text to speech
+            #print(f"TTSGoogle: generate audio for '{text}'")
             obj: gTTS = gTTS(text=text, lang=self.lang, slow=self.slow)
         
             # save to file
-            print(f"TTSGoogle: creating file: {audio_path}")
-            obj.save(audio_path)
+            try:
+                #print(f"TTSGoogle: creating file: {audio_path}")
+                obj.save(audio_path)
+            except gTTSError:
+                print(f"\nText-to-speech failed for {text}, no audio file created")
+                # delete invalid file
+                try:
+                    os.remove(audio_path)
+                except:
+                    pass
+                return None
         
         return AudioSegment.from_mp3(audio_path)
 
