@@ -64,7 +64,7 @@ class AudioFeedback:
 
         self.enable_feedback = False        # used externally
         self.enable_obstacle_alert = True   # used externally
-        self.enable_path_guidance = True   # used externally
+        self.enable_path_guidance = False   # used externally
         self.feedback_update_rate = 10       # used externally
         self.announce_far_obstacles = False
 
@@ -80,12 +80,12 @@ class AudioFeedback:
         self.obstacle_limit_closest_to_announcement_range = False
         self.obstacle_announce_range_from_center_near_deg = 90
         self.obstacle_announce_range_from_center_far_deg = 45
-        self.obstacle_announce_distance_near_ft = 2
+        self.obstacle_announce_distance_near_ft = 1.5
         self.obstacle_announce_distance_far_ft = 6
         self.obstacle_clear_distance_near_ft = 6
         self.obstacle_clear_distance_far_ft = 10
         self.obstacle_clearance_angle_deg = 30
-        self.obstacle_clearance_distance_near_ft = 1.5
+        self.obstacle_clearance_distance_near_ft = 2.0
         self.obstacle_clearance_distance_far_ft = 3
         
 
