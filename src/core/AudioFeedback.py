@@ -59,17 +59,29 @@ class AudioFeedback:
             3 : "piano"
         }
 
+
+        ## ------_ HST Settings -------- ##
+
+        # # Obstacle Test
+        # self.enable_path_guidance = False   # used externally
+        
+        # Nav Test
+        self.enable_path_guidance = True   # used externally
+
+        ## ------_ HST Settings -------- ##
+
+
         # Application Parameters
         self.one_shot_debug = False
 
         self.enable_feedback = False        # used externally
         self.enable_obstacle_alert = True   # used externally
-        self.enable_path_guidance = False   # used externally
+        #self.enable_path_guidance = True   # used externally
         self.feedback_update_rate = 10       # used externally
         self.announce_far_obstacles = False
 
         self.set_use_ding_for_obstacle_alert(True)
-        self.path_length_announcement_intervals = [10,25,50,100]
+        self.path_length_announcement_intervals_ft = [10,25,50,100]
         self.split_generated_text = False           # if true then textual phrases will be split into small parts;
                                                     # this allows pregenerated audio to be stored more compactly and
                                                     # pieced together to form phrases, but causes phrases to sound robotic
@@ -102,7 +114,7 @@ class AudioFeedback:
         self.landmark_last_process_time = time.time()
         self.landmark_Id_to_distance_map = {}
         self.landmark_announce_count = 0
-        self.last_announced_path_length = None
+        self.last_announced_path_length_ft = None
         self.last_audio_service_offline_warning = None
 
         # ROS publishers
@@ -195,10 +207,11 @@ class AudioFeedback:
            return
 
         if path is None or not self.enable_path_guidance:
-            self.last_announced_path_length = None
+            self.last_announced_path_length_ft = None
             return
 
         path_length = self.get_path_length(path)
+        path_length_ft = path_length * self.meters_to_ft
 
         with self.reannounce_path_guidance_lock:
             if self.reannounce_path_guidance:
@@ -206,20 +219,21 @@ class AudioFeedback:
                 self.reannounce_path_guidance = False
             else:
                 announce_path = False
-                if self.last_announced_path_length is None:
+                if self.last_announced_path_length_ft is None:
                     # always announce initial path length
                     announce_path = True
                 else:
                     # otherwise only announce if we crossed a path announcement interval
-                    for interval in self.path_length_announcement_intervals:
-                        if path_length <= interval and self.last_announced_path_length > interval:
+                    for interval in self.path_length_announcement_intervals_ft:
+                        if path_length_ft <= interval and self.last_announced_path_length_ft > interval:
                             announce_path = True
                             break
 
         if announce_path:
             path_position = path[:3,1]
             self.announce_path_length(path_length, path_position)
-            self.last_announced_path_length = path_length
+            self.last_announced_path_length_ft = path_length_ft
+            
 
 
     def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray,

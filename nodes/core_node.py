@@ -352,7 +352,7 @@ class CoreNode:
         Process haptic feedback for path following
         """
 
-        if self.haptic.mode is HapticMode.PATH:
+        if self.is_navigating and self.haptic.mode is HapticMode.PATH:
             
             # get current path to destination
             path_plan, path_plan_last_update_time = self.get_path_for_feedback()
@@ -524,7 +524,7 @@ class CoreNode:
 
     def update_audio_feedback_path(self, current_time):
 
-        if self.audio.enable_path_guidance:
+        if self.is_navigating and self.audio.enable_path_guidance:
 
             # get current path to destination
             path_plan, path_plan_last_update_time = self.get_path_for_feedback()
@@ -1175,7 +1175,7 @@ class CoreNode:
         # extract path from message
         # a path msg from nav control will always have at least 2 poses:
         #   [0] - your current position
-        #   [1] - the first waypoint
+        #   [1] - the first offset point along the computed trajectory
         #
         # a path msg with only 1 pose is used to clear to the path
         # trajectory on rviz and should not be processed for user feedback
@@ -2085,6 +2085,21 @@ class CoreNode:
         return nav_goal
 
 
+    def get_remaining_nav_goals(self) -> List[Waypoint]:
+        """
+        Returns a list of the remaining nav goals to reach the final nav goal (thread-safe)
+        This only returns more than one waypoint when in waypoint mode with
+        multiple waypoints specified and the current waypoint is not the last waypoint.
+        """
+        with self.nav_goals_lock:
+            if self.nav_goal_idx < 0 or self.nav_goal_idx >= len(self.nav_goals):
+                nav_goals = None
+            else:
+                nav_goals = self.nav_goals[self.nav_goal_idx:]
+
+        return nav_goals
+    
+
     def get_nav_goal_pt(self) -> np.array:
         """
         Return the current nav goal position in map coordinates as a 3-element numpy vector
@@ -2107,6 +2122,23 @@ class CoreNode:
             return None
 
         return np.array([nav_goal.position.x, nav_goal.position.y, nav_goal.position.z])
+
+
+    def get_remaining_nav_goal_pts(self) -> np.array:
+        """
+        Return the remaining nav goal positions in map coordinates as an 3xN numpy array
+        """
+        # get remaining nav goal waypoints
+        nav_goals = self.get_remaining_nav_goals()
+        if nav_goals is None:
+            return None
+
+        nav_goal_arr = np.zeros((3,len(nav_goals)))
+        for i, nav_goal in enumerate(nav_goals):
+            nav_goal_arr[0,i] = nav_goal.position.x
+            nav_goal_arr[1,i] = nav_goal.position.y
+            nav_goal_arr[2,i] = nav_goal.position.z
+        return nav_goal_arr
 
 
     def get_last_pub_nav_goal(self) -> Waypoint:
@@ -2139,8 +2171,9 @@ class CoreNode:
     def get_path_for_feedback(self):
         """
         Returns a shallow copy of the path.
-        For use with user feedback, the final destination is also appended to the end of the path because
-        the path tends to end a couple feet from the final destination.
+        For use with user feedback, the remaining waypoints are also appended to the end of the path 
+        so that all remaining waypoints are represented; this also corrects for the path planner's
+        tendency to terminate the planned path a couple feet from the final destination.
         """
         # copy path values asynchronously modified by other threads
         with self.path_plan_lock:
@@ -2151,11 +2184,7 @@ class CoreNode:
                 path_plan = np.copy(self.path_plan)   # shallow copy (but like deep copy for an array of literals)
             path_plan_last_update_time = self.path_plan_last_update_time
 
-        final_nav_goal = self.get_final_nav_goal_pt()
-        if final_nav_goal is None:
-            path_plan = None
-
-        elif self.goal_straight_path_override:
+        if self.goal_straight_path_override:
             # override the computed path to follow a straight line to the next goal position
             # set the first position to the current position
             if path_plan is None:
@@ -2167,17 +2196,24 @@ class CoreNode:
             else:
                 # drop all but first position from path plan since
                 # the first position is already the current position
-                path_plan = path_plan[:3,0].reshape(3,1)    # reshape to keep as 2D array rather than 1D vector
-            # add the goal position to path plan
-            next_goal = self.get_nav_goal_pt().reshape(3,1) # reshape 1D vector to 2D array
-            path_plan = np.append(path_plan, next_goal, 1)  # append column
-
+                path_plan = path_plan[:3,0].reshape(3,1)    # reshape to keep in 2D array form rather than 1D vector
         else:
-            # append final destination to end of path
-            #  NOTE:  path is a 3xN np.array => append new point to last column
-            if path_plan is not None:
-                final_goal = np.array([final_nav_goal[0], final_nav_goal[1], 0.0]) # set z-value to zero
-                path_plan = np.append(path_plan, final_goal.reshape(3,1), 1)    # append column
+            # path_plan may be None when navigation is initially started but the first output from
+            # the path planner hasn't been received yet
+            if path_plan is None:
+                return None, None
+
+
+        # append set of remaining waypoints to the path plan;
+        # even if only one waypoint exists, we still want to append the final destination
+        # since the path planner has a tendency to terminate the path a couple feet from the destination
+        nav_goals = self.get_remaining_nav_goal_pts()
+        if nav_goals is None:
+            rospy.logerr("ERROR: no remaining nav goals exist for path feedback")
+            return None, None
+        else:
+            nav_goals[2,:] = 0  # set z-values to zero
+            path_plan = np.append(path_plan, nav_goals, 1)  # append as new columns
 
         return path_plan, path_plan_last_update_time
 
@@ -2211,6 +2247,7 @@ class CoreNode:
         """
         Starts/continues navigation based on the current goal index
         """
+
         if self.goal_type == "Waypoint":
             # auto-select first waypoint if no waypoint selected
             with self.waypoints_lock:
