@@ -41,7 +41,8 @@ if __name__ == '__main__':
 
         dir_path = '/home/slamr01/workspace/catkin_ws/src/core/src/core/tts/text'
         oclock_angles = ['9','10','11','12','1','2','3']
-        distances = ['2','3','4','5','6','7','8']
+        distances = ['2','3']
+        #distances = ['2','3','4','5','6','7','8']
 
         # generate obstacle announcements for distances within 1 feet
         for oclock in oclock_angles:
@@ -110,37 +111,62 @@ if __name__ == '__main__':
         # generate most common path distance announcements
         # also include one foot less than the threshold values since announcements while moving
         # may reduce the path distance before the announcement is processed
-        path_distances = ['9','10','24','25','49','50','99','100']
-        for oclock in oclock_angles:
-            for distance in path_distances:
-                
-                text = f"Destination {distance} feet"
-                audio_path = os.path.join(dir_path, f"{text.replace(' ', '_')}_TTSGoogle.mp3")
-                if os.path.exists(audio_path):
-                    continue
+        path_distances = ['10','25','50','100']
+        #path_distances = ['9','10','24','25','49','50','99','100']
 
-                segment = AudioPhraseSegment()
-                segment.element = text
-                segment.element_type = "text"
-                segment.clip_end_seconds = 0.31
-                segment.volume_adjust_db = 5.0
+        for distance in path_distances:
 
-                phrase = AudioPhrase()
-                phrase.segments = [segment]
-                msg.phrases = [phrase]
+            text = f"Destination {distance} feet"
+            audio_path = os.path.join(dir_path, f"{text.replace(' ', '_')}_TTSGoogle.mp3")
+            if os.path.exists(audio_path):
+                continue
 
-                an.wait_for_silence()
-                
-                # play audio
-                print(f"Pregenerating {msg}")
-                an.play_audio_callback(msg)
-                #pub_play_audio.publish(msg)
+            segment = AudioPhraseSegment()
+            segment.element = text
+            segment.element_type = "text"
+            segment.clip_end_seconds = 0.31
+            segment.volume_adjust_db = 5.0
 
-                rospy.rostime.wallsleep(2.0)
+            phrase = AudioPhrase()
+            phrase.segments = [segment]
+            msg.phrases = [phrase]
 
-                if rospy.core.is_shutdown():
-                    break
+            an.wait_for_silence()
             
+            # play audio
+            print(f"Pregenerating {msg}")
+            an.play_audio_callback(msg)
+            #pub_play_audio.publish(msg)
+
+            rospy.rostime.wallsleep(2.0)
+            if rospy.core.is_shutdown():
+                break
+
+        for distance in path_distances:
+
+            text = f"Destination more than {distance} feet"
+            audio_path = os.path.join(dir_path, f"{text.replace(' ', '_')}_TTSGoogle.mp3")
+            if os.path.exists(audio_path):
+                continue
+
+            segment = AudioPhraseSegment()
+            segment.element = text
+            segment.element_type = "text"
+            segment.clip_end_seconds = 0.31
+            segment.volume_adjust_db = 5.0
+
+            phrase = AudioPhrase()
+            phrase.segments = [segment]
+            msg.phrases = [phrase]
+
+            an.wait_for_silence()
+            
+            # play audio
+            print(f"Pregenerating {msg}")
+            an.play_audio_callback(msg)
+            #pub_play_audio.publish(msg)
+
+            rospy.rostime.wallsleep(2.0)
             if rospy.core.is_shutdown():
                 break
 

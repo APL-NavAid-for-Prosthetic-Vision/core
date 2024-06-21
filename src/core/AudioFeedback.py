@@ -82,6 +82,9 @@ class AudioFeedback:
 
         self.set_use_ding_for_obstacle_alert(True)
         self.path_length_announcement_intervals_ft = [10,25,50,100]
+        self.announce_path_length_interval_values_only = True   # setting this to True is useful for prerecording
+                                                                # path length announcements so that an internet connection
+                                                                # to tts service is not needed in realtime
         self.split_generated_text = False           # if true then textual phrases will be split into small parts;
                                                     # this allows pregenerated audio to be stored more compactly and
                                                     # pieced together to form phrases, but causes phrases to sound robotic
@@ -211,8 +214,9 @@ class AudioFeedback:
             return
 
         path_length = self.get_path_length(path)
-        path_length_ft = path_length * self.meters_to_ft
-
+        path_length_ft = round(path_length * self.meters_to_ft)
+        
+        path_set_to_interval = False
         with self.reannounce_path_guidance_lock:
             if self.reannounce_path_guidance:
                 announce_path = True
@@ -226,13 +230,34 @@ class AudioFeedback:
                     # otherwise only announce if we crossed a path announcement interval
                     for interval in self.path_length_announcement_intervals_ft:
                         if path_length_ft <= interval and self.last_announced_path_length_ft > interval:
+                            if self.announce_path_length_interval_values_only:
+                                path_length_ft = interval
+                                path_set_to_interval = True
                             announce_path = True
                             break
 
         if announce_path:
+            
+            announce_path_greater_than = False
+            if self.announce_path_length_interval_values_only:
+                # find closest path interval that is just less than the path length
+                # and announce that path is more than this interval value
+                if not path_set_to_interval:
+                    for interval in reversed(self.path_length_announcement_intervals_ft):
+                        if path_length_ft == interval:
+                            break
+                        if path_length_ft > interval:
+                            path_length_ft = interval
+                            announce_path_greater_than = True
+                            break
+
             path_position = path[:3,1]
-            self.announce_path_length(path_length, path_position)
-            self.last_announced_path_length_ft = path_length_ft
+            self.announce_path_length(path_length_ft, path_position, announce_path_greater_than)
+
+            # don't assign path_length_ft to last announced value here, because path_length_ft may
+            # have been modified to an interval value and does not necessarily equal the path length at the last announcment;
+            # instead set the last announcment path length using the unmodified path length
+            self.last_announced_path_length_ft = path_length * self.meters_to_ft
             
 
 
@@ -913,15 +938,18 @@ class AudioFeedback:
         self.play_audio_msg(audio_msg)
 
 
-    def announce_path_length(self, path_length, path_position):
+    def announce_path_length(self, path_length_ft, path_position_m, announce_path_greater_than):
 
         segment = AudioPhraseSegment()
-        segment.element = f"Destination {round(self.meters_to_ft * path_length)} feet"
+        if announce_path_greater_than:
+            segment.element = f"Destination more than {round(path_length_ft)} feet"
+        else:
+            segment.element = f"Destination {round(path_length_ft)} feet"
         segment.element_type = 'text'
 
         phrase = AudioPhrase()
         phrase.segments = [segment]
-        phrase.position = path_position
+        phrase.position = path_position_m
 
         audio_msg = PlayAudio()
         audio_msg.use_spatial_sound = True
