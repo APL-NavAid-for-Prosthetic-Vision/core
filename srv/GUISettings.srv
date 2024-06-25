@@ -32,7 +32,6 @@ bool audio_enable_far_obstacle_alert
 bool audio_enable_path_guidance
 float32 audio_update_rate
 
-bool audio_use_ding_for_obstacle_alert
 bool audio_obstacle_announce_only_closest
 bool audio_obstacle_limit_closest_to_announcement_range
 float32 audio_obstacle_announce_angle_from_center_near_deg
@@ -136,7 +135,6 @@ bool audio_enable_far_obstacle_alert
 bool audio_enable_path_guidance
 float32 audio_update_rate
 
-bool audio_use_ding_for_obstacle_alert
 bool audio_obstacle_announce_only_closest
 bool audio_obstacle_limit_closest_to_announcement_range
 float32 audio_obstacle_announce_angle_from_center_near_deg

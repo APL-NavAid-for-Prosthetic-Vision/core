@@ -26,22 +26,26 @@ from rtabmap_ros.msg import ObstacleMapData, ObstaclesBBXMapData, ObstaclesLocal
 from rtabmap_ros.srv import *
 
 
+class ObstacleAlertPrefix(Enum):
+    NONE = 1
+    DING = 2
+    VOCAL = 3
+
+class ZoneElement:
+    def __init__(self, point_body=None, square_distance=None, point_heading=None, point_map=None):
+        self.point_map = point_map
+        self.point_body = point_body
+        self.square_distance = square_distance
+        self.point_heading = point_heading
+
 class AudioFeedback:
     """
     The class contains state information and processing routines used
     by CoreNode for audio feedback.
-    """    
+    """
 
     meters_to_ft = 3.28084
     ft_to_meters = 0.3048
-
-    class ZoneElement:
-        def __init__(self, point_body=None, square_distance=None, point_heading=None, point_map=None):
-            self.point_map = point_map
-            self.point_body = point_body
-            self.square_distance = square_distance
-            self.point_heading = point_heading
-
 
     def __init__(self):
         #try https://docs.panda3d.org/1.10/python/programming/audio/3d-audio
@@ -62,8 +66,8 @@ class AudioFeedback:
 
         ## ------_ HST Settings -------- ##
 
-        # # Obstacle Test
-        # self.enable_path_guidance = False   # used externally
+        # Obstacle Test
+        #self.enable_path_guidance = False   # used externally
         
         # Nav Test
         self.enable_path_guidance = True   # used externally
@@ -80,7 +84,8 @@ class AudioFeedback:
         self.feedback_update_rate = 10       # used externally
         self.announce_far_obstacles = False
 
-        self.set_use_ding_for_obstacle_alert(True)
+        self.set_obstacle_alert_prefix(ObstacleAlertPrefix.NONE)
+        
         self.path_length_announcement_intervals_ft = [10,25,50,100]
         self.announce_path_length_interval_values_only = True   # setting this to True is useful for prerecording
                                                                 # path length announcements so that an internet connection
@@ -146,20 +151,27 @@ class AudioFeedback:
     def reannounce_path_guidance_callback(self, msg):
         self.set_reannounce_path_guidance()
 
-    def set_use_ding_for_obstacle_alert(self, use_ding: bool):
-        self.use_ding_for_obstacle_alert = use_ding        
-        if use_ding:
+    def set_obstacle_alert_prefix(self, mode: ObstacleAlertPrefix):
+        if mode == ObstacleAlertPrefix.NONE:
+            self.obstacle_alert_type = None
+            self.obstacle_alert_sound_singular = None
+            self.obstacle_alert_sound_plural = None
+            self.obstacle_alert_volume_adjust_db = None
+            self.obstacle_alert_clip_end_seconds = None
+        elif mode == ObstacleAlertPrefix.DING:
             self.obstacle_alert_type = 'audio_file'
             self.obstacle_alert_sound_singular = "notification_sound_1_short.mp3"
             self.obstacle_alert_sound_plural = "notification_sound_1_short.mp3"
             self.obstacle_alert_volume_adjust_db = 5.0
             self.obstacle_alert_clip_end_seconds = 0.0
-        else:
+        elif mode == ObstacleAlertPrefix.VOCAL:
             self.obstacle_alert_type = 'text'
             self.obstacle_alert_sound_singular = "Obstacle"
             self.obstacle_alert_sound_plural = "Obstacles"
             self.obstacle_alert_volume_adjust_db = 0.0
             self.obstacle_alert_clip_end_seconds = self.split_text_clip_end_seconds
+        else:
+            rospy.logerr("Invalid obstacle alert prefix")
 
     def set_reannounce_obstacles(self):
         with self.reannounce_obstacles_lock:
@@ -217,12 +229,12 @@ class AudioFeedback:
         path_length_ft = round(path_length * self.meters_to_ft)
         
         path_set_to_interval = False
+        announce_path = False
         with self.reannounce_path_guidance_lock:
             if self.reannounce_path_guidance:
                 announce_path = True
                 self.reannounce_path_guidance = False
             else:
-                announce_path = False
                 if self.last_announced_path_length_ft is None:
                     # always announce initial path length
                     announce_path = True
@@ -232,33 +244,26 @@ class AudioFeedback:
                         if path_length_ft <= interval and self.last_announced_path_length_ft > interval:
                             if self.announce_path_length_interval_values_only:
                                 path_length_ft = interval
-                                path_set_to_interval = True
                             announce_path = True
                             break
 
         if announce_path:
-            
             announce_path_greater_than = False
             if self.announce_path_length_interval_values_only:
-                # find closest path interval that is just less than the path length
-                # and announce that path is more than this interval value
-                if not path_set_to_interval:
-                    for interval in reversed(self.path_length_announcement_intervals_ft):
-                        if path_length_ft == interval:
-                            break
-                        if path_length_ft > interval:
-                            path_length_ft = interval
-                            announce_path_greater_than = True
-                            break
+                for interval in reversed(self.path_length_announcement_intervals_ft):
+                    if path_length_ft == interval:
+                        break
+                    if path_length_ft > interval:
+                        # the first path announcement will typically not match an interval value
+                        # so we just say it is greater than the nearest smaller interval value
+                        path_length_ft = interval
+                        announce_path_greater_than = True
+                        break
 
             path_position = path[:3,1]
             self.announce_path_length(path_length_ft, path_position, announce_path_greater_than)
 
-            # don't assign path_length_ft to last announced value here, because path_length_ft may
-            # have been modified to an interval value and does not necessarily equal the path length at the last announcment;
-            # instead set the last announcment path length using the unmodified path length
-            self.last_announced_path_length_ft = path_length * self.meters_to_ft
-            
+            self.last_announced_path_length_ft = path_length_ft
 
 
     def process_local_obstacle_map(self, obstacles_map_2d: np.ndarray, bodyOrigin_map_2d: np.ndarray, Rz_map_body: np.ndarray,
@@ -335,7 +340,7 @@ class AudioFeedback:
             point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
             square_distance = np.sum(point_body**2)
             point_heading_deg = self.heading_from_bodypoint2d(point_body)
-            zoneElement = self.ZoneElement(point_body, square_distance, point_heading_deg, point_map)
+            zoneElement = ZoneElement(point_body, square_distance, point_heading_deg, point_map)
 
             # 2. clear distant points from announcement history
             if square_distance > clear_square_distance_near:
@@ -368,7 +373,7 @@ class AudioFeedback:
             point_body = np.matmul((point_map - bodyOrigin_map_2d), Rz_map_body) # use left matrix multiplication for row-vector format
             square_distance = np.sum(point_body**2)
             point_heading_deg = self.heading_from_bodypoint2d(point_body)
-            zoneElement = self.ZoneElement(point_body, square_distance, point_heading_deg, point_map)
+            zoneElement = ZoneElement(point_body, square_distance, point_heading_deg, point_map)
 
             # 2. clear distant points from announcement history
             if square_distance > clear_square_distance_far:
@@ -591,9 +596,9 @@ class AudioFeedback:
                 # queue point for new announcement
                 if clearance_met:
                     if near_threshold_met:
-                        new_near_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
+                        new_near_zones[obstacle_zone_index] = ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
                     elif far_threshold_met:
-                        new_far_zones[obstacle_zone_index] = self.ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
+                        new_far_zones[obstacle_zone_index] = ZoneElement(obstacle_point_body, obstacle_square_distance, obstacle_point_heading, obstacle_point_map)
                     if self.one_shot_debug: print("  queue announcement")
                 else:
                     if self.one_shot_debug: print("  clearance not met")
@@ -875,18 +880,19 @@ class AudioFeedback:
         phrases = []
 
         # obstacle alert
-        phrase = AudioPhrase()
-        segment = AudioPhraseSegment()
-        if len(zone_elements) == 1:
-            segment.element = self.obstacle_alert_sound_singular
-        else:
-            segment.element = self.obstacle_alert_sound_plural
-        segment.element_type = self.obstacle_alert_type
-        segment.volume_adjust_db = self.obstacle_alert_volume_adjust_db
-        segment.clip_end_seconds = self.obstacle_alert_clip_end_seconds
-        phrase.segments = [segment]
-        phrase.position = [bodyOrigin_map_2d[0], bodyOrigin_map_2d[1], 0]
-        phrases.append(phrase)
+        if self.obstacle_alert_type is not None:
+            phrase = AudioPhrase()
+            segment = AudioPhraseSegment()
+            if len(zone_elements) == 1:
+                segment.element = self.obstacle_alert_sound_singular
+            else:
+                segment.element = self.obstacle_alert_sound_plural
+            segment.element_type = self.obstacle_alert_type
+            segment.volume_adjust_db = self.obstacle_alert_volume_adjust_db
+            segment.clip_end_seconds = self.obstacle_alert_clip_end_seconds
+            phrase.segments = [segment]
+            phrase.position = [bodyOrigin_map_2d[0], bodyOrigin_map_2d[1], 0]
+            phrases.append(phrase)
 
         # obstacle description
         for i, zone_element in enumerate(zone_elements):
@@ -901,21 +907,21 @@ class AudioFeedback:
 
             distance_ft = int(round(math.sqrt(zone_element.square_distance) * self.meters_to_ft))
 
-            # only include obstacle distance if 2 feet or more away
+            parts = []
+            # add "and" with last obstacle if more than one obstacle is being announced
+            if len(zone_elements) > 1 and i == len(zone_elements)-1:
+                parts.append("and")
             if distance_ft < 2:
-                parts = [f"{oclock_angle} o'clock"]
+                parts.append(f"{oclock_angle} o'clock")
             else:
+                # include obstacle distance if 2 feet away or more
                 if self.split_generated_text:
                     # split text into parts for each obstacle
-                    parts = [f"{oclock_angle} o'clock", f"at {distance_ft} feet"]
+                    parts.append(f"{oclock_angle} o'clock", f"at {distance_ft} feet")
                 else:
                     # keep text together for each obstacle
                     # (split text for different obstacles)    
-                    parts = [f"{oclock_angle} o'clock at {distance_ft} feet"]
-
-            # add "and" as seperate text before last obstacle
-            if i == len(zone_elements)-2:
-                parts.append("and")
+                    parts.append(f"{oclock_angle} o'clock at {distance_ft} feet")
             
             segments = []
             for text in parts:

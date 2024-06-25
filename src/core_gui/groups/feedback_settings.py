@@ -203,10 +203,6 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
 
         # Obstacle Avoidance:
-        # Use Ding for Obstacle Alert
-        self.use_ding_for_obstacle_alert_checkbox = QCheckBox("Use Ding for Obstacle Alert")
-        self.use_ding_for_obstacle_alert_checkbox.clicked.connect(self.gui_state_changed)
-        self.use_ding_for_obstacle_alert_checkbox.setChecked(True)
         # Closest Obstacle Control
         self.announce_closest_obstacle_checkbox = QCheckBox("Announce Only Closest Obstacle")
         self.announce_closest_obstacle_checkbox.clicked.connect(self.gui_state_changed)
@@ -281,7 +277,6 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
 
         # obstacle avoidance layout
         audio_obstacle_layout = QGridLayout()
-        audio_obstacle_layout.addWidget(self.use_ding_for_obstacle_alert_checkbox, 0, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.announce_closest_obstacle_checkbox,    1, 0, 1, 2)
         audio_obstacle_layout.addWidget(self.limit_closest_obstacle_range_checkbox, 2, 0, 1, 2)
         audio_obstacle_layout.addWidget(announcement_angle_near_label,              3, 0, 1, 1)
@@ -422,7 +417,6 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
         settings.audio_enable_path_guidance = self.audio_enable_path_guidance_checkbox.isChecked()
 
         # audio obstacle alert settings
-        settings.audio_use_ding_for_obstacle_alert = self.use_ding_for_obstacle_alert_checkbox.isChecked()
         settings.audio_obstacle_announce_only_closest = self.announce_closest_obstacle_checkbox.isChecked()
         settings.audio_obstacle_limit_closest_to_announcement_range = self.limit_closest_obstacle_range_checkbox.isChecked()
 
@@ -592,13 +586,6 @@ class FeedbackSettingsGroup(WidgetBase, QGroupBox):
             state_change = True
 
         # audio obstacle alert settings
-        # use ding for obstacle alert
-        if settings.audio_use_ding_for_obstacle_alert and not self.use_ding_for_obstacle_alert_checkbox.isChecked():
-            self.use_ding_for_obstacle_alert_checkbox.setChecked(True)
-            state_change = True
-        elif not settings.audio_use_ding_for_obstacle_alert and self.use_ding_for_obstacle_alert_checkbox.isChecked():
-            self.use_ding_for_obstacle_alert_checkbox.setChecked(False)
-            state_change = True
         # announce only closest obstacle
         if settings.audio_obstacle_announce_only_closest and not self.announce_closest_obstacle_checkbox.isChecked():
             self.announce_closest_obstacle_checkbox.setChecked(True)

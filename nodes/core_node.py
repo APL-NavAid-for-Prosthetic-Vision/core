@@ -647,7 +647,6 @@ class CoreNode:
             self.audio.feedback_update_rate = req.audio_update_rate
 
             # audio obstacle settings
-            self.audio.set_use_ding_for_obstacle_alert(req.audio_use_ding_for_obstacle_alert)
             self.audio.obstacle_announce_only_closest = req.audio_obstacle_announce_only_closest
             self.audio.obstacle_limit_closest_to_announcement_range = req.audio_obstacle_limit_closest_to_announcement_range
             self.audio.obstacle_announce_range_from_center_near_deg = req.audio_obstacle_announce_angle_from_center_near_deg
@@ -858,7 +857,6 @@ class CoreNode:
         resp.audio_update_rate = self.audio.feedback_update_rate
 
         # audio obstacle settings
-        resp.audio_use_ding_for_obstacle_alert = self.audio.use_ding_for_obstacle_alert
         resp.audio_obstacle_announce_only_closest = self.audio.obstacle_announce_only_closest
         resp.audio_obstacle_limit_closest_to_announcement_range = self.audio.obstacle_limit_closest_to_announcement_range
         resp.audio_obstacle_announce_angle_from_center_near_deg = self.audio.obstacle_announce_range_from_center_near_deg
