@@ -23,10 +23,8 @@ class HapticNode:
         # Start Node
         rospy.init_node('haptic_node', anonymous=True)
 
-        haptic_actuation_state_topic = '/haptic_device/haptic_actuation_state'
-
         # Create and Connect to Haptic Device
-        self.device = HapticDevice(haptic_actuation_state_topic)
+        self.device = HapticDevice()
 
         # Subscribers
         rospy.Subscriber("/feedback/haptic", HapticPatternMsg, self.haptic_callback, queue_size=1)
@@ -54,6 +52,7 @@ class HapticNode:
         pattern = HapticPattern()
         pattern.addActuations(tactorIndexes, startTimes, endTimes, intensities)
         pattern.playPattern(self.device)
+
 
     def haptic_stop_callback(self, msg):
         self.device.stop_all_tactors()
