@@ -3,6 +3,9 @@ from PyQt5.QtCore import *
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import *
 
+import rospy
+from std_msgs.msg import Empty
+
 # custom modules
 from widget_base import WidgetBase
 from widgets.haptic_grid import HapticGrid
@@ -52,6 +55,9 @@ class HapticMonitor(WidgetBase, QGroupBox):
 
         self.build_widget()
 
+        # ROS Subscribers
+        rospy.Subscriber("/haptic_device/haptic_fault", Empty, self.haptic_fault_callback, queue_size=1)
+
 
     def build_widget(self):
 
@@ -82,3 +88,7 @@ class HapticMonitor(WidgetBase, QGroupBox):
         for key, tactor_index in self.function_to_tactor_index.items():
             functional_tactor_states[key] = tactor_states[tactor_index]
         self.haptic_grid.set_functional_tactor_states(functional_tactor_states)
+
+
+    def haptic_fault_callback(self, msg: Empty):
+        self.haptic_grid.set_fault_state(True)

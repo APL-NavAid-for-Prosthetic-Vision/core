@@ -32,6 +32,7 @@ class HapticGrid(QWidget):
         
         app_cfg = cfg.get_app_cfg()
         self.tactor_indecies = app_cfg['haptic']['function_to_tactor_index']
+        self.faulted = False
 
         print(self.tactor_indecies)
         super().__init__()
@@ -68,6 +69,8 @@ class HapticGrid(QWidget):
         self.style_inactive = "background-color : #" + h + h + h
         #  active: green
         self.style_active = "background-color : green"
+        #  fault: red
+        self.style_fault = "background-color : red"
 
         # Layout with no spacing/margins
         layout = QGridLayout()
@@ -120,7 +123,10 @@ class HapticGrid(QWidget):
                 if tactor_state > 0:
                     self.buttons[grid_idx].setStyleSheet(self.style_active)
                 else:
-                    self.buttons[grid_idx].setStyleSheet(self.style_inactive)
+                    if self.faulted:
+                        self.buttons[grid_idx].setStyleSheet(self.style_fault)
+                    else:
+                        self.buttons[grid_idx].setStyleSheet(self.style_inactive)
 
     def send_tactor_msg(self, btn_index):
         
@@ -141,3 +147,14 @@ class HapticGrid(QWidget):
     def on_release(self):
         btn = self.sender()
         #self.haptic_stop_publisher.publish(HapticStop())
+
+    def set_fault_state(self, faulted: bool):
+        self.faulted = faulted
+
+        # update the state of each functional grid index
+        if self.faulted:
+            for key, grid_idx in self.function_to_grid_index.items():
+                self.buttons[grid_idx].setStyleSheet(self.style_fault)
+        else:
+            for key, grid_idx in self.function_to_grid_index.items():
+                self.buttons[grid_idx].setStyleSheet(self.style_inactive)

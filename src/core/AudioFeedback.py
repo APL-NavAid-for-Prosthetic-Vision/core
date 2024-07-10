@@ -64,15 +64,15 @@ class AudioFeedback:
         }
 
 
-        ## ------_ HST Settings -------- ##
+        ## ------ HST Settings -------- ##
 
         # Obstacle Test
-        self.enable_path_guidance = False   # used externally
+        #self.enable_path_guidance = False   # used externally
         
         # Nav Test
-        #self.enable_path_guidance = True   # used externally
+        self.enable_path_guidance = True   # used externally
 
-        ## ------_ HST Settings -------- ##
+        ## ------ HST Settings -------- ##
 
 
         # Application Parameters

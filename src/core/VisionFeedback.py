@@ -70,10 +70,10 @@ class VisionFeedback:
         ## ------_ HST Settings -------- ##
 
         # Obstacle Test
-        self.max_depth = 4.0    # meters, this is the maximum displayed depth
+        #self.max_depth = 4.0    # meters, this is the maximum displayed depth
 
         # Nav Test
-        #self.max_depth = 5.0    # meters, this is the maximum displayed depth
+        self.max_depth = 5.0    # meters, this is the maximum displayed depth
 
         ## ------_ HST Settings -------- ##
 

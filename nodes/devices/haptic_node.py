@@ -2,6 +2,7 @@
 
 # ROS Imports
 import rospy
+from std_msgs.msg import Empty
 
 # Custom Imports
 from core.msg import HapticPattern as HapticPatternMsg

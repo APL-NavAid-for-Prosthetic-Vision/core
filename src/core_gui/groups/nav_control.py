@@ -200,9 +200,9 @@ class NavControl(WidgetBase, QGroupBox):
         layout = QGridLayout()
         layout.addWidget(self.start_nav_button, 0, 0, 1, 1)
         layout.addWidget(self.stop_nav_button,  0, 1, 1, 1)
-        layout.addWidget(self.close_map_button, 1, 0, 1, 2)
-        layout.addWidget(goal_group,      2, 0, 1, 2)
-        layout.addWidget(goal_settings_group,   3, 0, 1, 2)
+        layout.addWidget(goal_group,            1, 0, 1, 2)
+        layout.addWidget(goal_settings_group,   2, 0, 1, 2)
+        layout.addWidget(self.close_map_button, 3, 0, 1, 2)
 
         self.setLayout(layout)
 

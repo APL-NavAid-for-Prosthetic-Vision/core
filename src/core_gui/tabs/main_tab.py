@@ -57,9 +57,9 @@ class MainTab(WidgetBase, QWidget):
 
         layout_col2 = QVBoxLayout()
         layout_col2.setAlignment(Qt.AlignTop)
-        layout_col2.addWidget(self.rosbag_control)
         layout_col2.addWidget(self.nav_control)
         layout_col2.addWidget(self.waypoint_selector)
+        layout_col2.addWidget(self.rosbag_control)
         group_col2 = QGroupBox()
         group_col2.setLayout(layout_col2)
 
