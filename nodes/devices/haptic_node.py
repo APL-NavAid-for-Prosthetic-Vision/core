@@ -31,9 +31,6 @@ class HapticNode:
         rospy.Subscriber("/feedback/haptic", HapticPatternMsg, self.haptic_callback, queue_size=1)
         rospy.Subscriber("/feedback/haptic_stop", HapticStopMsg, self.haptic_stop_callback, queue_size=1)
 
-        # Keep python alive
-        rospy.spin()
-
 
     def haptic_callback(self, msg: HapticPatternMsg):
 
@@ -64,7 +61,19 @@ class HapticNode:
     def haptic_stop_callback(self, msg):
         self.device.stop_all_tactors()
 
+
+    def on_shutdown(self):
+        # deactivate all tactor output to ensure a tactor isn't stuck receiving power
+        self.device.stop_all_tactors()
+
+
 # main function
 if __name__ == '__main__':
     
     hn = HapticNode()
+
+    # keep node alive
+    rospy.spin()
+
+    # deactivate haptics before shutdown
+    hn.device.stop_all_tactors()
