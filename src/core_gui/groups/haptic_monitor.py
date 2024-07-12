@@ -55,9 +55,6 @@ class HapticMonitor(WidgetBase, QGroupBox):
 
         self.build_widget()
 
-        # ROS Subscribers
-        rospy.Subscriber("/haptic_device/haptic_fault", Empty, self.haptic_fault_callback, queue_size=1)
-
 
     def build_widget(self):
 
@@ -90,5 +87,6 @@ class HapticMonitor(WidgetBase, QGroupBox):
         self.haptic_grid.set_functional_tactor_states(functional_tactor_states)
 
 
-    def haptic_fault_callback(self, msg: Empty):
-        self.haptic_grid.set_fault_state(True)
+    def set_haptic_fault(self):
+        if not self.haptic_grid.faulted:
+            self.haptic_grid.set_fault_state(True)

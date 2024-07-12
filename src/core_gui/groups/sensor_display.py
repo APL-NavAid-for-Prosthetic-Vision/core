@@ -235,6 +235,8 @@ class SensorDisplay(WidgetBase, QWidget):
     def set_haptic_state(self, actuator_states):
         self.haptic_monitor.set_tactor_index_states(actuator_states)
 
+    def set_haptic_fault(self):
+        self.haptic_monitor.set_haptic_fault()
 
     def rotateImage(self, qImg, rot_deg):
         """

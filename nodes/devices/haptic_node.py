@@ -40,6 +40,7 @@ class HapticNode:
         if not self.device.initialized:
             return
 
+        # build haptic pattern
         tactorIndexes = []
         startTimes = []
         endTimes = []
@@ -52,7 +53,12 @@ class HapticNode:
 
         pattern = HapticPattern()
         pattern.addActuations(tactorIndexes, startTimes, endTimes, intensities)
-        pattern.playPattern(self.device)
+
+        # build haptic pattern
+        try:
+            pattern.playPattern(self.device)
+        except OSError as e:
+            rospy.logerr("Play haptic pattern failed with error: {e}")
 
 
     def haptic_stop_callback(self, msg):

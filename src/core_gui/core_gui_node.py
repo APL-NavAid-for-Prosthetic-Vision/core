@@ -17,6 +17,7 @@ import yaml
 # ROS Imports
 import rospy
 from cv_bridge import CvBridge
+from std_msgs.msg import Empty
 from sensor_msgs.msg import Image, CompressedImage
 
 # custom modules
@@ -40,6 +41,7 @@ class CoreGuiNode(WidgetBase, QObject):
 
     # Qt signals must be defined as class variables
     haptic_feedback_signal = pyqtSignal(list)
+    haptic_fault_signal = pyqtSignal()
     vision_feedback_image_signal = pyqtSignal(QImage)
     local_obstacle_map_image_signal = pyqtSignal(QImage)
     rgb_image_signal = pyqtSignal(QImage)
@@ -63,6 +65,7 @@ class CoreGuiNode(WidgetBase, QObject):
         
         # Connect Qt Signals
         self.haptic_feedback_signal.connect(self.haptic_feedback_slot)
+        self.haptic_fault_signal.connect(self.haptic_fault_slot)
         self.vision_feedback_image_signal.connect(self.vision_feedback_image_slot)
         self.local_obstacle_map_image_signal.connect(self.local_obstacle_map_image_slot)
         self.rgb_image_signal.connect(self.rgb_image_slot)
@@ -99,7 +102,8 @@ class CoreGuiNode(WidgetBase, QObject):
 
         # ROS Subscribers
         rospy.Subscriber("/core/set_gui_settings", GUISettingsResponse, self.set_gui_settings_callback, queue_size=1)
-        rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_callback, queue_size=1)
+        rospy.Subscriber("/haptic_device/haptic_actuation_state", HapticActuationState, self.haptic_actuation_callback, queue_size=1)
+        rospy.Subscriber("/haptic_device/haptic_fault", Empty, self.haptic_fault_callback, queue_size=1)
         rospy.Subscriber("/core/local_obstacle_map_image", CompressedImage, self.local_obstacle_map_image_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/vis/feedback/vision", Image, self.vision_feedback_callback, queue_size=1, buff_size=4*1024*1024)
         rospy.Subscriber("/vis/d400/color/image_rect", CompressedImage, self.rgb_callback, queue_size=1, buff_size=2*1024*1024)
@@ -185,11 +189,11 @@ class CoreGuiNode(WidgetBase, QObject):
         self.set_state(msg)
 
 
-    def haptic_callback(self, msg: HapticActuationState):
+    def haptic_actuation_callback(self, msg: HapticActuationState):
         """
         Callback for haptic actuation state
         """
-        #rospy.logdebug("haptic_callback()")
+        #rospy.logdebug("haptic_actuation_callback()")
 
         if len(msg.intensities) != 8:
             rospy.logerr("expected 8-element intensities array for HapticActuationState message")
@@ -202,8 +206,20 @@ class CoreGuiNode(WidgetBase, QObject):
             intensities.append(intensity)
         self.haptic_feedback_signal.emit(intensities)
 
-        #rospy.logdebug("return from haptic_callback()")
+        #rospy.logdebug("return from haptic_actuation_callback()")
         
+
+    def haptic_fault_callback(self, msg: Empty):
+        """
+        Callback for haptic fault
+        """
+        #rospy.logdebug("haptic_fault_callback()")
+        
+        self.haptic_fault_signal.emit()
+
+        #rospy.logdebug("return from haptic_fault_callback()")
+        
+
 
     def vision_feedback_callback(self, msg):
         """
@@ -314,6 +330,11 @@ class CoreGuiNode(WidgetBase, QObject):
     def haptic_feedback_slot(self, actuatorIntensities):
         # display image on GUI
         self.sensor_display.set_haptic_state(actuatorIntensities)
+
+    @pyqtSlot()
+    def haptic_fault_slot(self):
+        # display image on GUI
+        self.sensor_display.set_haptic_fault()
 
     @pyqtSlot(QImage)
     def vision_feedback_image_slot(self, img: QImage):
