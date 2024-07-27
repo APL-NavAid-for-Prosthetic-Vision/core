@@ -1051,24 +1051,21 @@ class AudioFeedback:
         with self.audio_playing_lock:
             self.playing = True
 
-        # send audio message
-        if blocking:
+            # send audio message
+            if blocking:
 
-            # send audio using ROS service
-            # (blocks until response received)
-            try:
-                response = self.play_audio_query(PlayAudioSrvRequest(msg=msg))
-            except rospy.ServiceException as e:
-                rospy.logerr("PlayAudioSrv service call failed: %s"%e)
-                with self.audio_playing_lock:
-                    self.playing = False
-                return
-        else:
-            # send audio using ROS message
-            # (non-blocking)
-            self.pub_play_audio.publish(msg)
+                # send audio using ROS service
+                # (blocks until response received)
+                try:
+                    response = self.play_audio_query(PlayAudioSrvRequest(msg=msg))
+                except rospy.ServiceException as e:
+                    rospy.logerr("PlayAudioSrv service call failed: %s"%e)
+                    
+            else:
+                # send audio using ROS message
+                # (non-blocking)
+                self.pub_play_audio.publish(msg)
             
-        with self.audio_playing_lock:
             self.playing = False
 
 
