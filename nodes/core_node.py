@@ -229,15 +229,15 @@ class CoreNode:
         # wait for external services to be available
         while not rospy.is_shutdown():
             try:
-                rospy.wait_for_service("/rtabmap/baseToCam_Transform", timeout=30)
-                break # exit loop since it is now available
-            except rospy.ROSException as e:
-                rospy.logwarn("service call not available: %s"%e)
-                time.sleep(5)
+                rospy.wait_for_service("/rtabmap/baseToCam_Transform", timeout=10)
+                break # exit loop since service is online
             except rospy.ROSInterruptException as e:
                 # handle case when wait is interrupted
                 rospy.loginfo("ROS Interrupt recieved while waiting for service, exiting node ")
-                break
+                break # exit loop
+            except rospy.ROSException as e:
+                rospy.logerr("service call not available: %s"%e)
+                break # exit loop
 
         # ROS subscribers
         rospy.Subscriber("/rtabmap/localization_pose", PoseWithCovarianceStamped, self.mapping_callback, queue_size=1, buff_size=65536)
@@ -1763,7 +1763,7 @@ class CoreNode:
 
     # Support Routines
 
-    def update_map_always_update(self, setting: bool = None):
+    def update_map_always_update(self, setting=None):
 
         if setting == None:
             try:
