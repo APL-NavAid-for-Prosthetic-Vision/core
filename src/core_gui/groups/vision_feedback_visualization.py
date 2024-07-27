@@ -29,6 +29,7 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
         for i in range(256): self.COLORTABLE.append(qRgb(i,i,i))
 
         # Initialize Grid Image
+        self.qpixmap = None
         self.qimg = None
         cvImg = np.zeros((6, 10))
         self.setImg(QImage(cvImg.data, cvImg.shape[1], cvImg.shape[0], QImage.Format_Grayscale8))
@@ -64,14 +65,28 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
         # a local copy of QImage is needed since QImage shares memory with the
         # img.data used to create the QImage and may drop out of scope any time
         self.qImg = qImg.copy()
-        qpixmap = QPixmap.fromImage(self.qImg)
+        self.qpixmap = QPixmap.fromImage(self.qImg)
 
-        # Upscale, rotate, downscale
-        qpixmap = qpixmap.scaled(160, 160, Qt.KeepAspectRatio)
-        qpixmap = qpixmap.transformed(QTransform().rotate(self.image_rot), Qt.SmoothTransformation)
+        # Upscale
+        self.qpixmap = self.qpixmap.scaled(160, 160, Qt.KeepAspectRatio)
+
+        # rotate, downscale, and display image
+        self.displayRotatedImg()
+
+
+    # set image rotation
+    def displayRotatedImg(self):
+
+        if self.qpixmap is None or self.image_rot is None:
+            return
+        
+        # rotate, downscale
+        qpixmap = self.qpixmap.transformed(QTransform().rotate(self.image_rot), Qt.SmoothTransformation)
         
         # display image
         self.disp_img.setPixmap(qpixmap)
+        # ensure that no part of the image is clipped
+        self.disp_img.setScaledContents(True)
 
 
     ### Widget Base Methods
@@ -83,5 +98,8 @@ class VisionFeedbackVisualization(WidgetBase, QGroupBox):
         # image rotation
         if settings.vision_rotation != self.image_rot:
             self.image_rot = settings.vision_rotation
+
+            # update image to match new rotation
+            self.displayRotatedImg()
 
         return state_change

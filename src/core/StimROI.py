@@ -112,7 +112,8 @@ class StimROI:
             self.argus_offset_y = kwargs['argus_offset_y']
             state_changed = True
 
-        self.precompute_stim_image_parameters()
+        if state_changed:
+            self.precompute_stim_image_parameters()
 
         return state_changed
 

@@ -19,7 +19,7 @@ from groups.image_grid import ImageGrid
 ################################################################################
 class VisionOverride(WidgetBase, QGroupBox):
 
-    def __init__(self, parent, vision_override_rostopic='feedback/vision'):
+    def __init__(self, parent, vision_override_rostopic='/feedback/vision'):
 
         WidgetBase.__init__(self, parent)
         QGroupBox.__init__(self, "Vision Override")
@@ -164,7 +164,7 @@ class VisionOverride(WidgetBase, QGroupBox):
     def getGrid(self):
 
         # output mode is continuous
-        if self.getMode() == "Continuous":    
+        if self.getMode() == "Continuous":
             grid = self.img_grid.getGrid()             
         # output mode is manual
         elif self.getMode() == "Manual":
