@@ -1,0 +1,17 @@
+<launch>
+
+    <!-- set logging level -->
+    <!-- <env name="ROSCONSOLE_CONFIG_FILE" value="$(find core)/launch/include/roscon/rosconsole_warn.conf"/> -->
+
+    <!-- Arguments -->
+    
+    <arg name="vision_mode"             default="argus"/>  <!-- vr or argus -->
+    <arg name="user_cfg_filename"       default="user_cfg.yaml"/>
+
+    <!-- Application -->
+    <include file="$(find core)/launch/core_rtabmap.launch">
+        <arg name="vision_mode"             value="$(arg vision_mode)"/>
+        <arg name="user_cfg_filename"       value="$(arg user_cfg_filename)"/>
+    </include>
+
+</launch>

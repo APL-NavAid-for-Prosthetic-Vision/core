@@ -82,6 +82,7 @@ add_message_files(
     StringArray.msg
     VRSettings.msg
     NavStats.msg
+    ArgusWindowSettings.msg
 )
 
 ## Generate services in the 'srv' folder

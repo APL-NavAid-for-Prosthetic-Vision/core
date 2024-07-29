@@ -33,6 +33,12 @@ user_cfg:
   # Settings specific to the Argus II Filter
   # These settings apply when using the 'Argus' vision feedback mode
   argus:
+    # window settings
+    window_settings:
+      #roi_width: 264    # 0.3653 * 720 rounded down to even number
+      #roi_height: 134   # 0.2798 * 480 rounded down to even number
+      center_offset_x: 0
+      center_offset_y: 0
     # difference of gaussian filter
     DoG:
       weight_center: 5    # weight of center Gaussian kernel (fixed spread of 0.7)

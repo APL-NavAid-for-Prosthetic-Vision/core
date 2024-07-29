@@ -1,8 +1,8 @@
 <launch>
 
     <!-- Output topic (to VR or Argus node) -->
-    <arg name="fov_offset_x_topic"          default="window_offset_x"/>
-    <arg name="fov_offset_y_topic"          default="window_offset_y"/>
+    <arg name="fov_offset_x_topic"          default="window_x"/>
+    <arg name="fov_offset_y_topic"          default="window_y"/>
     <arg name="width_topic"         default="window_width"/>
     <arg name="height_topic"        default="window_height"/>
 

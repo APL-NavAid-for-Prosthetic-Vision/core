@@ -1,0 +1,4 @@
+int32 roi_width
+int32 roi_height
+int32 center_offset_x
+int32 center_offset_y
