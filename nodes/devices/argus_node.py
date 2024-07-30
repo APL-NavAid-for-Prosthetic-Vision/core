@@ -82,6 +82,7 @@ class ArgusNode:
         self.window_ctr_offset_y = int(rospy.get_param('user_cfg/argus/window_settings/center_offset_y', 0))
 
         # initialize argus window
+        rospy.sleep(12)
         self.initialize_argus_window(self.window_roi_width, self.window_roi_height, self.window_ctr_offset_x, self.window_ctr_offset_y)
 
         # ROS Subscribers
@@ -161,7 +162,7 @@ class ArgusNode:
         # in order for the window position to be set properly
         self.display_image(self.image)
 
-        rospy.logerr(f"set argus window size {self.window_width}x{self.window_height} at screen position {self.window_x},{self.window_y} for ROI {roi_width}x{roi_height} at center offset ({ctr_offset_x}, {ctr_offset_y})")
+        rospy.loginfo(f"set argus window size {self.window_width}x{self.window_height} at screen position {self.window_x},{self.window_y} for ROI {roi_width}x{roi_height} at center offset ({ctr_offset_x}, {ctr_offset_y})")
         cv2.moveWindow(self.window_name, self.window_x, self.window_y)
         cv2.waitKey(100)
 
@@ -203,6 +204,11 @@ class ArgusNode:
 
         # display output window
         cv2.imshow(self.window_name, window_uint8)
+        
+        # # this function should set this window to be top-most above all other 
+        # # active windows, but it doesn't work on Ubuntu
+        # cv2.setWindowProperty(self.window_name, cv2.WND_PROP_TOPMOST, 1)
+
         cv2.waitKey(5)  # waiting only 1ms causes some dropped frames; 5ms seems ok
 
 
