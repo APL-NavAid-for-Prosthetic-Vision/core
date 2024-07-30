@@ -27,7 +27,6 @@ class VisionStimTab(WidgetBase, QWidget):
         self.pub_argus_window_settings = rospy.Publisher("/feedback/argus_window_settings", ArgusWindowSettings, queue_size=1)
 
         self.build_widget()
-
         self.argus_window_settings_changed()
 
 

@@ -6,7 +6,7 @@
     <!-- Arguments -->
     
     <arg name="vision_mode"             default="argus"/>  <!-- vr or argus -->
-    <arg name="user_cfg_filename"       default="user_cfg.yaml"/>
+    <arg name="user_cfg_filename"       default="user_cfg_12-104.yaml"/>
 
     <!-- Application -->
     <include file="$(find core)/launch/core_rtabmap.launch">

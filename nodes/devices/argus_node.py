@@ -49,14 +49,17 @@ class ArgusNode:
         # debug
         #self.frame_count = 0
 
+        self.cv_bridge = CvBridge()
+
         # Screen Resolution
         monitors = get_monitors()
         monitor = monitors[-1]
         self.screen_width = monitor.width
         self.screen_height = monitor.height
-        if not (self.screen_width == 720 and self.screen_height == 480):
-            rospy.logwarn(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
-            rospy.logwarn(f" To change screen resolution, use terminal command: \n\tJetson Xavier: xrandr --auto --output HDMI-1 --mode 720x480\n\tJetson Orin: xrandr --auto --output DP-1 --mode 720x480")
+
+        # if not (self.screen_width == 720 and self.screen_height == 480):
+        #     rospy.logwarn(f"ArgusNode: screen resolution for NTSC converter should be 720 x 480, current setting is {monitor.width} x {monitor.height}")
+        #     rospy.logwarn(f" To change screen resolution, use terminal command: \n\tJetson Xavier: xrandr --auto --output HDMI-1 --mode 720x480\n\tJetson Orin: xrandr --auto --output DP-1 --mode 720x480")
 
         # Window ROI is the area that we want to map the visual feedback to;
         # but we can optionally make the full window size bigger in order to surround 
@@ -67,7 +70,6 @@ class ArgusNode:
         self.pad_roi_factor = 2.0
 
         self.window_name = 'argus_image'
-        self.first_initialized = False
         self.window_initialized = False
 
         #self.image = np.zeros([10, 6, 3], np.uint8)
@@ -76,28 +78,15 @@ class ArgusNode:
         # Window ROI size for 720 x 480 screen resolution (experimentally determined)
         self.window_roi_width = int(rospy.get_param('user_cfg/argus/window_settings/roi_width', 0.3653 * monitor.width))
         self.window_roi_height = int(rospy.get_param('user_cfg/argus/window_settings/roi_height', 0.2798 * monitor.height))
-        # self.window_roi_width = int(rospy.get_param('user_cfg/argus/window_settings/roi_width', 264))     # 0.3653 * 720 rounded down to even number
-        # self.window_roi_height = int(rospy.get_param('user_cfg/argus/window_settings/roi_height', 134))   # 0.2798 * 480 rounded down to even number
         self.window_ctr_offset_x = int(rospy.get_param('user_cfg/argus/window_settings/center_offset_x', 0))
         self.window_ctr_offset_y = int(rospy.get_param('user_cfg/argus/window_settings/center_offset_y', 0))
 
-        # CV Bridge
-        self.cv_bridge = CvBridge()
-
-        # Publishers
-        self.pubVisionDebug = rospy.Publisher("/argus_node/vision_debug", Image, queue_size=1)
-
+        # initialize argus window
         self.initialize_argus_window(self.window_roi_width, self.window_roi_height, self.window_ctr_offset_x, self.window_ctr_offset_y)
 
-        # Subscribers
+        # ROS Subscribers
         rospy.Subscriber("/feedback/vision", Image, self.vision_callback, queue_size=1, buff_size=8*1024*1024)
         rospy.Subscriber("/feedback/argus_window_settings", ArgusWindowSettings, self.window_settings_callback, queue_size=1)
-
-        # These are debug callbacks for configuring the window roi size and offset
-        rospy.Subscriber("/argus_node/window_x", Int32, self.window_x_callback, queue_size=1)
-        rospy.Subscriber("/argus_node/window_y", Int32, self.window_y_callback, queue_size=1)
-        rospy.Subscriber("/argus_node/window_width", Int32, self.window_width_callback, queue_size=1)
-        rospy.Subscriber("/argus_node/window_height", Int32, self.window_height_callback, queue_size=1)
 
         
     def initialize_argus_window(self, roi_width: int, roi_height: int, ctr_offset_x: int, ctr_offset_y: int):
@@ -168,22 +157,13 @@ class ArgusNode:
             self.window_roi_image_x = 0
             self.window_roi_image_y = 0
 
+        # the image must be displayed in the window first before moving the window
+        # in order for the window position to be set properly
+        self.display_image(self.image)
 
-        # if not self.first_initialized:
-        #     # initialize output window
-        #     #tmp_image = np.zeros([self.window_height, self.window_width, 3], np.uint8)
-        #     #cv2.imshow(self.window_name, tmp_image)
-
-        #     tmp_image = np.zeros([10, 6, 3], np.uint8)
-        #     self.display_image(tmp_image)
-
-        #     self.first_initialized = True
-
-        print(f"set argus window size {self.window_width}x{self.window_height} at screen position {self.window_x},{self.window_y}")
+        rospy.logerr(f"set argus window size {self.window_width}x{self.window_height} at screen position {self.window_x},{self.window_y} for ROI {roi_width}x{roi_height} at center offset ({ctr_offset_x}, {ctr_offset_y})")
         cv2.moveWindow(self.window_name, self.window_x, self.window_y)
         cv2.waitKey(100)
-
-        self.display_image(self.image)
 
         self.window_initialized = True
 
@@ -210,12 +190,6 @@ class ArgusNode:
         image = cv2.resize(image, (self.window_roi_width, self.window_roi_height), interpolation=cv2.INTER_NEAREST)
         image_uint8 = image.astype(np.uint8)
 
-        # Publish image for debug visualization
-        if self.pubVisionDebug.get_num_connections() > 0:
-            #msg = self.cv_bridge.cv2_to_imgmsg(image, encoding="passthrough")
-            msg = self.cv_bridge.cv2_to_imgmsg(image_uint8, encoding="mono8")
-            self.pubVisionDebug.publish(msg)
-
         if self.pad_roi:
             #window_uint8 = np.zeros([self.window_height, self.window_width, 3], np.uint8)
             window_uint8 = np.zeros([self.window_height, self.window_width], np.uint8)
@@ -233,29 +207,12 @@ class ArgusNode:
 
 
     def window_settings_callback(self, msg):
-
         self.initialize_argus_window(msg.roi_width, msg.roi_height, msg.center_offset_x, msg.center_offset_y)
-
-
-    def window_x_callback(self, msg):
-        self.window_x = msg.data
-        cv2.moveWindow(self.window_name, argus.window_x, argus.window_y)
-
-    def window_y_callback(self, msg):
-        self.window_y = msg.data
-        cv2.moveWindow(self.window_name, argus.window_x, argus.window_y)
-
-    def window_width_callback(self, msg):
-        self.window_width = msg.data
-
-    def window_height_callback(self, msg):
-        self.window_height = msg.data        
+ 
 
 
 # main function
 if __name__ == '__main__':
-    
-    rospy.sleep(5.0) # wait for other application windows to open
 
     argus = ArgusNode()
 
