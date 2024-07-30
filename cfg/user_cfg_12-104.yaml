@@ -7,6 +7,8 @@ user_cfg:
   vision:
     width: 10         # (pixels) width of vision feedback image  (default = 10)
     height: 6         # (pixels) height of vision feedback image (default = 6)
+    # the default values were found to be more narrow than the crop captured by the native Argus system
+    # therefore, the values here are expanded by 16.6% to roughly match the Argus FOV
     fov_width: 21.0   # (degrees), default 18.0, width of FOV mapped to vision feedback   (default: changed from 17.9 to 18.0 to give same FOV aspect ratio as image pixel size (10x6))
     fov_height: 12.4  # (degrees), default 10.8, height of FOV mapped to vision feedback (default = 10.8)
     rotation: -39       # (degrees) rotation of ouput FOV relative to input image from camera
@@ -16,9 +18,10 @@ user_cfg:
     #       will go through a conversion to compute the corresponding offset values 
     #       for the camera used by this system
     argus_offset_x: 0 # (Argus pixels) horizontal offset of output FOV relative to the center of input image from the camera
-                      #   (measured relative to the x-axis of the input image)
-    argus_offset_y: 0 # (Argus pixels) vertical offset of output FOV relative to the center of input image from the camera
-                      #   (measured relative to the y-axis of the input image)
+                      #   (measured relative to the x-axis of the input image of the Argus, i.e. relative to the x-axis of the ROI in our input image since the Argus camera physically rotates)
+    # Note: 220 is the max offset we can achieve for 1280x720 screen resolution given the other settings in this cfg, such as ROI rotation
+    argus_offset_y: 220 # (Argus pixels) vertical offset of output FOV relative to the center of input image from the camera
+                      #   (measured relative to the y-axis of the input image of the Argus, i.e. relative to the y-axis of the ROI in our input image since the Argus camera physically rotates)
 
   # VR Headset
   # These settings apply when using VR as the vision feedback device
@@ -36,14 +39,13 @@ user_cfg:
     # window settings
     window_settings:
 
-      # # anthony
-      # # best settings for 1280 x ? screen resolution (default resolution output to the HDMI-to-RCA adapter)
+      # best settings for 1280 x 720 screen resolution (default resolution output from Jetson to the HDMI-to-RCA adapter)
       roi_width: 470
       roi_height: 194
       center_offset_x: -8
       center_offset_y: -34
-      # # anthony
-      # # best settings for 720 x 480 screen resolution (have to manually force this resolution output to the HDMI-to-RCA adapter)
+
+      # # best settings for 720 x 480 screen resolution (have to manually force this resolution output from Jetson to the HDMI-to-RCA adapter)
       # roi_width: 266
       # roi_height: 130
       # center_offset_x: -4
