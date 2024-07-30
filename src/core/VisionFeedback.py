@@ -7,6 +7,7 @@ import math
 import time
 from enum import Enum
 import cv2
+from threading import Lock
 
 import copy
 
@@ -70,10 +71,11 @@ class VisionFeedback:
         ## ------_ HST Settings -------- ##
 
         # Obstacle Test
-        #self.max_depth = 4.0    # meters, this is the maximum displayed depth
+        self.max_depth = 4.0    # meters, this is the maximum displayed depth
+        self.foreground_min_intensity = 30
 
         # Nav Test
-        self.max_depth = 5.0    # meters, this is the maximum displayed depth
+        #self.max_depth = 5.0    # meters, this is the maximum displayed depth
 
         ## ------_ HST Settings -------- ##
 
@@ -90,11 +92,14 @@ class VisionFeedback:
         #        to the node running the VR headset if desired, which will not impact 
         #        the feedback rate when using the Argus device.
         #
+
+        self.enable_vision_override = False
+        self.enable_vision_override_lock = Lock()
+
         self.mode = VisionMode.DEPTH
         self.enable_feedback = True
-        self.enable_vision_override = False
         self.foreground_max_intensity = 225
-        self.foreground_min_intensity = 30
+        #self.foreground_min_intensity = 30
         self.background_intensity = 0
         self.overlay_intensity = 255
         self.remove_ground_plane = True
@@ -177,12 +182,23 @@ class VisionFeedback:
         if not self.enable_feedback:
             # send empty frame to clear vision feedback upon disable
             img = np.zeros([self.stimROI.stim_height, self.stimROI.stim_width], np.uint8)
-            self.publishVisionFeedback(img, rospy.get_rostime())
+            self.sendVisionFeedback(img, rospy.get_rostime())
+
+
+    def setVisionOverrideEnable(self, state: bool):
+        # need lock to prevent race condition with GUI process on vision feedback
+        # while vision override is being set
+        with self.enable_vision_override_lock:
+            self.enable_vision_override = state
+            return self.enable_vision_override
 
 
     def sendVisionFeedback(self, img, stamp=None):
-        if self.enable_feedback and not self.enable_vision_override:
-            self.publishVisionFeedback(img, stamp)
+        # need lock to prevent race condition with GUI process on vision feedback
+        # while vision override is being set
+        with self.enable_vision_override_lock:
+            if self.enable_feedback and not self.enable_vision_override:
+                self.publishVisionFeedback(img, stamp)
 
 
     def publishVisionFeedback(self, img, stamp=None):            

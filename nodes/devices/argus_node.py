@@ -46,6 +46,9 @@ class ArgusNode:
         # Start Node
         rospy.init_node('argus_node', anonymous=True)
 
+        # debug
+        #self.frame_count = 0
+
         # Screen Resolution
         monitors = get_monitors()
         monitor = monitors[-1]
@@ -64,7 +67,11 @@ class ArgusNode:
         self.pad_roi_factor = 2.0
 
         self.window_name = 'argus_image'
+        self.first_initialized = False
         self.window_initialized = False
+
+        #self.image = np.zeros([10, 6, 3], np.uint8)
+        self.image = np.zeros([10, 6], np.uint8)
 
         # Window ROI size for 720 x 480 screen resolution (experimentally determined)
         self.window_roi_width = int(rospy.get_param('user_cfg/argus/window_settings/roi_width', 0.3653 * monitor.width))
@@ -74,13 +81,13 @@ class ArgusNode:
         self.window_ctr_offset_x = int(rospy.get_param('user_cfg/argus/window_settings/center_offset_x', 0))
         self.window_ctr_offset_y = int(rospy.get_param('user_cfg/argus/window_settings/center_offset_y', 0))
 
-        self.initialize_argus_window(self.window_roi_width, self.window_roi_height, self.window_ctr_offset_x, self.window_ctr_offset_y)
-
         # CV Bridge
         self.cv_bridge = CvBridge()
 
         # Publishers
         self.pubVisionDebug = rospy.Publisher("/argus_node/vision_debug", Image, queue_size=1)
+
+        self.initialize_argus_window(self.window_roi_width, self.window_roi_height, self.window_ctr_offset_x, self.window_ctr_offset_y)
 
         # Subscribers
         rospy.Subscriber("/feedback/vision", Image, self.vision_callback, queue_size=1, buff_size=8*1024*1024)
@@ -161,13 +168,22 @@ class ArgusNode:
             self.window_roi_image_x = 0
             self.window_roi_image_y = 0
 
-        # initialize output window
-        tmp_image = np.zeros([self.window_height, self.window_width, 3], np.uint8)
 
-        print(f"show cv window {self.window_width}x{self.window_height} at {self.window_x},{self.window_y}")
-        cv2.imshow(self.window_name, tmp_image)
+        # if not self.first_initialized:
+        #     # initialize output window
+        #     #tmp_image = np.zeros([self.window_height, self.window_width, 3], np.uint8)
+        #     #cv2.imshow(self.window_name, tmp_image)
+
+        #     tmp_image = np.zeros([10, 6, 3], np.uint8)
+        #     self.display_image(tmp_image)
+
+        #     self.first_initialized = True
+
+        print(f"set argus window size {self.window_width}x{self.window_height} at screen position {self.window_x},{self.window_y}")
         cv2.moveWindow(self.window_name, self.window_x, self.window_y)
         cv2.waitKey(100)
+
+        self.display_image(self.image)
 
         self.window_initialized = True
 
@@ -179,7 +195,16 @@ class ArgusNode:
             return
 
         # Convert message to CV image
-        image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")
+        self.image = self.cv_bridge.imgmsg_to_cv2(msg, desired_encoding="passthrough")        
+        
+        # debug
+        # print(f"Argus node vision callback {self.frame_count}:\n{self.image}")
+        # self.frame_count = self.frame_count + 1
+
+        self.display_image(self.image)
+
+
+    def display_image(self, image):
 
         # Resize Image
         image = cv2.resize(image, (self.window_roi_width, self.window_roi_height), interpolation=cv2.INTER_NEAREST)
@@ -204,7 +229,7 @@ class ArgusNode:
 
         # display output window
         cv2.imshow(self.window_name, window_uint8)
-        cv2.waitKey(1)
+        cv2.waitKey(5)  # waiting only 1ms causes some dropped frames; 5ms seems ok
 
 
     def window_settings_callback(self, msg):
@@ -230,6 +255,8 @@ class ArgusNode:
 # main function
 if __name__ == '__main__':
     
+    rospy.sleep(5.0) # wait for other application windows to open
+
     argus = ArgusNode()
 
     # run node

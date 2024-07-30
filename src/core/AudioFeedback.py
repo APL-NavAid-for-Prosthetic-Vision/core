@@ -67,10 +67,10 @@ class AudioFeedback:
         ## ------ HST Settings -------- ##
 
         # Obstacle Test
-        #self.enable_path_guidance = False   # used externally
+        self.enable_path_guidance = False   # used externally
         
         # Nav Test
-        self.enable_path_guidance = True   # used externally
+        #self.enable_path_guidance = True   # used externally
 
         ## ------ HST Settings -------- ##
 

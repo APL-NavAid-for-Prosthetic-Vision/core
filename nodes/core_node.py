@@ -275,6 +275,7 @@ class CoreNode:
         self.gui_settings_service = rospy.Service('/core/gui_settings', GUISettings, self.gui_settings_request_callback)
         self.tactor_index_function_service = rospy.Service('/core/indexed_tactor_functions', TactorIndexFunctions, self.tactor_index_functions_request_callback)
         self.get_nav_goals_service = rospy.Service('/core/get_nav_goals', NavGoals, self.get_nav_goals_callback)
+        self.set_vision_override_service = rospy.Service('/core/set_vision_override', SetBool, self.set_vision_override_callback)
         #self.trackedVisibilityPtsUpdateSrv_ = rospy.Service("objects_of_interest_map_update", &MapsManager::setTrackedVisibilityPts, this);
 
         # initialize VR settings
@@ -595,7 +596,7 @@ class CoreNode:
 
             # vision settings
             self.vision.setEnableFeedback(req.vision_enable)
-            self.vision.enable_vision_override = req.vision_override
+            #self.vision.enable_vision_override = req.vision_override
             if req.vision_mode == "None":
                 self.vision.mode = VisionMode.NONE
             elif req.vision_mode == "OnlyOverlays":
@@ -798,7 +799,7 @@ class CoreNode:
         resp.default_waypoint_load_dir = self.default_waypoint_load_dir
         
         # vision settings
-        resp.vision_override = self.vision.enable_vision_override
+        #resp.vision_override = self.vision.enable_vision_override
         resp.vision_enable = self.vision.enable_feedback
         if self.vision.mode is VisionMode.NONE:
             resp.vision_mode = "None"
@@ -1465,6 +1466,13 @@ class CoreNode:
             with open(outputfile_path, 'w') as stream:
                 yaml.dump(data, stream, default_flow_style=False, allow_unicode=True)
 
+        return res
+
+
+    def set_vision_override_callback(self, msg: SetBoolRequest):
+
+        res = SetBoolResponse()
+        res.success = self.vision.setVisionOverrideEnable(msg.data)
         return res
 
 

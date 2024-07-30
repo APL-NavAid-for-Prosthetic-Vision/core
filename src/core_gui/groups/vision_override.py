@@ -8,6 +8,7 @@ from PyQt5.QtWidgets import *
 import rospy
 from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
+from std_srvs.srv import SetBool, SetBoolRequest, SetBoolResponse
 
 from core.srv import GUISettingsRequest, GUISettingsResponse
 from widget_base import WidgetBase
@@ -29,9 +30,12 @@ class VisionOverride(WidgetBase, QGroupBox):
         # initialize manual output grid
         self.manual_output_grid = self.img_grid.getGrid()
 
+        # ROS Services
+        self.vision_override_enable_query = rospy.ServiceProxy('/core/set_vision_override', SetBool)
+
         # ROS Publishers
         if vision_override_rostopic:
-            self.vision_publisher = rospy.Publisher(vision_override_rostopic, Image, queue_size=1)
+            self.vision_publisher = rospy.Publisher(vision_override_rostopic, Image, queue_size=2)
             self.cv_bridge = CvBridge()
         else:
             self.vision_publisher = None
@@ -51,7 +55,8 @@ class VisionOverride(WidgetBase, QGroupBox):
         self.vision_override_enable_radio = QRadioButton("Enable")  
         self.vision_override_enable_radio.clicked.connect(self.vision_override_enable_radio_callback)  
         self.vision_override_disable_radio = QRadioButton("Disable") 
-        self.vision_override_disable_radio.clicked.connect(self.vision_override_disable_radio_callback)  
+        # it is not a typo that both enable and disable radios use the same enable radio callback
+        self.vision_override_disable_radio.clicked.connect(self.vision_override_enable_radio_callback)
         self.vision_override_disable_radio.setChecked(True)
         self.vision_override_button_group = QButtonGroup()
         self.vision_override_button_group.addButton(self.vision_override_enable_radio)
@@ -60,9 +65,10 @@ class VisionOverride(WidgetBase, QGroupBox):
         # Override Mode Radio
         vision_override_mode_label = QLabel("Override Mode: ")
         self.vision_override_manual_radio = QRadioButton("Manual")
-        self.vision_override_manual_radio.clicked.connect(self.vision_override_manual_radio_callback)
+        self.vision_override_manual_radio.clicked.connect(self.vision_override_mode_radio_callback)
         self.vision_override_continuous_radio = QRadioButton("Continuous")
         self.vision_override_continuous_radio.setChecked(True)
+        self.vision_override_continuous_radio.clicked.connect(self.vision_override_mode_radio_callback)
         self.vision_override_mode_button_group = QButtonGroup()
         self.vision_override_mode_button_group.addButton(self.vision_override_manual_radio)
         self.vision_override_mode_button_group.addButton(self.vision_override_continuous_radio)
@@ -86,6 +92,36 @@ class VisionOverride(WidgetBase, QGroupBox):
         self.widget_initialized = True
 
 
+    # ROS Publishing
+
+    def publish_vision_override_enable(self):
+
+        msg = SetBoolRequest()
+        msg.data = self.vision_override_enable_radio.isChecked()
+
+        try:
+            # send vision override enable request
+            resp = self.vision_override_enable_query(msg)
+            self.vision_override_enable_radio.setChecked(resp.success)
+        except rospy.ServiceException as e:
+            rospy.logwarn(f"CoreGUI: set vision override service request failed: {e}")
+
+
+    def publish_vision_override_frame(self, grid):
+
+        if self.vision_publisher:
+            # convert grid intensity range from [0,31] to [0,255]
+            grid = np.copy(grid * int(8))  
+            
+            # publish vision override frame
+            vision_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
+            self.vision_publisher.publish(vision_msg)
+        else:
+            rospy.logerr("no rostopic specified for GUI vision override")
+
+
+    # Base Widget Methods
+
     def get_state(self, settings: GUISettingsRequest):
         """
         Update the settings argument with the state info of this widget
@@ -94,11 +130,16 @@ class VisionOverride(WidgetBase, QGroupBox):
         # propagate to widget children
         settings = WidgetBase.get_state(self, settings)
 
-        # vision override
-        if self.vision_override_enable_radio.isChecked():
-            settings.vision_override = True
-        else:
-            settings.vision_override = False
+        #
+        # Due to sensitivity to race condition, vision override is handled by a direct
+        # service call to core rather than the ROS state message
+        #
+
+        # # vision override
+        # if self.vision_override_enable_radio.isChecked():
+        #     settings.vision_override = True
+        # else:
+        #     settings.vision_override = False
 
         return settings
 
@@ -114,40 +155,37 @@ class VisionOverride(WidgetBase, QGroupBox):
         # propagate to widget children
         state_change = WidgetBase.set_state(self, settings)
         
-        # override vision feedback
-        if settings.vision_override and not self.vision_override_enable_radio.isChecked():
-            self.vision_override_enable_radio.setChecked(True)
-            self.vision_override_disable_radio.setChecked(False)
-            state_change = True
-        elif not settings.vision_override and not self.vision_override_disable_radio.isChecked():
-            self.vision_override_enable_radio.setChecked(False)
-            self.vision_override_disable_radio.setChecked(True)
-            state_change = True
+        #
+        # Due to sensitivity to race condition, vision override is handled by a direct
+        # service call to core rather than the ROS state message
+        #
+
+        # # override vision feedback
+        # if settings.vision_override and not self.vision_override_enable_radio.isChecked():
+        #     self.vision_override_enable_radio.setChecked(True)
+        #     self.vision_override_disable_radio.setChecked(False)
+        #     state_change = True
+        # elif not settings.vision_override and not self.vision_override_disable_radio.isChecked():
+        #     self.vision_override_enable_radio.setChecked(False)
+        #     self.vision_override_disable_radio.setChecked(True)
+        #     state_change = True
 
         return state_change
-
-
-    def publish_vision_override_frame(self, grid):
-
-        if self.vision_publisher:
-            # convert grid intensity range from [0,31] to [0,255]
-            grid = np.copy(grid * int(8))  
-            
-            # publish vision override message to ROS
-            vision_msg = self.cv_bridge.cv2_to_imgmsg(grid.astype(np.uint8), encoding='mono8')
-            self.vision_publisher.publish(vision_msg)
-        else:
-            rospy.logerr("no rostopic specified for GUI vision override")
 
 
     ### Getter functions
     # Control Mode
     def getMode(self): 
-        if self.vision_override_continuous_radio.isChecked(): return "Continuous"
-        else: return "Manual"
+        if self.vision_override_continuous_radio.isChecked():
+            return "Continuous"
+        elif self.vision_override_manual_radio.isChecked():
+            return "Manual"
+        else:
+            rospy.logerr("CoreGUI: unrecognized vision override mode")
+            return None
 
     # Simulation Enabled
-    def getOverride(self): 
+    def visionOverrideEnabled(self): 
         if self.vision_override_enable_radio.isChecked(): return True
         else: return False
 
@@ -173,20 +211,10 @@ class VisionOverride(WidgetBase, QGroupBox):
 
         return grid
 
-    # # Frequency
-    # def getFrequency(self):
-    #     while True:
-    #         try:
-    #             value = float(self.freqLineEdit.text())
-    #             if value != 0.0:
-    #                 return value
-    #         except ValueError:
-    #             pass        
 
-    # ### Setter functions
-    # # Set Frequency
-    # def setFrequency(self, freq):
-    #     return self.freqLineEdit.setText(str(freq))
+    def update_vision_override_output(self):
+        if self.visionOverrideEnabled():
+            self.publish_vision_override_frame(self.getGrid())
 
 
     #---------------------
@@ -199,24 +227,41 @@ class VisionOverride(WidgetBase, QGroupBox):
 
     @pyqtSlot()
     def vision_override_enable_radio_callback(self):
-        if self.vision_override_enable_radio.isChecked():
-            self.update_vision_override_output()
 
-            if self.widget_initialized:
-                self.state_changed()
+        # first set vision override flag in core so that core doesn't
+        # keep publishing to vision feedback after the vision override frame
+        # is published
+        self.publish_vision_override_enable()
+
+        # then update vision override output
+        self.update_vision_override_output()
+
+    # @pyqtSlot()
+    # def vision_override_enable_radio_callback(self):
+    #     if self.vision_override_enable_radio.isChecked():
+    #         self.update_vision_override_output()
+
+    #         if self.widget_initialized:
+    #             self.state_changed()
+
+    # @pyqtSlot()
+    # def vision_override_disable_radio_callback(self):
+    #     if self.vision_override_disable_radio.isChecked():
+
+    #         if self.widget_initialized:
+    #             self.state_changed()
+
 
     @pyqtSlot()
-    def vision_override_disable_radio_callback(self):
-        if self.vision_override_disable_radio.isChecked():
+    def vision_override_mode_radio_callback(self):
 
-            if self.widget_initialized:
-                self.state_changed()
-
-    @pyqtSlot()
-    def vision_override_manual_radio_callback(self):
         if self.vision_override_manual_radio.isChecked():
             # update manual output grid to match current grid when manual mode is first enabled
             self.manual_output_grid = self.img_grid.getGrid()
+        
+        elif self.vision_override_continuous_radio.isChecked():
+            # update vision override output in case current grid values do not match the current output
+            self.update_vision_override_output()
 
     @pyqtSlot()
     def image_grid_changed_callback(self):
@@ -226,8 +271,3 @@ class VisionOverride(WidgetBase, QGroupBox):
     def manual_update_clicked(self):
         self.manual_output_grid = self.img_grid.getGrid()
         self.update_vision_override_output()
-
-
-    def update_vision_override_output(self):
-        if self.getOverride():
-            self.publish_vision_override_frame(self.getGrid())

@@ -5,7 +5,6 @@ bool debug_images_enable
 
 bool vision_enable
 string vision_mode
-bool vision_override
 int32 vision_foreground_max_intensity
 int32 vision_foreground_min_intensity
 int32 vision_background_intensity
@@ -108,7 +107,6 @@ bool debug_images_enable
 
 bool vision_enable
 string vision_mode
-bool vision_override
 int32 vision_foreground_max_intensity
 int32 vision_foreground_min_intensity
 int32 vision_background_intensity

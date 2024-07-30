@@ -222,7 +222,7 @@ class VisionStimTab(WidgetBase, QWidget):
         self.x_offset_spinbox.setRange(0, 400)
         self.x_offset_spinbox.setSingleStep(1)
         self.x_offset_spinbox.setValue(0)
-        self.x_offset_spinbox.setEnabled(False)
+        #self.x_offset_spinbox.setEnabled(True)
         self.x_offset_spinbox.valueChanged.connect(self.gui_state_changed)
         # patient y offset
         y_offset_label = QLabel("Patient Offset Y")
@@ -231,7 +231,7 @@ class VisionStimTab(WidgetBase, QWidget):
         self.y_offset_spinbox.setRange(0, 400)
         self.y_offset_spinbox.setSingleStep(1)
         self.y_offset_spinbox.setValue(0)
-        self.y_offset_spinbox.setEnabled(False)
+        #self.y_offset_spinbox.setEnabled(True)
         self.y_offset_spinbox.valueChanged.connect(self.gui_state_changed)
 
         # Contrast Enhancement Filter Group
