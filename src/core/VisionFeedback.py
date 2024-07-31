@@ -69,13 +69,13 @@ class VisionFeedback:
 
 
         ## ------_ HST Settings -------- ##
-
+        
         # Obstacle Test
-        self.max_depth = 4.0    # meters, this is the maximum displayed depth
-        self.foreground_min_intensity = 30
-
+        #self.max_depth = 4.0    # meters, this is the maximum displayed depth
+        #self.max_depth = 3.0    # meters, this is the maximum displayed depth
+        
         # Nav Test
-        #self.max_depth = 5.0    # meters, this is the maximum displayed depth
+        self.max_depth = 5.0    # meters, this is the maximum displayed depth
 
         ## ------_ HST Settings -------- ##
 
@@ -99,7 +99,7 @@ class VisionFeedback:
         self.mode = VisionMode.DEPTH
         self.enable_feedback = True
         self.foreground_max_intensity = 225
-        #self.foreground_min_intensity = 30
+        self.foreground_min_intensity = 30
         self.background_intensity = 0
         self.overlay_intensity = 255
         self.remove_ground_plane = True

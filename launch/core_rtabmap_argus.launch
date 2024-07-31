@@ -7,11 +7,13 @@
     
     <arg name="vision_mode"             default="argus"/>  <!-- vr or argus -->
     <arg name="user_cfg_filename"       default="user_cfg_12-104.yaml"/>
+    <arg name="rtabmap_mode"            default="mapping"/> <!-- mapping or localization -->
 
     <!-- Application -->
     <include file="$(find core)/launch/core_rtabmap.launch">
         <arg name="vision_mode"             value="$(arg vision_mode)"/>
         <arg name="user_cfg_filename"       value="$(arg user_cfg_filename)"/>
+        <arg name="rtabmap_mode"            value="$(arg rtabmap_mode)"/>
     </include>
 
 </launch>
