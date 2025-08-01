@@ -1,3 +1,6 @@
+Johns Hopkins University Applied Physics Laboratory
+©2025 The Johns Hopkins University Applied Physics Laboratory LLC
+
 # Core Application README
 
 Core is the central application for the SLAMR01 navigation framework from which all other parts of the application are launched. The navigation framework is based on ROS1 and uses launch files to configure and start the application.
@@ -287,4 +290,8 @@ core_localization.launch
 * TTSEngine, TTSGoogle, TTSPyttsx3
     * Perform text to speech
     * TTSEngine is an abstract superclass
-    * TTSGoogle and TTSPyttsx3 are subclassses utilizing different tts engines 
+    * TTSGoogle and TTSPyttsx3 are subclassses utilizing different tts engines
+
+# Acknowledgements
+
+Research reported in this publication was supported by the National Eye Institute of the National Institutes of Health under Award Number R01EY029741. The content is solely the responsibility of the authors and does not necessarily represent the official views of the National Institutes of Health.
